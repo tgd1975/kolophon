@@ -117,7 +117,8 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 
 ### Wann etwas fertig ist
 
-- Abnahmekriterien erfüllt, Tests und Auswertung grün.
+- Abnahmekriterien erfüllt und von dir ausprobiert, Tests und Auswertung grün.
+- Jedes Abnahmekriterium ist durch mindestens einen automatischen Test gedeckt.
 - Vertrag und Dokumentation angepasst, Entscheidung festgehalten, falls eine getroffen wurde.
 - Fehlerfall und Rückweg bedacht, nicht nur der Normalfall.
 
@@ -153,7 +154,7 @@ Annahme: Entwickelt wird mit Claude Code. Jede Art von Anweisung hat [ihren Plat
 | KI-Auswerter | Auswertung starten, Fehler je Sprache gruppieren | lesen, Auswertung ausführen |
 | Sicherheitsprüfer | Zugangsdaten, Anmeldung, personenbezogene Daten | nur lesen |
 
-Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrieben. Damit prüft nicht derselbe Verlauf seine eigene Arbeit.
+Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrieben. Damit prüft nicht derselbe Verlauf seine eigene Arbeit. Das ist wichtig, weil kein Mensch den Code liest.
 
 ### Ablauf je Funktion
 
@@ -161,8 +162,8 @@ Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrie
 2. **Plan:** Claude liest den betroffenen Code und legt einen Plan vor, du gibst ihn frei.
 3. **Vertrag und Tests:** zuerst Schema und fehlschlagende Tests.
 4. **Umsetzung:** kleine Commits auf einem kurzlebigen Branch.
-5. **Prüfung:** passende Subagents, danach die automatischen Prüfungen.
-6. **Freigabe:** Du liest den Pull Request und führst ihn zusammen.
+5. **Prüfung des Codes:** Claude prüft selbst: Tests, Vertragstests, Auswertung der KI, passende Subagents. Erst wenn alles grün ist, geht es weiter.
+6. **Abnahme der Funktion:** Der Pull Request beschreibt in Alltagssprache, was sich ändert und wie du es ausprobierst. Du probierst es gegen die Abnahmekriterien aus und führst zusammen. Code liest du nicht.
 
 Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankmigration im echten Bestand, Auslieferung und Erhöhung von Kostenlimits.
 
@@ -222,5 +223,5 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | Tests am echten Gerät dauern länger als das Programmieren: Kamera, Auslösung, Upload im Hintergrund, NAS | Auslösung mit aufgezeichneten Bildfolgen testen; Pipeline läuft auch mit normaler Kamera und QR-Etiketten | in der Umsetzung |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
-| Mehr Code entsteht, als ein Mensch prüfen kann | kleine Pull Requests, Vertragstests und Auswertung als Sperre, Prüfung durch Subagents | laufend |
+| Kein Mensch liest den Code; Fehler, die kein Test abdeckt, bleiben unbemerkt | jedes Abnahmekriterium als Test, Testprüfer sucht Tests ohne Aussage, Gesamtlauf vor jeder Version, Abnahme der Funktion durch dich | laufend |
 | Prozessor oder DSM-Version des NAS ist zu alt für aktuelle Go-Programme | leeres Testpaket zuerst installieren; sonst Raspberry Pi als Server und NAS nur als Speicher | vor dem Bau des Plugins |

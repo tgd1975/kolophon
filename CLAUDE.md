@@ -34,4 +34,6 @@ Daten löschen, Migration im echten Bestand, Auslieferung, Kostenlimit erhöhen.
 
 Issue mit Abnahmekriterien, Plan, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents, Pull Request. Zusammengeführt wird vom Menschen.
 
+Der Mensch liest keinen Code. Er prüft, ob die Funktion tut, was die Abnahmekriterien sagen. Für den Code bist du verantwortlich: Tests, Vertragstests, Auswertung der KI und die Prüfer-Subagents müssen grün sein, bevor du etwas zur Abnahme vorlegst. Jeder Pull Request beschreibt in Alltagssprache, was sich ändert und wie man es ausprobiert, Schritt für Schritt. Rückfragen zu Code, Benennung oder Aufbau stellst du nicht; nur zu Verhalten, das die Abnahmekriterien offen lassen.
+
 Architekturentscheidungen: Skill `entscheidung`, Dateien in `docs/entscheidungen/`.

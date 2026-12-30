@@ -455,7 +455,7 @@ Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeige
 6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
 7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
-**Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Die Dauer bestimmen die Schritte, die ein Mensch machen muss: Zugänge einrichten, fotografieren, den Pilot von Hand prüfen, App und Plugin am echten Gerät testen, Pull Requests lesen. Die Pipeline braucht die App nicht; mit Kamera und QR-Etiketten im Bild lässt sich jederzeit weiterarbeiten.
+**Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Die Dauer bestimmen die Schritte, die ein Mensch machen muss: Zugänge einrichten, fotografieren, den Pilot von Hand prüfen, App und Plugin am echten Gerät ausprobieren, Funktionen abnehmen. Code liest du nicht; den prüft Claude mit Tests. Die Pipeline braucht die App nicht; mit Kamera und QR-Etiketten im Bild lässt sich jederzeit weiterarbeiten.
 
 **Zugriffstest im Einzelnen**
 
