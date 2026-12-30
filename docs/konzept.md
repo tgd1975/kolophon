@@ -10,7 +10,7 @@ Eine Erfassungs-App nimmt Regale auf, Mistral Large 4 liest die Buchrücken, Dat
 
 | Endanwendung | Ergebnis | Nötige Genauigkeit |
 | --- | --- | --- |
-| Verkauf | Verkaufsweg je Buch, ISBN- und Paketlisten | Titel und Autor zum Vorsortieren, Barcode für den Preis |
+| Verkauf | Verkaufsweg je Buch, ISBN- und Paketlisten, Liste besonderer Bücher | Titel und Autor zum Vorsortieren, Barcode für den Preis |
 | Bibliotheksverzeichnis | eigene Bibliotheks-App: Katalog mit Cover, Klappentext und Standort, Regalansicht, Leseliste | genaue Ausgabe; Korrekturen bleiben erhalten |
 
 Eine Sammlung zum Auflösen und eine dauerhafte Sammlung sind unabhängige Datensätze. Sie nutzen dieselben Programme, teilen aber keine Daten.
@@ -157,10 +157,12 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
 | Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, ISBN-Liste, Paket, angenommen ja/nein |
+| Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit, deine Entscheidung |
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler, an die App gemeldet |
 | Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge, Bewegungsdaten, vollständig ja/nein |
 | Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild, Barcode, gelesener Text |
+| Bronze | `importe` | Buchdaten aus BOOKcook, Zeile für Zeile, mit Datei und Profilversion; nur Bibliothek |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
 | Silber | `nutzung` | Lesestatus, Bewertung, Notizen und Schlagwörter; nur auf dem Synology, nicht in Databricks |
 | Gold Bibliothek | `bilder` | Thumbnails von Cover und Buchrücken in zwei Größen |
@@ -180,12 +182,13 @@ Der Bestand enthält Deutsch, Englisch, Französisch, Italienisch, Russisch, Spa
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
 | Spanisch | noch offen, im Pilot testen | 978-84 für Spanien |
-| Russisch | noch offen, im Pilot testen | 978-5 |
+| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.
+- **Russische Bücher ohne Katalogtreffer:** Viele findet man nur auf Ozon. Eine offizielle Schnittstelle für fremde Angebote gibt es nicht, und die Seite wehrt automatische Abfragen ab. Zuerst liefert daher der Buch-Scan die Angaben aus Impressum und Rückseite. Fehlt noch etwas, öffnet die App die Ozon-Suche mit ISBN oder Titel. Ein Screenshot der Produktseite, an die App geteilt, wird wie ein Buchfoto gelesen und mit Quelle „Ozon“ gespeichert.
 
 ## Anreicherung
 
@@ -211,12 +214,12 @@ Jede Endanwendung arbeitet mit ihrer eigenen Sammlung.
 | Zweck | auflösen | dauerhaft führen |
 | App | Erfassungs-App mit Verkauf | Bibliotheks-App; Erfassungs-App für Ersterfassung und Inventur |
 | Daten | nur in Databricks, nie auf dem Synology | in Databricks, Kopie auf dem Synology |
-| Gold-Layer | Verkaufsanalyse: Verkaufsweg, ISBN-Listen, Pakete | Bibliothek: Cover, Klappentext, Themen, Regalansicht |
-| Status je Buch | offen, verkaufen, Antiquariat, spenden, entnommen, abgegeben | vorhanden, abgegeben |
+| Gold-Layer | Verkaufsanalyse: Verkaufsweg, ISBN-Listen, Pakete, besondere Bücher | Bibliothek: Cover, Klappentext, Themen, Regalansicht |
+| Status je Buch | offen, zurückgehalten, verkaufen, Antiquariat, spenden, entnommen, abgegeben | vorhanden, abgegeben |
 | Am Ende | als Ganzes sichern oder löschen | bleibt |
 
 - **Kein Vergleich über Sammlungen hinweg:** Suche, Dubletten, Inventur und Kennzahlen gelten immer für genau eine Sammlung.
-- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
+- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg und wird zugleich auf besonderen Wert geprüft. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
 - **Schutz vor Verwechslung:** Die Erfassungs-App zeigt die aktive Sammlung immer groß an. Jedes QR-Etikett enthält die Sammlung; passt es nicht zur aktiven, fragt die App nach, bevor sie speichert.
 - **Abgegebene Bücher:** Sie verschwinden aus der Ansicht. Es gibt kein Archiv mit Käufern oder Preisen, nur einen Vermerk, damit eine Inventur sie nicht als fehlend meldet. Verleih ist nicht vorgesehen.
 
@@ -232,7 +235,7 @@ Die Bibliotheks-App ist eine eigene, schlanke App mit den üblichen Funktionen e
 | Lesen | Leseliste, gelesen, Bewertung, Wunschliste |
 | Ordnen | Schlagwörter, Sammlungen, Reihen, Buch an anderen Standort stellen |
 | Bearbeiten | Angaben korrigieren, Buch von Hand anlegen, Status ändern |
-| Export | CSV, BibTeX und MARC, damit ein Wechsel zu anderer Software möglich bleibt |
+| Import und Export | BOOKcook in beide Richtungen (Pflicht); Export zusätzlich als CSV, BibTeX und MARC |
 
 **Echte Buchrücken:** Die Regalansicht zeigt nur gescannte Rücken, nie gezeichnete oder von der KI erzeugte. Dazu bereitet die Pipeline jeden Scan auf:
 
@@ -249,6 +252,30 @@ Drei Funktionen rund um das Scannen:
 * **Inventur:** Einen Kasten mit der Erfassungs-App erneut abfahren. Die Pipeline vergleicht mit dem Bestand und meldet fehlende, neue und falsch eingestellte Bücher.
 
 **Datenhaltung:** Der Katalog liegt als Kopie am Handy, damit Suche und Regalansicht auch ohne Verbindung funktionieren. Änderungen an der Bibliothek gehen an das Synology-Plugin, Verkauf und Erfassung an Databricks.
+
+### Import und Export für BOOKcook
+
+[BOOKcook](https://www.xlmsoft.de/bookcook-buecherverwaltung-pro.php) ist eine Bücherverwaltung für Windows. Der Austausch läuft über Dateien, denn eine Schnittstelle ist nicht dokumentiert. Belegt sind ein Textexport aller Daten und ein [CSV-Import mit Semikolon und Feldnamen in der ersten Zeile](https://www.max-mg.de/800_Bucher_anlegen_in_BOOKcook_PRO.pdf). Beides gehört zur Bibliothek, nicht zum Verkauf.
+
+**Import**
+
+1. Die Exportdatei kommt über die Bibliotheks-App oder einen Ordner auf dem Synology herein. Das Original bleibt unverändert gespeichert.
+2. Das Plugin ordnet die Spalten nach einem Profil zu. Buchdaten gehen an Databricks, Lesestatus, Bewertung und Notizen bleiben auf dem Synology.
+3. Die Pipeline sucht vorhandene Bücher zuerst über die ISBN, dann über Titel und Autor. Neue Bücher werden wie ein Scan angereichert.
+4. Der Posteingang zeigt vor dem Übernehmen, was neu, gleich oder widersprüchlich ist. Bestätigte Angaben werden nie still überschrieben.
+
+**Export**
+
+1. Das Plugin erzeugt die Datei aus der lokalen Datenbank, für alle Bücher oder den aktiven Filter.
+2. Spalten, Reihenfolge und Zeichensatz kommen aus demselben Profil wie beim Import.
+3. Cover liegen in einem eigenen Ordner bei. Ob BOOKcook sie beim Import zuordnet, muss ein Test zeigen.
+
+**Regeln**
+
+- **Profil statt Code:** Die Zuordnung der Felder steht in einer eigenen Datei, weil sich Felder in BOOKcook umbenennen lassen. Unbekannte Spalten werden gemeldet und aufgehoben, nicht verworfen.
+- **Wiederholbar:** Dieselbe Datei zweimal einzulesen, erzeugt keine doppelten Bücher.
+- **Hin und zurück ohne Verlust:** Ein automatischer Test exportiert, importiert und vergleicht. Felder ohne Platz in BOOKcook, etwa Regalfoto und Buchrücken, listet der Export auf.
+- **Kyrillisch:** Ob BOOKcook UTF-8 liest, ist offen. Falls nicht, steht im Export die lateinische Umschrift.
 
 ### Was wir von Colophon übernehmen
 
@@ -281,6 +308,30 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 | Fremdsprachig mit ISBN | wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen |
 | Fremdsprachig ohne ISBN, etwa ältere sowjetische Ausgaben | Antiquariat mit passendem Schwerpunkt, sonst spenden |
 
+### Besondere Bücher
+
+Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
+
+| Art des Werts | Hinweise | Woran erkennbar |
+| --- | --- | --- |
+| Persönlich | Widmung, Name, Notizen, eingelegte Briefe oder Fotos | nur im aufgeschlagenen Buch |
+| Bibliophil | Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren | teils am Rücken, sicher erst im Impressum |
+| Historisch | hohes Alter, Exil- oder Untergrunddruck, Zeitdokument | Jahr, Verlag, Ort |
+| Regional oder thematisch | Ortsgeschichte, Fachgebiete deiner Wahl | Titel, Thema |
+| Selten | wenige oder keine Treffer in den Katalogen | Katalogabfrage; kann auch ein Lesefehler sein |
+| Zusammenhang | vollständige Reihe, Werkausgabe, Sammlung zu einem Thema | Nachbarn im Regal |
+| Geld | Antiquariat zahlt vermutlich mehr als ein Ankäufer | Vergleichsangebote, von Hand geprüft |
+
+1. **Vormerken:** Regeln und Mistral schlagen Bücher vor, jeweils mit Grund und Beleg. Eine Punktzahl allein reicht nicht, und einen Geldwert schätzt die KI nicht.
+2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast.
+3. **Ansehen:** Die App zeigt die Liste nach Kasten und Boden sortiert. Du nimmst das Buch heraus, schlägst es auf und fotografierst Impressum, Widmung oder Beilagen.
+4. **Entscheiden:** behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
+
+- **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
+- **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
+- **Kontrolle:** 50 zufällige, nicht vorgemerkte Bücher werden von Hand geprüft. Findet sich darunter etwas Besonderes, sind die Regeln zu eng.
+- **Als Erinnerung:** Die Liste lässt sich mit Fotos und Begründungen als PDF sichern, auch wenn die Bücher weg sind.
+
 ## Reports auf Databricks
 
 Wenige Kennzahlen als Databricks-Dashboard, eine Seite je Endanwendung und eine für die Pipeline. Gehandelt wird in der App.
@@ -293,6 +344,7 @@ Wenige Kennzahlen als Databricks-Dashboard, eine Seite je Endanwendung und eine 
 | Bibliothek | Was besitze ich? | Bestand nach Sprache, Thema und Jahr |
 | Bibliothek | Was ist doppelt oder unvollständig? | Dubletten, Bücher ohne Cover oder sichere Ausgabe |
 | Pipeline | Kann ich den Zahlen trauen? | Trefferquote je Sprache, offene Prüfungen, KI-Kosten |
+| Verkauf | Was ist besonders? | vorgemerkte Bücher je Art des Werts, davon noch nicht entschieden |
 
 Sinkt die Ankaufsquote einer Gruppe unter den Grenzwert, schlägt der Report vor, sie nicht mehr zu scannen.
 
@@ -343,6 +395,8 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 | `POST /v1/captures` | Aufnahmen hochladen: Kasten, Regalfoto oder Buch |
 | `GET /v1/results?since=…` | Rückmeldungen für den Posteingang |
 | `GET /v1/images/{hash}` | Thumbnail in gewünschter Größe |
+| `POST /v1/imports` | Datei einlesen, zuerst nur als Vorschau; nur Synology |
+| `GET /v1/exports/{profil}` | Datei für BOOKcook oder andere Programme; nur Synology |
 
 1. **Ein Vertrag:** Eine gemeinsame Beschreibung legt die API fest. Jedes Backend muss die automatischen Tests für alle Funktionen bestehen, die es anbietet.
 2. **Fähigkeiten statt Sonderfälle:** Die App fragt über `info`, was das Backend kann. Sie enthält keine Abfragen wie „wenn Synology, dann“.
@@ -388,8 +442,8 @@ Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeige
 3. **Entscheidung:** Vorschlag für die Schwelle: je Sprache mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel.
 4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung.
 5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Als Backend zuerst die Databricks App, die gemeinsame API steht aber von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart. Das Bestätigen einzelner Ausgaben und der Buch-Scan folgen in der zweiten Version.
-6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf. Beides läuft ganz über Databricks, ohne Synology.
-7. **Bibliothek:** Synology-Plugin mit Abgleich, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
+6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
+7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
 Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann später.
 
@@ -398,7 +452,8 @@ Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann 
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
 2. Welche Kataloge eignen sich für Russisch und Spanisch?
 3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
-4. Wie erkennt man Bücher rechtzeitig, die nicht in den Verkauf geraten sollen?
+4. Welche Themen, Orte, Namen oder Autoren machen ein Buch besonders?
 5. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
 6. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
-7. Welche Lizenz soll gelten?
+7. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
+8. Welche Lizenz soll gelten?

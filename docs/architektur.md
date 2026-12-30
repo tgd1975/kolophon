@@ -99,7 +99,7 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 
 | Ebene | Prüft | Läuft |
 | --- | --- | --- |
-| Fachlogik | Dubletten, Verkaufswege, Statuswechsel, Umschrift | bei jeder Änderung |
+| Fachlogik | Dubletten, Verkaufswege, Statuswechsel, Umschrift, BOOKcook-Datei hin und zurück | bei jeder Änderung |
 | Vertrag | beide Backends gegen dieselbe API-Beschreibung | bei jeder Änderung |
 | Pipeline | jede Schicht mit kleinen künstlichen Daten, auch doppelt ausgeführt | bei jeder Änderung |
 | Datenqualität | Pflichtfelder, gültige ISBN, kein Buch ohne Standort | bei jedem Lauf |
@@ -204,6 +204,8 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 9 | Zwei Apps mit gemeinsamen Modulen | Bibliothek bleibt einfach, Erfassung darf sich schnell ändern | eine App für alles |
 | 10 | Natives DSM-Paket in Go mit SQLite | NAS unterstützt keine Container; ein Programm ohne weitere Abhängigkeiten | Container, Python auf dem NAS |
 | 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes sicherbar und löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
+| 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
+| 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
 
 ## Risiken
 
