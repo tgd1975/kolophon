@@ -71,7 +71,7 @@ Nach Phase 1 arbeiten sechs Stränge gleichzeitig. Die Phasen unten ordnen die P
 
 | Strang | Ordner | Pakete | Baut gegen |
 | --- | --- | --- | --- |
-| A Fachlogik und Pipeline | `core/`, `pipeline/`, `config/`, `prompts/` | 2.x, 4.x, 7.1 bis 7.4, 7.6, 7.7, 8.2, 8.3, 9.1 bis 9.3 | Attrappen für Bildmodell, Katalog und Speicher; künstlicher Bestand |
+| A Fachlogik und Pipeline | `core/`, `pipeline/`, `config/`, `prompts/`, `modelle/` | 2.x, 4.x, 7.1 bis 7.4, 7.6, 7.7, 8.2, 8.3, 9.1 bis 9.3 | Attrappen für Bildmodell, Katalog und Speicher; künstlicher Bestand |
 | B Server | `server/` | 5.x | Vertrag; Attrappe der Fachlogik, bis Strang A liefert |
 | C Erfassungs-App | `apps/gemeinsam/`, `apps/erfassung/` | 6.x, 7.5, 8.1, 8.4 bis 8.7 | Attrappen-Backend aus dem Vertrag; aufgezeichnete Bildfolgen |
 | D Synology-Plugin | `synology/` | 9.4 bis 9.12 | Vertrag; Beispieldateien des Abgleichs; künstliche BOOKcook-Datei |
@@ -150,6 +150,8 @@ Alles in `core/`, ohne Databricks, mit Tests gegen den künstlichen Bestand. Die
 | 2.5 | Anschlüsse als Schnittstellen: Bildmodell, Katalog, Bildspeicher, Tabellenspeicher; dazu je eine Attrappe für Tests | Attrappen liefern festgelegte Antworten |
 | 2.6 | Antwortspeicher: Antwort je Bild, Modell und Prompt-Version nur einmal holen | zweiter Aufruf fragt das Modell nicht |
 | 2.7 | Freistellen: Rahmen prüfen, ausschneiden, drehen, beide Leserichtungen | schräge und überlappende Rahmen |
+| 2.15 | Erkennungsmodell für Buchrücken: gedrehte Rahmen; trainiert mit den erzeugten Regalbildern aus 1.6, deren Rahmen bekannt sind; eine Fassung für die Pipeline, eine für das Handy | Trefferquote der Rahmen auf zurückgelegten künstlichen Bildern |
+| 2.16 | Nachtrainieren mit echten Fotos: Rahmen schlägt ein großes Modell vor, übernommen wird nur, was die Lesung bestätigt; Gewichte bleiben privat, bis geklärt ist, ob sie Bestandsdaten verraten | Vergleich vor und nach dem Nachtrainieren |
 | 2.8 | Lesen: Antwort gegen Schema prüfen, einmal wiederholen, sonst leer | ungültige Antwort wird nie übernommen |
 | 2.9 | Bestimmen: Sprache wählt Katalog, Kandidatenliste, Auswahl nur aus der Liste, Rückfall auf Open Library und Google Books | Modell nennt Titel außerhalb der Liste: wird verworfen |
 | 2.10 | Kataloganschlüsse DNB und Open Library mit Abfragelimit | aufgezeichnete Antworten, Limit wird eingehalten |
@@ -179,7 +181,7 @@ Fotos und Bewertungen liegen im Bildspeicher der Entwicklungsumgebung, nie im Re
 | --- | --- |
 | mindestens 90 % richtig, höchstens 2 % erfunden | keine Anpassung |
 | eine Sprache fällt durch | diese Sprache über Buch-Scan statt Regalfoto; zweites Modell vergleichen |
-| Freistellen ist das Problem, Lesen nicht | Rahmen mit einem eigenen Erkennungsmodell statt Mistral finden |
+| Freistellen ist das Problem, Lesen nicht | mit echten Fotos nachtrainieren (2.16); vorübergehend Rahmen von Mistral |
 | Bulk-Probe zählt falsch | Bulk-Modus in der App abschalten, bis das Ausrichten stimmt; Regalfoto je Boden bleibt |
 
 Die Schwellenwerte aus dem Pilot kommen nach `config/`. Bis dahin gelten Annahmen. Die Grenzwerte für den Verkaufsweg werden aus den ersten echten Paketen nachgestellt.
@@ -218,7 +220,7 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 | 6.1 | Projekt mit gemeinsamen Modulen: API-Zugriff, lokale Datenbank, Gestaltung; Installationsdatei entsteht bei jeder Version, die App meldet neue Versionen selbst | App installieren und öffnen | Aufbau der Module |
 | 6.2 | Anmeldung und aktive Sammlung, immer groß sichtbar; Zustand der Databricks App | gestoppte App wird angezeigt, nicht als Fehler | – |
 | 6.3 | Standort setzen: QR je Kasten, Böden zählt die App mit; Etiketten zum Ausdrucken; Rückfrage bei fremder Sammlung | Etikett einer anderen Sammlung scannen: App fragt nach | QR-Fälle |
-| 6.4 | Kamera: Foto sofort speichern, Hinweis bei Unschärfe und Dunkelheit ohne Sperre | zehn Fotos hintereinander ohne Wartezeit | Schärfeprüfung mit Beispielbildern |
+| 6.4 | Kamera: Foto sofort speichern, Hinweis bei Unschärfe und Dunkelheit ohne Sperre; erkannte Rücken werden im Bild markiert und gezählt | zehn Fotos hintereinander ohne Wartezeit | Schärfeprüfung mit Beispielbildern |
 | 6.5 | Warteschlange: Upload im Hintergrund, Fortsetzen nach Netzausfall und Neustart, Ortsdaten entfernen | Flugmodus an, fotografieren, Handy neu starten, Flugmodus aus: alles kommt an | Netzausfall, Neustart, Dubletten |
 | 6.6 | Posteingang je Boden: Zähler, Nachfoto zuerst, Boden mit einem Tipp freigeben | Boden erfassen, Rückmeldung erscheint, freigeben | Reihenfolge, offene Fragen bleiben |
 | 6.7 | Korrigieren und bestätigen einzelner Ausgaben, Barcode nachscannen | falschen Titel korrigieren; bleibt nach neuem Lauf | Ereignisse |

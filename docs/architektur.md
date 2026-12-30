@@ -38,7 +38,8 @@ flowchart TB
 
 | Anschluss | Erste Umsetzung | Später möglich |
 | --- | --- | --- |
-| Bildmodell | Mistral Large 4 | lokales Modell am Heimserver |
+| Rücken finden | eigenes Erkennungsmodell, am Handy und in der Pipeline | Mistral als Ersatz, besseres Modell |
+| Bildmodell zum Lesen | Mistral Large 4 | lokales Modell am Heimserver |
 | Buchkatalog | DNB, BnF, SBN, Open Library | Quellen für Russisch und Spanisch |
 | Bildspeicher | Databricks-Volume | NAS-Ordner |
 | Ankäufer | Liste für Sell4More | direkte Schnittstelle, falls es eine gibt |
@@ -76,7 +77,8 @@ Die Pipeline ist ein fester Workflow. Anthropic [empfiehlt](https://www.anthropi
 
 | Schritt | Form | Grund |
 | --- | --- | --- |
-| Buchrücken finden und lesen | einzelner Modellaufruf | klare Aufgabe, festes Antwortschema |
+| Buchrücken finden | eigenes Erkennungsmodell, kein Sprachmodell | genaue Rahmen, schnell, ohne Kosten je Aufruf |
+| Buchrücken lesen | einzelner Modellaufruf | klare Aufgabe, festes Antwortschema |
 | Katalog abfragen | normaler Code | keine KI nötig |
 | Ausgabe wählen | Modellaufruf mit geschlossener Liste | Modell kann nichts erfinden |
 | Schwierige Fälle | Agent mit Katalogsuche als Werkzeug | Suchweg ist je Buch anders |
@@ -212,6 +214,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 15 | Menschliche Entscheidungen liegen in Silber, Gold ist nur abgeleitet | Gold bleibt neu berechenbar | Entscheidungen in den Gold-Tabellen |
 | 16 | Databricks und Mistral sind als Plattform gesetzt | Vorgabe des Auftraggebers | Pipeline nur lokal, anderes Bildmodell |
 | 17 | KI-Antworten werden je Bild, Modell und Prompt-Version nur einmal geholt | Schritte bleiben wiederholbar | bei jedem Lauf neu fragen |
+| 18 | Buchrücken findet ein eigenes Erkennungsmodell, Mistral liest nur | genauere Rahmen, Rückmeldung am Handy, weniger Aufrufe | Rahmen von Mistral |
 
 ## Risiken
 

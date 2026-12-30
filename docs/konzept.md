@@ -34,7 +34,7 @@ flowchart TB
   GB --> L["Bibliothek<br/>eigene App, Synology"]
 ```
 
-- **Freistellen:** Mistral Large 4 liefert je Buchrücken einen Rahmen, die Pipeline schneidet ihn aus und dreht ihn waagrecht. Schräg stehende Bücher prüft der Pilot gesondert.
+- **Freistellen:** Ein eigenes kleines Erkennungsmodell liefert je Buchrücken einen gedrehten Rahmen, die Pipeline schneidet ihn aus und dreht ihn waagrecht. Dasselbe Modell läuft am Handy für die Rückmeldung beim Fotografieren und in der Pipeline für das maßgebliche Ergebnis. Mistral liest nur noch.
 - **Lesen:** Jeder freigestellte Rücken wird einzeln gelesen. Was unlesbar ist, bleibt leer; das Modell darf nichts ergänzen.
 - **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl.
 
@@ -112,7 +112,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 **Ablauf für einen ganzen Kasten**
 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
-2. Databricks verarbeitet die Bilder parallel: Buchrücken finden, freistellen, lesen. Wie schnell das geht, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
+2. Databricks verarbeitet die Bilder parallel: Buchrücken mit dem Erkennungsmodell finden, freistellen, mit Mistral lesen. Wie schnell das geht, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
 4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
 5. Dafür müssen die Einzelbilder zueinander ausgerichtet werden, über gemeinsame Bildpunkte und die Bewegungsdaten des Handys. Das ist der schwierigste Teil des Bulk-Modus. Der Pilot misst ihn eigens: Buchzahl je Boden gegen die Handzählung.
@@ -135,9 +135,10 @@ Das Pixel 9 hat eine TPU, aber eigene Modelle dürfen sie derzeit nicht nutzen: 
 | Aufgabe | Läuft auf | Warum |
 | --- | --- | --- |
 | Buch und Seite erkennen, Schärfe, Spiegelung | eigenes kleines Modell auf der GPU | muss im Live-Bild laufend mitrechnen |
+| Buchrücken im Regalfoto finden | eigenes kleines Modell auf der GPU, dasselbe wie in der Pipeline | sofort sichtbar, wie viele Rücken erkannt sind und wo eine Lücke ist |
 | Barcode | fertige Bibliothek am Handy | schnell und ohne Netz |
 | Vorder- oder Rückseite im Zweifel, Vorschau von Titel und Autor | Gemini Nano | ein Aufruf je Buch genügt, ohne Netz |
-| Buchrücken eines Kastens lesen, Ausgabe bestimmen | Mistral | zu viele Bücher und Sprachen für das Handy |
+| Buchrücken lesen, Ausgabe bestimmen | Mistral | zu viele Bücher und Sprachen für das Handy |
 
 - **Grenzen von Gemini Nano:** Es läuft laut [Google](https://developers.google.com/ml-kit/genai) nur, solange die App im Vordergrund ist, und mit einem Kontingent je App. Für den Bulk-Modus ist es deshalb ungeeignet.
 - **Nur Vorschau:** Das Handy zeigt sofort einen vorläufigen Titel. Maßgeblich bleibt das spätere Ergebnis der Pipeline.
