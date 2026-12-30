@@ -13,7 +13,7 @@ Import und Export für BOOKcook sind Pflicht. Eine Programmierschnittstelle ist 
 - Ein Import zeigt zuerst eine Vorschau. Bestätigte Angaben überschreibt er nie still.
 - Unbekannte Spalten werden gemeldet und aufgehoben.
 - Lesestatus, Bewertung und Notizen bleiben auf dem Synology.
-- Der Austausch gehört zur Bibliothek, nicht zu einer Verkaufssammlung.
+- Der Import gehört zur Bibliothek, nicht zu einer Verkaufssammlung. Ein Export der Inventarliste ist für jede Sammlung möglich; die Datei holt ein Mensch selbst ab, auf das Synology gelangt dadurch nichts.
 
 ## Verworfen
 

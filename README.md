@@ -43,9 +43,10 @@ docs/         Konzept, Architektur, Entscheidungen
 
 ## Nächste Schritte
 
-1. Bauen nach dem [Umsetzungsplan](docs/umsetzungsplan.md), gegen künstliche Daten.
-2. Zugriffstest und Pilot mit zehn Regalböden, sobald Zugänge und Fotos da sind.
-3. Anpassen, was sich dabei zeigt.
+1. MVP nach dem [Umsetzungsplan](docs/umsetzungsplan.md): Fotos rein, Inventarliste und Verkaufsweg raus.
+2. Danach Apps, Server und Bibliothek, gegen künstliche Daten.
+3. Zugriffstest und Pilot mit zehn Regalböden, sobald Zugänge und Fotos da sind.
+4. Anpassen, was sich dabei zeigt.
 
 ## Was nicht hierher gehört
 

@@ -40,9 +40,44 @@ Dafür entfällt gegenüber dem ersten Entwurf:
 | Abnahme je Paket | Belege von Claude, ein Pull Request je Strang und Meilenstein | du siehst Zwischenstände nur, wenn du willst |
 | Geräteprüfung je Paket | Emulator mit aufgezeichneten Bildfolgen; am echten Gerät nur Termin D und H | Fehler, die nur am echten Gerät auftreten, zeigen sich erst bei der Nutzung |
 
+## Erster Meilenstein: MVP
+
+Das MVP löst die ursprüngliche Aufgabe: tausend und mehr Bücher inventarisieren und entscheiden, welche wohin verkauft werden. Es ist die Pipeline ohne alles drumherum: Fotos rein, Listen raus. Es wird zuerst und als ein Strang gebaut; die parallelen Stränge unten beginnen danach und setzen darauf auf.
+
+**Ablauf für dich**
+
+1. Mit der normalen Handykamera fotografieren, ein Foto je Regalboden, Kasten für Kasten, Böden von oben nach unten.
+2. Fotos in einen Ordner in Databricks hochladen.
+3. Listen abholen, Preise über die ISBN-Listen abfragen, lohnende Bücher aus dem Regal nehmen und mit der App des Ankäufers scannen.
+
+| Nr. | Paket | Nachweis | Bezug |
+| --- | --- | --- | --- |
+| M.1 | Projekt für `core/` mit Prüfungen auf GitHub; Sperre gegen private Daten | fehlerhafte Änderung wird rot; Foto lässt sich nicht einchecken | 1.1, 1.2 |
+| M.2 | Schema der KI-Antworten: Rücken finden, Rücken lesen, Ausgabe wählen | Beispiele gegen Schema | 1.3 |
+| M.3 | Künstlicher Beispielbestand mit erzeugten Regalbildern | Bilder ansehen | 1.6 |
+| M.4 | Fachlogik: Begriffe, ISBN, Standort aus der Reihenfolge der Fotos, Anschlüsse mit Attrappen, Antwortspeicher, Freistellen, Lesen, Bestimmen, Kostenbremse | Tests | 2.1, 2.2, 2.5 bis 2.9, 2.14, 3.1 |
+| M.5 | Erkennungsmodell für Buchrücken, nur die Fassung für die Pipeline | Trefferquote auf zurückgelegten künstlichen Bildern | 2.15 |
+| M.6 | Kataloge DNB und Open Library | bekannte Bücher werden gefunden | 2.10 |
+| M.7 | Verkaufsweg aus Regeln in `config/` | jede Regel mit Beispiel | 2.13 |
+| M.8 | Pipeline für eine Sammlung: Bronze, Silber, Gold Verkauf; doppelter Lauf ändert nichts; Fehler eines Fotos hält die anderen nicht auf | künstlicher Testkasten läuft vom Foto bis zur Liste durch | 4.1 bis 4.4, 7.1 |
+| M.9 | Inventarliste als Tabelle zum Herunterladen: Titel, Autor, Jahr, Sprache, ISBN, Standort, Verkaufsweg mit Grund | Liste des Testkastens stimmt mit dem bekannten Inhalt überein | neu |
+| M.10 | ISBN-Listen in Blöcken zu 100 | keine ISBN doppelt, Blockgröße stimmt | 7.4 |
+| M.11 | Liste „nicht erkannt“: Bildausschnitt, Standort und was gelesen wurde, als eine Seite zum Durchsehen | unlesbar gemachte Rücken des Testkastens erscheinen dort | neu |
+| M.12 | Optional: Export der Inventarliste für BOOKcook, CSV mit Semikolon und Feldnamen in der ersten Zeile, Spalten aus einem Profil | Datei entspricht dem Profil; mit deiner echten Exportdatei als Vorlage wird das Profil angepasst | 9.12, nur Export |
+| M.13 | Zugriffstest, soweit das MVP ihn braucht: Databricks erreicht Mistral, DNB und Open Library; Mistral liest ein Bild | Tabelle je Adresse | 0.1, 0.2 |
+| M.14 | Auswertung an deinen Fotos: zweite Lesung und Katalog, Bericht mit geschätzter Trefferquote; Nachtrainieren des Erkennungsmodells | Bericht auf einer Seite | 3.3 bis 3.5, 2.16 |
+
+**Nicht im MVP:** beide Apps, Server und gemeinsame API, Synology-Plugin, Bibliothek, Import aus BOOKcook, Bulk-Modus, Buch-Automatik, Erkennungsmodell am Handy, Ereignisse und Abgleich, Agent für schwierige Fälle, weitere Kataloge. Korrekturen von Hand gibt es im MVP nicht; was falsch gelesen ist, steht falsch in der Liste oder unter „nicht erkannt“.
+
+**Von dir:** Databricks-Konto und Mistral-Schlüssel hinterlegen, fotografieren und hochladen, am Ende die Liste „nicht erkannt“ durchsehen. Für M.12 eine Exportdatei aus BOOKcook als Vorlage, falls du den Export willst.
+
+**Grenze:** Die ISBN aus dem Katalog gehört nicht immer zu genau deiner Ausgabe. Zum Vorsortieren reicht das; verbindlich wird der Preis erst beim Scannen des Barcodes.
+
+Alles aus dem MVP bleibt im vollen System erhalten. In den Tabellen der Phasen unten sind die Pakete aus der Spalte „Bezug“ damit erledigt oder zur Hälfte erledigt.
+
 ## Überblick: erst bauen, dann anpassen
 
-Gebaut wird alles sofort und ohne Pause, gegen den künstlichen Beispielbestand und gegen Attrappen für Mistral, Kataloge, Databricks und NAS. Zugriffstest und Pilot halten nichts auf. Sie laufen, sobald Zugänge und Fotos da sind, und ihre Ergebnisse führen zu Anpassungen am fertigen Bau.
+Nach dem MVP wird alles Weitere ohne Pause gebaut, gegen den künstlichen Beispielbestand und gegen Attrappen für Mistral, Kataloge, Databricks und NAS. Zugriffstest und Pilot halten nichts auf. Sie laufen, sobald Zugänge und Fotos da sind, und ihre Ergebnisse führen zu Anpassungen am fertigen Bau.
 
 ```mermaid
 flowchart TB
@@ -66,7 +101,7 @@ Der Preis: Hält eine Annahme über die Free Edition nicht, wird ein Teil umgeba
 
 ## Parallele Stränge
 
-Nach Phase 1 arbeiten sechs Stränge gleichzeitig. Die Phasen unten ordnen die Pakete nach Thema; gebaut wird nach Strängen.
+Nach dem MVP und dem Rest von Phase 1 arbeiten sechs Stränge gleichzeitig. Die Phasen unten ordnen die Pakete nach Thema; gebaut wird nach Strängen.
 
 | Strang | Ordner | Pakete | Baut gegen |
 | --- | --- | --- | --- |

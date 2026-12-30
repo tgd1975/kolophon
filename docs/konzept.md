@@ -262,7 +262,7 @@ Drei Funktionen rund um das Scannen:
 
 ### Import und Export für BOOKcook
 
-[BOOKcook](https://www.xlmsoft.de/bookcook-buecherverwaltung-pro.php) ist eine Bücherverwaltung für Windows. Der Austausch läuft über Dateien, denn eine Schnittstelle ist nicht dokumentiert. Belegt sind ein Textexport aller Daten und ein [CSV-Import mit Semikolon und Feldnamen in der ersten Zeile](https://www.max-mg.de/800_Bucher_anlegen_in_BOOKcook_PRO.pdf). Beides gehört zur Bibliothek, nicht zum Verkauf.
+[BOOKcook](https://www.xlmsoft.de/bookcook-buecherverwaltung-pro.php) ist eine Bücherverwaltung für Windows. Der Austausch läuft über Dateien, denn eine Schnittstelle ist nicht dokumentiert. Belegt sind ein Textexport aller Daten und ein [CSV-Import mit Semikolon und Feldnamen in der ersten Zeile](https://www.max-mg.de/800_Bucher_anlegen_in_BOOKcook_PRO.pdf). Der Import gehört zur Bibliothek, nicht zum Verkauf. Den Export gibt es zusätzlich schon im MVP für die Inventarliste jeder Sammlung, als Datei, die du selbst abholst.
 
 **Import**
 
@@ -423,11 +423,12 @@ Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 
 Erst bauen, dann anpassen: Gebaut wird alles sofort, gegen künstliche Daten und Attrappen. Zugriffstest und Pilot halten den Bau nicht auf; ihre Ergebnisse führen danach zu Anpassungen. Pakete, Reihenfolge und deine wenigen Termine stehen im [Umsetzungsplan](umsetzungsplan.md).
 
-1. **Bauen:** Verträge, Fachlogik, Pipeline, Server, Erfassungs-App, Verkauf, Bulk-Modus und Buch-Scan, Bibliothek mit Plugin, Bibliotheks-App.
-2. **Zugriffstest, sobald die Zugänge da sind:** Alles, worauf der Aufbau ruht, einmal durchspielen, siehe Liste unten. Was nicht hält, wird umgebaut.
-3. **Pilot, sobald die Fotos da sind:** Zehn unterschiedliche Böden, etwa 250 Bücher, dazu ein Kasten mit überlappenden Fotos für den Bulk-Modus. Bewertet wird automatisch über eine zweite Lesung und den Katalog; von Hand siehst du nur Streitfälle an, höchstens 30. Sprachen mit weniger als 50 Büchern bekommen keine eigene Quote.
-4. **Schwelle:** über alle Bücher mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel. Wird sie verfehlt, folgen Anpassungen an Prompts, Zuschnitt oder Modell.
-5. **Grenzwerte Verkauf:** Sie beginnen mit Annahmen. Ankaufsquote und Preise der ersten echten Pakete stellen sie nach.
+1. **MVP zuerst:** Fotos mit der normalen Kamera in einen Ordner, die Pipeline liefert Inventarliste, Verkaufsweg, ISBN-Listen und eine Liste „nicht erkannt“, auf Wunsch einen Export für BOOKcook. Keine Apps, kein NAS.
+2. **Danach bauen:** Verträge, Server, Erfassungs-App, Bulk-Modus und Buch-Scan, Bibliothek mit Plugin, Bibliotheks-App.
+3. **Zugriffstest, sobald die Zugänge da sind:** Alles, worauf der Aufbau ruht, einmal durchspielen, siehe Liste unten. Was nicht hält, wird umgebaut.
+4. **Pilot, sobald die Fotos da sind:** Zehn unterschiedliche Böden, etwa 250 Bücher, dazu ein Kasten mit überlappenden Fotos für den Bulk-Modus. Bewertet wird automatisch über eine zweite Lesung und den Katalog; von Hand siehst du nur Streitfälle an, höchstens 30. Sprachen mit weniger als 50 Büchern bekommen keine eigene Quote.
+5. **Schwelle:** über alle Bücher mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel. Wird sie verfehlt, folgen Anpassungen an Prompts, Zuschnitt oder Modell.
+6. **Grenzwerte Verkauf:** Sie beginnen mit Annahmen. Ankaufsquote und Preise der ersten echten Pakete stellen sie nach.
 
 **Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Auf dich wartet der Bau nicht. Deine Schritte sind im Umsetzungsplan zu wenigen Terminen gebündelt: Zugänge einrichten, einmal fotografieren, Apps und Paket installieren. Code liest du nicht; den prüft Claude mit Tests.
 
