@@ -11,6 +11,7 @@ Der Verkauf soll ohne NAS funktionieren, die Bibliothek dauerhaft und ohne Datab
 - Erfassung und Verkauf laufen über Databricks.
 - Die Bibliothek läuft über das Synology-Plugin.
 - Beide bieten dieselbe API an und melden selbst, welche Funktionen sie können.
+- KI ruft nur die Databricks App auf. Das Plugin reicht Scans weiter.
 
 ## Verworfen
 

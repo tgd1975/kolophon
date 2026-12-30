@@ -12,7 +12,9 @@ Stand: Konzept, noch kein Code. Build- und Testbefehle hier eintragen, sobald es
 - `synology/` enthält keine Fachlogik: speichern, abgleichen, ausliefern. Keine Container.
 - Jeder Pipeline-Schritt ist wiederholbar: Ein zweiter Lauf mit denselben Eingaben ändert nichts.
 - Sammlungen sind unabhängige Datensätze mit eigenem Schema und eigenem Gold-Layer (Verkauf oder Bibliothek). Keine Abfrage über mehrere Sammlungen. Auf das Synology geht nur die Bibliothek, nie eine Verkaufssammlung.
-- Als besonders vorgemerkte Bücher kommen in keine Verkaufsliste, bis ein Mensch entschieden hat.
+- Als besonders vorgemerkte Bücher kommen in keine Verkaufsliste, bis ein Mensch entschieden hat. Ungeprüfte und unbestimmte Bücher auch nicht.
+- Ein Exemplar behält seine Kennung über jede Neuberechnung. Eingaben von Menschen liegen in Silber, Gold ist nur abgeleitet.
+- KI-Antworten je Bild, Modell und Prompt-Version nur einmal holen, danach aus Bronze lesen.
 - Rohdaten werden ergänzt, nie überschrieben. Bestätigte Korrekturen schlagen KI-Ergebnisse.
 - Code, Konfiguration und Daten trennen. Schwellenwerte nach `config/`, Prompts nach `prompts/`.
 - Unlesbares bleibt leer. Kein Titel und keine ISBN wird geraten.

@@ -30,7 +30,7 @@ flowchart TB
 | `contracts` | API-Beschreibung, Ereignisse, Schema der KI-Antworten | OpenAPI, JSON Schema |
 | `core` | Buch, Ausgabe, Exemplar, Standort, Dubletten, Verkaufsweg | Python ohne Databricks |
 | `pipeline` | Bronze, Silber, Gold, Reports | Databricks Jobs, Python, SQL |
-| `server` | API der Databricks App für Erfassung und Verkauf | FastAPI, PostgreSQL |
+| `server` | API der Databricks App für Erfassung und Verkauf, schneller Weg | FastAPI; PostgreSQL nur für Betriebsdaten |
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 
@@ -89,6 +89,7 @@ Der Agent bekommt höchstens zehn Suchschritte und ein Kostenlimit je Buch. Er l
 - **Festes Schema:** Antworten, die nicht passen, werden verworfen und einmal wiederholt.
 - **Leer statt geraten:** Unlesbares kommt als leeres Feld zurück.
 - **Nachvollziehbar:** Modell, Prompt-Version, Eingabebild und Rohantwort werden gespeichert.
+- **Einmal fragen:** Liegt zu Bild, Modell und Prompt-Version schon eine Antwort vor, wird sie verwendet. Neu gefragt wird nur, wenn sich eine der drei Angaben ändert.
 - **Text im Bild ist nur Inhalt:** Steht auf einem Buch eine Anweisung, darf sie das Verhalten nicht ändern.
 - **Sicherheit gemessen, nicht behauptet:** Die Selbsteinschätzung des Modells zählt erst, wenn sie im Test mit der echten Trefferquote übereinstimmt.
 - **Kostenbremse:** Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
@@ -102,16 +103,16 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 | Fachlogik | Dubletten, Verkaufswege, Statuswechsel, Umschrift, BOOKcook-Datei hin und zurück | bei jeder Änderung |
 | Vertrag | beide Backends gegen dieselbe API-Beschreibung | bei jeder Änderung |
 | Pipeline | jede Schicht mit kleinen künstlichen Daten, auch doppelt ausgeführt | bei jeder Änderung |
-| Datenqualität | Pflichtfelder, gültige ISBN, kein Buch ohne Standort | bei jedem Lauf |
+| Datenqualität | Pflichtfelder, gültige ISBN, kein fotografiertes Buch ohne Standort, keine Entscheidung ohne Exemplar | bei jedem Lauf |
 | App | Warteschlange, Netzausfall, Neustart, Auslösung mit aufgezeichneten Bildfolgen | bei jeder Änderung an der App |
 | Gesamtlauf | ein Testkasten vom Foto bis zum Report | vor jeder Version |
 
 ### Auswertung der KI
 
-1. Die 250 Bücher aus dem Pilot bilden den geprüften Vergleichsbestand, nach Sprachen aufgeteilt.
+1. Die Bücher aus dem Pilot bilden den geprüften Vergleichsbestand, nach Sprachen aufgeteilt. Fotos und richtige Antworten liegen im Bildspeicher der Entwicklungsumgebung, nie im Repository. `evals/` enthält nur den Code und Ergebnisse als Zahlen je Sprache. Die Auswertung läuft daher in Databricks oder lokal, nicht in den Prüfungen auf GitHub.
 2. Jede Änderung an Prompt, Modell oder Bildzuschnitt läuft gegen diesen Bestand.
 3. Gemessen werden je Sprache: richtige Titel, erfundene Titel, übersehene Bücher, Kosten je Buch.
-4. Vorschlag für die Sperre: Sinkt eine Sprache um mehr als zwei Prozentpunkte, wird nicht ausgeliefert.
+4. Vorschlag für die Sperre: Sinkt der Gesamtwert um mehr als zwei Prozentpunkte, wird nicht ausgeliefert. Je Sprache gilt das ab 50 Büchern; bei kleineren Gruppen sperrt jedes Buch, das vorher richtig war und jetzt falsch ist, bis es angesehen wurde.
 5. Korrekturen aus der App ergänzen den Bestand laufend. Ein Teil bleibt unberührt, damit nicht auf die Testfälle hin optimiert wird.
 
 ### Wann etwas fertig ist
@@ -179,13 +180,13 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 - **Eine Kennung durchgehend:** Jede Aufnahme trägt vom Handy bis zum Report dieselbe Kennung. So ist auffindbar, wo ein Buch hängt.
 - **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, Kostenlimit fast erreicht. Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
-- **Sicherung:** Das NAS sichert Originale und Tabellen. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
+- **Sicherung:** Das NAS sichert Originale und Tabellen. Notizen und Lesestatus, die es nur auf dem NAS gibt, gehen täglich in dessen eigene Datensicherung. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
 
 ### Sicherheit und Datenschutz
 
 - **Zugangsdaten:** nie im Repository oder in der App, sondern im Geheimnisspeicher von Databricks und des NAS.
 - **Geräte:** Jedes Handy hat einen eigenen Schlüssel, der sich einzeln sperren lässt.
-- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen nur Regal- und Buchbilder, keine Namen.
+- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen Regalfotos, Buchrücken, Einband und Impressum. Aufnahmen von Widmungen, Briefen und anderen Beilagen werden nur gespeichert. Namen auf einem Einband oder im Impressum lassen sich nicht ausschließen.
 
 ## Architekturentscheidungen
 
@@ -205,13 +206,19 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 10 | Natives DSM-Paket in Go mit SQLite | NAS unterstützt keine Container; ein Programm ohne weitere Abhängigkeiten | Container, Python auf dem NAS |
 | 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes sicherbar und löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
-| 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
+| 13 | Besondere und ungeprüfte Bücher sperren den Verkauf, bis ein Mensch entscheidet oder die Prüfung abgeschlossen ist | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
+| 14 | Ein Exemplar behält seine Kennung über jede Neuberechnung | Korrekturen, Entscheidungen und Notizen hängen daran | Kennung aus dem Inhalt berechnen, bei jedem Lauf neu anlegen |
+| 15 | Menschliche Entscheidungen liegen in Silber, Gold ist nur abgeleitet | Gold bleibt neu berechenbar | Entscheidungen in den Gold-Tabellen |
+| 16 | Databricks und Mistral sind als Plattform gesetzt | Vorgabe des Auftraggebers | Pipeline nur lokal, anderes Bildmodell |
+| 17 | KI-Antworten werden je Bild, Modell und Prompt-Version nur einmal geholt | Schritte bleiben wiederholbar | bei jedem Lauf neu fragen |
 
 ## Risiken
 
 | Risiko | Gegenmaßnahme | Klärt sich |
 | --- | --- | --- |
 | Free Edition erreicht Mistral oder Kataloge nicht | bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet | vor dem Pilot |
+| Anmeldung vom Handy, enger Zugang für das NAS oder PostgreSQL gehen in der Free Edition nicht | Upload direkt in den Bildspeicher, Betriebsdaten in Tabellen, bezahlter Zugang | vor dem Pilot |
+| Ausrichten der Einzelbilder im Bulk-Modus ist zu ungenau | Regalfoto je Boden statt Abfahren | im Pilot |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | App wird nicht rechtzeitig fertig | normale Kamera und QR-Etiketten, Pipeline ohne App | nach dem Pilot |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |

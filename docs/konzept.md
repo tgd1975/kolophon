@@ -50,13 +50,13 @@ flowchart TB
 
 Beide teilen sich Kamera, Barcode, API-Zugriff und Gestaltung als gemeinsame Module. Der folgende Teil beschreibt die Erfassungs-App; die Bibliotheks-App steht unter „Zwei Endanwendungen“.
 
-Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf Netz, Upload oder Pipeline. „Backend“ meint die Gegenstelle der App: das Synology-Plugin oder eine Databricks App.
+Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf Netz, Upload oder Pipeline. „Backend“ meint die Gegenstelle der App: das Synology-Plugin oder eine Databricks App. KI ruft nur die Databricks App auf. Das Plugin reicht Scans der Bibliotheks-App unverändert an Databricks weiter.
 
 | Modus | Gedacht für | Verarbeitung | Rückmeldung |
 | --- | --- | --- | --- |
 | Ganzer Kasten | erste Erfassung ganzer Räume | Databricks, alle Bilder eines Kastens parallel | je Kasten |
-| Regalfoto | Nachfotos, kleine Regale | Backend, Foto für Foto | je Boden |
-| Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text im Backend | je Buch |
+| Regalfoto | Nachfotos, kleine Regale | Databricks App, Foto für Foto | je Boden |
+| Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text in der Databricks App | je Buch |
 
 ### Erfassen: Regalfoto
 
@@ -87,7 +87,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
-- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum. Auch Widmungen lassen sich so festhalten.
+- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum. Auch Widmungen und Beilagen lassen sich so festhalten; diese Bilder werden nur gespeichert und gehen nicht an Mistral.
 - **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
 
 ### Prüfen
@@ -115,13 +115,16 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 2. Databricks verarbeitet die Bilder parallel: Buchrücken finden, freistellen, lesen. Wie schnell das geht, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
 4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
+5. Dafür müssen die Einzelbilder zueinander ausgerichtet werden, über gemeinsame Bildpunkte und die Bewegungsdaten des Handys. Das ist der schwierigste Teil des Bulk-Modus. Der Pilot misst ihn eigens: Buchzahl je Boden gegen die Handzählung.
 
 **Einzelaufnahmen, Rückstau und Fehler**
 
-- **Schneller Weg für Regalfotos und einzelne Bücher:** Das Backend nimmt das Foto an, ruft Mistral direkt auf und schickt das Ergebnis an die App. Dasselbe Ergebnis landet in Bronze.
+- **Schneller Weg für Regalfotos und einzelne Bücher:** Die Databricks App nimmt das Foto an, ruft Mistral direkt auf und schickt das Ergebnis an die App. Sie nutzt dafür denselben Code und dieselben Prompts wie die Pipeline. Dasselbe Ergebnis landet in Bronze; die Pipeline liest es von dort und fragt Mistral nicht noch einmal.
 - **Gründlicher Weg:** Databricks übernimmt Silber und Gold. Neue Dateien erkennt es laut [Dokumentation](https://docs.databricks.com/jobs/file-arrival-triggers) nur etwa im Minutentakt, dazu kommt die Laufzeit. Für die erste Rückmeldung ist das zu träge.
 - **Rückstau:** Fotografierst du schneller, als verarbeitet wird, wächst nur die Warteschlange. Jedes Foto hat eine feste Kennung, daher erzeugt ein wiederholter Upload keine Dubletten.
 - **Fehler:** Fehlgeschlagene Schritte wiederholen sich automatisch. Erst nach mehreren Versuchen erscheint das Foto im Posteingang.
+- **KI-Antworten nur einmal:** Jede Antwort liegt in Bronze unter Bild, Modell und Prompt-Version. Ein zweiter Lauf mit denselben drei Angaben verwendet sie wieder. Das gilt auch für Vorschläge des Agenten. Nur so bleibt ein Schritt wiederholbar, obwohl ein Modell nicht zweimal gleich antwortet.
+- **Zwei Speicher:** Bronze, Silber und Gold liegen als Tabellen in Databricks. Die Databricks App führt daneben eine kleine PostgreSQL-Datenbank für den laufenden Betrieb: Aufträge, eingegangene Ereignisse und Rückmeldungen für den Posteingang. Die Pipeline übernimmt Ereignisse von dort nach Silber. Maßgeblich sind immer die Tabellen; die Betriebsdatenbank lässt sich aus ihnen neu aufbauen.
 
 Beide Apps sind native Android-Apps, weil Kamera, Barcode und Hintergrund-Upload so am zuverlässigsten sind. Der Schlüssel für Mistral liegt im Backend, nicht in den Apps.
 
@@ -138,6 +141,7 @@ Das Pixel 9 hat eine TPU, aber eigene Modelle dürfen sie derzeit nicht nutzen: 
 
 - **Grenzen von Gemini Nano:** Es läuft laut [Google](https://developers.google.com/ml-kit/genai) nur, solange die App im Vordergrund ist, und mit einem Kontingent je App. Für den Bulk-Modus ist es deshalb ungeeignet.
 - **Nur Vorschau:** Das Handy zeigt sofort einen vorläufigen Titel. Maßgeblich bleibt das spätere Ergebnis der Pipeline.
+- **Andere Handys:** Die Bibliotheks-App läuft auch auf Geräten ohne Gemini Nano. Dort fehlt nur die Vorschau; der Titel kommt mit dem nächsten Abgleich.
 - **Russisch:** In der [Sprachliste](https://developers.google.com/ml-kit/vision/text-recognition/v2/languages) der Google-Texterkennung fehlt Russisch. Kyrillische Titel liest daher Mistral.
 - **Austauschbar:** Das eigene Modell liegt hinter einer Schnittstelle. Öffnet Google die TPU für den G4 oder kommt ein neueres Pixel, ändert sich nur der Rechenweg.
 
@@ -149,27 +153,30 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 
 | Schicht | Tabelle | Inhalt |
 | --- | --- | --- |
+| Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge, Bewegungsdaten, vollständig ja/nein |
 | Bronze | `fotos` | Originalfoto, Standort, Aufnahmezeit, Prüfsumme gegen Dubletten |
 | Bronze | `buchruecken` | freigestelltes Bild, Position im Foto, Rohantwort der KI, Modell- und Prompt-Version |
-| Silber | `ausgaben` | Autoren, Übersetzer, Illustratoren, Titel, Originaltitel und Originalsprache, Reihe mit Bandnummer, Verlag, Auflage, Erscheinungs- und Druckjahr, ISBN, Sprache, Originalschreibweise, Umschrift, Katalognummer |
-| Silber | `exemplare` | ein Eintrag je physischem Buch: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
-| Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
-| Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
-| Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
-| Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, ISBN-Liste, Paket, angenommen ja/nein |
-| Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit, deine Entscheidung |
-| Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
-| Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler, an die App gemeldet |
-| Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge, Bewegungsdaten, vollständig ja/nein |
 | Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild, Barcode, gelesener Text |
 | Bronze | `importe` | Buchdaten aus BOOKcook, Zeile für Zeile, mit Datei und Profilversion; nur Bibliothek |
+| Silber | `ausgaben` | Autoren, Übersetzer, Illustratoren, Titel, Originaltitel und Originalsprache, Reihe mit Bandnummer, Verlag, Auflage, Erscheinungs- und Druckjahr, ISBN, Sprache, Originalschreibweise, Umschrift, Katalognummer |
+| Silber | `exemplare` | ein Eintrag je physischem Buch mit dauerhafter Kennung: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
+| Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
+| Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
+| Silber | `entscheidungen` | was ein Mensch festgelegt hat: vorgemerkt, Entscheidung zu einem besonderen Buch, vom Ankäufer angenommen ja/nein |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
-| Silber | `nutzung` | Lesestatus, Bewertung, Notizen und Schlagwörter; nur auf dem Synology, nicht in Databricks |
+| Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, ISBN-Liste, Paket; „angenommen“ aus `entscheidungen` |
+| Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit; deine Entscheidung aus `entscheidungen` |
+| Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
+| Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Gold Bibliothek | `bilder` | Thumbnails von Cover und Buchrücken in zwei Größen |
+| Betrieb | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler, an die App gemeldet; in der Betriebsdatenbank der Databricks App |
+| Nur Synology | `nutzung` | Lesestatus, Bewertung, Notizen und Schlagwörter je Person; nicht in Databricks |
 
 - **Originalfoto behalten:** Nur mit dem Original lässt sich ein Buchrücken später besser freistellen.
 - **Ausgabe und Exemplar trennen:** Zwei gleiche Bücher teilen sich Cover und Klappentext, haben aber eigene Standorte.
 - **Standort mit Verlauf:** Wird ein Buch umgestellt, bleibt der alte Standort nachvollziehbar.
+- **Gold enthält nichts Eigenes:** Alles, was ein Mensch eingibt, liegt in Silber. Gold lässt sich jederzeit löschen und neu berechnen.
+- **Ein Exemplar behält seine Kennung:** Sie entsteht beim ersten Fund und ändert sich nie. Wird Silber mit neuem Prompt oder Zuschnitt neu berechnet, ordnet die Pipeline jeden Fund über Foto und Lage des Rahmens dem bestehenden Exemplar zu. Bei einer neuen Aufnahme desselben Bodens zählen Standort, Reihenfolge und gelesener Text. Was sich nicht sicher zuordnen lässt, kommt als Frage in den Posteingang und wird weder still neu angelegt noch still verschmolzen. Korrekturen, Entscheidungen und Notizen hängen an dieser Kennung.
 
 ## Sprachen
 
@@ -181,8 +188,8 @@ Der Bestand enthält Deutsch, Englisch, Französisch, Italienisch, Russisch, Spa
 | Englisch | [Open Library](https://openlibrary.org/dev/docs/api/covers) | 978-0, 978-1 |
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
-| Spanisch | noch offen, im Pilot testen | 978-84 für Spanien |
-| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
+| Spanisch | noch offen; im Pilot die spanische Nationalbibliothek (BNE) prüfen | 978-84 für Spanien |
+| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Schwerpunkt Fantastik, daher Abdeckung im Pilot messen; zusätzlich den Katalog der Russischen Staatsbibliothek prüfen; Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
@@ -323,7 +330,7 @@ Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entst
 | Geld | Antiquariat zahlt vermutlich mehr als ein Ankäufer | Vergleichsangebote, von Hand geprüft |
 
 1. **Vormerken:** Regeln und Mistral schlagen Bücher vor, jeweils mit Grund und Beleg. Eine Punktzahl allein reicht nicht, und einen Geldwert schätzt die KI nicht.
-2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast.
+2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast. Dasselbe gilt für jedes Buch, dessen Prüfung auf besonderen Wert noch nicht abgeschlossen ist, und für Bücher ohne bestimmte Ausgabe. Gesperrt ist also der Normalzustand, freigegeben wird erst nach der Prüfung.
 3. **Ansehen:** Die App zeigt die Liste nach Kasten und Boden sortiert. Du nimmst das Buch heraus, schlägst es auf und fotografierst Impressum, Widmung oder Beilagen.
 4. **Entscheiden:** behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
 
@@ -381,6 +388,9 @@ Der 24-Stunden-Stopp ist akzeptiert: Vor dem Erfassen oder Verkaufen wird die Da
 - **Bilder:** Databricks erzeugt Thumbnails von Cover und Buchrücken in zwei Größen. Der Dateiname ergibt sich aus dem Inhalt, daher wird jedes Bild nur einmal übertragen. Bei 3.000 Büchern sind das grob einige hundert Megabyte.
 - **Rückweg nur für Korrekturen und neue Scans:** Berichtigte Angaben, Standort und Status gehen an Databricks, sonst überschreibt sie der nächste Abgleich. Notizen und Lesestatus bleiben auf dem Synology.
 - **Sicherung:** Auf Wunsch holt das Plugin auch Originalfotos und alle Tabellen. Das ist ratsam, weil Databricks länger ungenutzte Free-Edition-Konten löschen darf.
+- **Eigene Daten sichern:** Notizen, Lesestatus und Bewertungen gibt es nur auf dem NAS. Das Plugin legt davon täglich eine Kopie in einen freigegebenen Ordner, den die Datensicherung des NAS mitnimmt.
+- **Zugang zu Databricks:** Das Plugin verwendet einen eigenen Zugang, der nur das Schema der Bibliothek lesen und nur in deren Eingangsordner schreiben darf. Ob die Free Edition einen so engen Zugang erlaubt, klärt der Zugriffstest.
+- **Rückweg als Dateien:** Korrekturen und Scans legt das Plugin als Dateien in den Eingangsordner. Die Pipeline übernimmt sie beim nächsten Lauf.
 - **Bewusst einfach:** Das Plugin speichert, gleicht ab und liefert aus. KI, Buchbestimmung und Bildverkleinerung laufen in Databricks, damit auch ein schwaches NAS genügt.
 
 Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.com/gcp/en/dev-tools/sql-execution-tutorial) und die Dateischnittstelle von Databricks, nicht über die Databricks App. Der 24-Stunden-Stopp betrifft den Abgleich dadurch nicht.
@@ -402,8 +412,8 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 2. **Fähigkeiten statt Sonderfälle:** Die App fragt über `info`, was das Backend kann. Sie enthält keine Abfragen wie „wenn Synology, dann“.
 3. **Änderungen als Ereignisse:** Jede Änderung hat eine eigene Kennung. Sie darf doppelt oder über beide Backends ankommen und zählt trotzdem nur einmal.
 4. **Eine Nummerierung:** Änderungsnummern für den Katalog vergibt nur Databricks, je Sammlung getrennt; sie passen daher auf beiden Seiten. Notizen und Lesestatus nummeriert das Synology selbst. Die App behält eigene Änderungen, bis die zuständige Seite sie bestätigt. Ein Wechsel des Backends verliert so nichts.
-5. **Konflikte:** Bei Notizen und Angaben gilt die jüngste Änderung je Feld. Bestätigte Angaben schlagen immer die KI.
-6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, muss der Pilot zeigen.
+5. **Konflikte:** Bei Notizen und Angaben gilt die jüngste Änderung je Feld. „Jüngste“ heißt: zuletzt bei der zuständigen Seite eingegangen. Die Uhr des Handys entscheidet nicht. Bestätigte Angaben schlagen immer die KI.
+6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel und ordnet es einer Person zu; Lesestatus und Bewertung gelten je Person. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus und für Uploads im Hintergrund geht, klärt der Zugriffstest.
 7. **Ein Zugang, eine Sammlung:** Jeder Schlüssel gilt für genau eine Sammlung. Das Synology und die Bibliotheks-App können andere Sammlungen gar nicht lesen.
 
 ## Databricks und Mistral
@@ -432,20 +442,33 @@ Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 - **Zustand:** Vergilbung, Widmungen und Wasserschäden sind am Rücken kaum zu sehen. Der Buch-Scan zeigt den Einband, aber nicht die Innenseiten.
 - **Preise:** Ob ein Ankäufer eine Preisschnittstelle anbietet, ist nicht geprüft. Vorgesehen ist der Vergleich über [Sell4More](https://sell4more.de/), per Scan oder mit Listen bis 100 EANs.
 - **Lücken:** Hefte ohne Rückentext, quer liegende Stapel und zweite Reihen brauchen eigene Fotos.
+- **Handarbeit bleibt:** Jedes Buch, das verkauft wird, nimmst du ohnehin in die Hand: Barcode scannen, durchblättern. Die Pipeline spart Arbeit bei den Büchern, die gar nicht erst gescannt werden, und liefert Überblick, Standort und die Liste besonderer Bücher.
 
 ## Umsetzung
 
 Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeigen, ob das Lesen funktioniert.
 
-1. **Zugriff testen:** Erreicht der Databricks-Zugang Mistral und die Kataloge?
-2. **Pilot:** Zehn unterschiedliche Böden, etwa 250 Bücher, mit mindestens 20 Büchern je Hauptsprache. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit und Trefferquote vergleichen.
-3. **Entscheidung:** Vorschlag für die Schwelle: je Sprache mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel.
-4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung.
+1. **Zugriff testen:** Alles, worauf der Aufbau ruht, einmal von Hand durchspielen, siehe Liste unten.
+2. **Pilot:** Zehn unterschiedliche Böden, etwa 250 Bücher. Sprachen, die eine eigene Aussage bekommen sollen, brauchen mindestens 50 Bücher; dafür kommen bei Bedarf weitere Böden dazu. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit, Trefferquote und Buchzahl je Boden vergleichen.
+3. **Entscheidung:** Vorschlag für die Schwelle: über alle Bücher mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel. Je Sprache gilt dieselbe Schwelle ab 50 Büchern. Darunter werden die Fehler einzeln aufgelistet und von Hand beurteilt, weil ein einzelnes Buch dort schon mehrere Prozentpunkte ausmacht.
+4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung. Dabei die Zeit je Buch stoppen, mit Vorsortierung und ohne, damit der Nutzen der Vorsortierung als Zahl vorliegt.
 5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Als Backend zuerst die Databricks App, die gemeinsame API steht aber von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart. Das Bestätigen einzelner Ausgaben und der Buch-Scan folgen in der zweiten Version.
 6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
 7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
 Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann später.
+
+**Zugriffstest im Einzelnen**
+
+| Frage | Betrifft |
+| --- | --- |
+| Erreicht Databricks Mistral, jeden Katalog und jeden Buchdienst? | Pipeline |
+| Läuft eine Databricks App in der Free Edition, und erreicht sie Mistral? | schneller Weg |
+| Klappt die Anmeldung an der Databricks App von einem Android-Handy, auch für Uploads im Hintergrund? | Erfassungs-App |
+| Nimmt die Databricks App Fotos in voller Größe an, oder muss die App direkt in den Bildspeicher laden? | Erfassungs-App |
+| Steht der Databricks App eine PostgreSQL-Datenbank zur Verfügung? Sonst führt sie ihre Betriebsdaten in Tabellen. | Server |
+| Lassen sich SQL- und Dateischnittstelle von außen mit einem Zugang nutzen, der nur ein Schema sieht? | Synology-Plugin, „ein Zugang, eine Sammlung“ |
+| Lässt sich auf dem NAS ein leeres Testpaket installieren? | Synology-Plugin |
 
 ## Offene Fragen
 
@@ -457,3 +480,5 @@ Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann 
 6. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
 7. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
 8. Welche Lizenz soll gelten?
+9. Bis wann muss die Sammlung aufgelöst sein? Davon hängt ab, was vor dem Verkauf fertig sein muss.
+10. Was sagen die Bedingungen von Mistral zu Speicherung und Training mit hochgeladenen Bildern?
