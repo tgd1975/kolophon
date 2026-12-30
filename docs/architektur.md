@@ -142,6 +142,10 @@ Annahme: Entwickelt wird mit Claude Code. Jede Art von Anweisung hat [ihren Plat
 | `pipeline-schritt` | neuen Schritt mit Schema, Wiederholbarkeit, Datenprüfung und Test anlegen |
 | `entscheidung` | Architekturentscheidung mit Alternativen und Folgen festhalten |
 | `version-ausliefern` | Prüfliste, Version, Änderungsprotokoll, Auslieferung, Rückweg |
+| `konzept` | Idee einordnen, Dokumente stimmig halten, bis zur Freigabe nichts bauen |
+| `entscheidungsrunde` | offene Fragen nummeriert vorlegen, Antworten auswerten und eintragen |
+| `regie` | Stufe in Schritte teilen, Umsetzer beauftragen, prüfen lassen, zusammenführen |
+| `pull-request` | Inhalt prüfen, committen, Pull Request anlegen, zusammenführen, aufräumen |
 
 ### Subagents
 
@@ -151,6 +155,9 @@ Annahme: Entwickelt wird mit Claude Code. Jede Art von Anweisung hat [ihren Plat
 | Testprüfer | fehlende Fehlerfälle, Tests ohne Aussage | lesen, Tests ausführen |
 | KI-Auswerter | Auswertung starten, Fehler je Sprache gruppieren | lesen, Auswertung ausführen |
 | Sicherheitsprüfer | Zugangsdaten, Anmeldung, personenbezogene Daten | nur lesen |
+| Konzeptprüfer | Widersprüche, Lücken und unbelegte Annahmen in Konzept und Entscheidungen | nur lesen |
+| PR-Prüfer | Abnahmekriterien, Entscheidungen, Dokumentation | nur lesen |
+| Umsetzer | ein Schritt mit Vertrag, Tests und Code | schreiben im eigenen Worktree, kein Push |
 
 Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrieben. Damit prüft nicht derselbe Verlauf seine eigene Arbeit.
 
@@ -161,7 +168,7 @@ Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrie
 3. **Vertrag und Tests:** zuerst Schema und fehlschlagende Tests.
 4. **Umsetzung:** kleine Commits auf einem kurzlebigen Branch.
 5. **Prüfung:** passende Subagents, danach die automatischen Prüfungen.
-6. **Freigabe:** Du liest den Pull Request und führst ihn zusammen.
+6. **Zusammenführen:** Claude legt den Pull Request an und führt ihn selbst zusammen, sobald alle Prüfungen bestanden sind. Du bekommst das Ergebnis gemeldet.
 
 Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankmigration im echten Bestand, Auslieferung und Erhöhung von Kostenlimits.
 

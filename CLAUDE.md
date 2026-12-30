@@ -30,6 +30,6 @@ Daten löschen, Migration im echten Bestand, Auslieferung, Kostenlimit erhöhen.
 
 ## Ablauf
 
-Issue mit Abnahmekriterien, Plan, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents, Pull Request. Zusammengeführt wird vom Menschen.
+Issue mit Abnahmekriterien, Plan, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents, Pull Request. Claude legt Pull Requests selbst an und führt sie nach bestandener Prüfung ohne Rückfrage zusammen (Skill `pull-request`).
 
 Architekturentscheidungen: Skill `entscheidung`, Dateien in `docs/entscheidungen/`.
