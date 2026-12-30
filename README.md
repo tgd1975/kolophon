@@ -38,6 +38,7 @@ docs/         Konzept, Architektur, Entscheidungen
 
 - [Konzept](docs/konzept.md): was das System tut
 - [Architektur und Engineering](docs/architektur.md): wie es gebaut, getestet und betrieben wird
+- [Umsetzungsplan](docs/umsetzungsplan.md): Arbeitspakete, Abnahme und Reihenfolge
 - [Entscheidungen](docs/entscheidungen/): eine Datei je Architekturentscheidung
 
 ## Nächste Schritte
