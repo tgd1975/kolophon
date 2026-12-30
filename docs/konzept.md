@@ -401,6 +401,7 @@ Databricks hostet laut [Dokumentation](https://docs.databricks.com/aws/en/large-
 | Internetzugriff | [Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations): nur freigegebene Domains, ohne Liste | Mistral, Kataloge und Buchdienste einzeln prüfen |
 | Kontingent | Free Edition: bei Überschreitung Stopp für den Tag, in Extremfällen für den Monat | in Etappen verarbeiten, Fortschritt speichern |
 | Nutzung | Free Edition: nur nicht kommerziell | für den Privathaushalt gedacht |
+| Datenschutz bei Mistral | Training und Speicherung sind laut [Mistral](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention) getrennte Einstellungen: Training lässt sich in der Verwaltung unter „Privacy“ abschalten, im bezahlten Tarif ist es von vornherein aus; „Zero Data Retention“ muss beantragt werden | Training wird vor dem ersten Foto abgeschaltet, Zero Data Retention beantragt; ohne abgeschaltetes Training geht kein echtes Foto an Mistral |
 | Bilder | [Mistral](https://docs.mistral.ai/resources/known-limitations): 20 MB je Bild, PNG, JPEG, WebP oder GIF; große Bilder werden verkleinert | Böden in Ausschnitten senden, Rücken einzeln lesen |
 
 **KI-Kosten:** grob 5 bis 15 US-Dollar für 3.000 Bücher. Annahmen: [0,70 US-Dollar je Million Eingabe-Token und 2,10 US-Dollar je Million Ausgabe-Token](https://openrouter.ai/mistralai/mistral-large-4-0), rund 1.500 Eingabe- und 300 bis 1.500 Ausgabe-Token je Buch. Im Bulk-Modus ist es wegen der Überlappung etwa das Zwei- bis Dreifache. Databricks-Kosten sind nicht enthalten.
@@ -449,7 +450,6 @@ Erst bauen, dann anpassen: Gebaut wird alles sofort, gegen künstliche Daten und
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
 2. Welche Kataloge eignen sich für Russisch und Spanisch?
 3. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover? Du erzeugst sie privat; ins Repository kommen nur Feldnamen und eine künstliche Beispieldatei.
-4. Was sagen die Bedingungen von Mistral zu Speicherung und Training mit hochgeladenen Bildern?
 
 ## Beantwortet
 
@@ -459,3 +459,4 @@ Erst bauen, dann anpassen: Gebaut wird alles sofort, gegen künstliche Daten und
 | Welche Bücher werden vor dem Verkauf aufgeschlagen? | Keine. |
 | Gibt es eine Liste besonderer Bücher? | Nein, gestrichen: zu unscharf. Alte Bücher und Kunstbände gehen über die Regeln des Verkaufswegs an ein Antiquariat. |
 | Welche Lizenz gilt? | MIT. |
+| Wie wird Mistral verwendet? | Nur mit abgeschaltetem Training und, soweit Mistral es gewährt, ohne Speicherung der Anfragen. |

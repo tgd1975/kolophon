@@ -16,6 +16,7 @@ Stand: Konzept, noch kein Code. Build- und Testbefehle hier eintragen, sobald es
 - KI-Antworten je Bild, Modell und Prompt-Version nur einmal holen, danach aus Bronze lesen.
 - Rohdaten werden ergänzt, nie überschrieben. Bestätigte Korrekturen schlagen KI-Ergebnisse.
 - Code, Konfiguration und Daten trennen. Schwellenwerte nach `config/`, Prompts nach `prompts/`.
+- Echte Fotos gehen nur an Mistral, wenn das Training mit den eigenen Daten abgeschaltet ist.
 - Unlesbares bleibt leer. Kein Titel und keine ISBN wird geraten.
 - Die Regalansicht zeigt nur gescannte Buchrücken, nie gezeichnete oder erzeugte.
 - Ideen aus anderen Projekten sind willkommen, fremder Code nur nach Prüfung der Lizenz.

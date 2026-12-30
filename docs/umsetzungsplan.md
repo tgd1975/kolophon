@@ -17,7 +17,7 @@ Alles, was ein Mensch tun muss, ist zu wenigen Terminen gebündelt. Was hier nic
 
 | Termin | Wann | Was du tust |
 | --- | --- | --- |
-| A Einrichtung | wann du willst, einmal | Databricks-Konto und Mistral-Schlüssel anlegen und über das sichere Formular hinterlegen; Modell und DSM-Version des NAS nennen; ein Testprogramm am Handy und ein leeres Testpaket am NAS installieren |
+| A Einrichtung | wann du willst, einmal | Databricks-Konto und Mistral-Schlüssel anlegen und über das sichere Formular hinterlegen; bei Mistral das Training abschalten und Zero Data Retention beantragen; Modell und DSM-Version des NAS nennen; ein Testprogramm am Handy und ein leeres Testpaket am NAS installieren |
 | B Fotos | wann du willst, einmal | zehn Böden fotografieren, davon einen Kasten zusätzlich mit überlappenden Fotos; in einen Ordner hochladen. Keine Etiketten, keine Zählung |
 | C Streitfälle | nach B, einmal | höchstens 30 Fälle auf der Prüfseite antippen, bei denen sich die automatische Bewertung nicht sicher ist |
 | D Erfassungs-App | Phase 6, einmal | App installieren und einen Boden erfassen. Spätere Versionen meldet die App selbst, ein Tipp genügt |
@@ -64,12 +64,12 @@ Das MVP löst die ursprüngliche Aufgabe: tausend und mehr Bücher inventarisier
 | M.10 | ISBN-Listen in Blöcken zu 100 | keine ISBN doppelt, Blockgröße stimmt | 7.4 |
 | M.11 | Liste „nicht erkannt“: Bildausschnitt, Standort und was gelesen wurde, als eine Seite zum Durchsehen | unlesbar gemachte Rücken des Testkastens erscheinen dort | neu |
 | M.12 | Optional: Export der Inventarliste für BOOKcook, CSV mit Semikolon und Feldnamen in der ersten Zeile, Spalten aus einem Profil | Datei entspricht dem Profil; mit deiner echten Exportdatei als Vorlage wird das Profil angepasst | 9.12, nur Export |
-| M.13 | Zugriffstest, soweit das MVP ihn braucht: Databricks erreicht Mistral, DNB und Open Library; Mistral liest ein Bild | Tabelle je Adresse | 0.1, 0.2 |
+| M.13 | Zugriffstest, soweit das MVP ihn braucht: Databricks erreicht Mistral, DNB und Open Library; Mistral liest ein Bild; Training bei Mistral ist abgeschaltet | Tabelle je Adresse | 0.1, 0.2, 0.8 |
 | M.14 | Auswertung an deinen Fotos: zweite Lesung und Katalog, Bericht mit geschätzter Trefferquote; Nachtrainieren des Erkennungsmodells | Bericht auf einer Seite | 3.3 bis 3.5, 2.16 |
 
 **Nicht im MVP:** beide Apps, Server und gemeinsame API, Synology-Plugin, Bibliothek, Import aus BOOKcook, Bulk-Modus, Buch-Automatik, Erkennungsmodell am Handy, Ereignisse und Abgleich, Agent für schwierige Fälle, weitere Kataloge. Korrekturen von Hand gibt es im MVP nicht; was falsch gelesen ist, steht falsch in der Liste oder unter „nicht erkannt“.
 
-**Von dir:** Databricks-Konto und Mistral-Schlüssel hinterlegen, fotografieren und hochladen, am Ende die Liste „nicht erkannt“ durchsehen. Für M.12 eine Exportdatei aus BOOKcook als Vorlage, falls du den Export willst.
+**Von dir:** Databricks-Konto und Mistral-Schlüssel hinterlegen, bei Mistral das Training abschalten und Zero Data Retention beantragen, fotografieren und hochladen, am Ende die Liste „nicht erkannt“ durchsehen. Für M.12 eine Exportdatei aus BOOKcook als Vorlage, falls du den Export willst.
 
 **Grenze:** Die ISBN aus dem Katalog gehört nicht immer zu genau deiner Ausgabe. Zum Vorsortieren reicht das; verbindlich wird der Preis erst beim Scannen des Barcodes.
 
@@ -137,7 +137,7 @@ Ziel: jede Annahme über die Free Edition einmal wirklich ausprobieren. Der Bau 
 | 0.5 | Betriebsdatenbank: steht der App PostgreSQL zur Verfügung? | Antwort ja/nein; bei nein Messung, wie schnell Tabellen als Ersatz antworten | nichts |
 | 0.6 | Enger Zugang für das NAS: ein Zugang, der nur ein Schema lesen und nur in einen Ordner schreiben darf, über SQL- und Dateischnittstelle von außen | Lesen im erlaubten Schema geht, im fremden Schema scheitert es | nichts |
 | 0.7 | Leeres Testpaket auf dem NAS | Paket meldet nach dem Start selbst, dass es läuft | Termin A |
-| 0.8 | Mistrals Bedingungen zu Speicherung und Training lesen und zusammenfassen | kurze Notiz mit Quelle. Annehmbar, wenn Bilder aus der Schnittstelle nicht zum Training dienen oder sich das abstellen lässt; sonst wird das Modell über den Anschluss getauscht | nichts |
+| 0.8 | Mistral datensparsam einrichten: Training abschalten, Zero Data Retention beantragen; prüfen, ob sie für das verwendete Modell gilt | Bildschirmfoto der Einstellung; Antwort von Mistral zum Antrag | Termin A: Schalter umlegen, Antrag absenden |
 | 0.9 | Kataloge für Russisch und Spanisch: Kandidaten mit je 20 ISBNs abfragen | Trefferquote je Katalog, mit öffentlich bekannten ISBNs | nichts |
 | 0.10 | Rechenwege am Handy: Das Testprogramm aus 0.4 lässt das Erkennungsmodell auf CPU und GPU laufen und zeigt, wie lange ein Bild dauert. Die TPU entfällt: Das Tensor SDK nennt nur Tensor G5 und G6, das Pixel 9 hat den G4 | Tabelle mit zwei Zeilen am Bildschirm | Termin A |
 

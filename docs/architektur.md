@@ -189,7 +189,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 - **Zugangsdaten:** nie im Repository oder in der App, sondern im Geheimnisspeicher von Databricks und des NAS.
 - **Geräte:** Jedes Handy hat einen eigenen Schlüssel, der sich einzeln sperren lässt.
-- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen Regalfotos, Buchrücken, Einband und Impressum. Namen auf einem Einband oder im Impressum lassen sich nicht ausschließen.
+- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen Regalfotos, Buchrücken, Einband und Impressum, und nur über ein Konto, bei dem das Training mit den eigenen Daten abgeschaltet ist. Zero Data Retention wird beantragt. Namen auf einem Einband oder im Impressum lassen sich nicht ausschließen.
 
 ## Architekturentscheidungen
 
