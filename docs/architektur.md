@@ -109,7 +109,7 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 
 ### Auswertung der KI
 
-1. Die Bücher aus dem Pilot bilden den geprüften Vergleichsbestand, nach Sprachen aufgeteilt. Fotos und richtige Antworten liegen im Bildspeicher der Entwicklungsumgebung, nie im Repository. `evals/` enthält nur den Code und Ergebnisse als Zahlen je Sprache. Die Auswertung läuft daher in Databricks oder lokal, nicht in den Prüfungen auf GitHub.
+1. Die Bücher aus dem Pilot bilden den Vergleichsbestand, nach Sprachen aufgeteilt. Bewertet wird automatisch über eine zweite Lesung und den Katalog; ein Mensch sieht nur Streitfälle. Die Quoten sind daher Schätzungen. Bis der Pilot gelaufen ist, dient der künstliche Bestand als Vergleich. Fotos und richtige Antworten liegen im Bildspeicher der Entwicklungsumgebung, nie im Repository. `evals/` enthält nur den Code und Ergebnisse als Zahlen je Sprache. Die Auswertung läuft daher in Databricks oder lokal, nicht in den Prüfungen auf GitHub.
 2. Jede Änderung an Prompt, Modell oder Bildzuschnitt läuft gegen diesen Bestand.
 3. Gemessen werden je Sprache: richtige Titel, erfundene Titel, übersehene Bücher, Kosten je Buch.
 4. Vorschlag für die Sperre: Sinkt der Gesamtwert um mehr als zwei Prozentpunkte, wird nicht ausgeliefert. Je Sprache gilt das ab 50 Büchern; bei kleineren Gruppen sperrt jedes Buch, das vorher richtig war und jetzt falsch ist, bis es angesehen wurde.
@@ -117,7 +117,7 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 
 ### Wann etwas fertig ist
 
-- Abnahmekriterien erfüllt und von dir ausprobiert, Tests und Auswertung grün.
+- Abnahmekriterien erfüllt und belegt, Tests und Auswertung grün.
 - Jedes Abnahmekriterium ist durch mindestens einen automatischen Test gedeckt.
 - Vertrag und Dokumentation angepasst, Entscheidung festgehalten, falls eine getroffen wurde.
 - Fehlerfall und Rückweg bedacht, nicht nur der Normalfall.
@@ -158,12 +158,12 @@ Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrie
 
 ### Ablauf je Funktion
 
-1. **Aufgabe:** ein Issue mit Ziel und prüfbaren Abnahmekriterien.
-2. **Plan:** Claude liest den betroffenen Code und legt einen Plan vor, du gibst ihn frei.
+1. **Aufgabe:** Claude legt je Paket aus dem [Umsetzungsplan](umsetzungsplan.md) ein Issue mit Ziel und prüfbaren Abnahmekriterien an.
+2. **Plan:** Claude liest den betroffenen Code und plant. Eine Freigabe je Paket gibt es nicht.
 3. **Vertrag und Tests:** zuerst Schema und fehlschlagende Tests.
 4. **Umsetzung:** kleine Commits auf einem kurzlebigen Branch.
 5. **Prüfung des Codes:** Claude prüft selbst: Tests, Vertragstests, Auswertung der KI, passende Subagents. Erst wenn alles grün ist, geht es weiter.
-6. **Abnahme der Funktion:** Der Pull Request beschreibt in Alltagssprache, was sich ändert und wie du es ausprobierst. Du probierst es gegen die Abnahmekriterien aus und führst zusammen. Code liest du nicht.
+6. **Nachweis und Abnahme:** Claude führt den Nachweis je Paket selbst aus und belegt ihn. Je Phase gibt es einen Pull Request, der in Alltagssprache sagt, was jetzt geht. Du probierst aus, was du willst, und führst zusammen. Code liest du nicht.
 
 Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankmigration im echten Bestand, Auslieferung und Erhöhung von Kostenlimits.
 
@@ -217,11 +217,12 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 
 | Risiko | Gegenmaßnahme | Klärt sich |
 | --- | --- | --- |
-| Free Edition erreicht Mistral oder Kataloge nicht | bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet | vor dem Pilot |
+| Gebaut wird vor Zugriffstest und Pilot; eine Annahme hält nicht | Umbau nach den Tabellen im Umsetzungsplan; Anschlüsse halten ihn klein | sobald Zugänge und Fotos da sind |
+| Free Edition erreicht Mistral oder Kataloge nicht | Mistral von außerhalb aufrufen, bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet | im Zugriffstest |
 | Anmeldung vom Handy, enger Zugang für das NAS oder PostgreSQL gehen in der Free Edition nicht | Upload direkt in den Bildspeicher, Betriebsdaten in Tabellen, bezahlter Zugang | vor dem Pilot |
 | Ausrichten der Einzelbilder im Bulk-Modus ist zu ungenau | Regalfoto je Boden statt Abfahren | im Pilot |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | Tests am echten Gerät dauern länger als das Programmieren: Kamera, Auslösung, Upload im Hintergrund, NAS | Auslösung mit aufgezeichneten Bildfolgen testen; Pipeline läuft auch mit normaler Kamera und QR-Etiketten | in der Umsetzung |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
-| Kein Mensch liest den Code; Fehler, die kein Test abdeckt, bleiben unbemerkt | jedes Abnahmekriterium als Test, Testprüfer sucht Tests ohne Aussage, Gesamtlauf vor jeder Version, Abnahme der Funktion durch dich | laufend |
+| Kein Mensch liest den Code; Fehler, die kein Test abdeckt, bleiben unbemerkt | jedes Abnahmekriterium als Test, Testprüfer sucht Tests ohne Aussage, Gesamtlauf vor jeder Version, Belege je Paket | laufend |
 | Prozessor oder DSM-Version des NAS ist zu alt für aktuelle Go-Programme | leeres Testpaket zuerst installieren; sonst Raspberry Pi als Server und NAS nur als Speicher | vor dem Bau des Plugins |

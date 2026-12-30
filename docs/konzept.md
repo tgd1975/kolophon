@@ -1,6 +1,6 @@
 # Konzept
 
-**Kurzfassung:** Zwei Android-Apps: Die Erfassungs-App nimmt Kästen, Regalböden und einzelne Bücher auf und führt den Verkauf. Die Bibliotheks-App ist für den Alltag und hat nur einen einfachen Buch-Scan. Mistral liest, Databricks bestimmt und reichert an. Der Verkauf läuft direkt über Databricks. Für die Bibliothek holt sich ein Synology-Plugin die Daten in Intervallen und hält sie lokal. Zuerst kommt ein Pilot mit zehn Regalböden, dann Erfassung und Verkauf, danach die Bibliothek. Größtes offenes Risiko ist, ob die kostenlose Databricks-Version Mistral und die Buchkataloge erreicht.
+**Kurzfassung:** Zwei Android-Apps: Die Erfassungs-App nimmt Kästen, Regalböden und einzelne Bücher auf und führt den Verkauf. Die Bibliotheks-App ist für den Alltag und hat nur einen einfachen Buch-Scan. Mistral liest, Databricks bestimmt und reichert an. Der Verkauf läuft direkt über Databricks. Für die Bibliothek holt sich ein Synology-Plugin die Daten in Intervallen und hält sie lokal. Gebaut wird sofort; ein Pilot mit zehn Regalböden führt danach zu Anpassungen. Größtes offenes Risiko ist, ob die kostenlose Databricks-Version Mistral und die Buchkataloge erreicht.
 
 Bauweise, Tests, Entwicklung mit Skills und Agents, Betrieb und Entscheidungen: [Architektur und Engineering](architektur.md)
 
@@ -60,7 +60,7 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 
 ### Erfassen: Regalfoto
 
-1. **Standort setzen:** QR-Etikett am Regalboden scannen, zum Beispiel `sammlung-a/K03/B2`. Alle folgenden Fotos gehören zu diesem Boden.
+1. **Standort setzen:** QR-Etikett am Kasten scannen, zum Beispiel `sammlung-a/K03`. Die Böden zählt die App von oben nach unten mit; ein Tipp springt zum nächsten. Alle folgenden Fotos gehören zu diesem Boden.
 2. **Fotografieren:** Das Foto wird sofort am Handy gespeichert, die Kamera ist gleich wieder bereit. Schärfe und Helligkeit prüft das Handy selbst, als Hinweis ohne Sperre.
 3. **Hochladen:** läuft im Hintergrund aus einer Warteschlange und setzt nach Netzausfall oder Neustart fort. Mit Netz vor Ort kommen Rückmeldungen schon während der Erfassung.
 
@@ -336,7 +336,6 @@ Eine eigene Liste sammelt Bücher, die allgemein als besonders gelten, unabhäng
 - **Zeit geht vor:** Die Regeln merken eng vor, also lieber wenige, gut begründete Treffer. Dass dabei einzelne besondere Bücher durchrutschen, ist hingenommen.
 - **Kein Aufschlagen:** Kein Buch wird vor dem Verkauf durchgeblättert. Was nur innen steht, etwa Signatur oder Auflage, bleibt unbemerkt, außer du scannst ein Buch von dir aus einzeln.
 - **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
-- **Kontrolle:** Eine Stichprobe von 50 nicht vorgemerkten Büchern wird anhand von Titel und Autor geprüft. Sie zeigt, wie viel durchrutscht.
 
 ## Reports auf Databricks
 
@@ -445,17 +444,15 @@ Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 
 ## Umsetzung
 
-Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeigen, ob das Lesen funktioniert.
+Erst bauen, dann anpassen: Gebaut wird alles sofort, gegen künstliche Daten und Attrappen. Zugriffstest und Pilot halten den Bau nicht auf; ihre Ergebnisse führen danach zu Anpassungen. Pakete, Reihenfolge und deine wenigen Termine stehen im [Umsetzungsplan](umsetzungsplan.md).
 
-1. **Zugriff testen:** Alles, worauf der Aufbau ruht, einmal von Hand durchspielen, siehe Liste unten.
-2. **Pilot:** Zehn unterschiedliche Böden, etwa 250 Bücher. Sprachen, die eine eigene Aussage bekommen sollen, brauchen mindestens 50 Bücher; dafür kommen bei Bedarf weitere Böden dazu. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit, Trefferquote und Buchzahl je Boden vergleichen.
-3. **Entscheidung:** Vorschlag für die Schwelle: über alle Bücher mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel. Je Sprache gilt dieselbe Schwelle ab 50 Büchern. Darunter werden die Fehler einzeln aufgelistet und von Hand beurteilt, weil ein einzelnes Buch dort schon mehrere Prozentpunkte ausmacht.
-4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung. Dabei die Zeit je Buch stoppen, mit Vorsortierung und ohne, damit der Nutzen der Vorsortierung als Zahl vorliegt.
-5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Als Backend zuerst die Databricks App, die gemeinsame API steht aber von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart. Das Bestätigen einzelner Ausgaben und der Buch-Scan folgen in der zweiten Version.
-6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
-7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
+1. **Bauen:** Verträge, Fachlogik, Pipeline, Server, Erfassungs-App, Verkauf, Bulk-Modus und Buch-Scan, Bibliothek mit Plugin, Bibliotheks-App.
+2. **Zugriffstest, sobald die Zugänge da sind:** Alles, worauf der Aufbau ruht, einmal durchspielen, siehe Liste unten. Was nicht hält, wird umgebaut.
+3. **Pilot, sobald die Fotos da sind:** Zehn unterschiedliche Böden, etwa 250 Bücher, dazu ein Kasten mit überlappenden Fotos für den Bulk-Modus. Bewertet wird automatisch über eine zweite Lesung und den Katalog; von Hand siehst du nur Streitfälle an, höchstens 30. Sprachen mit weniger als 50 Büchern bekommen keine eigene Quote.
+4. **Schwelle:** über alle Bücher mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel. Wird sie verfehlt, folgen Anpassungen an Prompts, Zuschnitt oder Modell.
+5. **Grenzwerte Verkauf:** Sie beginnen mit Annahmen. Ankaufsquote und Preise der ersten echten Pakete stellen sie nach.
 
-**Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Die Dauer bestimmen die Schritte, die ein Mensch machen muss: Zugänge einrichten, fotografieren, den Pilot von Hand prüfen, App und Plugin am echten Gerät ausprobieren, Funktionen abnehmen. Code liest du nicht; den prüft Claude mit Tests. Die Pipeline braucht die App nicht; mit Kamera und QR-Etiketten im Bild lässt sich jederzeit weiterarbeiten.
+**Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Auf dich wartet der Bau nicht. Deine Schritte sind im Umsetzungsplan zu wenigen Terminen gebündelt: Zugänge einrichten, einmal fotografieren, Apps und Paket installieren. Code liest du nicht; den prüft Claude mit Tests.
 
 **Zugriffstest im Einzelnen**
 

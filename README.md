@@ -43,9 +43,9 @@ docs/         Konzept, Architektur, Entscheidungen
 
 ## Nächste Schritte
 
-1. Prüfen, ob der Databricks-Zugang Mistral und die Buchkataloge erreicht.
-2. Pilot mit zehn Regalböden und normaler Kamera.
-3. Anhand der Trefferquote je Sprache entscheiden, ob gebaut wird.
+1. Bauen nach dem [Umsetzungsplan](docs/umsetzungsplan.md), gegen künstliche Daten.
+2. Zugriffstest und Pilot mit zehn Regalböden, sobald Zugänge und Fotos da sind.
+3. Anpassen, was sich dabei zeigt.
 
 ## Was nicht hierher gehört
 

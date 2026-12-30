@@ -32,8 +32,12 @@ Daten löschen, Migration im echten Bestand, Auslieferung, Kostenlimit erhöhen.
 
 ## Ablauf
 
-Issue mit Abnahmekriterien, Plan, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents, Pull Request. Zusammengeführt wird vom Menschen.
+Reihenfolge und Pakete: `docs/umsetzungsplan.md`. Je Paket: Issue mit Abnahmekriterien selbst anlegen, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents. Ein Pull Request je Phase. Zusammengeführt wird vom Menschen.
 
-Der Mensch liest keinen Code. Er prüft, ob die Funktion tut, was die Abnahmekriterien sagen. Für den Code bist du verantwortlich: Tests, Vertragstests, Auswertung der KI und die Prüfer-Subagents müssen grün sein, bevor du etwas zur Abnahme vorlegst. Jeder Pull Request beschreibt in Alltagssprache, was sich ändert und wie man es ausprobiert, Schritt für Schritt. Rückfragen zu Code, Benennung oder Aufbau stellst du nicht; nur zu Verhalten, das die Abnahmekriterien offen lassen.
+Erst bauen, dann anpassen: Kein Paket wartet auf Zugriffstest, Pilot oder eine Entscheidung. Gebaut wird gegen künstliche Daten und Attrappen; Ergebnisse aus Test und Pilot führen nach den Tabellen im Umsetzungsplan zu Umbauten.
+
+Den Menschen so wenig wie möglich beanspruchen: nicht je Paket auf Freigabe warten, Nachweise selbst ausführen und belegen. Fragen nur, wenn etwas Geld kostet, unter „Nur mit ausdrücklicher Freigabe“ fällt oder nur ein Mensch es tun kann; solche Bitten zu den Terminen im Umsetzungsplan bündeln.
+
+Der Mensch liest keinen Code. Er prüft, ob die Funktion tut, was die Abnahmekriterien sagen. Für den Code bist du verantwortlich: Tests, Vertragstests, Auswertung der KI und die Prüfer-Subagents müssen grün sein, bevor du etwas vorlegst. Jeder Pull Request beschreibt in Alltagssprache, was jetzt geht, zeigt die Belege und sagt, wie man es ausprobieren kann. Rückfragen zu Code, Benennung oder Aufbau stellst du nicht; nur zu Verhalten, das die Abnahmekriterien offen lassen.
 
 Architekturentscheidungen: Skill `entscheidung`, Dateien in `docs/entscheidungen/`.

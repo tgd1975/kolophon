@@ -26,4 +26,4 @@ Beim Auflösen einer Sammlung sollen Bücher auffallen, die allgemein als besond
 - Fällt die Prüfung aus, etwa am Kostenlimit, steht der Verkauf der betroffenen Bücher still.
 - Die Regeln merken eng vor. Einzelne besondere Bücher rutschen durch; das ist hingenommen.
 - Kein Buch wird aufgeschlagen. Signaturen, Auflage und Beilagen bleiben unbemerkt.
-- Eine Zufallsstichprobe nicht vorgemerkter Bücher zeigt, wie viel durchrutscht.
+- Wie viel durchrutscht, wird nicht gemessen.

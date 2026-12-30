@@ -4,71 +4,91 @@ Dieser Plan zerlegt das [Konzept](konzept.md) in Arbeitspakete. Wie gebaut und g
 
 ## So ist der Plan zu lesen
 
-- **Ein Paket wird ein Issue.** Die Zeile „Abnahme“ nennt, was du ausprobierst. Code liest du nicht.
-- **Den Code prüft Claude.** Jedes Abnahmekriterium bekommt mindestens einen automatischen Test. Die Zeile „Tests“ nennt die wichtigsten.
-- **„Von dir“** nennt, was nur ein Mensch tun kann: Zugänge, Fotos, Geräte, Entscheidungen. Diese Schritte bestimmen die Dauer, nicht das Programmieren.
-- **Reihenfolge:** Phasen bauen aufeinander auf. Innerhalb einer Phase sind Pakete ohne Pfeil unabhängig und können nebeneinander laufen.
-- **Tore** sind Stellen, an denen ein Ergebnis über den weiteren Weg entscheidet. Dort wird nicht weitergebaut, bevor du entschieden hast.
+- **Ein Paket wird ein Issue.** Claude legt die Issues an und arbeitet sie ab, ohne je Paket auf eine Freigabe zu warten.
+- **„Nachweis“** nennt, woran sich zeigt, dass ein Paket funktioniert. Claude führt ihn selbst aus und legt den Beleg in den Pull Request: Ausgabe, Bildschirmfoto oder Aufzeichnung aus dem Emulator.
+- **Den Code prüft Claude.** Jedes Abnahmekriterium bekommt mindestens einen automatischen Test.
+- **Ein Pull Request je Phase.** Er fasst in Alltagssprache zusammen, was jetzt geht, und zeigt die Belege. Du probierst aus, was du willst, und führst zusammen.
+- **Erst bauen, dann anpassen.** Kein Paket wartet auf einen Test oder eine Entscheidung. Die Tabellen „Anpassung“ in Phase 0 und 3 legen fest, welches Ergebnis zu welchem Umbau führt. Claude folgt ihnen und berichtet.
 - **Befehle** stehen hier keine. Sie kommen in die `CLAUDE.md`, sobald es sie gibt.
 
-## Überblick
+## Deine Beteiligung
+
+Alles, was ein Mensch tun muss, ist zu wenigen Terminen gebündelt. Was hier nicht steht, erledigt Claude.
+
+| Termin | Wann | Was du tust |
+| --- | --- | --- |
+| A Einrichtung | wann du willst, einmal | Databricks-Konto und Mistral-Schlüssel anlegen und über das sichere Formular hinterlegen; Modell und DSM-Version des NAS nennen; ein Testprogramm am Handy und ein leeres Testpaket am NAS installieren |
+| B Fotos | wann du willst, einmal | zehn Böden fotografieren, davon einen Kasten zusätzlich mit überlappenden Fotos; in einen Ordner hochladen. Keine Etiketten, keine Zählung |
+| C Streitfälle | nach B, einmal | höchstens 30 Fälle auf der Prüfseite antippen, bei denen sich die automatische Bewertung nicht sicher ist |
+| D Erfassungs-App | Phase 6, einmal | App installieren und einen Boden erfassen. Spätere Versionen meldet die App selbst, ein Tipp genügt |
+| E Etiketten | Phase 6, einmal | ein Etikett je Kasten drucken und anbringen |
+| F Erfassen und verkaufen | Phase 7 und 8 | die eigentliche Arbeit: Kästen aufnehmen, Barcodes scannen, Pakete abgeben; über besondere Bücher entscheiden |
+| G NAS | Phase 9, einmal | Paket installieren, Ordner für die Sicherung nennen, eine Exportdatei aus BOOKcook erzeugen und eine Testdatei dort einlesen |
+| H Bibliotheks-App | Phase 10, einmal | App installieren |
+| I Freigaben | laufend | ein Pull Request je Phase; Auslieferung in den Echtbetrieb; am Ende die Löschung |
+
+Dafür entfällt gegenüber dem ersten Entwurf:
+
+| Entfällt | Ersatz | Preis |
+| --- | --- | --- |
+| 250 Bücher von Hand bewerten | automatische Bewertung: Ein gelesener Titel gilt als richtig, wenn ein Katalog ihn mit passendem Autor kennt und eine zweite, unabhängige Lesung übereinstimmt. Du siehst nur Streitfälle | die Trefferquote ist eine Schätzung; Fehler, bei denen sich beide Lesungen gleich irren, fallen nicht auf |
+| Bücher je Boden zählen | Vergleich des Bulk-Laufs mit den Einzelfotos desselben Kastens | ein Buch, das beide übersehen, fällt nicht auf |
+| ISBNs für Russisch und Spanisch abtippen | öffentlich bekannte ISBNs aus beiden Sprachen | sagt weniger über deinen Bestand |
+| Stichprobe Verkauf mit Zeitmessung | Grenzwerte beginnen mit Annahmen und passen sich aus den ersten echten Paketen an | die ersten Pakete sind schlechter vorsortiert |
+| Kontrollstichprobe von 50 Büchern | keine | wie viel bei besonderen Büchern durchrutscht, wird nicht gemessen |
+| Etikett je Boden | ein Etikett je Kasten; die App zählt die Böden von oben nach unten mit | ein übersprungener Boden verschiebt die Zählung, die App fragt bei Zweifel nach |
+| Tore, an denen der Bau wartet | erst bauen, dann nach Tabelle anpassen | manches wird zweimal gebaut |
+| Abnahme je Paket | Belege von Claude, ein Pull Request je Phase | du siehst Zwischenstände nur, wenn du willst |
+| Geräteprüfung je Paket | Emulator mit aufgezeichneten Bildfolgen; am echten Gerät nur Termin D und H | Fehler, die nur am echten Gerät auftreten, zeigen sich erst bei der Nutzung |
+
+## Überblick: erst bauen, dann anpassen
+
+Gebaut wird alles sofort und ohne Pause, gegen den künstlichen Beispielbestand und gegen Attrappen für Mistral, Kataloge, Databricks und NAS. Zugriffstest und Pilot halten nichts auf. Sie laufen, sobald Zugänge und Fotos da sind, und ihre Ergebnisse führen zu Anpassungen am fertigen Bau.
 
 ```mermaid
 flowchart TB
-  P0["0 Zugriffstest"] --> T1{"Tor 1<br/>Free Edition reicht?"}
-  P1["1 Grundgerüst und Verträge"] --> P2["2 Fachlogik"]
-  T1 --> P3["3 Pilot"]
-  P2 --> P3
-  P3 --> T2{"Tor 2<br/>Trefferquote reicht?"}
-  T2 --> P4["4 Pipeline auf Databricks"]
-  P4 --> P5["5 Server"]
-  P5 --> P6["6 Erfassungs-App"]
-  P4 --> P7["7 Verkauf"]
-  P6 --> P7
-  P6 --> P8["8 Bulk-Modus und Buch-Scan"]
-  P4 --> P9["9 Bibliothek: Daten und Plugin"]
-  P9 --> P10["10 Bibliotheks-App"]
+  subgraph Bauen["Bauen, ohne zu warten"]
+    P1["1 Grundgerüst und Verträge"] --> P2["2 Fachlogik"]
+    P2 --> P4["4 Pipeline"]
+    P4 --> P5["5 Server"]
+    P5 --> P6["6 Erfassungs-App"]
+    P4 --> P7["7 Verkauf"]
+    P6 --> P8["8 Bulk-Modus und Buch-Scan"]
+    P4 --> P9["9 Bibliothek: Daten und Plugin"]
+    P9 --> P10["10 Bibliotheks-App"]
+  end
+  subgraph Anpassen["Anpassen, sobald Zugänge und Fotos da sind"]
+    P0["0 Zugriffstest"]
+    P3["3 Pilot"]
+  end
+  P0 -. Umwege .-> Bauen
+  P3 -. Prompts, Schwellen .-> Bauen
   P7 --> P11["11 Abschluss der Auflösung"]
 ```
 
-Phase 0 und Phase 1 beginnen gleichzeitig. Phase 0 wartet auf dich, Phase 1 und 2 nicht.
-
-| Phase | Ergebnis | Was du dafür tust |
-| --- | --- | --- |
-| 0 | Liste: was die Free Edition kann | Databricks-Konto, Mistral-Schlüssel, ein Testlauf am Handy und am NAS |
-| 1 | Repository mit Prüfungen und Verträgen | nichts |
-| 2 | Fachlogik, vollständig getestet | nichts |
-| 3 | Trefferquote je Sprache aus echten Fotos | zehn Böden fotografieren, rund 250 Ergebnisse durchsehen |
-| 4 | Pipeline läuft auf Databricks | einen Testkasten hochladen und Ergebnis ansehen |
-| 5 | Gegenstelle für die App | nichts außer Abnahme |
-| 6 | Erfassungs-App am Handy | App installieren, einen Boden erfassen |
-| 7 | Verkaufslisten und Liste besonderer Bücher | Stichprobe von 50 Büchern scannen, Entscheidungen treffen |
-| 8 | ganzer Kasten in einem Zug, Buch-Automatik | einen Kasten abfahren, zehn Bücher scannen |
-| 9 | Bibliothek auf dem NAS | Paket installieren, BOOKcook-Datei exportieren |
-| 10 | Bibliotheks-App | App installieren, im Alltag benutzen |
-| 11 | Auflösung abgeschlossen, Sammlung gelöscht | Löschung freigeben |
+Der Preis: Hält eine Annahme über die Free Edition nicht, wird ein Teil umgebaut. Die Anschlüsse aus Phase 2 halten diesen Teil klein, weil Fachlogik und Apps davon nichts merken.
 
 ## Phase 0: Zugriffstest
 
-Ziel: jede Annahme über die Free Edition einmal wirklich ausprobieren, bevor darauf gebaut wird. Jedes Paket endet mit „geht“, „geht mit Umweg“ oder „geht nicht“ und einem Beleg.
+Ziel: jede Annahme über die Free Edition einmal wirklich ausprobieren. Der Bau wartet nicht darauf. Jedes Paket endet mit „geht“, „geht mit Umweg“ oder „geht nicht“ und einem Beleg.
 
-| Nr. | Paket | Abnahme | Von dir |
+| Nr. | Paket | Nachweis | Von dir |
 | --- | --- | --- | --- |
-| 0.1 | Erreichbarkeit aus Databricks: ein Job ruft Mistral, DNB, Open Library, BnF, SBN, FantLab, Google Books und die Kandidaten für Russisch und Spanisch auf | Tabelle je Adresse: erreichbar ja/nein, Antwortzeit, Fehlermeldung | Databricks-Konto, Mistral-Schlüssel im Geheimnisspeicher |
+| 0.1 | Erreichbarkeit aus Databricks: ein Job ruft Mistral, DNB, Open Library, BnF, SBN, FantLab, Google Books und die Kandidaten für Russisch und Spanisch auf | Tabelle je Adresse: erreichbar ja/nein, Antwortzeit, Fehlermeldung | Termin A |
 | 0.2 | Mistral liest ein Bild: ein künstliches Regalbild mit bekannten Titeln geht an Mistral Large 4 | Antwort enthält Rahmen und Titel; Kosten und Dauer je Aufruf stehen dabei | nichts |
 | 0.3 | Leere Databricks App mit `GET /v1/info` | Aufruf im Browser zeigt die Antwort; App erreicht Mistral | nichts |
-| 0.4 | Anmeldung vom Handy: kleines Testprogramm meldet sich an der App an und lädt ein Foto in voller Größe hoch, auch im Hintergrund und nach Neustart | Foto liegt im Bildspeicher, obwohl das Testprogramm geschlossen war | Testprogramm am Pixel installieren, einmal anmelden |
+| 0.4 | Anmeldung vom Handy: kleines Testprogramm meldet sich an der App an und lädt ein Foto in voller Größe hoch, auch im Hintergrund und nach Neustart. Es prüft sich selbst und meldet das Ergebnis | Foto liegt im Bildspeicher, obwohl das Testprogramm geschlossen war | Termin A |
 | 0.5 | Betriebsdatenbank: steht der App PostgreSQL zur Verfügung? | Antwort ja/nein; bei nein Messung, wie schnell Tabellen als Ersatz antworten | nichts |
 | 0.6 | Enger Zugang für das NAS: ein Zugang, der nur ein Schema lesen und nur in einen Ordner schreiben darf, über SQL- und Dateischnittstelle von außen | Lesen im erlaubten Schema geht, im fremden Schema scheitert es | nichts |
-| 0.7 | Leeres Testpaket auf dem NAS | Paket lässt sich installieren, starten, stoppen und entfernen | Modell und DSM-Version nennen, Paket installieren |
-| 0.8 | Mistrals Bedingungen zu Speicherung und Training lesen und zusammenfassen | kurze Notiz mit Quelle | entscheiden, ob das für Regalfotos annehmbar ist |
-| 0.9 | Kataloge für Russisch und Spanisch: Kandidaten mit je 20 ISBNs abfragen | Trefferquote je Katalog | 20 ISBNs je Sprache aus dem Bestand abtippen oder scannen |
+| 0.7 | Leeres Testpaket auf dem NAS | Paket meldet nach dem Start selbst, dass es läuft | Termin A |
+| 0.8 | Mistrals Bedingungen zu Speicherung und Training lesen und zusammenfassen | kurze Notiz mit Quelle. Annehmbar, wenn Bilder aus der Schnittstelle nicht zum Training dienen oder sich das abstellen lässt; sonst wird das Modell über den Anschluss getauscht | nichts |
+| 0.9 | Kataloge für Russisch und Spanisch: Kandidaten mit je 20 ISBNs abfragen | Trefferquote je Katalog, mit öffentlich bekannten ISBNs | nichts |
 
-**Tor 1.** Aus den Ergebnissen folgt je Zeile ein Weg:
+**Anpassung.** Aus den Ergebnissen folgt je Zeile ein Umbau. Claude folgt der Tabelle und berichtet:
 
 | Ergebnis | Weg |
 | --- | --- |
-| Databricks erreicht Mistral nicht | bezahlter Zugang, oder die Pipeline ruft Mistral von außerhalb auf und schreibt nur die Ergebnisse nach Databricks; eigene Entscheidung nötig |
+| Databricks erreicht Mistral nicht | die Pipeline ruft Mistral von außerhalb auf und schreibt die Ergebnisse nach Databricks. Ein bezahlter Zugang kostet Geld und kommt nur auf deinen Wunsch |
 | App nimmt keine großen Fotos an | Erfassungs-App lädt direkt in den Bildspeicher, die App meldet nur die Aufnahme |
 | Anmeldung im Hintergrund geht nicht | Upload nur bei geöffneter App, oder Zugang über einen eigenen Schlüssel statt OAuth |
 | Kein PostgreSQL | Betriebsdaten in Tabellen |
@@ -79,7 +99,7 @@ Jede Abweichung vom Konzept wird als Entscheidung festgehalten.
 
 ## Phase 1: Grundgerüst und Verträge
 
-| Nr. | Paket | Abnahme | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 1.1 | Python-Projekt für `core/` mit Formatierung, statischer Prüfung und Testlauf; Prüfungen laufen auf GitHub bei jeder Änderung | ein absichtlich fehlerhafter Test-Pull-Request wird rot | – |
 | 1.2 | Sperre gegen private Daten: Hook und Prüfung auf GitHub blockieren Bilder, Datenbanken, Tabellen und Zugangsdaten | Versuch, ein Foto einzuchecken, scheitert mit verständlicher Meldung | Hook mit künstlichen Dateien |
@@ -93,7 +113,7 @@ Die erzeugten Regalbilder aus 1.6 sind Programmausgabe und werden nicht eingeche
 
 ## Phase 2: Fachlogik
 
-Alles in `core/`, ohne Databricks, mit Tests gegen den künstlichen Bestand. Diese Phase braucht nichts von dir; die Abnahme geschieht mit Phase 3 an echten Fotos.
+Alles in `core/`, ohne Databricks, mit Tests gegen den künstlichen Bestand. Diese Phase braucht nichts von dir.
 
 | Nr. | Paket | Wichtigste Tests |
 | --- | --- | --- |
@@ -114,35 +134,33 @@ Alles in `core/`, ohne Databricks, mit Tests gegen den künstlichen Bestand. Die
 
 ## Phase 3: Pilot
 
-Ziel: Trefferquote je Sprache an echten Fotos, ohne App und ohne die ganze Pipeline. Die Fachlogik aus Phase 2 läuft dafür als einfacher Stapellauf über einen Ordner mit Fotos, in Databricks oder lokal.
+Ziel: Trefferquote je Sprache an echten Fotos. Der Bau wartet nicht darauf; der Pilot läuft, sobald die Fotos da sind, mit dem Stand der Pipeline, den es dann gibt.
 
-| Nr. | Paket | Abnahme | Von dir |
+| Nr. | Paket | Nachweis | Von dir |
 | --- | --- | --- | --- |
-| 3.1 | QR-Etiketten zum Ausdrucken, je Kasten und Boden | Etiketten drucken, mit dem Handy lesbar | Etiketten drucken und anbringen |
-| 3.2 | Stapellauf: Fotos aus einem Ordner, QR im Bild lesen, freistellen, lesen, bestimmen; Ergebnisse als Bronze und Silber | Zusammenfassung je Boden: gefunden, sicher, unsicher, unlesbar, Kosten | zehn Böden fotografieren und hochladen; mindestens 50 Bücher je Sprache, die eigens bewertet werden soll |
-| 3.3 | Prüfseite: zeigt je Buch den Rückenausschnitt neben gelesenem Titel, Autor und gewählter Ausgabe; ein Tipp für richtig, falsch, erfunden, übersehen | Seite öffnen, einen Boden durchklicken | alle Bücher des Pilots einmal bewerten |
-| 3.4 | Auswertung in `evals/`: je Sprache richtige Titel, erfundene Titel, übersehene Bücher, Kosten; Sicherheit des Modells gegen echte Trefferquote | Bericht auf einer Seite | lesen |
+| 3.1 | Standort ohne Etikett: Kasten und Boden ergeben sich aus der Reihenfolge der Fotos, Kasten für Kasten, Böden von oben nach unten | Zuordnung stimmt für den künstlichen Bestand | nichts |
+| 3.2 | Stapellauf: Fotos aus einem Ordner, freistellen, lesen, bestimmen; Ergebnisse als Bronze und Silber | Zusammenfassung je Boden: gefunden, sicher, unsicher, unlesbar, Kosten | Termin B |
+| 3.3 | Automatische Bewertung: zweite, unabhängige Lesung je Rücken und Abgleich mit dem Katalog; Ergebnis richtig, falsch, erfunden oder strittig. Die Prüfseite zeigt nur Streitfälle, höchstens 30, die aufschlussreichsten zuerst | an künstlichen Regalbildern mit bekanntem Inhalt stimmt die Bewertung | Termin C |
+| 3.4 | Auswertung in `evals/`: je Sprache richtige Titel, erfundene Titel, übersehene Bücher, Kosten; Sicherheit des Modells gegen echte Trefferquote | Bericht auf einer Seite, mit dem Hinweis, dass die Quote geschätzt ist | nichts |
 | 3.5 | Prompts in `prompts/` verbessern, jeweils mit Auswertung gegen die vorige Version | Vergleichstabelle alt gegen neu | – |
-| 3.6 | Bulk-Probe: ein Kasten mit vielen überlappenden Einzelfotos, Ausrichtung und Zusammenführen nach Position | Buchzahl je Boden gegen deine Zählung | einen Kasten in Überlappung fotografieren, Bücher je Boden zählen |
-| 3.7 | Stichprobe Verkauf: 50 Bücher mit Barcode bei Sell4More prüfen, mit und ohne Vorsortierung | Tabelle: Ankaufsquote, Preise, Zeit je Buch | 50 Bücher scannen, Zeit stoppen |
+| 3.6 | Bulk-Probe: ein Kasten mit vielen überlappenden Einzelfotos, Ausrichtung und Zusammenführen nach Position | Buchzahl und Reihenfolge je Boden gegen die Einzelfotos desselben Kastens | Termin B |
 
-Fotos und Bewertungen liegen im Bildspeicher der Entwicklungsumgebung, nie im Repository. Ein Fünftel der bewerteten Bücher wird zurückgelegt und für die Verbesserung der Prompts nicht angesehen.
+Fotos und Bewertungen liegen im Bildspeicher der Entwicklungsumgebung, nie im Repository. Ein Fünftel der bewerteten Bücher wird zurückgelegt und für die Verbesserung der Prompts nicht angesehen. Sprachen mit weniger als 50 Büchern in den zehn Böden bekommen keine eigene Quote; ihre Fehler werden einzeln aufgelistet.
 
-**Tor 2.** Du entscheidest anhand des Berichts:
+**Anpassung.** Claude folgt der Tabelle und berichtet:
 
 | Ergebnis | Weg |
 | --- | --- |
-| mindestens 90 % richtig, höchstens 2 % erfunden | weiter mit Phase 4 |
+| mindestens 90 % richtig, höchstens 2 % erfunden | keine Anpassung |
 | eine Sprache fällt durch | diese Sprache über Buch-Scan statt Regalfoto; zweites Modell vergleichen |
 | Freistellen ist das Problem, Lesen nicht | Rahmen mit einem eigenen Erkennungsmodell statt Mistral finden |
-| Bulk-Probe zählt falsch | Phase 8 ohne Bulk-Modus, Regalfoto je Boden bleibt |
-| Vorsortierung spart keine Zeit | Verkaufsweg vereinfachen: alles mit Barcode scannen, Pipeline liefert nur Überblick und besondere Bücher |
+| Bulk-Probe zählt falsch | Bulk-Modus in der App abschalten, bis das Ausrichten stimmt; Regalfoto je Boden bleibt |
 
-Die Schwellenwerte aus Pilot und Stichprobe kommen nach `config/`.
+Die Schwellenwerte aus dem Pilot kommen nach `config/`. Bis dahin gelten Annahmen. Die Grenzwerte für den Verkaufsweg werden aus den ersten echten Paketen nachgestellt.
 
 ## Phase 4: Pipeline auf Databricks
 
-| Nr. | Paket | Abnahme | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 4.1 | Bundle mit zwei Umgebungen; Anlegen einer Sammlung erzeugt Schema, Bildspeicher und Zugänge | zwei Sammlungen anlegen; Daten der einen sind in der anderen nicht sichtbar | Abfrage über Sammlungen scheitert |
 | 4.2 | Bronze: Aufnahmen, Fotos, Buchrücken, Buchseiten; Prüfsumme gegen Dubletten; Abschlussdatei startet den Lauf | dasselbe Foto zweimal hochladen ergibt einen Eintrag | doppelter Lauf ändert nichts |
@@ -158,7 +176,7 @@ Die Schwellenwerte aus Pilot und Stichprobe kommen nach `config/`.
 
 Die Databricks App als Gegenstelle der Erfassungs-App.
 
-| Nr. | Paket | Abnahme | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 5.1 | Vertragstests: eine Testreihe, die jedes Backend gegen die API-Beschreibung prüft | – | laufen gegen den Server und später gegen das Plugin |
 | 5.2 | `info`, Anmeldung, ein Zugang je Sammlung | falsche Sammlung wird abgelehnt | Vertragstests |
@@ -170,11 +188,11 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 
 ## Phase 6: Erfassungs-App, erste Version
 
-| Nr. | Paket | Abnahme am Handy | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
-| 6.1 | Projekt mit gemeinsamen Modulen: API-Zugriff, lokale Datenbank, Gestaltung; Installationsdatei entsteht bei jeder Version | App installieren und öffnen | Aufbau der Module |
+| 6.1 | Projekt mit gemeinsamen Modulen: API-Zugriff, lokale Datenbank, Gestaltung; Installationsdatei entsteht bei jeder Version, die App meldet neue Versionen selbst | App installieren und öffnen | Aufbau der Module |
 | 6.2 | Anmeldung und aktive Sammlung, immer groß sichtbar; Zustand der Databricks App | gestoppte App wird angezeigt, nicht als Fehler | – |
-| 6.3 | Standort per QR setzen; Rückfrage bei fremder Sammlung | Etikett einer anderen Sammlung scannen: App fragt nach | QR-Fälle |
+| 6.3 | Standort setzen: QR je Kasten, Böden zählt die App mit; Etiketten zum Ausdrucken; Rückfrage bei fremder Sammlung | Etikett einer anderen Sammlung scannen: App fragt nach | QR-Fälle |
 | 6.4 | Kamera: Foto sofort speichern, Hinweis bei Unschärfe und Dunkelheit ohne Sperre | zehn Fotos hintereinander ohne Wartezeit | Schärfeprüfung mit Beispielbildern |
 | 6.5 | Warteschlange: Upload im Hintergrund, Fortsetzen nach Netzausfall und Neustart, Ortsdaten entfernen | Flugmodus an, fotografieren, Handy neu starten, Flugmodus aus: alles kommt an | Netzausfall, Neustart, Dubletten |
 | 6.6 | Posteingang je Boden: Zähler, Nachfoto zuerst, Boden mit einem Tipp freigeben | Boden erfassen, Rückmeldung erscheint, freigeben | Reihenfolge, offene Fragen bleiben |
@@ -183,7 +201,7 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 
 ## Phase 7: Verkauf
 
-| Nr. | Paket | Abnahme | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 7.1 | Gold Verkauf: Verkaufsweg mit Begründung je Buch aus Regeln in `config/` | Liste eines Kastens mit Weg und Grund | jede Regel mit Beispiel |
 | 7.2 | Besondere Bücher: Regeln und Mistral schlagen vor, mit Art, Grund und Beleg; kein Geldwert | Liste des Pilotbestands ansehen: Gründe sind nachvollziehbar | Vorschlag ohne Beleg wird verworfen |
@@ -191,13 +209,11 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 | 7.4 | ISBN-Listen in Blöcken zu 100, Pakete, Status „angenommen“ | Liste herunterladen und bei Sell4More einfügen | Blockgröße, keine ISBN doppelt |
 | 7.5 | Verkauf in der App: Liste nach Kasten und Boden, Barcode scannen, Entscheidung für besondere Bücher, Status setzen | ein Paket von der Liste bis „abgegeben“ durchspielen | Statuswechsel |
 | 7.6 | Seite „Verkauf“ im Dashboard; Vorschlag, eine Gruppe nicht mehr zu scannen | Dashboard öffnen | Zahlen gegen Testdaten |
-| 7.7 | Kontrollstichprobe: 50 zufällige, nicht vorgemerkte Bücher zur Durchsicht | Liste durchsehen | Auswahl ist zufällig und wiederholbar |
+| 7.7 | Grenzwerte nachstellen: Ankaufsquote je Gruppe aus den Paketen, die du ohnehin einreichst | nach zwei Paketen ändern sich die Vorschläge | Rechnung mit Testdaten |
 
 ## Phase 8: Bulk-Modus und Buch-Scan
 
-Nur die Teile, die Tor 2 freigegeben hat.
-
-| Nr. | Paket | Abnahme am Handy | Tests |
+| Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 8.1 | Abfahren: selbst auslösen bei genug Verschiebung, Bewegungsdaten mitschreiben, Warnung bei Tempo und Lücken | einen Kasten abfahren, Führung ist verständlich | aufgezeichnete Bildfolgen |
 | 8.2 | Pipeline für Kästen: Böden erkennen, Einzelbilder ausrichten, Funde nach Position zusammenführen | Buchzahl je Boden stimmt mit deiner Zählung | Doppelexemplare und mehrbändige Werke bleiben getrennt |
@@ -207,28 +223,28 @@ Nur die Teile, die Tor 2 freigegeben hat.
 | 8.6 | Vorschau über Gemini Nano, nur wo vorhanden | Titel erscheint sofort; auf anderem Handy fehlt nur die Vorschau | Rückfall ohne Gemini Nano |
 | 8.7 | Zuordnung eines Scans zu einem bereits erfassten Buch | Buch aus dem Regal scannen: kein zweites Exemplar | Zuordnungsfälle |
 
-Für 8.4 braucht es Trainingsbilder. Sie entstehen aus aufgezeichneten Scans echter Bücher und bleiben privat. Vor dem Bau wird geprüft, ob ein fertiges Modell für Objekterkennung genügt.
+Für 8.4 wird zuerst ein fertiges Modell für Objekterkennung verwendet. Reicht es nicht, zeichnet die Erfassungs-App Trainingsbilder bei der normalen Nutzung des Buch-Scans mit manuellem Auslöser auf; sie bleiben privat. Ein eigener Termin dafür ist nicht nötig.
 
 ## Phase 9: Bibliothek, Daten und Plugin
 
-| Nr. | Paket | Abnahme | Von dir |
+| Nr. | Paket | Nachweis | Von dir |
 | --- | --- | --- | --- |
 | 9.1 | Gold Bibliothek: Cover, Klappentext, Themen je Angabe mit Quelle; eigenes Foto schlägt Netz; leer statt erfunden | zwanzig Bücher ansehen: Angaben stimmen, Quellen stehen dabei | – |
 | 9.2 | Buchrücken für die Regalansicht: schärfste Aufnahme, entzerren, Helligkeit angleichen, Größenverhältnis halten | ein Boden als Bild: sieht aus wie das Regal | – |
 | 9.3 | Thumbnails in zwei Größen, Name aus dem Inhalt; Änderungsnummern und Änderungsdatei | – | – |
-| 9.4 | Plugin, Grundlage: Paket für die Prozessorfamilie des NAS, Datenbank, Start und Stopp | Paket installieren, Statusseite öffnen | Paket installieren |
+| 9.4 | Plugin, Grundlage: Paket für die Prozessorfamilie des NAS, Datenbank, Start und Stopp | Paket meldet sich nach dem Start selbst | Termin G |
 | 9.5 | Abgleich: stündlich Änderungsdatei lesen, nur Änderungen holen, „Jetzt abgleichen“, wöchentlicher Vollvergleich | Korrektur in Databricks erscheint nach dem Abgleich auf dem NAS | – |
 | 9.6 | API des Plugins; besteht die Vertragstests aus 5.1 | – | – |
 | 9.7 | Geräteschlüssel je Person, einzeln sperrbar | zweites Handy anmelden, wieder sperren | – |
 | 9.8 | Rückweg: Korrekturen, Standort, Status und Scans als Dateien in den Eingangsordner | Korrektur am NAS überlebt den nächsten Abgleich | – |
-| 9.9 | Nutzung: Lesestatus, Bewertung, Notizen, Schlagwörter je Person; tägliche Kopie in einen freigegebenen Ordner | Notiz anlegen, Kopie liegt am nächsten Tag im Ordner | Ordner in die Sicherung des NAS aufnehmen |
+| 9.9 | Nutzung: Lesestatus, Bewertung, Notizen, Schlagwörter je Person; tägliche Kopie in einen freigegebenen Ordner | Notiz anlegen, Kopie liegt am nächsten Tag im Ordner | Termin G |
 | 9.10 | Sicherung von Originalfotos und Tabellen auf das NAS; Wiederherstellung | eine Sammlung in der Entwicklungsumgebung aus der Sicherung wiederherstellen | – |
-| 9.11 | BOOKcook-Import: Profil, Vorschau, neu, gleich, widersprüchlich; unbekannte Spalten aufheben | deine Exportdatei einlesen, Vorschau stimmt | Exportdatei aus BOOKcook erzeugen, Feldnamen nennen |
-| 9.12 | BOOKcook-Export und weitere Formate: CSV, BibTeX, MARC; Test hin und zurück | Datei in BOOKcook einlesen | Import in BOOKcook ausprobieren, auch mit kyrillischen Titeln |
+| 9.11 | BOOKcook-Import: Profil, Vorschau, neu, gleich, widersprüchlich; unbekannte Spalten aufheben | deine Exportdatei einlesen, Vorschau stimmt | Termin G |
+| 9.12 | BOOKcook-Export und weitere Formate: CSV, BibTeX, MARC; Test hin und zurück | Datei in BOOKcook einlesen | Termin G |
 
 ## Phase 10: Bibliotheks-App
 
-| Nr. | Paket | Abnahme am Handy |
+| Nr. | Paket | Nachweis |
 | --- | --- | --- |
 | 10.1 | Grundlage aus den gemeinsamen Modulen; Katalog als Kopie am Handy; Stand des Abgleichs sichtbar | App im Flugmodus öffnen: Katalog ist da |
 | 10.2 | Suche in Originalschrift und Umschrift, Filter und Sortierung bleiben beim Wechsel erhalten; Filter „ohne Standort“, „ohne Rücken“, „ohne Cover“ | „Dostojewski“ findet kyrillische Titel |
@@ -243,7 +259,7 @@ Für 8.4 braucht es Trainingsbilder. Sie entstehen aus aufgezeichneten Scans ech
 
 ## Phase 11: Abschluss der Auflösung
 
-| Nr. | Paket | Abnahme |
+| Nr. | Paket | Nachweis |
 | --- | --- | --- |
 | 11.1 | Abschlussbericht: Bücher je Status, offene Entscheidungen | keine offenen Entscheidungen mehr |
 | 11.2 | Löschen der Sammlung: Schema, Bildspeicher, Zugänge, Betriebsdaten; vorher Anzeige, was gelöscht wird | nach deiner ausdrücklichen Freigabe ist nichts mehr auffindbar |
@@ -260,8 +276,8 @@ Für 8.4 braucht es Trainingsbilder. Sie entstehen aus aufgezeichneten Scans ech
 
 | Punkt | Hängt ab von |
 | --- | --- |
-| Welche Umwege in Phase 4 bis 6 nötig sind | Tor 1 |
-| Ob Bulk-Modus und Vorsortierung gebaut werden | Tor 2 |
+| Welche Umbauten in Phase 4 bis 6 nötig sind | Zugriffstest |
+| Ob der Bulk-Modus eingeschaltet bleibt | Pilot |
 | Kataloge für Russisch und Spanisch | Paket 0.9 |
 | Felder und Zeichensatz für BOOKcook | deiner Exportdatei |
 | Ob das Plugin auf dem NAS oder auf einem Kleinrechner läuft | Paket 0.7 |
