@@ -4,7 +4,7 @@
 
 ## Ausgangslage
 
-Beim Auflösen einer Sammlung sollen Bücher auffallen, die persönlich, bibliophil, historisch, regional oder finanziell besonders sind. Ein verkauftes Buch kommt nicht zurück.
+Beim Auflösen einer Sammlung sollen Bücher auffallen, die allgemein als besonders gelten: zentrale Werke, herausragende, bibliophile, historische oder seltene Bücher. Persönlicher Wert spielt keine Rolle. Zeit zählt mehr als ein übersehenes Buch. Ein verkauftes Buch kommt nicht zurück.
 
 ## Entscheidung
 
@@ -17,11 +17,13 @@ Beim Auflösen einer Sammlung sollen Bücher auffallen, die persönlich, bibliop
 ## Verworfen
 
 - Hinweis ohne Sperre: Er wird unter Zeitdruck übersehen.
-- Automatische Entscheidung nach Punktzahl: Persönlicher Wert lässt sich so nicht erfassen.
+- Automatische Entscheidung nach Punktzahl: Ohne Grund und Beleg ist sie nicht nachprüfbar.
+- Jedes Buch vor dem Einpacken durchblättern: kostet zu viel Zeit.
 
 ## Folgen
 
 - Unentschiedene Bücher halten nur sich selbst auf, nicht den restlichen Verkauf.
 - Fällt die Prüfung aus, etwa am Kostenlimit, steht der Verkauf der betroffenen Bücher still.
-- Widmungen und Beilagen sind am Buchrücken nicht zu sehen. Jedes Buch wird vor dem Einpacken durchgeblättert.
-- Eine Zufallsstichprobe nicht vorgemerkter Bücher zeigt, ob die Regeln zu eng sind.
+- Die Regeln merken eng vor. Einzelne besondere Bücher rutschen durch; das ist hingenommen.
+- Kein Buch wird aufgeschlagen. Signaturen, Auflage und Beilagen bleiben unbemerkt.
+- Eine Zufallsstichprobe nicht vorgemerkter Bücher zeigt, wie viel durchrutscht.

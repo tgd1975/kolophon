@@ -186,7 +186,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 - **Zugangsdaten:** nie im Repository oder in der App, sondern im Geheimnisspeicher von Databricks und des NAS.
 - **Geräte:** Jedes Handy hat einen eigenen Schlüssel, der sich einzeln sperren lässt.
-- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen Regalfotos, Buchrücken, Einband und Impressum. Aufnahmen von Widmungen, Briefen und anderen Beilagen werden nur gespeichert. Namen auf einem Einband oder im Impressum lassen sich nicht ausschließen.
+- **Fotos:** Ortsdaten werden vor dem Hochladen entfernt. An Mistral gehen Regalfotos, Buchrücken, Einband und Impressum. Namen auf einem Einband oder im Impressum lassen sich nicht ausschließen.
 
 ## Architekturentscheidungen
 
@@ -204,7 +204,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 8 | NAS holt Daten in Intervallen ab | keine Freigabe im Router nötig | Databricks schickt Daten |
 | 9 | Zwei Apps mit gemeinsamen Modulen | Bibliothek bleibt einfach, Erfassung darf sich schnell ändern | eine App für alles |
 | 10 | Natives DSM-Paket in Go mit SQLite | NAS unterstützt keine Container; ein Programm ohne weitere Abhängigkeiten | Container, Python auf dem NAS |
-| 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes sicherbar und löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
+| 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
 | 13 | Besondere und ungeprüfte Bücher sperren den Verkauf, bis ein Mensch entscheidet oder die Prüfung abgeschlossen ist | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
 | 14 | Ein Exemplar behält seine Kennung über jede Neuberechnung | Korrekturen, Entscheidungen und Notizen hängen daran | Kennung aus dem Inhalt berechnen, bei jedem Lauf neu anlegen |
@@ -220,7 +220,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | Anmeldung vom Handy, enger Zugang für das NAS oder PostgreSQL gehen in der Free Edition nicht | Upload direkt in den Bildspeicher, Betriebsdaten in Tabellen, bezahlter Zugang | vor dem Pilot |
 | Ausrichten der Einzelbilder im Bulk-Modus ist zu ungenau | Regalfoto je Boden statt Abfahren | im Pilot |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
-| App wird nicht rechtzeitig fertig | normale Kamera und QR-Etiketten, Pipeline ohne App | nach dem Pilot |
+| Tests am echten Gerät dauern länger als das Programmieren: Kamera, Auslösung, Upload im Hintergrund, NAS | Auslösung mit aufgezeichneten Bildfolgen testen; Pipeline läuft auch mit normaler Kamera und QR-Etiketten | in der Umsetzung |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
-| Umfang wächst über die Frist hinaus | Erfassung und Verkauf zuerst, Bibliothek danach | laufend |
+| Mehr Code entsteht, als ein Mensch prüfen kann | kleine Pull Requests, Vertragstests und Auswertung als Sperre, Prüfung durch Subagents | laufend |
 | Prozessor oder DSM-Version des NAS ist zu alt für aktuelle Go-Programme | leeres Testpaket zuerst installieren; sonst Raspberry Pi als Server und NAS nur als Speicher | vor dem Bau des Plugins |

@@ -87,7 +87,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
-- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum. Auch Widmungen und Beilagen lassen sich so festhalten; diese Bilder werden nur gespeichert und gehen nicht an Mistral.
+- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum.
 - **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
 
 ### Prüfen
@@ -149,7 +149,7 @@ Das Pixel 9 hat eine TPU, aber eigene Modelle dürfen sie derzeit nicht nutzen: 
 
 Bronze hält fest, was gesehen wurde. Silber sagt, welches Buch es ist. Gold bereitet es für den Zweck auf, und zwar je Sammlung anders: beim Auflösen als Verkaufsanalyse, sonst als Bibliothek.
 
-Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede Sammlung hat ihre eigenen Tabellen, in einem eigenen Schema mit eigenem Bildspeicher. Es gibt keine gemeinsame Tabelle mit einer Spalte „Sammlung“. So kann keine vergessene Bedingung die Daten vermischen, und eine Sammlung lässt sich als Ganzes sichern oder löschen.
+Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede Sammlung hat ihre eigenen Tabellen, in einem eigenen Schema mit eigenem Bildspeicher. Es gibt keine gemeinsame Tabelle mit einer Spalte „Sammlung“. So kann keine vergessene Bedingung die Daten vermischen, und eine Sammlung lässt sich als Ganzes löschen.
 
 | Schicht | Tabelle | Inhalt |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ Jede Endanwendung arbeitet mit ihrer eigenen Sammlung.
 | Daten | nur in Databricks, nie auf dem Synology | in Databricks, Kopie auf dem Synology |
 | Gold-Layer | Verkaufsanalyse: Verkaufsweg, ISBN-Listen, Pakete, besondere Bücher | Bibliothek: Cover, Klappentext, Themen, Regalansicht |
 | Status je Buch | offen, zurückgehalten, verkaufen, Antiquariat, spenden, entnommen, abgegeben | vorhanden, abgegeben |
-| Am Ende | als Ganzes sichern oder löschen | bleibt |
+| Am Ende | wird als Ganzes gelöscht, nach ausdrücklicher Freigabe | bleibt |
 
 - **Kein Vergleich über Sammlungen hinweg:** Suche, Dubletten, Inventur und Kennzahlen gelten immer für genau eine Sammlung.
 - **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg und wird zugleich auf besonderen Wert geprüft. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
@@ -317,27 +317,26 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 
 ### Besondere Bücher
 
-Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
+Eine eigene Liste sammelt Bücher, die allgemein als besonders gelten, unabhängig vom Besitzer: zentrale Werke, außergewöhnlich gute Bücher, gesuchte Ausgaben. Persönlicher Wert wie Widmungen oder Erinnerungen spielt keine Rolle. Die Liste entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
 
 | Art des Werts | Hinweise | Woran erkennbar |
 | --- | --- | --- |
-| Persönlich | Widmung, Name, Notizen, eingelegte Briefe oder Fotos | nur im aufgeschlagenen Buch |
-| Bibliophil | Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren | teils am Rücken, sicher erst im Impressum |
+| Zentrales Werk | Klassiker, Hauptwerk eines Autors, Standardwerk eines Fachs | Titel und Autor; viele Auflagen und Übersetzungen im Katalog |
+| Herausragend | ausgezeichnet, maßgebliche Ausgabe oder Übersetzung | Preise und Nachweise mit Quelle |
+| Bibliophil | Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren | Rücken, Katalogdaten; sicher erst im Impressum |
 | Historisch | hohes Alter, Exil- oder Untergrunddruck, Zeitdokument | Jahr, Verlag, Ort |
-| Regional oder thematisch | Ortsgeschichte, Fachgebiete deiner Wahl | Titel, Thema |
 | Selten | wenige oder keine Treffer in den Katalogen | Katalogabfrage; kann auch ein Lesefehler sein |
-| Zusammenhang | vollständige Reihe, Werkausgabe, Sammlung zu einem Thema | Nachbarn im Regal |
+| Zusammenhang | vollständige Reihe, Werkausgabe | Nachbarn im Regal |
 | Geld | Antiquariat zahlt vermutlich mehr als ein Ankäufer | Vergleichsangebote, von Hand geprüft |
 
 1. **Vormerken:** Regeln und Mistral schlagen Bücher vor, jeweils mit Grund und Beleg. Eine Punktzahl allein reicht nicht, und einen Geldwert schätzt die KI nicht.
 2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast. Dasselbe gilt für jedes Buch, dessen Prüfung auf besonderen Wert noch nicht abgeschlossen ist, und für Bücher ohne bestimmte Ausgabe. Gesperrt ist also der Normalzustand, freigegeben wird erst nach der Prüfung.
-3. **Ansehen:** Die App zeigt die Liste nach Kasten und Boden sortiert. Du nimmst das Buch heraus, schlägst es auf und fotografierst Impressum, Widmung oder Beilagen.
-4. **Entscheiden:** behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
+3. **Entscheiden:** Die App zeigt die Liste nach Kasten und Boden sortiert, mit Grund und Beleg. Du entscheidest anhand der Liste: behalten, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
 
+- **Zeit geht vor:** Die Regeln merken eng vor, also lieber wenige, gut begründete Treffer. Dass dabei einzelne besondere Bücher durchrutschen, ist hingenommen.
+- **Kein Aufschlagen:** Kein Buch wird vor dem Verkauf durchgeblättert. Was nur innen steht, etwa Signatur oder Auflage, bleibt unbemerkt, außer du scannst ein Buch von dir aus einzeln.
 - **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
-- **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
-- **Kontrolle:** 50 zufällige, nicht vorgemerkte Bücher werden von Hand geprüft. Findet sich darunter etwas Besonderes, sind die Regeln zu eng.
-- **Als Erinnerung:** Die Liste lässt sich mit Fotos und Begründungen als PDF sichern, auch wenn die Bücher weg sind.
+- **Kontrolle:** Eine Stichprobe von 50 nicht vorgemerkten Büchern wird anhand von Titel und Autor geprüft. Sie zeigt, wie viel durchrutscht.
 
 ## Reports auf Databricks
 
@@ -439,10 +438,10 @@ Databricks hostet laut [Dokumentation](https://docs.databricks.com/aws/en/large-
 Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 
 - **Ausgabe:** Am Buchrücken steht keine ISBN. Bei mehreren Ausgaben entscheidet erst der Barcode.
-- **Zustand:** Vergilbung, Widmungen und Wasserschäden sind am Rücken kaum zu sehen. Der Buch-Scan zeigt den Einband, aber nicht die Innenseiten.
+- **Zustand:** Vergilbung, Widmungen und Wasserschäden sind am Rücken kaum zu sehen. Aufgeschlagen wird kein Buch; den Zustand innen beurteilt erst der Ankäufer.
 - **Preise:** Ob ein Ankäufer eine Preisschnittstelle anbietet, ist nicht geprüft. Vorgesehen ist der Vergleich über [Sell4More](https://sell4more.de/), per Scan oder mit Listen bis 100 EANs.
 - **Lücken:** Hefte ohne Rückentext, quer liegende Stapel und zweite Reihen brauchen eigene Fotos.
-- **Handarbeit bleibt:** Jedes Buch, das verkauft wird, nimmst du ohnehin in die Hand: Barcode scannen, durchblättern. Die Pipeline spart Arbeit bei den Büchern, die gar nicht erst gescannt werden, und liefert Überblick, Standort und die Liste besonderer Bücher.
+- **Handarbeit bleibt:** Jedes Buch, das verkauft wird, nimmst du ohnehin in die Hand, um den Barcode zu scannen. Die Pipeline spart Arbeit bei den Büchern, die gar nicht erst gescannt werden, und liefert Überblick, Standort und die Liste besonderer Bücher.
 
 ## Umsetzung
 
@@ -456,7 +455,7 @@ Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeige
 6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
 7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
-Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann später.
+**Zeitannahmen:** Den Code schreibt Claude Code. Ein Baustein in erster Version, etwa die Pipeline bis Silber oder die Erfassungs-App mit Regalfoto, ist eine Sache von Tagen, nicht Monaten. Die Dauer bestimmen die Schritte, die ein Mensch machen muss: Zugänge einrichten, fotografieren, den Pilot von Hand prüfen, App und Plugin am echten Gerät testen, Pull Requests lesen. Die Pipeline braucht die App nicht; mit Kamera und QR-Etiketten im Bild lässt sich jederzeit weiterarbeiten.
 
 **Zugriffstest im Einzelnen**
 
@@ -474,11 +473,15 @@ Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann 
 
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
 2. Welche Kataloge eignen sich für Russisch und Spanisch?
-3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
-4. Welche Themen, Orte, Namen oder Autoren machen ein Buch besonders?
-5. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
-6. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
-7. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
-8. Welche Lizenz soll gelten?
-9. Bis wann muss die Sammlung aufgelöst sein? Davon hängt ab, was vor dem Verkauf fertig sein muss.
-10. Was sagen die Bedingungen von Mistral zu Speicherung und Training mit hochgeladenen Bildern?
+3. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover? Du erzeugst sie privat; ins Repository kommen nur Feldnamen und eine künstliche Beispieldatei.
+4. Was sagen die Bedingungen von Mistral zu Speicherung und Training mit hochgeladenen Bildern?
+
+## Beantwortet
+
+| Frage | Antwort |
+| --- | --- |
+| Bleibt eine aufgelöste Sammlung digital erhalten? | Nein, sie wird am Ende als Ganzes gelöscht. |
+| Was macht ein Buch besonders? | Allgemeine Bedeutung, nicht persönlicher Wert. |
+| Welche Bücher werden vor dem Verkauf aufgeschlagen? | Keine. |
+| Welcher Fehler wiegt schwerer? | Zeit zählt mehr als ein übersehenes besonderes Buch. |
+| Welche Lizenz gilt? | MIT. |

@@ -52,4 +52,4 @@ Fotos, Bestandsdaten, Zugangsdaten und Angaben zum eigenen Netzwerk.
 
 ## Lizenz
 
-Noch nicht festgelegt.
+[MIT](LICENSE)
