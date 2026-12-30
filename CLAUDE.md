@@ -32,7 +32,9 @@ Daten löschen, Migration im echten Bestand, Auslieferung, Kostenlimit erhöhen.
 
 ## Ablauf
 
-Reihenfolge und Pakete: `docs/umsetzungsplan.md`. Je Paket: Issue mit Abnahmekriterien selbst anlegen, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents. Ein Pull Request je Phase. Zusammengeführt wird vom Menschen.
+Reihenfolge und Pakete: `docs/umsetzungsplan.md`. Je Paket: Issue mit Abnahmekriterien selbst anlegen, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents. Ein Pull Request je Strang und Meilenstein. Zusammengeführt wird vom Menschen.
+
+Parallel bauen: Nach Phase 1 laufen die Stränge aus dem Umsetzungsplan gleichzeitig, je Strang ein eigener Ordner, ein eigener Branch und eine eigene Arbeitskopie. Kein Strang liest den Code eines anderen, nur `contracts/`. Vertragsänderungen einzeln und zuerst in den Hauptstand. Gegen Attrappen bauen statt auf einen anderen Strang zu warten.
 
 Erst bauen, dann anpassen: Kein Paket wartet auf Zugriffstest, Pilot oder eine Entscheidung. Gebaut wird gegen künstliche Daten und Attrappen; Ergebnisse aus Test und Pilot führen nach den Tabellen im Umsetzungsplan zu Umbauten.
 

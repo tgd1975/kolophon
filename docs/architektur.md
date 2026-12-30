@@ -163,7 +163,7 @@ Die Prüfer arbeiten in eigenem Kontext und haben den Code nicht selbst geschrie
 3. **Vertrag und Tests:** zuerst Schema und fehlschlagende Tests.
 4. **Umsetzung:** kleine Commits auf einem kurzlebigen Branch.
 5. **Prüfung des Codes:** Claude prüft selbst: Tests, Vertragstests, Auswertung der KI, passende Subagents. Erst wenn alles grün ist, geht es weiter.
-6. **Nachweis und Abnahme:** Claude führt den Nachweis je Paket selbst aus und belegt ihn. Je Phase gibt es einen Pull Request, der in Alltagssprache sagt, was jetzt geht. Du probierst aus, was du willst, und führst zusammen. Code liest du nicht.
+6. **Nachweis und Abnahme:** Claude führt den Nachweis je Paket selbst aus und belegt ihn. Je Strang und Meilenstein gibt es einen Pull Request, der in Alltagssprache sagt, was jetzt geht. Du probierst aus, was du willst, und führst zusammen. Code liest du nicht.
 
 Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankmigration im echten Bestand, Auslieferung und Erhöhung von Kostenlimits.
 
@@ -223,6 +223,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | Ausrichten der Einzelbilder im Bulk-Modus ist zu ungenau | Regalfoto je Boden statt Abfahren | im Pilot |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | Tests am echten Gerät dauern länger als das Programmieren: Kamera, Auslösung, Upload im Hintergrund, NAS | Auslösung mit aufgezeichneten Bildfolgen testen; Pipeline läuft auch mit normaler Kamera und QR-Etiketten | in der Umsetzung |
+| Parallel gebaute Teile passen beim Zusammenführen nicht | Vertrag als einzige Naht, dieselben Vertragstests gegen Attrappe, Server und Plugin, früh und oft zusammenführen | laufend |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
 | Kein Mensch liest den Code; Fehler, die kein Test abdeckt, bleiben unbemerkt | jedes Abnahmekriterium als Test, Testprüfer sucht Tests ohne Aussage, Gesamtlauf vor jeder Version, Belege je Paket | laufend |
 | Prozessor oder DSM-Version des NAS ist zu alt für aktuelle Go-Programme | leeres Testpaket zuerst installieren; sonst Raspberry Pi als Server und NAS nur als Speicher | vor dem Bau des Plugins |

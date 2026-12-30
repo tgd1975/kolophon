@@ -7,7 +7,7 @@ Dieser Plan zerlegt das [Konzept](konzept.md) in Arbeitspakete. Wie gebaut und g
 - **Ein Paket wird ein Issue.** Claude legt die Issues an und arbeitet sie ab, ohne je Paket auf eine Freigabe zu warten.
 - **„Nachweis“** nennt, woran sich zeigt, dass ein Paket funktioniert. Claude führt ihn selbst aus und legt den Beleg in den Pull Request: Ausgabe, Bildschirmfoto oder Aufzeichnung aus dem Emulator.
 - **Den Code prüft Claude.** Jedes Abnahmekriterium bekommt mindestens einen automatischen Test.
-- **Ein Pull Request je Phase.** Er fasst in Alltagssprache zusammen, was jetzt geht, und zeigt die Belege. Du probierst aus, was du willst, und führst zusammen.
+- **Ein Pull Request je Strang und Meilenstein.** Er fasst in Alltagssprache zusammen, was jetzt geht, und zeigt die Belege. Du probierst aus, was du willst, und führst zusammen.
 - **Erst bauen, dann anpassen.** Kein Paket wartet auf einen Test oder eine Entscheidung. Die Tabellen „Anpassung“ in Phase 0 und 3 legen fest, welches Ergebnis zu welchem Umbau führt. Claude folgt ihnen und berichtet.
 - **Befehle** stehen hier keine. Sie kommen in die `CLAUDE.md`, sobald es sie gibt.
 
@@ -25,7 +25,7 @@ Alles, was ein Mensch tun muss, ist zu wenigen Terminen gebündelt. Was hier nic
 | F Erfassen und verkaufen | Phase 7 und 8 | die eigentliche Arbeit: Kästen aufnehmen, Barcodes scannen, Pakete abgeben; über besondere Bücher entscheiden |
 | G NAS | Phase 9, einmal | Paket installieren, Ordner für die Sicherung nennen, eine Exportdatei aus BOOKcook erzeugen und eine Testdatei dort einlesen |
 | H Bibliotheks-App | Phase 10, einmal | App installieren |
-| I Freigaben | laufend | ein Pull Request je Phase; Auslieferung in den Echtbetrieb; am Ende die Löschung |
+| I Freigaben | laufend | ein Pull Request je Strang und Meilenstein; Auslieferung in den Echtbetrieb; am Ende die Löschung |
 
 Dafür entfällt gegenüber dem ersten Entwurf:
 
@@ -38,7 +38,7 @@ Dafür entfällt gegenüber dem ersten Entwurf:
 | Kontrollstichprobe von 50 Büchern | keine | wie viel bei besonderen Büchern durchrutscht, wird nicht gemessen |
 | Etikett je Boden | ein Etikett je Kasten; die App zählt die Böden von oben nach unten mit | ein übersprungener Boden verschiebt die Zählung, die App fragt bei Zweifel nach |
 | Tore, an denen der Bau wartet | erst bauen, dann nach Tabelle anpassen | manches wird zweimal gebaut |
-| Abnahme je Paket | Belege von Claude, ein Pull Request je Phase | du siehst Zwischenstände nur, wenn du willst |
+| Abnahme je Paket | Belege von Claude, ein Pull Request je Strang und Meilenstein | du siehst Zwischenstände nur, wenn du willst |
 | Geräteprüfung je Paket | Emulator mit aufgezeichneten Bildfolgen; am echten Gerät nur Termin D und H | Fehler, die nur am echten Gerät auftreten, zeigen sich erst bei der Nutzung |
 
 ## Überblick: erst bauen, dann anpassen
@@ -47,26 +47,48 @@ Gebaut wird alles sofort und ohne Pause, gegen den künstlichen Beispielbestand 
 
 ```mermaid
 flowchart TB
-  subgraph Bauen["Bauen, ohne zu warten"]
-    P1["1 Grundgerüst und Verträge"] --> P2["2 Fachlogik"]
-    P2 --> P4["4 Pipeline"]
-    P4 --> P5["5 Server"]
-    P5 --> P6["6 Erfassungs-App"]
-    P4 --> P7["7 Verkauf"]
-    P6 --> P8["8 Bulk-Modus und Buch-Scan"]
-    P4 --> P9["9 Bibliothek: Daten und Plugin"]
-    P9 --> P10["10 Bibliotheks-App"]
-  end
-  subgraph Anpassen["Anpassen, sobald Zugänge und Fotos da sind"]
-    P0["0 Zugriffstest"]
-    P3["3 Pilot"]
-  end
-  P0 -. Umwege .-> Bauen
-  P3 -. Prompts, Schwellen .-> Bauen
-  P7 --> P11["11 Abschluss der Auflösung"]
+  P1["1 Verträge, Attrappen, künstlicher Bestand<br/>einziger Schritt, auf den alle warten"]
+  P1 --> SA["Strang A<br/>Fachlogik und Pipeline<br/>Phasen 2, 4, 7, 9"]
+  P1 --> SB["Strang B<br/>Server<br/>Phase 5"]
+  P1 --> SC["Strang C<br/>gemeinsame App-Module, Erfassungs-App<br/>Phasen 6, 7, 8"]
+  P1 --> SD["Strang D<br/>Synology-Plugin, BOOKcook<br/>Phase 9"]
+  P1 --> SE["Strang E<br/>Bibliotheks-App<br/>Phase 10"]
+  P1 --> SF["Strang F<br/>Auswertung, Pilot-Werkzeug, Zugriffstest<br/>Phasen 0, 3"]
+  SA --> Z["Zusammenführen<br/>Vertragstests, Gesamtlauf"]
+  SB --> Z
+  SC --> Z
+  SD --> Z
+  SE --> Z
+  SF -. Anpassungen .-> Z
+  Z --> P11["11 Abschluss der Auflösung"]
 ```
 
 Der Preis: Hält eine Annahme über die Free Edition nicht, wird ein Teil umgebaut. Die Anschlüsse aus Phase 2 halten diesen Teil klein, weil Fachlogik und Apps davon nichts merken.
+
+## Parallele Stränge
+
+Nach Phase 1 arbeiten sechs Stränge gleichzeitig. Die Phasen unten ordnen die Pakete nach Thema; gebaut wird nach Strängen.
+
+| Strang | Ordner | Pakete | Baut gegen |
+| --- | --- | --- | --- |
+| A Fachlogik und Pipeline | `core/`, `pipeline/`, `config/`, `prompts/` | 2.x, 4.x, 7.1 bis 7.4, 7.6, 7.7, 8.2, 8.3, 9.1 bis 9.3 | Attrappen für Bildmodell, Katalog und Speicher; künstlicher Bestand |
+| B Server | `server/` | 5.x | Vertrag; Attrappe der Fachlogik, bis Strang A liefert |
+| C Erfassungs-App | `apps/gemeinsam/`, `apps/erfassung/` | 6.x, 7.5, 8.1, 8.4 bis 8.7 | Attrappen-Backend aus dem Vertrag; aufgezeichnete Bildfolgen |
+| D Synology-Plugin | `synology/` | 9.4 bis 9.12 | Vertrag; Beispieldateien des Abgleichs; künstliche BOOKcook-Datei |
+| E Bibliotheks-App | `apps/bibliothek/` | 10.x | Attrappen-Backend; gemeinsame Module aus Strang C |
+| F Auswertung und Tests am Echten | `evals/` | 0.x, 3.x | künstliche Regalbilder, später echte Fotos |
+
+Damit das ohne Reibung geht:
+
+- **Der Vertrag ist die einzige Naht.** Kein Strang liest den Code eines anderen. Was ein Strang von einem anderen braucht, steht in `contracts/`.
+- **Ein Strang, ein Ordner.** Zwei Stränge ändern nie dieselbe Datei. Jeder Strang arbeitet in einer eigenen Arbeitskopie auf einem eigenen Branch.
+- **Vertragsänderungen einzeln.** Braucht ein Strang eine Änderung am Vertrag, geht sie als eigener, kleiner Schritt über den Skill `api-aendern` zuerst in den Hauptstand. Die anderen Stränge holen sie nach.
+- **Attrappen statt Warten.** Phase 1 liefert ein Attrappen-Backend, das die API mit dem künstlichen Bestand beantwortet, und Beispieldateien für den Abgleich. Dieselben Vertragstests laufen gegen Attrappe, Server und Plugin; so verhalten sich alle drei gleich.
+- **Gemeinsame App-Module zuerst.** Strang C beginnt mit API-Zugriff, lokaler Datenbank und Gestaltung in `apps/gemeinsam/`. Strang E startet, sobald deren Schnittstellen stehen, nicht erst, wenn sie fertig sind.
+- **Früh und oft zusammenführen.** Sobald zwei Stränge ein Gegenstück fertig haben, ersetzt das echte Teil die Attrappe, und Vertragstests und Gesamtlauf laufen. Das geschieht laufend, nicht erst am Ende.
+- **Innerhalb eines Strangs** laufen unabhängige Pakete ebenfalls nebeneinander, etwa jeder Katalog, jedes Exportformat und jeder Bildschirm der Apps.
+
+Grenzen: Phase 1 bleibt der eine Schritt vor allem anderen. Vertragsänderungen und das Zusammenführen sind einzeln. Ein Pull Request je Strang und Meilenstein hält die Zahl deiner Freigaben klein.
 
 ## Phase 0: Zugriffstest
 
@@ -108,6 +130,10 @@ Jede Abweichung vom Konzept wird als Entscheidung festgehalten.
 | 1.5 | API-Beschreibung Version 1 mit allen Aufrufen aus dem Konzept und der Liste der Fähigkeiten für `info` | lesbare Übersicht der Aufrufe | Beschreibung ist gültig; Beispiele passen |
 | 1.6 | Künstlicher Beispielbestand: erfundene Bücher in sechs Sprachen, erzeugte Regalbilder mit bekanntem Inhalt | Bilder ansehen: sehen aus wie ein Regal, Titel sind erfunden | Erzeugung ist wiederholbar |
 | 1.7 | `CLAUDE.md` um die echten Befehle ergänzen; Regeln je Ordner | – | – |
+| 1.8 | Attrappen-Backend: beantwortet alle Aufrufe der API mit dem künstlichen Bestand, auch Fehler und Verzögerung auf Wunsch | Aufrufe im Browser zeigen Beispielbücher | besteht die Vertragstests |
+| 1.9 | Vertragstests als eigene Testreihe, die gegen jedes Backend läuft | – | laufen gegen die Attrappe |
+| 1.10 | Beispieldateien für den Abgleich: Änderungsdatei, Tabellenauszüge, Thumbnails aus dem künstlichen Bestand | – | passen zum Vertrag |
+| 1.11 | Aufgezeichnete Bildfolgen aus künstlichen Regalen und Büchern für die Tests der Apps | Folgen ansehen | Erzeugung ist wiederholbar |
 
 Die erzeugten Regalbilder aus 1.6 sind Programmausgabe und werden nicht eingecheckt, nur das Programm, das sie erzeugt.
 
@@ -178,7 +204,6 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 
 | Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
-| 5.1 | Vertragstests: eine Testreihe, die jedes Backend gegen die API-Beschreibung prüft | – | laufen gegen den Server und später gegen das Plugin |
 | 5.2 | `info`, Anmeldung, ein Zugang je Sammlung | falsche Sammlung wird abgelehnt | Vertragstests |
 | 5.3 | `captures`: Aufnahmen annehmen, feste Kennung, Wiederaufnahme nach Abbruch | abgebrochener Upload setzt fort, kein doppeltes Foto | doppelter Upload |
 | 5.4 | Schneller Weg: Regalfoto und Buch sofort lesen, Ergebnis nach Bronze, derselbe Code und Prompt wie die Pipeline | Foto hochladen, Rückmeldung in ein bis zwei Minuten | Pipeline fragt danach nicht erneut |
@@ -234,7 +259,7 @@ Für 8.4 wird zuerst ein fertiges Modell für Objekterkennung verwendet. Reicht 
 | 9.3 | Thumbnails in zwei Größen, Name aus dem Inhalt; Änderungsnummern und Änderungsdatei | – | – |
 | 9.4 | Plugin, Grundlage: Paket für die Prozessorfamilie des NAS, Datenbank, Start und Stopp | Paket meldet sich nach dem Start selbst | Termin G |
 | 9.5 | Abgleich: stündlich Änderungsdatei lesen, nur Änderungen holen, „Jetzt abgleichen“, wöchentlicher Vollvergleich | Korrektur in Databricks erscheint nach dem Abgleich auf dem NAS | – |
-| 9.6 | API des Plugins; besteht die Vertragstests aus 5.1 | – | – |
+| 9.6 | API des Plugins; besteht die Vertragstests aus 1.9 | – | – |
 | 9.7 | Geräteschlüssel je Person, einzeln sperrbar | zweites Handy anmelden, wieder sperren | – |
 | 9.8 | Rückweg: Korrekturen, Standort, Status und Scans als Dateien in den Eingangsordner | Korrektur am NAS überlebt den nächsten Abgleich | – |
 | 9.9 | Nutzung: Lesestatus, Bewertung, Notizen, Schlagwörter je Person; tägliche Kopie in einen freigegebenen Ordner | Notiz anlegen, Kopie liegt am nächsten Tag im Ordner | Termin G |
