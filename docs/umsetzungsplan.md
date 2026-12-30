@@ -105,7 +105,7 @@ Ziel: jede Annahme über die Free Edition einmal wirklich ausprobieren. Der Bau 
 | 0.7 | Leeres Testpaket auf dem NAS | Paket meldet nach dem Start selbst, dass es läuft | Termin A |
 | 0.8 | Mistrals Bedingungen zu Speicherung und Training lesen und zusammenfassen | kurze Notiz mit Quelle. Annehmbar, wenn Bilder aus der Schnittstelle nicht zum Training dienen oder sich das abstellen lässt; sonst wird das Modell über den Anschluss getauscht | nichts |
 | 0.9 | Kataloge für Russisch und Spanisch: Kandidaten mit je 20 ISBNs abfragen | Trefferquote je Katalog, mit öffentlich bekannten ISBNs | nichts |
-| 0.10 | Rechenwege am Handy: Das Testprogramm aus 0.4 lässt das Erkennungsmodell nacheinander auf CPU, GPU und, soweit das Gerät es anbietet, auf der TPU laufen und zeigt je Weg, ob er angenommen wurde und wie lange ein Bild dauert | Tabelle mit drei Zeilen am Bildschirm | Termin A |
+| 0.10 | Rechenwege am Handy: Das Testprogramm aus 0.4 lässt das Erkennungsmodell auf CPU und GPU laufen und zeigt, wie lange ein Bild dauert. Die TPU entfällt: Das Tensor SDK nennt nur Tensor G5 und G6, das Pixel 9 hat den G4 | Tabelle mit zwei Zeilen am Bildschirm | Termin A |
 
 **Anpassung.** Aus den Ergebnissen folgt je Zeile ein Umbau. Claude folgt der Tabelle und berichtet:
 
