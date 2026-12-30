@@ -4,11 +4,11 @@
 
 ## Ausgangslage
 
-Gold soll sich jederzeit neu berechnen lassen. Bisher standen dort auch Eingaben: ob ein Ankäufer ein Buch angenommen hat und was mit einem besonderen Buch geschieht.
+Gold soll sich jederzeit neu berechnen lassen. Bisher standen dort auch Eingaben, etwa ob ein Ankäufer ein Buch angenommen hat.
 
 ## Entscheidung
 
-Alles, was ein Mensch festlegt, wird als Ereignis in Silber gespeichert: Korrekturen in `korrekturen`, Vormerkungen und Entscheidungen in `entscheidungen`. Gold liest daraus und enthält nichts, was nur dort steht.
+Alles, was ein Mensch festlegt, wird als Ereignis in Silber gespeichert: Korrekturen in `korrekturen`, Entscheidungen in `entscheidungen`. Gold liest daraus und enthält nichts, was nur dort steht.
 
 ## Verworfen
 
@@ -18,4 +18,3 @@ Entscheidungen in den Gold-Tabellen: Eine Neuberechnung würde sie löschen oder
 
 - Gold lässt sich ohne Verlust löschen und neu aufbauen.
 - Eine Tabelle mehr in Silber, und Gold braucht eine Verknüpfung mehr.
-- Die Verkaufssperre aus 0013 stützt sich auf `entscheidungen`.

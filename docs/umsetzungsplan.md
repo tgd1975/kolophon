@@ -22,7 +22,7 @@ Alles, was ein Mensch tun muss, ist zu wenigen Terminen gebündelt. Was hier nic
 | C Streitfälle | nach B, einmal | höchstens 30 Fälle auf der Prüfseite antippen, bei denen sich die automatische Bewertung nicht sicher ist |
 | D Erfassungs-App | Phase 6, einmal | App installieren und einen Boden erfassen. Spätere Versionen meldet die App selbst, ein Tipp genügt |
 | E Etiketten | Phase 6, einmal | ein Etikett je Kasten drucken und anbringen |
-| F Erfassen und verkaufen | Phase 7 und 8 | die eigentliche Arbeit: Kästen aufnehmen, Barcodes scannen, Pakete abgeben; über besondere Bücher entscheiden |
+| F Erfassen und verkaufen | Phase 7 und 8 | die eigentliche Arbeit: Kästen aufnehmen, Barcodes scannen, Pakete abgeben |
 | G NAS | Phase 9, einmal | Paket installieren, Ordner für die Sicherung nennen, eine Exportdatei aus BOOKcook erzeugen und eine Testdatei dort einlesen |
 | H Bibliotheks-App | Phase 10, einmal | App installieren |
 | I Freigaben | laufend | ein Pull Request je Strang und Meilenstein; Auslieferung in den Echtbetrieb; am Ende die Löschung |
@@ -35,7 +35,6 @@ Dafür entfällt gegenüber dem ersten Entwurf:
 | Bücher je Boden zählen | Vergleich des Bulk-Laufs mit den Einzelfotos desselben Kastens | ein Buch, das beide übersehen, fällt nicht auf |
 | ISBNs für Russisch und Spanisch abtippen | öffentlich bekannte ISBNs aus beiden Sprachen | sagt weniger über deinen Bestand |
 | Stichprobe Verkauf mit Zeitmessung | Grenzwerte beginnen mit Annahmen und passen sich aus den ersten echten Paketen an | die ersten Pakete sind schlechter vorsortiert |
-| Kontrollstichprobe von 50 Büchern | keine | wie viel bei besonderen Büchern durchrutscht, wird nicht gemessen |
 | Etikett je Boden | ein Etikett je Kasten; die App zählt die Böden von oben nach unten mit | ein übersprungener Boden verschiebt die Zählung, die App fragt bei Zweifel nach |
 | Tore, an denen der Bau wartet | erst bauen, dann nach Tabelle anpassen | manches wird zweimal gebaut |
 | Abnahme je Paket | Belege von Claude, ein Pull Request je Strang und Meilenstein | du siehst Zwischenstände nur, wenn du willst |
@@ -71,7 +70,7 @@ Nach Phase 1 arbeiten sechs Stränge gleichzeitig. Die Phasen unten ordnen die P
 
 | Strang | Ordner | Pakete | Baut gegen |
 | --- | --- | --- | --- |
-| A Fachlogik und Pipeline | `core/`, `pipeline/`, `config/`, `prompts/`, `modelle/` | 2.x, 4.x, 7.1 bis 7.4, 7.6, 7.7, 8.2, 8.3, 9.1 bis 9.3 | Attrappen für Bildmodell, Katalog und Speicher; künstlicher Bestand |
+| A Fachlogik und Pipeline | `core/`, `pipeline/`, `config/`, `prompts/`, `modelle/` | 2.x, 4.x, 7.1, 7.4, 7.6, 7.7, 8.2, 8.3, 9.1 bis 9.3 | Attrappen für Bildmodell, Katalog und Speicher; künstlicher Bestand |
 | B Server | `server/` | 5.x | Vertrag; Attrappe der Fachlogik, bis Strang A liefert |
 | C Erfassungs-App | `apps/gemeinsam/`, `apps/erfassung/` | 6.x, 7.5, 8.1, 8.4 bis 8.7 | Attrappen-Backend aus dem Vertrag; aufgezeichnete Bildfolgen |
 | D Synology-Plugin | `synology/` | 9.4 bis 9.12 | Vertrag; Beispieldateien des Abgleichs; künstliche BOOKcook-Datei |
@@ -126,8 +125,8 @@ Jede Abweichung vom Konzept wird als Entscheidung festgehalten.
 | --- | --- | --- | --- |
 | 1.1 | Python-Projekt für `core/` mit Formatierung, statischer Prüfung und Testlauf; Prüfungen laufen auf GitHub bei jeder Änderung | ein absichtlich fehlerhafter Test-Pull-Request wird rot | – |
 | 1.2 | Sperre gegen private Daten: Hook und Prüfung auf GitHub blockieren Bilder, Datenbanken, Tabellen und Zugangsdaten | Versuch, ein Foto einzuchecken, scheitert mit verständlicher Meldung | Hook mit künstlichen Dateien |
-| 1.3 | Schema der KI-Antworten in `contracts/`: Rücken finden, Rücken lesen, Ausgabe wählen, Vorschlag für besondere Bücher | je Schema ein gültiges und ein ungültiges Beispiel in Alltagssprache erklärt | Beispiele gegen Schema |
-| 1.4 | Ereignisse in `contracts/`: Korrektur, Standort, Status, Entscheidung, Vormerkung, Notiz, Lesestatus; jedes mit Kennung, Gerät, Sammlung | Liste der Ereignisse mit je einem Beispiel | Beispiele gegen Schema |
+| 1.3 | Schema der KI-Antworten in `contracts/`: Rücken finden, Rücken lesen, Ausgabe wählen | je Schema ein gültiges und ein ungültiges Beispiel in Alltagssprache erklärt | Beispiele gegen Schema |
+| 1.4 | Ereignisse in `contracts/`: Korrektur, Standort, Status, Entscheidung, Notiz, Lesestatus; jedes mit Kennung, Gerät, Sammlung | Liste der Ereignisse mit je einem Beispiel | Beispiele gegen Schema |
 | 1.5 | API-Beschreibung Version 1 mit allen Aufrufen aus dem Konzept und der Liste der Fähigkeiten für `info` | lesbare Übersicht der Aufrufe | Beschreibung ist gültig; Beispiele passen |
 | 1.6 | Künstlicher Beispielbestand: erfundene Bücher in sechs Sprachen, erzeugte Regalbilder mit bekanntem Inhalt | Bilder ansehen: sehen aus wie ein Regal, Titel sind erfunden | Erzeugung ist wiederholbar |
 | 1.7 | `CLAUDE.md` um die echten Befehle ergänzen; Regeln je Ordner | – | – |
@@ -158,7 +157,7 @@ Alles in `core/`, ohne Databricks, mit Tests gegen den künstlichen Bestand. Die
 | 2.10 | Kataloganschlüsse DNB und Open Library mit Abfragelimit | aufgezeichnete Antworten, Limit wird eingehalten |
 | 2.11 | Zuordnung von Exemplaren nach Entscheidung 0014: gleiche Fotos, neue Aufnahme, unsicher | Neuberechnung mit verschobenen Rahmen behält jede Kennung |
 | 2.12 | Stand aus Ereignissen berechnen: Reihenfolge des Eingangs, doppelte Kennungen, Korrektur schlägt KI | doppelt und vertauscht gesendet ergibt denselben Stand |
-| 2.13 | Verkaufsweg aus Regeln in `config/`; Sperre nach Entscheidung 0013 | ungeprüftes, unbestimmtes oder vorgemerktes Buch kommt in keine Liste |
+| 2.13 | Verkaufsweg aus Regeln in `config/` | jede Regel mit Beispiel; Buch ohne ISBN kommt in keine ISBN-Liste |
 | 2.14 | Kostenbremse: Tageslimit, Warteschlange hält an | Limit erreicht: nichts geht verloren, nichts wird gefragt |
 
 ## Phase 3: Pilot
@@ -225,17 +224,14 @@ Die Databricks App als Gegenstelle der Erfassungs-App.
 | 6.5 | Warteschlange: Upload im Hintergrund, Fortsetzen nach Netzausfall und Neustart, Ortsdaten entfernen | Flugmodus an, fotografieren, Handy neu starten, Flugmodus aus: alles kommt an | Netzausfall, Neustart, Dubletten |
 | 6.6 | Posteingang je Boden: Zähler, Nachfoto zuerst, Boden mit einem Tipp freigeben | Boden erfassen, Rückmeldung erscheint, freigeben | Reihenfolge, offene Fragen bleiben |
 | 6.7 | Korrigieren und bestätigen einzelner Ausgaben, Barcode nachscannen | falschen Titel korrigieren; bleibt nach neuem Lauf | Ereignisse |
-| 6.8 | Vormerken mit einem Tipp | vorgemerktes Buch erscheint in der Liste besonderer Bücher | Ereignis |
 
 ## Phase 7: Verkauf
 
 | Nr. | Paket | Nachweis | Tests |
 | --- | --- | --- | --- |
 | 7.1 | Gold Verkauf: Verkaufsweg mit Begründung je Buch aus Regeln in `config/` | Liste eines Kastens mit Weg und Grund | jede Regel mit Beispiel |
-| 7.2 | Besondere Bücher: Regeln und Mistral schlagen vor, mit Art, Grund und Beleg; kein Geldwert | Liste des Pilotbestands ansehen: Gründe sind nachvollziehbar | Vorschlag ohne Beleg wird verworfen |
-| 7.3 | Sperre: nur geprüfte, bestimmte, nicht vorgemerkte Bücher kommen in Listen | vorgemerktes Buch fehlt in jeder Liste, bis entschieden | alle Wege in eine Liste |
 | 7.4 | ISBN-Listen in Blöcken zu 100, Pakete, Status „angenommen“ | Liste herunterladen und bei Sell4More einfügen | Blockgröße, keine ISBN doppelt |
-| 7.5 | Verkauf in der App: Liste nach Kasten und Boden, Barcode scannen, Entscheidung für besondere Bücher, Status setzen | ein Paket von der Liste bis „abgegeben“ durchspielen | Statuswechsel |
+| 7.5 | Verkauf in der App: Liste nach Kasten und Boden, Barcode scannen, Verkaufsweg von Hand ändern, Status setzen | ein Paket von der Liste bis „abgegeben“ durchspielen | Statuswechsel |
 | 7.6 | Seite „Verkauf“ im Dashboard; Vorschlag, eine Gruppe nicht mehr zu scannen | Dashboard öffnen | Zahlen gegen Testdaten |
 | 7.7 | Grenzwerte nachstellen: Ankaufsquote je Gruppe aus den Paketen, die du ohnehin einreichst | nach zwei Paketen ändern sich die Vorschläge | Rechnung mit Testdaten |
 

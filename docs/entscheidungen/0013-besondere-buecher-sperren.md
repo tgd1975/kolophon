@@ -1,6 +1,6 @@
 # 0013: Besondere und ungeprüfte Bücher sperren den Verkauf
 
-**Status:** vorgeschlagen
+**Status:** zurückgezogen. Die Liste besonderer Bücher entfällt: Was als besonders gilt, ist zu unscharf, um Regeln festzulegen. Alte Bücher, Kunstbände und mögliche Erstausgaben gehen über die Regeln des Verkaufswegs an ein Antiquariat.
 
 ## Ausgangslage
 

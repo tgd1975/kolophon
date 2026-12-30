@@ -209,7 +209,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 10 | Natives DSM-Paket in Go mit SQLite | NAS unterstützt keine Container; ein Programm ohne weitere Abhängigkeiten | Container, Python auf dem NAS |
 | 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
-| 13 | Besondere und ungeprüfte Bücher sperren den Verkauf, bis ein Mensch entscheidet oder die Prüfung abgeschlossen ist | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
+| 13 | zurückgezogen: Liste besonderer Bücher mit Verkaufssperre | zu unscharf, um Regeln festzulegen | – |
 | 14 | Ein Exemplar behält seine Kennung über jede Neuberechnung | Korrekturen, Entscheidungen und Notizen hängen daran | Kennung aus dem Inhalt berechnen, bei jedem Lauf neu anlegen |
 | 15 | Menschliche Entscheidungen liegen in Silber, Gold ist nur abgeleitet | Gold bleibt neu berechenbar | Entscheidungen in den Gold-Tabellen |
 | 16 | Databricks und Mistral sind als Plattform gesetzt | Vorgabe des Auftraggebers | Pipeline nur lokal, anderes Bildmodell |

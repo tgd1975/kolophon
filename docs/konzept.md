@@ -10,7 +10,7 @@ Eine Erfassungs-App nimmt Regale auf, Mistral Large 4 liest die Buchrücken, Dat
 
 | Endanwendung | Ergebnis | Nötige Genauigkeit |
 | --- | --- | --- |
-| Verkauf | Verkaufsweg je Buch, ISBN- und Paketlisten, Liste besonderer Bücher | Titel und Autor zum Vorsortieren, Barcode für den Preis |
+| Verkauf | Verkaufsweg je Buch, ISBN- und Paketlisten | Titel und Autor zum Vorsortieren, Barcode für den Preis |
 | Bibliotheksverzeichnis | eigene Bibliotheks-App: Katalog mit Cover, Klappentext und Standort, Regalansicht, Leseliste | genaue Ausgabe; Korrekturen bleiben erhalten |
 
 Eine Sammlung zum Auflösen und eine dauerhafte Sammlung sind unabhängige Datensätze. Sie nutzen dieselben Programme, teilen aber keine Daten.
@@ -163,10 +163,9 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Silber | `exemplare` | ein Eintrag je physischem Buch mit dauerhafter Kennung: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
 | Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
 | Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
-| Silber | `entscheidungen` | was ein Mensch festgelegt hat: vorgemerkt, Entscheidung zu einem besonderen Buch, vom Ankäufer angenommen ja/nein |
+| Silber | `entscheidungen` | was ein Mensch festgelegt hat: Verkaufsweg von Hand geändert, vom Ankäufer angenommen ja/nein |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
 | Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, ISBN-Liste, Paket; „angenommen“ aus `entscheidungen` |
-| Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit; deine Entscheidung aus `entscheidungen` |
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Gold Bibliothek | `bilder` | Thumbnails von Cover und Buchrücken in zwei Größen |
@@ -222,12 +221,12 @@ Jede Endanwendung arbeitet mit ihrer eigenen Sammlung.
 | Zweck | auflösen | dauerhaft führen |
 | App | Erfassungs-App mit Verkauf | Bibliotheks-App; Erfassungs-App für Ersterfassung und Inventur |
 | Daten | nur in Databricks, nie auf dem Synology | in Databricks, Kopie auf dem Synology |
-| Gold-Layer | Verkaufsanalyse: Verkaufsweg, ISBN-Listen, Pakete, besondere Bücher | Bibliothek: Cover, Klappentext, Themen, Regalansicht |
-| Status je Buch | offen, zurückgehalten, verkaufen, Antiquariat, spenden, entnommen, abgegeben | vorhanden, abgegeben |
+| Gold-Layer | Verkaufsanalyse: Verkaufsweg, ISBN-Listen, Pakete | Bibliothek: Cover, Klappentext, Themen, Regalansicht |
+| Status je Buch | offen, verkaufen, Antiquariat, spenden, entnommen, abgegeben | vorhanden, abgegeben |
 | Am Ende | wird als Ganzes gelöscht, nach ausdrücklicher Freigabe | bleibt |
 
 - **Kein Vergleich über Sammlungen hinweg:** Suche, Dubletten, Inventur und Kennzahlen gelten immer für genau eine Sammlung.
-- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg und wird zugleich auf besonderen Wert geprüft. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
+- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
 - **Schutz vor Verwechslung:** Die Erfassungs-App zeigt die aktive Sammlung immer groß an. Jedes QR-Etikett enthält die Sammlung; passt es nicht zur aktiven, fragt die App nach, bevor sie speichert.
 - **Abgegebene Bücher:** Sie verschwinden aus der Ansicht. Es gibt kein Archiv mit Käufern oder Preisen, nur einen Vermerk, damit eine Inventur sie nicht als fehlend meldet. Verleih ist nicht vorgesehen.
 
@@ -316,28 +315,6 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 | Fremdsprachig mit ISBN | wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen |
 | Fremdsprachig ohne ISBN, etwa ältere sowjetische Ausgaben | Antiquariat mit passendem Schwerpunkt, sonst spenden |
 
-### Besondere Bücher
-
-Eine eigene Liste sammelt Bücher, die allgemein als besonders gelten, unabhängig vom Besitzer: zentrale Werke, außergewöhnlich gute Bücher, gesuchte Ausgaben. Persönlicher Wert wie Widmungen oder Erinnerungen spielt keine Rolle. Die Liste entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
-
-| Art des Werts | Hinweise | Woran erkennbar |
-| --- | --- | --- |
-| Zentrales Werk | Klassiker, Hauptwerk eines Autors, Standardwerk eines Fachs | Titel und Autor; viele Auflagen und Übersetzungen im Katalog |
-| Herausragend | ausgezeichnet, maßgebliche Ausgabe oder Übersetzung | Preise und Nachweise mit Quelle |
-| Bibliophil | Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren | Rücken, Katalogdaten; sicher erst im Impressum |
-| Historisch | hohes Alter, Exil- oder Untergrunddruck, Zeitdokument | Jahr, Verlag, Ort |
-| Selten | wenige oder keine Treffer in den Katalogen | Katalogabfrage; kann auch ein Lesefehler sein |
-| Zusammenhang | vollständige Reihe, Werkausgabe | Nachbarn im Regal |
-| Geld | Antiquariat zahlt vermutlich mehr als ein Ankäufer | Vergleichsangebote, von Hand geprüft |
-
-1. **Vormerken:** Regeln und Mistral schlagen Bücher vor, jeweils mit Grund und Beleg. Eine Punktzahl allein reicht nicht, und einen Geldwert schätzt die KI nicht.
-2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast. Dasselbe gilt für jedes Buch, dessen Prüfung auf besonderen Wert noch nicht abgeschlossen ist, und für Bücher ohne bestimmte Ausgabe. Gesperrt ist also der Normalzustand, freigegeben wird erst nach der Prüfung.
-3. **Entscheiden:** Die App zeigt die Liste nach Kasten und Boden sortiert, mit Grund und Beleg. Du entscheidest anhand der Liste: behalten, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
-
-- **Zeit geht vor:** Die Regeln merken eng vor, also lieber wenige, gut begründete Treffer. Dass dabei einzelne besondere Bücher durchrutschen, ist hingenommen.
-- **Kein Aufschlagen:** Kein Buch wird vor dem Verkauf durchgeblättert. Was nur innen steht, etwa Signatur oder Auflage, bleibt unbemerkt, außer du scannst ein Buch von dir aus einzeln.
-- **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
-
 ## Reports auf Databricks
 
 Wenige Kennzahlen als Databricks-Dashboard, eine Seite je Endanwendung und eine für die Pipeline. Gehandelt wird in der App.
@@ -350,7 +327,6 @@ Wenige Kennzahlen als Databricks-Dashboard, eine Seite je Endanwendung und eine 
 | Bibliothek | Was besitze ich? | Bestand nach Sprache, Thema und Jahr |
 | Bibliothek | Was ist doppelt oder unvollständig? | Dubletten, Bücher ohne Cover oder sichere Ausgabe |
 | Pipeline | Kann ich den Zahlen trauen? | Trefferquote je Sprache, offene Prüfungen, KI-Kosten |
-| Verkauf | Was ist besonders? | vorgemerkte Bücher je Art des Werts, davon noch nicht entschieden |
 
 Sinkt die Ankaufsquote einer Gruppe unter den Grenzwert, schlägt der Report vor, sie nicht mehr zu scannen.
 
@@ -441,7 +417,7 @@ Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 - **Zustand:** Vergilbung, Widmungen und Wasserschäden sind am Rücken kaum zu sehen. Aufgeschlagen wird kein Buch; den Zustand innen beurteilt erst der Ankäufer.
 - **Preise:** Ob ein Ankäufer eine Preisschnittstelle anbietet, ist nicht geprüft. Vorgesehen ist der Vergleich über [Sell4More](https://sell4more.de/), per Scan oder mit Listen bis 100 EANs.
 - **Lücken:** Hefte ohne Rückentext, quer liegende Stapel und zweite Reihen brauchen eigene Fotos.
-- **Handarbeit bleibt:** Jedes Buch, das verkauft wird, nimmst du ohnehin in die Hand, um den Barcode zu scannen. Die Pipeline spart Arbeit bei den Büchern, die gar nicht erst gescannt werden, und liefert Überblick, Standort und die Liste besonderer Bücher.
+- **Handarbeit bleibt:** Jedes Buch, das verkauft wird, nimmst du ohnehin in die Hand, um den Barcode zu scannen. Die Pipeline spart Arbeit bei den Büchern, die gar nicht erst gescannt werden, und liefert Überblick und Standort.
 
 ## Umsetzung
 
@@ -479,7 +455,6 @@ Erst bauen, dann anpassen: Gebaut wird alles sofort, gegen künstliche Daten und
 | Frage | Antwort |
 | --- | --- |
 | Bleibt eine aufgelöste Sammlung digital erhalten? | Nein, sie wird am Ende als Ganzes gelöscht. |
-| Was macht ein Buch besonders? | Allgemeine Bedeutung, nicht persönlicher Wert. |
 | Welche Bücher werden vor dem Verkauf aufgeschlagen? | Keine. |
-| Welcher Fehler wiegt schwerer? | Zeit zählt mehr als ein übersehenes besonderes Buch. |
+| Gibt es eine Liste besonderer Bücher? | Nein, gestrichen: zu unscharf. Alte Bücher und Kunstbände gehen über die Regeln des Verkaufswegs an ein Antiquariat. |
 | Welche Lizenz gilt? | MIT. |
