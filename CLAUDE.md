@@ -1,0 +1,34 @@
+# Kolophon
+
+Pipeline und zwei Android-Apps, die aus Regalfotos eine Bibliothek machen. Details: `docs/konzept.md` und `docs/architektur.md`.
+
+Stand: Konzept, noch kein Code. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
+
+## Regeln
+
+- Vertrag zuerst: API, Ereignisse und KI-Antworten in `contracts/` ändern, bevor Code folgt.
+- `core/` importiert weder Databricks noch Android noch Synology.
+- `apps/` und `server/` kennen einander nur über `contracts/`.
+- `synology/` enthält keine Fachlogik: speichern, abgleichen, ausliefern. Keine Container.
+- Jeder Pipeline-Schritt ist wiederholbar: Ein zweiter Lauf mit denselben Eingaben ändert nichts.
+- Sammlungen sind unabhängige Datensätze mit eigenem Schema und eigenem Gold-Layer (Verkauf oder Bibliothek). Keine Abfrage über mehrere Sammlungen. Auf das Synology geht nur die Bibliothek, nie eine Verkaufssammlung.
+- Rohdaten werden ergänzt, nie überschrieben. Bestätigte Korrekturen schlagen KI-Ergebnisse.
+- Code, Konfiguration und Daten trennen. Schwellenwerte nach `config/`, Prompts nach `prompts/`.
+- Unlesbares bleibt leer. Kein Titel und keine ISBN wird geraten.
+- Die Regalansicht zeigt nur gescannte Buchrücken, nie gezeichnete oder erzeugte.
+- Ideen aus anderen Projekten sind willkommen, fremder Code nur nach Prüfung der Lizenz.
+- Kleine Dateien mit einer Aufgabe. Neue Ordner erst, wenn sie Inhalt haben.
+
+## Öffentliches Repository
+
+Nie einchecken: Fotos, Bestandsdaten, Namen, Zugangsdaten, Adressen, Angaben zum Heimnetz. Testdaten sind künstlich.
+
+## Nur mit ausdrücklicher Freigabe
+
+Daten löschen, Migration im echten Bestand, Auslieferung, Kostenlimit erhöhen.
+
+## Ablauf
+
+Issue mit Abnahmekriterien, Plan, Vertrag und fehlschlagende Tests, Umsetzung in kleinen Commits, Prüfung durch Subagents, Pull Request. Zusammengeführt wird vom Menschen.
+
+Architekturentscheidungen: Skill `entscheidung`, Dateien in `docs/entscheidungen/`.

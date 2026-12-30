@@ -1,0 +1,57 @@
+# Fotos und Bestandsdaten gehören nie ins Repository
+/data/
+/fotos/
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.webp
+*.dng
+*.sqlite
+*.sqlite3
+*.db
+*.parquet
+*.csv
+*.xlsx
+
+# Ausnahmen: Grafiken der Dokumentation und Symbole der Apps
+!/docs/bilder/**
+!/apps/**/src/main/res/**
+
+# Zugangsdaten
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+keystore.properties
+local.properties
+.databrickscfg
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# Android
+.gradle/
+build/
+*.apk
+*.aab
+
+# Databricks und Synology
+.databricks/
+*.spk
+
+# Editor und persönliche Einstellungen
+.idea/
+.vscode/
+.DS_Store
+.claude/settings.local.json
+CLAUDE.local.md
