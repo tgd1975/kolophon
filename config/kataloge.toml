@@ -1,0 +1,28 @@
+# Buchkataloge. Reihenfolge je Sprache nach docs/konzept.md, Abschnitt „Sprachen“: Der nächste
+# wird nur gefragt, wenn der vorige nichts findet.
+# Der italienische Verbundkatalog SBN fehlt: Für Programme ist nur Z39.50 dokumentiert.
+
+treffer_hoechstens = 5
+zeitlimit_sekunden = 30
+# Neutral, ohne Angaben zum Benutzer oder Projekt
+kennung = "catalog-client/1.0"
+
+[reihenfolge]
+de = ["dnb", "openlibrary"]
+en = ["openlibrary"]
+fr = ["bnf", "openlibrary"]
+standard = ["openlibrary"]
+
+# Mindestabstand zweier Abfragen in Sekunden.
+# DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru).
+[dnb]
+abstand_sekunden = 1.0
+
+# BnF: SRU ohne Anmeldung, Metadaten unter der Licence ouverte (bnf.fr, Service SRU).
+[bnf]
+abstand_sekunden = 1.0
+
+# Open Library: ohne Kennung mit Kontaktadresse höchstens 1 Abfrage je Sekunde, Zwischenspeichern
+# erwünscht, keine Massenabfragen (openlibrary.org/developers/api).
+[openlibrary]
+abstand_sekunden = 1.1
