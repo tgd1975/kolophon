@@ -18,7 +18,8 @@
       "aufgenommen": "2030-03-04T09:15:00Z",
       "seite": null,
       "barcode": null,
-      "bewegung": null
+      "bewegung": null,
+      "naechster_boden": false
     }
   ]
 }

@@ -179,7 +179,8 @@
         "bewegung": {
           "description": "nur beim Abfahren eines Kastens",
           "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Bewegung" }, { "type": "null" }]
-        }
+        },
+        "naechster_boden": { "description": "Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen", "type": "boolean", "default": false }
       }
     },
     "Rueckmeldungen": {

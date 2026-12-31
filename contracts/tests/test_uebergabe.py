@@ -452,3 +452,25 @@ def test_zeilenumbruch_faellt_auch_ueber_verweise_auf(pfad):
 
     assert vertrag.ist_gueltig(pfad, daten(UUID))
     assert not vertrag.ist_gueltig(pfad, daten(UUID + "\n"))
+
+
+def test_aufnahmen_halten_den_ganzen_standort_fest():
+    """Silber liest nur Bronze: Was die Abschlussdatei zum Platz sagt, steht in `aufnahmen`."""
+    assert set(gemeinsam("Standort")["properties"]) <= set(spalten("aufnahmen"))
+    for feld in ("reihe", "position"):
+        assert (spalten("aufnahmen")[feld]["typ"], spalten("aufnahmen")[feld]["pflicht"]) == ("INT", False)
+
+
+def test_gemerkte_pruefer_lesen_keine_datei(monkeypatch):
+    """Die Pipeline prüft tausende Zeilen; jede Prüfung darf nicht neu lesen und durchsuchen."""
+    ereignis_ = ereignis("freigegeben", {
+        "kasten": "K01", "boden": None, "exemplare": [{"exemplar": UUID, "ausgabe": None}]})
+    vertrag.pruefe("ereignisse/ereignis", ereignis_)
+    assert vertrag.validator("ereignisse/ereignis") is vertrag.validator("ereignisse/ereignis")
+
+    def keine_datei(*args, **kwargs):
+        raise AssertionError("Datei gelesen")
+
+    monkeypatch.setattr("pathlib.Path.read_text", keine_datei)
+    vertrag.pruefe("ereignisse/ereignis", ereignis_)
+    assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis_ | {"art": "unbekannt"})

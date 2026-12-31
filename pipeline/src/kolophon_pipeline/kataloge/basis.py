@@ -1,0 +1,89 @@
+"""Was alle Kataloge gemeinsam haben: die Anfrage und ein Satz in den Spalten von `ausgaben`."""
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Protocol
+
+from kolophon_core.isbn import isbn13
+from kolophon_core.umschrift import umschrift_deutsch
+from kolophon_core.vergleich import lesbar, sprachkuerzel
+
+_KYRILLISCH = re.compile("[\u0400-\u052f]")
+_SPRACHE = re.compile(r"[a-z]{2,3}")
+_JAHR = re.compile(r"(?<!\d)(1\d{3}|20\d{2}|2100)(?!\d)")
+
+TEXTE = ("titel", "originaltitel", "reihe", "band", "verlag", "auflage")
+LISTEN = ("autoren", "uebersetzer", "illustratoren", "themen", "orte")
+
+
+@dataclass(frozen=True)
+class Suche:
+    titel: str | None = None
+    autor: str | None = None
+    isbn: str | None = None
+
+
+class Katalog(Protocol):
+    name: str
+
+    def url(self, suche: Suche, treffer: int) -> str: ...
+
+    def lies(self, antwort: str) -> list[dict]:
+        """Sätze aus `satz`. Wirft ValueError bei einer unbrauchbaren Antwort."""
+
+
+def suchtext(wert: str | None) -> str:
+    """Als Wert in einer Abfrage: ohne Anführungs- und Steuerzeichen, begrenzt."""
+    ohne = "".join(z for z in wert or "" if z not in '"\\' and unicodedata.category(z)[0] != "C")
+    return " ".join(ohne.split())[:200]
+
+
+def text(wert: object, hoechstens: int = 500) -> str | None:
+    if not isinstance(wert, str):
+        return None
+    # DNB klammert Artikel mit unsichtbaren Zeichen
+    # Einzelne Surrogate lassen sich nicht speichern
+    sauber = "".join(z for z in wert if unicodedata.category(z) not in ("Cc", "Cs") or z in "\n\t")
+    return lesbar(" ".join(sauber.split())[:hoechstens].strip())
+
+
+def jahr(wert: object) -> int | None:
+    treffer = _JAHR.search(str(wert)) if wert is not None else None
+    return int(treffer[1]) if treffer and 1000 <= int(treffer[1]) <= 2100 else None
+
+
+def sprache(wert: object) -> str | None:
+    kurz = sprachkuerzel(wert) if isinstance(wert, str) else ""
+    return kurz if _SPRACHE.fullmatch(kurz) and kurz not in ("und", "mul", "zxx") else None
+
+
+def satz(quelle: str, katalognummer: object, **felder) -> dict:
+    """Ein Katalogtreffer, gekürzt und geprüft. Was nicht passt, bleibt leer."""
+    ergebnis = {name: text(felder.get(name)) for name in TEXTE}
+    for name in LISTEN:
+        werte = (text(w) for w in felder.get(name) or ())
+        ergebnis[name] = list(dict.fromkeys(w for w in werte if w))[:100]
+    ergebnis["erscheinungsjahr"] = jahr(felder.get("erscheinungsjahr"))
+    ergebnis["druckjahr"] = jahr(felder.get("druckjahr"))
+    ergebnis["isbn"] = next(filter(None, (isbn13(str(i)) for i in felder.get("isbns") or ())), None)
+    ergebnis["sprache"] = sprache(felder.get("sprache"))
+    ergebnis["originalsprache"] = sprache(felder.get("originalsprache"))
+    kyrillisch = ergebnis["titel"] and _KYRILLISCH.search(ergebnis["titel"])
+    ergebnis["originalschreibweise"] = ergebnis["titel"] if kyrillisch else None
+    ergebnis["umschrift"] = umschrift_deutsch(ergebnis["titel"])[:500] if kyrillisch else None
+    ergebnis["reihe_baende"] = None
+    ergebnis["quelle"] = quelle
+    ergebnis["katalognummer"] = text(str(katalognummer)) if katalognummer else None
+    return ergebnis
+
+
+def xml(antwort: str):
+    """Ohne Dokumenttyp: Eigene Entitäten aus dem Netz werden nicht aufgelöst."""
+    from xml.etree import ElementTree
+
+    if "<!DOCTYPE" in antwort or "<!ENTITY" in antwort:
+        raise ValueError("Dokumenttyp in der Antwort")
+    try:
+        return ElementTree.fromstring(antwort)
+    except ElementTree.ParseError:
+        raise ValueError("kein XML") from None

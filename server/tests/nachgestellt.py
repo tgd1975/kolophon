@@ -203,3 +203,6 @@ class PipelineAttrappe:
         if self.beim_anstossen:
             self.beim_anstossen(sammlung)
         self.laeufe.append(sammlung.kennung)
+
+    def abbrechen(self):
+        pass

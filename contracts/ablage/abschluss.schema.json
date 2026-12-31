@@ -39,7 +39,8 @@
           "aufgenommen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
           "seite": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Seite" }, { "type": "null" }] },
           "barcode": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Barcode" }, { "type": "null" }] },
-          "bewegung": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Bewegung" }, { "type": "null" }] }
+          "bewegung": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Bewegung" }, { "type": "null" }] },
+          "naechster_boden": { "description": "Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen", "type": "boolean", "default": false }
         }
       }
     }

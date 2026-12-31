@@ -15,7 +15,8 @@
       "bewegung": {
         "x": 0.55,
         "y": 0.0
-      }
+      },
+      "naechster_boden": true
     }
   ]
 }

@@ -43,16 +43,17 @@ class Verlauf:
     von_hand: bool  # ein Mensch hat einen Status gesetzt oder entschieden
 
 
-def wechsel_erlaubt(von: Status, nach: Status) -> bool:
+def wechsel_erlaubt(von: Status, nach: Status, anfang: Status = Status.OFFEN) -> bool:
     """Wechsel von Hand. Denselben Status noch einmal zu setzen, ändert nichts.
 
     Ein jüngerer Status von Hand gilt (contracts/); die Sperre besonderer Bücher hebt er
-    nicht auf. Abgegeben nimmt nur ein Mensch zurück, und nur auf „offen“.
+    nicht auf. Abgegeben nimmt nur ein Mensch zurück, und nur auf den Anfangsstatus des
+    Zwecks: „offen“ beim Auflösen, „vorhanden“ in der Bibliothek.
     """
     if von == nach:
         return True
     if von == Status.ABGEGEBEN:
-        return nach == Status.OFFEN
+        return nach == anfang
     if von == Status.VORHANDEN:
         return nach == Status.ABGEGEBEN
     return nach in _IM_UMLAUF | {Status.ABGEGEBEN}
@@ -121,7 +122,7 @@ def status_verlauf(
                 or (ziel == Status.VERKAUFEN and entscheidung is not None
                     and entscheidung.art != Entscheidungsart.DOCH_VERKAUFEN)
             )
-            if ziel is None or gesperrt or not wechsel_erlaubt(status, ziel):
+            if ziel is None or gesperrt or not wechsel_erlaubt(status, ziel, start):
                 abgelehnt.append(ereignis)
             else:
                 nach, von_hand = ziel, True

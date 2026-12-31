@@ -24,8 +24,10 @@ Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 - Eine andere Adresse als der eigene Rechner geht nur mit `--adresse`, `--tls-zertifikat` und `--tls-schluessel`.
 - Solange die Pipeline für eine Sammlung nie gelaufen ist, fehlt `stand.json`: `info`, `results`, `changes` und die
   Verkaufsaufrufe antworten 503. Aufnahmen und Ereignisse nimmt der Server trotzdem an.
-- Den Befehl der Pipeline nennt `config/server.toml` (`kolophon-pipeline lauf …`). Solange es ihn nicht gibt, legt
-  `sammlung-anlegen` die Sammlung trotzdem an und sagt das; der Server protokolliert jeden gescheiterten Lauf.
+- Den Befehl der Pipeline nennt `config/server.toml` (`uv run --project pipeline … kolophon-pipeline lauf …`). Er
+  läuft im Ordner des Repositories und erbt die Umgebung des Servers, also `SPARK_REMOTE` und, für die KI,
+  `MISTRAL_API_KEY`. Scheitert ein Lauf, legt `sammlung-anlegen` die Sammlung trotzdem an und sagt das; der Server
+  protokolliert jeden gescheiterten Lauf. Ein `protokoll` unter `/tmp` verträgt sich nicht mit `uv` als Snap.
 
 ## Verwalten
 
@@ -59,7 +61,8 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
 - **Läufe der Pipeline:** beim Start je Sammlung einer, dann nach jedem Abschluss und nach angenommenen Ereignissen.
   Ein Server startet nie zwei zugleich; wird während eines Laufs angestoßen, folgt genau ein weiterer. Gegen einen
   Lauf daneben (`sammlung-anlegen`, ein Lauf von vor dem Neustart) sichert sich die Pipeline selbst. Der Lauf bekommt
-  `KOLOPHON_KATALOG` des Servers und wird nach der Zeitgrenze abgebrochen.
+  `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe: Nach der Zeitgrenze endet er samt Unterprozessen,
+  beim Beenden des Servers bekommt er Strg+C.
 - **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt,

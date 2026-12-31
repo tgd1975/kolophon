@@ -10,5 +10,6 @@
   "breite": 4000,
   "hoehe": 3000,
   "bewegung_x": null,
-  "bewegung_y": null
+  "bewegung_y": null,
+  "naechster_boden": false
 }

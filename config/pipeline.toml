@@ -1,0 +1,21 @@
+# Einstellungen der Pipeline. Alle Werte sind Annahmen bis zum Pilot.
+
+# Längste Kante des Fotos, das an das Modell geht. Größere werden verkleinert.
+bild_kante_hoechstens = 3000
+
+# Thumbnails: längste Kante in Pixeln.
+thumbnail_klein = 240
+thumbnail_gross = 1000
+
+# Meldungen im Posteingang
+[meldungen]
+bild_fehlt = "Bild noch nicht vollständig übertragen."
+kostenlimit = "Tageslimit für KI-Kosten erreicht, wartet."
+ki_nicht_erreichbar = "KI nicht erreichbar, wird später erneut versucht."
+ki_antwort_ungueltig = "Die KI hat keine brauchbare Antwort geliefert."
+bild_unlesbar = "Bild lässt sich nicht lesen."
+intern = "Verarbeitung fehlgeschlagen."
+abgelegt = "Aufnahme lässt sich nicht verarbeiten."
+luecke_ohne_fund = "Lücke ohne erkanntes Buch"
+luecke_nicht_fotografiert = "Bereich nicht fotografiert"
+anschluss_unsicher = "Anschluss zwischen den Fotos unsicher"

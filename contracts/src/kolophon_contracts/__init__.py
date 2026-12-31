@@ -61,7 +61,16 @@ def _aus_datei(uri: str) -> Resource:
     return Resource.from_contents(inhalt, default_specification=DRAFT202012)
 
 
-_REGISTRY = Registry(retrieve=_aus_datei)
+@cache
+def _register() -> Registry:
+    """Alle Dateien vorab gelesen und durchsucht. Sonst durchsucht jede Prüfung sie neu."""
+    pfade = [*_SAMMLUNGEN.values()] + [
+        f"{ordner}/{datei.name}"
+        for ordner in _DATEIEN.values()
+        for datei in sorted((WURZEL / ordner).glob("*.schema.json"))
+    ]
+    dateien = ((_BASIS + pfad, _aus_datei(_BASIS + pfad)) for pfad in pfade)
+    return Registry(retrieve=_aus_datei).with_resources(dateien).crawl()
 
 
 @cache
@@ -122,13 +131,15 @@ def schema(name: str) -> dict:
     raise KeyError(name)
 
 
+@cache
 def validator(name: str) -> Draft202012Validator:
+    """Je Name ein Prüfer. Er ändert sich nie und wird wiederverwendet."""
     inhalt = schema(name)
     gruppe, _, rest = name.partition("/")
     if gruppe in _DATEIEN:
         # über die Adresse der Datei, damit relative Verweise stimmen
         inhalt = {"$ref": f"{_BASIS}{_DATEIEN[gruppe]}/{rest}.schema.json"}
-    return _Streng(_ohne_dialekt(inhalt), registry=_REGISTRY)
+    return _Streng(_ohne_dialekt(inhalt), registry=_register())
 
 
 def pruefe(name: str, daten: object) -> None:

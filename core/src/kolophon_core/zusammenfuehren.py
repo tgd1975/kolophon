@@ -2,9 +2,13 @@
 
 Zwei Funde desselben Fotos sind immer zwei Bücher. So bleiben Doppelexemplare und
 mehrbändige Werke erhalten, egal wie gleich ihre Titel sind.
+
+Ein Fund am Bildrand kann ein Anschnitt sein. Gegen einen ganzen Fund zählt dann, wie viel des
+Anschnitts auf ihm liegt, und was auf dem Anschnitt steht, bestätigt nur, es widerspricht nie.
 """
 import math
 from collections.abc import Iterable
+from dataclasses import replace
 from itertools import combinations
 from statistics import median
 
@@ -21,16 +25,16 @@ def zusammenfuehren(funde: Iterable[Fund], schwellen: Schwellen) -> tuple[Ruecke
     paare = []
     for a, b in combinations(alle, 2):
         if a.foto != b.foto:
-            anteil = ueberlappung(a.links, a.rechts, b.links, b.rechts)
+            anteil = deckung(a, b, schwellen)
             # Die Überlappung zuerst: Sie ist billiger als der Vergleich der Bände
             if anteil >= mindestens and baende_vertraeglich(a, b):
-                paare.append((-anteil, a.kennung, b.kennung))
+                paare.append((a.angeschnitten or b.angeschnitten, -anteil, a.kennung, b.kennung))
 
     gruppe = {f.kennung: [f] for f in alle}
     # Die besten Paare zuerst; eine Gruppe wächst nur, wenn alle zueinander passen
-    for _, a, b in sorted(paare):
+    for _, _, a, b in sorted(paare):
         eine, andere = gruppe[a], gruppe[b]
-        if eine is andere or not _passen(eine + andere, mindestens):
+        if eine is andere or not _passen(eine + andere, schwellen):
             continue
         eine.extend(andere)
         for fund in andere:
@@ -51,33 +55,61 @@ def erkennung_nach_katalog(
     return ruecken.erkennung
 
 
+def deckung(a: Fund, b: Fund, schwellen: Schwellen) -> float:
+    """Wie gut zwei Funde verschiedener Fotos auf gleicher Skala aufeinander liegen, 0 bis 1."""
+    if a.angeschnitten != b.angeschnitten:
+        teil, ganz = (a, b) if a.angeschnitten else (b, a)
+        breite = teil.rechts - teil.links
+        # Breiter als das Ganze (bis auf den Maßstab) ist kein Anschnitt davon
+        grenze = (ganz.rechts - ganz.links) * (1 + schwellen.massstab_abweichung_hoechstens)
+        if 0 < breite <= grenze:
+            return max(0.0, min(teil.rechts, ganz.rechts) - max(teil.links, ganz.links)) / breite
+    return ueberlappung(a.links, a.rechts, b.links, b.rechts)
+
+
 def baende_vertraeglich(a: Fund, b: Fund) -> bool:
     """Zwei verschieden gelesene Bandnummern sind nie derselbe Rücken."""
+    if a.angeschnitten != b.angeschnitten:
+        return True
     return not (a.band and b.band) or vergleichsform(a.band) == vergleichsform(b.band)
 
 
-def _passen(funde: list[Fund], mindestens: float) -> bool:
+def _ganze(funde: list[Fund]) -> list[Fund]:
+    """Die ganz gesehenen Funde; gibt es keinen, alle."""
+    return [f for f in funde if not f.angeschnitten] or funde
+
+
+def _passen(funde: list[Fund], schwellen: Schwellen) -> bool:
     if len({f.foto for f in funde}) < len(funde):
         return False
-    if len({vergleichsform(f.band) for f in funde if f.band}) > 1:
+    ganze = _ganze(funde)
+    if len({vergleichsform(f.band) for f in ganze if f.band}) > 1:
         return False
-    links, rechts = median(f.links for f in funde), median(f.rechts for f in funde)
-    return all(ueberlappung(f.links, f.rechts, links, rechts) >= mindestens for f in funde)
+    mitte = replace(
+        ganze[0], links=median(f.links for f in ganze), rechts=median(f.rechts for f in ganze))
+    return all(deckung(f, mitte, schwellen) >= schwellen.ueberlappung_mindestens for f in funde)
 
 
 def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:
     funde = sorted(funde, key=lambda f: f.kennung)
-    sprache = sprachkuerzel(_einig(funde, "sprache", sprachkuerzel)[0]) or None
-    titel, stuetzen, verschiedene_titel = _einig(funde, "titel", lambda t: vergleichsform(t, sprache))
-    autor, _, verschiedene_autoren = _einig(funde, "autor", vergleichsform)
-    band = _einig(funde, "band", vergleichsform)[0]
+    ganze = _ganze(funde)
+    teile = [f for f in funde if f not in ganze]
+    sprache = sprachkuerzel(_einig(ganze, "sprache", sprachkuerzel)[0]) or None
+    form_des_titels = lambda t: vergleichsform(t, sprache)
+    titel, stuetzen, verschiedene_titel = _einig(ganze, "titel", form_des_titels)
+    autor, _, verschiedene_autoren = _einig(ganze, "autor", vergleichsform)
+    band = _einig(ganze, "band", vergleichsform)[0]
     sicherheit = 0.0
     if titel is not None:
         # Übereinstimmende Lesungen erhöhen die Sicherheit, abweichende senken sie
+        bestaetigt = [
+            f for f in teile if f.titel and form_des_titels(f.titel) == form_des_titels(titel)]
+        stuetzen = stuetzen + bestaetigt
         zweifel = math.prod(1 - f.sicherheit for f in stuetzen)
-        sicherheit = (1 - zweifel) * len(stuetzen) / sum(1 for f in funde if f.titel)
+        sicherheit = (1 - zweifel) * len(stuetzen) / (
+            sum(1 for f in ganze if f.titel) + len(bestaetigt))
     widerspruch = verschiedene_titel or verschiedene_autoren
-    if not any(f.titel or f.autor for f in funde):
+    if not any(f.titel or f.autor for f in ganze):
         erkennung = Erkennung.UNLESBAR
     # Die Selbsteinschätzung einer einzelnen Lesung reicht bis zum Pilot nie
     elif not widerspruch and len(stuetzen) >= 2 and sicherheit >= schwellen.sicher_ab_sicherheit:
@@ -86,8 +118,8 @@ def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:
         erkennung = Erkennung.UNSICHER
     return Ruecken(
         kennung=funde[0].kennung,
-        links=median(f.links for f in funde),
-        rechts=median(f.rechts for f in funde),
+        links=median(f.links for f in ganze),
+        rechts=median(f.rechts for f in ganze),
         funde=tuple(f.kennung for f in funde),
         titel=titel,
         autor=autor,
@@ -95,8 +127,8 @@ def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:
         sprache=sprache,
         sicherheit=sicherheit,
         widerspruch=widerspruch,
-        verlag=_einig(funde, "verlag", vergleichsform)[0],
-        schrift=_einig(funde, "schrift", str.lower)[0],
+        verlag=_einig(ganze, "verlag", vergleichsform)[0],
+        schrift=_einig(ganze, "schrift", str.lower)[0],
         erkennung=erkennung,
     )
 
