@@ -1,4 +1,6 @@
 """Ohne ausdrückliche Art der Anmeldung startet nichts; nach außen nur mit TLS."""
+import logging
+
 import pytest
 
 from kolophon_server import cli
@@ -48,7 +50,8 @@ def test_ohne_angabe_startet_nichts(start, monkeypatch):
     assert code and not gestartet
 
 
-def test_vorgabe_ist_nur_der_eigene_rechner(start):
+def test_vorgabe_ist_nur_der_eigene_rechner(start, caplog):
+    caplog.set_level(logging.INFO, logger="kolophon_server")
     code, gestartet = start("--anmeldung", "geraeteschluessel")
     assert not code
     assert gestartet[0]["host"] == "127.0.0.1"
@@ -56,6 +59,7 @@ def test_vorgabe_ist_nur_der_eigene_rechner(start):
     assert gestartet[0]["server_header"] is False
     assert gestartet[0]["proxy_headers"] is False
     assert not gestartet[0].get("ssl_certfile")
+    assert "auf 127.0.0.1, Port 8000, ohne TLS" in caplog.text
 
 
 def test_angabe_auch_aus_der_umgebung(start, monkeypatch):

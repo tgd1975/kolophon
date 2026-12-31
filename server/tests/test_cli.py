@@ -137,7 +137,9 @@ def test_start_braucht_alle_migrationen(welt, monkeypatch):
 
 
 def test_mitgelieferte_konfiguration():
-    from kolophon_server import einstellungen
+    from kolophon_server import einstellungen, grenzen
+
+    assert grenzen.lade(cli.WURZEL / "config" / "grenzen.toml").bild_bytes > 0
 
     werte = einstellungen.lade(cli.WURZEL / "config" / "server.toml")
     assert werte.backend == "lokal" and werte.basispfad == ""
