@@ -19,7 +19,9 @@ class Wahl:
     gewaehlt: int | None = None
     begruendung: str | None = None
     katalogantwort: str | None = None
-    treffer: int | None = None  # None: nicht oder nicht vollständig gefragt
+    # Ausgaben zu Titel und Autor, ein Maß für die Seltenheit. None: nicht oder nicht vollständig
+    # gefragt, auch nach einem Treffer zur ISBN: Er nennt immer nur diese eine Ausgabe
+    treffer: int | None = None
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
@@ -79,7 +81,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if treffer is None or not (treffer.saetze or vollstaendig):
         return Wahl(abfrage=abfrage)
     kandidaten = tuple({z["ausgabe"]: z for z in map(zeile, treffer.saetze)}.values())
-    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, treffer=len(kandidaten),
+    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, treffer=None if nach_isbn else len(kandidaten),
                 abfrage=abfrage)
     if not kandidaten:
         return Wahl(**wahl)
