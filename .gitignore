@@ -41,6 +41,9 @@ besondere*.toml
 # Zugangsdaten
 .env
 .env.*
+# Auch Kopien wie prod.env.bak oder .env~
+*.env.*
+*.env~
 !.env.example
 *.pem
 *.key
