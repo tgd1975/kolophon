@@ -60,7 +60,8 @@ nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Samml
 Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, wartet diese
 Eingabe und die nächste wird gefragt. Sind es zwei verschiedene (`abgelehnte_eingaben_bis_halt`), liegt es vermutlich
 an der Form: Die Aufgabe wartet bis zum nächsten Lauf und nichts wird aufgegeben. Danach zählt eine Ablehnung wie jede
-unbrauchbare Antwort. Weiterleitungen folgt der Aufruf nie.
+unbrauchbare Antwort. Bilder und Ausschnitte, die zuletzt ohne Antwort blieben, fragt der nächste Lauf erst nach den
+anderen. Weiterleitungen folgt der Aufruf nie.
 
 ## Kataloge
 

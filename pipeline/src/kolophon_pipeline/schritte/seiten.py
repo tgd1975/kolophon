@@ -7,7 +7,9 @@ from .dateien import protokoll
 
 def lauf(k: Kontext) -> None:
     fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
-    for seite in sorted(k.tabellen.lesen("buchseiten"), key=lambda s: (s["aufnahme"], s["bild"])):
+    reihenfolge = lambda s: (
+        k.ki.blieb_ohne_antwort("seite_lesen", s["sha256"]), s["aufnahme"], s["bild"])
+    for seite in sorted(k.tabellen.lesen("buchseiten"), key=reihenfolge):
         sha = seite["sha256"]
         if k.ki.gespeichert("seite_lesen", sha) is not None and not k.ki.neu:
             continue

@@ -145,6 +145,18 @@ class KiDienst:
             return False
         return eingabe in abgelehnt or len(abgelehnt) >= self.konfig.ki["abgelehnte_eingaben_bis_halt"]
 
+    def blieb_ohne_antwort(self, aufgabe: str, eingabe: str) -> bool:
+        """Der jüngste Versuch mit diesem Modell und Prompt endete abgelehnt oder mit einem Ausfall.
+
+        Solche Eingaben stellen die Schritte hinten an: Sonst hielten zwei dauerhaft abgelehnte
+        vorne in der Reihe in jedem Lauf alle anderen auf.
+        """
+        zeilen = [z for z in self._je_eingabe().get((aufgabe, eingabe), ()) if self._ist_aktuell(z)]
+        if not zeilen:
+            return False
+        letzte = max(zeilen, key=lambda z: (z["versuch"], z["zeitpunkt"]))
+        return not letzte["gueltig"] and letzte["rohantwort"] is None
+
     def versuche(self, aufgabe: str, eingabe: str) -> int:
         return max((z["versuch"] for z in self._je_eingabe().get((aufgabe, eingabe), ())), default=0)
 

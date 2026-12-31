@@ -14,7 +14,7 @@ import urllib.response
 import pytest
 from PIL import Image
 
-from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt, lege_buch_ab
+from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import ausgaben, bilder, cli, konfiguration
 from kolophon_pipeline.kataloge import KatalogDienst, netz
 from kolophon_pipeline.kataloge.basis import Suche, text
@@ -291,7 +291,9 @@ def test_zwei_verschiedene_ablehnungen_halten_die_aufgabe_an(tmp_path, kasten_vo
     for i in range(1, 4):
         welt.lauf()
         welt.uhr.weiter(minutes=1)
-        assert len(gefragt) == 2 * i and len(set(gefragt)) == 2, "je Lauf zwei Eingaben, dann Ruhe"
+        assert len(gefragt) == 2 * i, "je Lauf zwei Eingaben, dann Ruhe"
+        # Zuerst kommt, was noch nicht abgelehnt wurde
+        assert len(set(gefragt)) == min(2 * i, len(kasten_vorlage))
     assert set(_staende(welt)) == {("wartet", "ki_nicht_erreichbar")}
     welt.modell.frage = echtes
     welt.lauf()
@@ -320,6 +322,35 @@ def test_nach_einer_ablehnung_geht_es_mit_der_naechsten_eingabe_weiter(tmp_path,
     welt.lauf()
     assert _staende(welt).count(("fehlgeschlagen", "ki_antwort_ungueltig")) == 1
     assert len(gefragt) == len(kasten_vorlage) + 2
+
+
+@pytest.mark.parametrize("aufgabe", ["buchruecken_finden", "ruecken_lesen", "seite_lesen"])
+def test_zwei_dauerhaft_abgelehnte_erste_eingaben_halten_den_rest_nicht_auf(
+        tmp_path, kasten_vorlage, aufgabe):
+    welt = Welt(tmp_path / "ablage", kasten_vorlage)
+    if aufgabe == "seite_lesen":
+        lege_buch_ab(welt, [(s, seitenbild(s), seite(titel="Gelesen"))
+                            for s in ("vorderseite", "rueckseite", "impressum", "ruecken")])
+    else:
+        welt.lege_ab()
+    abgelehnt, echtes, beantwortet = [], welt.modell.frage, []
+
+    def frage(anfrage):
+        if anfrage.aufgabe != aufgabe:
+            return echtes(anfrage)
+        if len(abgelehnt) < 2 and anfrage.bild not in abgelehnt:
+            abgelehnt.append(anfrage.bild)
+        if anfrage.bild in abgelehnt:
+            raise ModellLehntAb("HTTP 422")
+        beantwortet.append(anfrage.bild)
+        return echtes(anfrage)
+
+    welt.modell.frage = frage
+    welt.lauf()
+    assert len(abgelehnt) == 2 and not beantwortet
+    welt.uhr.weiter(minutes=1)
+    welt.lauf()
+    assert beantwortet
 
 
 # --- Protokoll von pyspark ---

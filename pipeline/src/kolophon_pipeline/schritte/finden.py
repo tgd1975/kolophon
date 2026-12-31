@@ -30,7 +30,8 @@ def pruefung(funde_hoechstens: int):
 def lauf(k: Kontext) -> None:
     da = {z["buchruecken"] for z in k.tabellen.lesen("buchruecken")}
     passt = pruefung(k.konfig.grenzen.funde_je_foto)
-    for foto in regalfotos(k):
+    for foto in sorted(  # Früher Abgelehntes hinten
+            regalfotos(k), key=lambda f: k.ki.blieb_ohne_antwort("buchruecken_finden", f["sha256"])):
         bild, sha = foto["bild"], foto["sha256"]
         vorhanden = k.ki.gespeichert("buchruecken_finden", sha)
         if vorhanden is None or k.ki.neu:
