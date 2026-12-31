@@ -33,8 +33,8 @@ Thema: $ARGUMENTS
 - **Architektur:** Skill `entscheidung`. Eine Zustimmung setzt den Status auf `angenommen`. Die Übersicht in `docs/architektur.md` angleichen.
 - **Inhalt:** in den passenden Abschnitt von `docs/konzept.md`, mit kurzem Grund. Die Frage aus „Offene Fragen“ entfernen.
 - Übrigen Text angleichen, damit nichts Widersprechendes stehen bleibt.
-- **Privates nie eintragen.** Das Repository ist öffentlich. Namen, Orte, Autoren oder Themen, die ein Buch persönlich besonders machen, gehören nach `data/` (von Git ausgeschlossen). Im Konzept steht nur die allgemeine Regel.
+- **Privates nie eintragen.** Das Repository ist öffentlich. Namen, Orte, Autoren oder Themen, die ein Buch persönlich besonders machen, gehören nach `data/` im Haupt-Ordner (von Git ausgeschlossen), nie in einen Worktree, der später gelöscht wird. Im Konzept steht nur die allgemeine Regel.
 
 ## 4. Zurückmelden
 
-Je Punkt eine Zeile: eingetragen (wo), entschieden von Claude, oder offen mit Grund. Umgesetzt wird erst nach „umsetzen“ oder „los“ mit dem Skill `regie`.
+Änderungen in `docs/` am Ende der Runde nach Skill `pull-request` auf `main` bringen. Je Punkt eine Zeile: eingetragen (wo), entschieden von Claude, oder offen mit Grund. Umgesetzt wird erst nach „umsetzen“ oder „los“ mit dem Skill `regie`.

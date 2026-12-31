@@ -30,5 +30,6 @@ Neue Themen kommen als Abschnitt ins vorhandene Dokument. Eine eigene Datei erst
 4. Was nur ein Mensch beantworten kann, unter „Offene Fragen“. Technische Annahmen als Annahme kennzeichnen und sagen, womit sie geprüft werden.
 5. Übrige Stellen angleichen: Kurzfassung, Diagramme, Tabellen, Risiken, Übersicht der Entscheidungen, `README.md`.
 6. Bei größeren Änderungen den Agent `konzeptpruefer` lesen lassen. Seine Fragen gehen in den Skill `entscheidungsrunde`.
+7. Ist der Stand rund, nach Skill `pull-request` auf `main` bringen, ohne Issue.
 
 Aussagen über fremde Dienste, Preise, Limits und Lizenzen nur mit Quelle. Keine privaten Angaben: Das Repository ist öffentlich.
