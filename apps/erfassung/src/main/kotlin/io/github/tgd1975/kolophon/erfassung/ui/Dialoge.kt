@@ -55,9 +55,9 @@ fun speicherbar(buch: Buch, feld: String, text: String): JsonElement? =
 fun vorher(buch: Buch, feld: String): String = buch.vorgaben[feld].orEmpty()
 
 @Composable
-fun Korrigieren(modell: AppModell, buch: Buch, beiEnde: () -> Unit) {
-    var feld by remember { mutableStateOf<String?>(null) }
-    var text by remember { mutableStateOf("") }
+fun Korrigieren(modell: AppModell, buch: Buch, beiEnde: () -> Unit, start: String? = null) {
+    var feld by remember { mutableStateOf(start) }
+    var text by remember { mutableStateOf(start?.let { vorher(buch, it) }.orEmpty()) }
     val gewaehlt = feld
     if (gewaehlt == null) {
         Frage("Was korrigieren?", null, beiEnde, {}) {
@@ -168,6 +168,12 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
     val arten = vomServer + eigene
     // Wer nicht alle Gründe des Servers kennt, kann sie nicht alle abhaken.
     val geladen = besonderes != null
+    // Beim Hindernis ersetzt die Freigabe die Prüfung, auch für ein Buch ohne Gründe. Ein gesperrtes
+    // braucht weiter seine Gründe: Wer sie nicht gesehen hat, gibt nicht frei.
+    val vorschlag = stand.hindernis(exemplar)
+    val hindernis = vorschlag != null
+    val ohneGruende = vorschlag != null && stand.besondereDa && stand.buecher[exemplar]?.vorgemerkt != true
+    val freigebbar = geladen || ohneGruende
     var entscheidung by remember { mutableStateOf<String?>(null) }
     var notiz by remember { mutableStateOf("") }
     Frage("Entscheiden", "Speichern", beiEnde, {
@@ -181,10 +187,11 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
             g.beleg?.let { Hinweis("Beleg: $it") }
         }
         for (art in eigene) Text("${wertText(art)}: eigene Vormerkung")
-        if (!geladen) Hinweis("Die Gründe sind noch nicht geladen; „Doch verkaufen“ geht erst danach.")
+        if (!freigebbar) Hinweis("Die Gründe sind noch nicht geladen; „Doch verkaufen“ geht erst danach.")
+        if (freigebbar && hindernis) Hinweis("„Doch verkaufen“ gilt, bis sich an den Angaben etwas ändert.")
         Auswahl(
             Werte.ENTSCHEIDUNGEN, entscheidung, ::entscheidungText,
-            if (geladen) emptySet() else setOf("doch_verkaufen"),
+            if (freigebbar) emptySet() else setOf("doch_verkaufen"),
         ) { entscheidung = it }
         OutlinedTextField(notiz, { notiz = it }, Modifier.fillMaxWidth(), label = { Text("Notiz (freiwillig)") })
     }

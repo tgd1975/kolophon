@@ -40,6 +40,8 @@ data class Stand(
     val info: Info? = null,
     val listen: List<IsbnListe> = emptyList(),
     val besondere: List<BesonderesBuch> = emptyList(),
+    /** Die Liste der besonderen Bücher liegt vor; ein Buch, das fehlt, hat dann keine Gründe. */
+    val besondereDa: Boolean = false,
     val vorschlaege: List<VerkaufsVorschlag> = emptyList(),
     val pakete: List<Paketinhalt> = emptyList(),
     /** Fotos, in denen etwas vorgemerkt ist. */
@@ -113,6 +115,7 @@ private fun baue(
         listen = Sicht.listen(listen?.listen.orEmpty(), ohne + Sicht.nichtInListen(ereignisse), buecher),
         unlesbar = Sicht.unlesbare(eintraege) + verloren,
         besondere = Sicht.besondere(besondere?.buecher.orEmpty().distinctBy { it.exemplar }, ereignisse),
+        besondereDa = besondere != null,
         vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
         abgelehnteBilder = aufnahmen.filter { it.endgueltig }
             .mapNotNull { a -> werte[Ablage.ABGELEHNTES_BILD + a.id]?.let { a.id to it } }.toMap(),

@@ -15,6 +15,7 @@ import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.daten.ABGEWIESEN
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
@@ -354,6 +355,32 @@ object Sicht {
         geltende(ereignisse).any { (zeile, daten) ->
             zeile.art == "freigegeben" && daten.text("kasten") == kasten && daten.text("boden") == boden
         }
+
+    /**
+     * Die eigene Freigabe, die noch nicht verarbeitet ist (Verarbeitetes wird gelöscht), sofern sich
+     * danach nichts an den Angaben geändert hat: keine Korrektur, kein Scan, keine Ausgabe, keine Aufnahme.
+     */
+    fun offeneFreigabe(
+        ereignisse: List<EreignisZeile>,
+        aufnahmen: List<AufnahmeZeile>,
+        exemplar: String,
+    ): EreignisZeile? {
+        val eigene = geltende(ereignisse).filter { it.second.text("exemplar") == exemplar }
+        val stelle = eigene.indexOfLast { it.first.art == "entscheidung_besonders" }
+        val (zeile, daten) = eigene.getOrNull(stelle) ?: return null
+        val geaendert = eigene.drop(stelle + 1).any { it.first.art in AENDERT_ANGABEN } ||
+            aufnahmen.any { it.exemplar == exemplar && it.begonnen.wand > zeile.zeit.wand }
+        return zeile.takeIf { daten.text("entscheidung") == "doch_verkaufen" && !geaendert }
+    }
+
+    private val AENDERT_ANGABEN = setOf("angabe_korrigiert", "isbn_gescannt", "ausgabe_bestaetigt")
+
+    /** Der jüngste eigene Titel zum Buch, der noch nicht verarbeitet ist. */
+    fun offenerTitel(ereignisse: List<EreignisZeile>, exemplar: String): String? = geltende(ereignisse)
+        .lastOrNull { (zeile, daten) ->
+            zeile.art == "angabe_korrigiert" && daten.text("exemplar") == exemplar && daten.text("feld") == "titel"
+        }
+        ?.second?.text("wert")
 
     fun nichtInListen(ereignisse: List<EreignisZeile>): Set<String> = geltende(ereignisse)
         .filter { (zeile, daten) -> zeile.art == "angabe_korrigiert" && daten.text("feld") == "isbn" }
