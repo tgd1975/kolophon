@@ -1,0 +1,115 @@
+# Sicherung: Export und Import einer Sammlung
+
+Schreibt eine Sammlung vollständig in **eine verschlüsselte Datei** und spielt sie in eine leere Umgebung wieder ein.
+Das dient der Sicherung und später der Übertragung in die Cloud
+([Architektur](../docs/architektur.md#lokale-umgebung)).
+
+- **Nach jedem Erfassungstag sichern**, auf einen eigenen Datenträger, **nicht auf das Synology**.
+- **Vor dem ersten echten Kasten die Wiederherstellung einmal ausprobieren** (unten).
+- **Das Passwort gut aufheben.** Ohne es ist die Datei nicht mehr lesbar, auch nicht für uns.
+- Sicherungen gehören nie ins Repository (`*.gpg` ist ausgeschlossen; in einen Git-Ordner, der es nicht ausschließt,
+  schreibt das Werkzeug nicht).
+
+Braucht die laufende [lokale Umgebung](../lokal/README.md) und `gpg` (bei Ubuntu dabei, sonst
+`sudo apt install gnupg`).
+
+## Sichern
+
+```sh
+uv run --project lokal kolophon-lokal start --umgebung echt
+eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
+uv run --project sicherung kolophon-sicherung sichern <sammlung> --ziel /media/<name>/<datenträger>/kolophon
+```
+
+Der Zielordner muss schon da sein: So landet nichts am Rechner, wenn der Datenträger nicht eingehängt ist. Die
+Datei heißt `<sammlung>-<Zeit in UTC>.sicherung.gpg`; Vorhandenes wird nie überschrieben, alte Sicherungen
+löscht das Werkzeug nicht. Das Passwort wird zweimal gefragt. Am Ende liest das Werkzeug die Datei noch einmal
+vollständig zurück und gibt ihr erst dann den Namen.
+
+Server und Pipeline dürfen dabei laufen: Die Sicherung wartet auf einen laufenden Lauf, hält den nächsten auf und
+sperrt die Datenbank gegen Schreiben. Was der Server in dieser Zeit speichern soll, wartet bis zum Ende; bricht die
+App vorher ab, sendet sie es noch einmal.
+
+## Was drin ist
+
+| Drin | Nicht drin |
+| --- | --- |
+| Originale, Ausschnitte, Thumbnails | Geräteschlüssel, auch nicht ihr Hash |
+| `eingang/`, `ereignisse/`, `abgelegt/`, `stand.json` | Mistral-Schlüssel, Token von Spark, Passwort von PostgreSQL |
+| alle Tabellen aller Schichten als Parquet | `config/` und `prompts/` (liegen im Repository) |
+| die Datenbank des Servers zur Sammlung | andere Sammlungen |
+| die Vorlagen des Pilots (`data/pilot/<sammlung>/`) | der Verlauf (ältere Versionen) der Delta-Tabellen |
+| eigene Listen (`data/besondere.toml` oder `KOLOPHON_BESONDERE`) | |
+
+Ein Verzeichnis in der Datei nennt je Eintrag Größe und Prüfsumme, je Tabelle Zeilenzahl, Inhaltsprüfsumme und
+Spalten, dazu die Version des Vertrags und den Commit des Programms.
+
+## Prüfen
+
+```sh
+uv run --project sicherung kolophon-sicherung pruefen <datei> ...
+```
+
+Entschlüsselt und prüft alles, schreibt nichts und braucht keine Dienste.
+
+## Wiederherstellen
+
+```sh
+uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...
+```
+
+- **Nur in eine leere Umgebung:** keine Dateien unter den Bildern und in `pilot/`, keine Tabelle im Katalog, keine
+  Zeile in der Datenbank. Bei mehreren Sammlungen alle Dateien im selben Aufruf angeben; sie brauchen dasselbe
+  Passwort.
+- Zuerst wird jede Datei vollständig geprüft. Falsches Passwort, beschädigte oder gekürzte Datei und Spalten, die
+  nicht zum Vertrag passen, brechen ab, **bevor etwas geschrieben ist**. Bei abweichenden Spalten nennt die Meldung
+  den Commit, mit dem gesichert wurde; mit diesem Stand geht es.
+- Die Datenbank kommt zuletzt, in einer Transaktion. Bricht es vorher ab, kennt der Server die Sammlung nicht, und
+  die Pipeline verweigert jeden Lauf (Marke `.wiederherstellung-laeuft` im Ordner der Sammlung). Dann eine neue,
+  leere Umgebung nehmen; das Werkzeug löscht nichts.
+- Danach **neue Geräteschlüssel** anlegen (`kolophon-server schluessel-erzeugen`) und in die App eintragen. Sonst
+  merkt die App nichts: Kennungen, Änderungsnummern und `datenbestand` bleiben.
+
+### Ausprobieren, ohne den echten Bestand anzufassen
+
+In einem **neuen Terminal**, mit einem eigenen, leeren Datenordner:
+
+```sh
+uv run --project lokal kolophon-lokal stop                                  # die Testumgebung, falls sie läuft
+uv run --project lokal kolophon-lokal start --wurzel ~/kolophon-probe
+eval "$(uv run --project lokal kolophon-lokal status --wurzel ~/kolophon-probe --env)"
+uv run --project sicherung kolophon-sicherung wiederherstellen <datei>
+uv run --project lokal kolophon-lokal stop --wurzel ~/kolophon-probe
+```
+
+Meldet der letzte Schritt der Wiederherstellung „Wiederhergestellt“, sind Zeilenzahl und Inhalt jeder Tabelle
+geprüft. Den Ordner `~/kolophon-probe` kannst du danach wegwerfen; er enthält den Bestand unverschlüsselt.
+
+## Migration der Datenbank
+
+Liegen Aufnahmen oder Ereignisse vor, verweigert `kolophon-server migrieren` eine anstehende Migration. Stattdessen:
+
+```sh
+uv run --project sicherung kolophon-sicherung migrieren --ziel <ordner>
+```
+
+Sichert zuerst jede Sammlung des Servers (geprüft) und migriert dann, ohne dass dazwischen etwas geschrieben werden
+kann.
+
+## Ohne dieses Werkzeug
+
+Die Datei ist gewöhnliches OpenPGP (AES-256) um ein `tar`:
+
+```sh
+gpg --decrypt <datei> | tar -x -C <leerer Ordner>
+```
+
+## Tests
+
+```sh
+uv run --directory sicherung pytest              # ohne Dienste
+uv run --directory sicherung pytest -m dienste   # startet und stoppt die Testumgebung selbst, einige Minuten
+```
+
+Die Dienste-Tests brauchen eine gestoppte Testumgebung und legen zwei eigene Umgebungen unter
+`~/.cache/kolophon/sicherung-tests/` an.

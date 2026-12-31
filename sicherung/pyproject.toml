@@ -1,0 +1,47 @@
+[project]
+name = "kolophon-sicherung"
+version = "0.1.0"
+description = "Export und Import einer Sammlung als eine verschlüsselte Datei"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Zum Verschlüsseln dient das Programm gpg (GnuPG), kein Python-Paket.
+dependencies = [
+    "kolophon-contracts",
+    "kolophon-core",
+    "kolophon-pipeline",
+    "kolophon-server",
+    "kolophon-lokal",
+    "psycopg[binary]>=3.2,<4",
+    # Parquet; Spark Connect bringt es ohnehin mit
+    "pyarrow>=18",
+]
+
+[project.scripts]
+kolophon-sicherung = "kolophon_sicherung.cli:main"
+
+[tool.uv.sources]
+kolophon-contracts = { path = "../contracts", editable = true }
+kolophon-core = { path = "../core", editable = true }
+kolophon-pipeline = { path = "../pipeline", editable = true }
+kolophon-server = { path = "../server", editable = true }
+kolophon-lokal = { path = "../lokal", editable = true }
+
+[dependency-groups]
+# pillow und httpx: Testkasten und Server-API in den Tests
+dev = ["pytest>=8,<10", "pillow>=11,<13", "httpx>=0.27,<1"]
+# Lokal der Weg zu Spark, wie in pipeline/
+spark = ["pyspark-client==4.1.0", "pandas>=2.2,<3"]
+
+[tool.uv]
+default-groups = ["dev", "spark"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Testkasten und nachgestellte Antworten aus pipeline/
+pythonpath = ["../pipeline/tests"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht Java, Docker und die lokale Umgebung, startet und stoppt sie selbst"]

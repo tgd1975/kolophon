@@ -1,0 +1,69 @@
+"""Eine gespeicherte Sicherung vollständig prüfen. Es wird nichts geschrieben."""
+import io
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pyarrow.parquet
+from kolophon_pipeline.ablage import schema_name
+
+from . import archiv
+from .fehler import Abgelehnt
+from .inhalt import pruefsumme
+
+EIGENE = "eigene/besondere.toml"
+_WIDERSPRUCH = "Die Sicherung widerspricht ihrem Verzeichnis: {}."
+
+
+@dataclass
+class Sicherung:
+    datei: Path
+    verzeichnis: dict
+    datenbank: dict[str, list[dict]] = field(default_factory=dict)
+    eigene: bytes | None = None
+
+    @property
+    def sammlung(self) -> str:
+        return self.verzeichnis["sammlung"]
+
+
+def zeilen_aus_parquet(inhalt: bytes) -> list[dict]:
+    return pyarrow.parquet.read_table(io.BytesIO(inhalt)).to_pylist()
+
+
+def tabellenname(eintrag: str) -> str:
+    return eintrag.removeprefix("tabellen/").removesuffix(".parquet")
+
+
+def pruefe(datei: Path, passwort: str) -> Sicherung:
+    """Entschlüsselt, prüft Prüfsummen, Zeilenzahlen und Inhalt jeder Tabelle."""
+    datei = Path(datei)
+    if not datei.is_file():
+        raise Abgelehnt(f"Die Datei gibt es nicht: {datei}")
+    tabellen, datenbank, eigene = {}, {}, []
+
+    def je_eintrag(name: str, inhalt: bytes) -> None:
+        if name.startswith("tabellen/"):
+            zeilen = zeilen_aus_parquet(inhalt)
+            tabellen[tabellenname(name)] = (len(zeilen), pruefsumme(zeilen))
+        elif name.startswith("datenbank/"):
+            datenbank[name.removeprefix("datenbank/").removesuffix(".jsonl")] = [
+                json.loads(zeile) for zeile in inhalt.splitlines()]
+        elif name.startswith("eigene/"):
+            if name != EIGENE:
+                raise Abgelehnt(_WIDERSPRUCH.format("unbekannte eigene Datei"))
+            eigene.append(inhalt)
+
+    verzeichnis = archiv.lies(datei, passwort, je_eintrag)
+    try:
+        schema_name(verzeichnis["sammlung"])
+        genannt = {name: (t["zeilen"], t["inhalt"]) for name, t in verzeichnis["tabellen"].items()}
+        stand = verzeichnis["datenbank"]
+        zahlen = {} if stand is None else stand["zeilen"]
+    except (KeyError, TypeError, ValueError):
+        raise Abgelehnt(_WIDERSPRUCH.format("das Verzeichnis ist unvollständig")) from None
+    if genannt != tabellen:
+        raise Abgelehnt(_WIDERSPRUCH.format("Tabellen, Zeilenzahlen oder Inhalt weichen ab"))
+    if zahlen != {name: len(z) for name, z in datenbank.items()}:
+        raise Abgelehnt(_WIDERSPRUCH.format("die Datenbank weicht ab"))
+    return Sicherung(datei, verzeichnis, datenbank, eigene[0] if eigene else None)

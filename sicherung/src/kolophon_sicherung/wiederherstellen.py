@@ -1,0 +1,169 @@
+"""Sicherungen in eine leere Umgebung einspielen.
+
+Erst wird alles geprüft: jede Datei vollständig, die Spalten gegen den Vertrag, die Umgebung
+leer. Dann die Marke der Pipeline, die Dateien, die Tabellen und zuletzt in einer Transaktion die
+Datenbank des Servers samt `stand.json`. Bricht es dazwischen ab, bleibt die Marke liegen: Die
+Sammlung gilt nirgends als vollständig.
+"""
+import contextlib
+import os
+from pathlib import Path
+
+import kolophon_contracts as vertrag
+from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, schema_name
+
+from . import archiv, orte as wo
+from .datenbank import TABELLEN, programm_migrationen
+from .fehler import Abgelehnt
+from .inhalt import pruefsumme
+from .sicherung import Sicherung, pruefe, tabellenname, zeilen_aus_parquet
+
+HALB = ("Die Wiederherstellung ist unvollständig abgebrochen. Nichts davon verwenden: in einer "
+        "neuen, leeren Umgebung noch einmal wiederherstellen (sicherung/README.md).")
+
+
+def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, passwort: str,
+                     melde=lambda text: None) -> list[str]:
+    melde("Prüfe die Sicherung vollständig, noch wird nichts geschrieben ...")
+    gesichert = [pruefe(datei, passwort) for datei in dateien]
+    eigene = _pruefe_ziel(gesichert, orte, tabellen, datenbank)
+
+    ablage = OrdnerAblage(orte.bilder)
+    with contextlib.ExitStack() as sperren:
+        for s in gesichert:
+            sperren.enter_context(ablage.lauf_sperre(s.sammlung))
+        try:
+            marken = [orte.sammlung(s.sammlung) / UNVOLLSTAENDIG for s in gesichert]
+            for marke in marken:
+                marke.write_text("Wiederherstellung läuft oder ist abgebrochen.\n", encoding="utf-8")
+            staende = {}
+            for s in gesichert:
+                melde(f"Schreibe die Sammlung {s.sammlung} ...")
+                stand = _schreibe(s, passwort, orte, ablage, tabellen, melde)
+                if stand is not None:
+                    staende[orte.sammlung(s.sammlung) / "stand.json"] = stand
+            if eigene is not None and not orte.besondere.exists():
+                _lege_ab(orte.besondere, eigene)
+
+            def abschluss():
+                for pfad, inhalt in staende.items():
+                    _lege_ab(pfad, inhalt)
+
+            if mit := [s for s in gesichert if s.datenbank]:
+                datenbank.einspielen(
+                    {t: [z for s in mit for z in s.datenbank.get(t, [])] for t in TABELLEN},
+                    mit[0].verzeichnis["datenbank"]["migrationen"], abschluss)
+            else:
+                abschluss()
+        except BaseException:
+            melde(HALB)
+            raise
+        for marke in marken:
+            marke.unlink()
+    # Was das Programm seit der Sicherung dazubekommen hat
+    if offen := datenbank.migriere():
+        melde(f"Datenbank nachgezogen: {', '.join(offen)}")
+    return [s.sammlung for s in gesichert]
+
+
+def _pruefe_spalten(s: Sicherung) -> None:
+    abweichungen = []
+    for name, angaben in s.verzeichnis["tabellen"].items():
+        if name not in vertrag.tabellen():
+            abweichungen.append(f"{name}: kennt der Vertrag nicht")
+            continue
+        soll = {(x["name"], x["typ"]) for x in vertrag.tabelle(name)["spalten"]}
+        ist = {tuple(x) for x in angaben["spalten"]}
+        if ist != soll:
+            fehlen = sorted(n for n, _ in soll - ist)
+            zu_viel = sorted(n for n, _ in ist - soll)
+            abweichungen.append(f"{name}: fehlt {', '.join(fehlen) or '-'}; "
+                                f"unbekannt oder anderer Typ {', '.join(zu_viel) or '-'}")
+    if abweichungen:
+        stand = s.verzeichnis.get("programm") or "unbekannt"
+        raise Abgelehnt(
+            "Die Spalten der Sicherung passen nicht zum Vertrag dieses Programmstands:\n  "
+            + "\n  ".join(abweichungen)
+            + f"\nGesichert wurde mit dem Stand {stand}. Mit diesem Stand wiederherstellen.")
+
+
+def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank) -> bytes | None:
+    """Alles, was die Wiederherstellung ausschließt. Liefert die eigenen Listen."""
+    namen = [s.sammlung for s in gesichert]
+    if not gesichert or len({schema_name(n) for n in namen}) != len(namen):
+        raise Abgelehnt("Je Sammlung genau eine Sicherung angeben.")
+    for s in gesichert:
+        _pruefe_spalten(s)
+
+    belegt = [*wo.belegt(orte), *(f"Tabelle {t}" for t in tabellen.belegt()),
+              *(f"Datenbank {t}" for t in datenbank.belegt())]
+    if belegt:
+        raise Abgelehnt("Wiederhergestellt wird nur in eine leere Umgebung. Hier liegt schon etwas:\n  "
+                        + "\n  ".join(belegt[:8]) + ("\n  ..." if len(belegt) > 8 else ""))
+
+    migrationen = [s.verzeichnis["datenbank"]["migrationen"] for s in gesichert if s.datenbank]
+    if migrationen:
+        programm = programm_migrationen()
+        if any(m != migrationen[0] for m in migrationen):
+            raise Abgelehnt("Die Sicherungen stammen von verschiedenen Ständen der Datenbank. "
+                            "Jede einzeln in eine eigene Umgebung wiederherstellen.")
+        if migrationen[0] != programm[:len(migrationen[0])]:
+            raise Abgelehnt("Die Sicherung stammt von einem neueren Stand der Datenbank als dieses "
+                            "Programm.")
+        if not set(datenbank.migrationen()) <= set(migrationen[0]):
+            raise Abgelehnt("Die Datenbank hier ist neuer als die der Sicherung: eine frische "
+                            "Umgebung nehmen und dort nicht vorher migrieren.")
+
+    listen = sorted((s for s in gesichert if s.eigene is not None),
+                    key=lambda s: s.verzeichnis["erstellt"])
+    eigene = listen[-1].eigene if listen else None
+    if eigene is not None and orte.besondere.exists() and orte.besondere.read_bytes() != eigene:
+        raise Abgelehnt(f"{orte.besondere} weicht von der Sicherung ab und wird nicht überschrieben. "
+                        "Die Datei vorher beiseitelegen.")
+    return eigene
+
+
+def _lege_ab(ziel: Path, inhalt: bytes) -> None:
+    """Erst verborgen schreiben, dann umbenennen. Vorhandenes wird nie überschrieben."""
+    if ziel.exists():
+        raise Abgelehnt(f"{ziel} gibt es schon und wird nicht überschrieben.")
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    halb = ziel.with_name(f".{ziel.name}.tmp")
+    with open(halb, "wb") as datei:
+        datei.write(inhalt)
+        datei.flush()
+        os.fsync(datei.fileno())
+    os.replace(halb, ziel)
+
+
+def _schreibe(s: Sicherung, passwort: str, orte: wo.Orte, ablage: OrdnerAblage, tabellen,
+              melde) -> bytes | None:
+    """Dateien und Tabellen einer Sammlung. `stand.json` kommt zurück und wird zuletzt geschrieben."""
+    sammlung, schema = s.sammlung, schema_name(s.sammlung)
+    angaben = s.verzeichnis["tabellen"]
+    ablage.anlegen(sammlung)
+    if angaben:
+        tabellen.anlegen(schema)
+    stand = []
+
+    def je_eintrag(name: str, inhalt: bytes) -> None:
+        bereich, rest = name.split("/", 1)
+        if name == "sammlung/stand.json":
+            stand.append(inhalt)
+        elif bereich == "sammlung":
+            _lege_ab(orte.sammlung(sammlung) / rest, inhalt)
+        elif bereich == "pilot":
+            _lege_ab(orte.pilot(sammlung) / rest, inhalt)
+        elif bereich == "tabellen":
+            tabelle = tabellenname(name)
+            if zeilen := zeilen_aus_parquet(inhalt):
+                tabellen.einfuegen(schema, tabelle, zeilen)
+            jetzt = tabellen.lesen(schema, tabelle).to_pylist()
+            soll = angaben[tabelle]
+            if (len(jetzt), pruefsumme(jetzt)) != (soll["zeilen"], soll["inhalt"]):
+                raise Abgelehnt(f"Die Tabelle {tabelle} stimmt nach dem Einspielen nicht mit der "
+                                "Sicherung überein.")
+
+    archiv.lies(s.datei, passwort, je_eintrag, erwartet=s.verzeichnis["eintraege"])
+    melde(f"{len(angaben)} Tabellen, {sum(a['zeilen'] for a in angaben.values())} Zeilen geprüft")
+    return stand[0] if stand else None
