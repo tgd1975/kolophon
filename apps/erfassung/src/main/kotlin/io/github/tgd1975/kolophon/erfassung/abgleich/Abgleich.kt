@@ -428,6 +428,8 @@ class Abgleich(
     /** Erst jetzt ist alles bestätigt: Die Originale dürfen weg, die Vorschauen bleiben. */
     private suspend fun fertig(aufnahme: AufnahmeZeile, bilder: List<BildZeile>): Boolean {
         z.aendere(aufnahme.copy(fertig = true, grund = null))
+        // Ein Nachfoto ändert die Verkaufslisten: Die am Handy gelten nicht mehr als frisch.
+        if (aufnahme.exemplar != null) z.entferne(Ablage.VERKAUF_GEHOLT)
         for (bild in bilder) {
             z.aendere(bild.copy(datei = null, hochgeladen = true))
             bild.datei?.let { File(it).delete() }

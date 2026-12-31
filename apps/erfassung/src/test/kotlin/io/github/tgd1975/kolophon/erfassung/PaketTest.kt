@@ -296,4 +296,51 @@ class PaketTest {
         nachfoto(abschliessen = false)
         assertEquals(beide, inhalt())
     }
+
+    private fun markiere(aufnahme: String, bild: Int = 0) =
+        gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme)[bild].id, punkt = Punkt(0.5, 0.5)))
+
+    /** contracts/README.md: Ein im eigenen Nachfoto vorgemerktes Buch fehlt ab dem Vormerken. */
+    @Test
+    fun imOffenenNachfotoVorgemerktesFehltSofortUndKommtNachDemVerwerfenWieder() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto(abschliessen = false)
+        markiere(aufnahme)
+        assertEquals(ohneEins, inhalt())
+        inListenUndVorschlaegen(2)
+        runBlocking { u.speicher.verwerfe(aufnahme) }
+        assertEquals(beide, inhalt())
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    @Test
+    fun imAbgelehntenNachfotoVorgemerktesBleibtAusgeblendetBisDasFotoVerworfenIst() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        markiere(aufnahme)
+        runBlocking {
+            val zeile = u.zugriff.aufnahme(aufnahme)!!
+            u.zugriff.aendere(zeile.copy(endgueltig = true, grund = "zu_gross"))
+        }
+        assertEquals(ohneEins, inhalt())
+        inListenUndVorschlaegen(2)
+        runBlocking { u.speicher.verwerfe(aufnahme) }
+        assertEquals(beide, inhalt())
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    /** Nach einem Nachfoto sind die Listen am Handy alt: Der nächste Lauf holt sie neu. */
+    @Test
+    fun nachEinemGesendetenNachfotoWirdDieVerkaufslisteNeuGeholt() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto(abschliessen = false)
+        u.laufe()
+        inListenUndVorschlaegen(1, 2)
+        server.listen = """{"stand":null,"listen":[]}"""
+        server.vorschlaege = """{"stand":null,"eintraege":[],"weiter":null}"""
+        runBlocking { u.speicher.schliesse(aufnahme) }
+        u.laufe()
+        meldet(3, aufnahme, 0, "verarbeitet")
+        inListenUndVorschlaegen()
+    }
 }

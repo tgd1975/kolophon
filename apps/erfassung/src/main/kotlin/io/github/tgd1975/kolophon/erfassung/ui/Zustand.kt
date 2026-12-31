@@ -46,6 +46,8 @@ data class Stand(
     val pakete: List<Paketinhalt> = emptyList(),
     /** Fotos, in denen etwas vorgemerkt ist. */
     val markiert: Set<String> = emptySet(),
+    /** Bücher, die wegen eines eigenen Nachfotos gerade in keiner Liste und keinem Paket stehen. */
+    val nachfotoUnterwegs: Set<String> = emptySet(),
     /** Je Aufnahme das Bild, das der Server nicht nimmt. */
     val abgelehnteBilder: Map<String, String> = emptyMap(),
     val vorschlaegeGekuerzt: Boolean = false,
@@ -99,9 +101,10 @@ private fun baue(
     val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
     val besondere = lies(werte, Ablage.BESONDERE, Besondere.serializer())
     val buecher = Sicht.buecher(eintraege, ereignisse, bilder, besondere?.buecher.orEmpty())
+    val markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet()
+    val nachfotoUnterwegs = Sicht.mitNachfotoUnterwegs(aufnahmen, bilder, eintraege, markiert)
     // Was wegen eigener Eingaben oder Nachfotos gerade fehlt, für Listen, Vorschläge und Pakete.
-    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher) +
-        Sicht.mitNachfotoUnterwegs(aufnahmen, bilder, eintraege)
+    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher) + nachfotoUnterwegs
     // Antworten, die da sind, sich aber nicht lesen lassen, zählen wie einzelne Einträge.
     val verloren = listOf(
         Ablage.LISTEN to listen, Ablage.VORSCHLAEGE to vorschlaege, Ablage.BESONDERE to besondere,
@@ -126,7 +129,8 @@ private fun baue(
         bodenWartet = werte.keys.filter { it.startsWith(Ablage.BODEN_WARTET) }
             .map { it.removePrefix(Ablage.BODEN_WARTET) }.toSet(),
         pakete = pakete(buecher, ohne),
-        markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
+        markiert = markiert,
+        nachfotoUnterwegs = nachfotoUnterwegs,
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
     )

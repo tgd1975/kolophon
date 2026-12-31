@@ -246,10 +246,16 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
     val besonders = stand.besondere.firstOrNull { it.exemplar == exemplar }
     val zumAufloesen = modell.verbindung.sammlung?.zumAufloesen == true
     val hindernis = stand.hindernis(exemplar)
+    val nachfoto = @Composable {
+        if (zumAufloesen && exemplar in stand.nachfotoUnterwegs) {
+            Hinweis("Nachfoto noch nicht verarbeitet: Bis dahin steht das Buch in keiner Liste und keinem Paket.")
+        }
+    }
     Blatt {
         if (buch == null) {
             // Aus einer Verkaufsliste kann ein Buch kommen, zu dem noch keine Rückmeldung da ist.
             Text(besonders?.titel ?: hindernis?.titel ?: "Zu diesem Buch liegt am Handy noch nichts vor.")
+            nachfoto()
             if (hindernis != null) {
                 Hinweis(ortText(hindernis.standort))
                 Karte {
@@ -288,6 +294,7 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
                 },
             )
             if (buch.ausstehend) Hinweis("Eigene Eingaben warten noch auf den Versand.")
+            nachfoto()
 
             if (hindernis != null) {
                 Karte {
