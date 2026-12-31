@@ -1,6 +1,7 @@
 """Werte gehen als Daten an Spark, nie in den SQL-Text, und pyspark protokolliert sie nicht."""
 import socket
 import threading
+import time
 
 import pytest
 
@@ -170,3 +171,63 @@ def test_stummer_spark_kommt_503_nach_der_zeitgrenze(monkeypatch):
         for _ in range(2):  # auch der zweite Aufruf wartet nicht auf den ersten
             fehler = _lies_in_frist(tabellen, 10)
             assert isinstance(fehler, Fehler) and fehler.code == "nicht_bereit"
+
+
+# --- Eine Frist je Anfrage, eine Obergrenze für offene Lesevorgänge ---
+
+class Traege:
+    """Antwortet, aber jedes Lesen braucht seine Zeit."""
+
+    def __init__(self, warten):
+        self.warten, self.gelesen = warten, 0
+
+    def sql(self, text, **_):
+        return self
+
+    def createDataFrame(self, zeilen, namen):
+        return None
+
+    def limit(self, hoechstens):
+        return self
+
+    def collect(self):
+        self.gelesen += 1
+        self.warten()
+        return []
+
+
+def test_eine_anfrage_hat_eine_frist_fuer_alle_ihre_lesevorgaenge(welt, monkeypatch):
+    """Die Listen lesen drei Tabellen. Einzeln bliebe jede unter der Grenze."""
+    sitzung = Traege(lambda: time.sleep(0.7))
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: sitzung)
+    welt.dienste.tabellen = TabellenInSpark("k", zeitgrenze=1.5)
+    beginn = time.monotonic()
+    antwort = welt.api().get("/v1/verkauf/listen")
+    assert antwort.status_code == 503 and antwort.json()["fehler"]["code"] == "nicht_bereit"
+    assert time.monotonic() - beginn < 2
+    # Die nächste Anfrage hat wieder die ganze Frist
+    assert welt.api().get("/v1/results").status_code == 200
+
+
+def test_zu_viele_offene_lesevorgaenge_enden_sofort_mit_503(monkeypatch):
+    """Verlassene Lesevorgänge laufen weiter. Es sammeln sich nie mehr als die Obergrenze."""
+    frei = threading.Event()
+    sitzung = Traege(lambda: frei.wait(20))
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: sitzung)
+    tabellen = TabellenInSpark("k", zeitgrenze=0.3, offen_hoechstens=2)
+    for _ in range(2):
+        assert _lies_in_frist(tabellen, 10).code == "nicht_bereit"
+    tabellen.zeitgrenze = 30  # wartete das dritte, hinge es so lange
+    assert _lies_in_frist(tabellen, 1).code == "nicht_bereit"
+    assert sitzung.gelesen == 2, "das dritte fragt Spark gar nicht erst"
+    frei.set()
+    ende = time.monotonic() + 10
+    while True:  # die verlassenen geben ihre Plätze zurück
+        try:
+            assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []
+            break
+        except Fehler:
+            assert time.monotonic() < ende
+            time.sleep(0.02)

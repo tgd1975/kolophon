@@ -84,8 +84,9 @@ def baue_dienste(args: argparse.Namespace) -> Dienste:
         nachfrist=werte.pipeline_nachfrist_sekunden, ordner=WURZEL)
     return Dienste(
         speicher=baue_speicher(), ablage=Ablage(bilder, werte.mindestens_frei_bytes),
-        tabellen=TabellenInSpark(katalog, werte.tabellen_zeitgrenze_sekunden), pipeline=pipeline, grenzen=hoechstens,
-        einstellungen=werte,
+        tabellen=TabellenInSpark(katalog, werte.tabellen_zeitgrenze_sekunden,
+                                 werte.tabellen_offen_hoechstens),
+        pipeline=pipeline, grenzen=hoechstens, einstellungen=werte,
     )
 
 
@@ -132,7 +133,9 @@ def _start(args: argparse.Namespace) -> int:
         # Kein Zugriffsprotokoll des Webservers: Es enthielte Pfade und Abfragewerte
         uvicorn.run(create_app(dienste, anmeldung=anmeldung), host=args.adresse, port=args.port,
                     ssl_certfile=args.tls_zertifikat, ssl_keyfile=args.tls_schluessel,
-                    access_log=False, server_header=False, proxy_headers=False, log_config=None)
+                    access_log=False, server_header=False, proxy_headers=False, log_config=None,
+                    # Sonst wartete das Beenden auf einen tröpfelnden Upload bis zu dessen Frist
+                    timeout_graceful_shutdown=dienste.einstellungen.beenden_sekunden)
     finally:
         for zeichen in _ENDE:  # ein zweites Signal bricht das Aufräumen nicht ab
             signal.signal(zeichen, signal.SIG_IGN)

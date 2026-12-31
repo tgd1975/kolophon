@@ -5,7 +5,8 @@ sie fallen. Deshalb gehen die Werte als einzeilige Tabelle mit, also als Daten u
 SQL-Text, und ein LIMIT setzt das DataFrame.
 
 Ohne erreichbaren Spark versuchte es der Client minutenlang. Deshalb prüft jedes Lesen zuerst den
-Port, wiederholt nur kurz und gibt nach der Zeitgrenze auf.
+Port, wiederholt nur kurz und gibt nach der Frist der Anfrage auf. Ein aufgegebenes Lesen läuft
+weiter; offen sind nie mehr als `offen_hoechstens`, weitere enden sofort.
 """
 import os
 import queue
@@ -19,7 +20,7 @@ from urllib.parse import urlsplit
 from .. import protokoll, zeit
 from ..fehler import Fehler
 from ..speicher import schema_name
-from . import mit_namen
+from . import frist, mit_namen
 
 # So meldet Spark Connect, dass es die Sitzung nicht mehr gibt, etwa nach einem Neustart
 _SITZUNG_WEG = ("SESSION_CHANGED", "SESSION_CLOSED", "SESSION_NOT_FOUND", "NO_ACTIVE_SESSION")
@@ -53,9 +54,10 @@ def _pruefe_erreichbar() -> None:
             (adresse.hostname, adresse.port or 15002), _SEKUNDEN_BIS_ZUM_PORT).close()
 
 
-def _mit_frist(sekunden: float, aufgabe: Callable):
+def _mit_frist(sekunden: float, aufgabe: Callable, fertig: Callable):
     """Das Ergebnis, sonst TimeoutError. Die Aufgabe läuft dann verlassen weiter: In einem Faden,
-    den niemand abwartet, hält sie weder die Anfrage noch das Ende des Servers auf."""
+    den niemand abwartet, hält sie weder die Anfrage noch das Ende des Servers auf. `fertig` ruft
+    der Faden an ihrem wirklichen Ende."""
     ausgang: queue.SimpleQueue = queue.SimpleQueue()
 
     def arbeite():
@@ -63,6 +65,8 @@ def _mit_frist(sekunden: float, aufgabe: Callable):
             ausgang.put((aufgabe(), None))
         except BaseException as fehler:  # auch er gehört dem Aufrufer
             ausgang.put((None, fehler))
+        finally:
+            fertig()
 
     threading.Thread(target=arbeite, daemon=True).start()
     try:
@@ -75,9 +79,11 @@ def _mit_frist(sekunden: float, aufgabe: Callable):
 
 
 class TabellenInSpark:
-    def __init__(self, katalog: str, zeitgrenze: float = 30):
+    def __init__(self, katalog: str, zeitgrenze: float = 15, offen_hoechstens: int = 8):
         self.katalog = katalog
-        self.zeitgrenze = zeitgrenze  # Sekunden für ein Lesen
+        self.zeitgrenze = zeitgrenze  # Sekunden für alle Lesevorgänge einer Anfrage
+        self.offen_hoechstens = offen_hoechstens
+        self._plaetze = threading.BoundedSemaphore(offen_hoechstens)
         self._sitzung = None  # eine je Programm, neu erst, wenn Spark sie nicht mehr kennt
         self._sperre = threading.Lock()
 
@@ -122,12 +128,18 @@ class TabellenInSpark:
         text, _ = mit_namen(sql, lambda tabelle: self.name(sammlung, tabelle))
         text, werte, hoechstens = binde(text, parameter)
         try:
-            zeilen = _mit_frist(self.zeitgrenze, lambda: self._frage_spark(text, werte, hoechstens))
+            zeilen = self._begrenzt(lambda: self._frage_spark(text, werte, hoechstens))
         except Exception as fehler:
             # Die Meldung nennt Werte, ins Protokoll kommen nur Art und Ort
             protokoll.log.error("Tabellen nicht lesbar: %s", protokoll.ort(fehler))
             raise Fehler("nicht_bereit") from None
         return [{n: _wert(w) for n, w in z.asDict(recursive=True).items()} for z in zeilen]
+
+    def _begrenzt(self, aufgabe: Callable) -> list:
+        sekunden = frist.rest(self.zeitgrenze)
+        if sekunden <= 0 or not self._plaetze.acquire(blocking=False):
+            raise TimeoutError
+        return _mit_frist(sekunden, aufgabe, self._plaetze.release)
 
     def _frage_spark(self, text: str, werte: dict, hoechstens: int | None) -> list:
         _pruefe_erreichbar()

@@ -45,7 +45,7 @@ Ein Schlüssel gilt für eine Sammlung und bindet sich beim ersten Gebrauch an d
 
 | Ort | Inhalt |
 | --- | --- |
-| `config/server.toml` (`--konfig`, `KOLOPHON_SERVER_KONFIG`) | Anzeigename des Backends, Mindestversion der App, Pfadvorsatz, freier Platz, gleichzeitige Uploads, Befehl, Zeitgrenze und Protokoll der Pipeline |
+| `config/server.toml` (`--konfig`, `KOLOPHON_SERVER_KONFIG`) | Anzeigename des Backends, Mindestversion der App, Pfadvorsatz, freier Platz, gleichzeitige Uploads, Fristen, Befehl, Zeitgrenze und Protokoll der Pipeline |
 | `config/grenzen.toml` (`--grenzen`) | Höchstwerte für Uploads |
 | `KOLOPHON_BILDER` (`--bilder`), `KOLOPHON_KATALOG` (`--katalog`) | Wurzel der Ordner, Katalog der Tabellen |
 | `PGHOST` und die anderen `PG…`, `SPARK_REMOTE`, `SPARK_CONNECT_AUTHENTICATE_TOKEN` | Verbindungen |
@@ -65,7 +65,9 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   (SIGTERM, Strg+C), bekommt er Strg+C und nach `nachfrist_sekunden` SIGKILL, samt Unterprozessen; der Server
   wartet darauf.
 - **Ohne Spark:** Ist sein Port zu, antwortet der Server binnen Sekunden mit 503; antwortet er nicht, nach
-  `tabellen_zeitgrenze_sekunden`. Aufnahmen und Bilder nimmt er weiter an.
+  `tabellen_zeitgrenze_sekunden` je Anfrage. Ein aufgegebenes Lesen läuft weiter; mehr als
+  `tabellen_offen_hoechstens` sind nie offen, darüber kommt die 503 sofort. Aufnahmen und Bilder nimmt er weiter an.
+- **Beenden:** Laufende Anfragen haben `beenden_sekunden`, dann werden sie abgebrochen.
 - **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Stockt ein Körper länger als
   `upload_stueck_sekunden` oder dauert er länger als `upload_sekunden`, antwortet der Server mit 503 und gibt den
   Platz frei. Wird der Platz unter der Wurzel
