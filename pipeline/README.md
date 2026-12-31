@@ -107,6 +107,11 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   lockerere Suche etwas, gilt: Wählt das Modell keine Ausgabe (auch endgültig unbrauchbar), sind es 0. Wählt es eine,
   zählen die Treffer der Suche mit Nachnamen; ohne Autor nur ein einziger Treffer, sonst bleibt die Zahl leer. Solange
   die Wahl aussteht, bleibt sie leer.
+- **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
+  auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
+  `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
+  als ungeprüft, ohne Zeile in `besondere`. Der erste Lauf nach einem Update trägt die Gründe auch für den vorhandenen
+  Bestand nach.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
   `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
   auch nach einem Abbruch kein gesperrtes Buch in einer Liste.
