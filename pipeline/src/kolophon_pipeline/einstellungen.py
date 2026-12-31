@@ -17,6 +17,7 @@ class Einstellungen:
     bilder: Path
     config: Path
     prompts: Path
+    eigene_listen: Path  # besondere Bücher; die Datei darf fehlen
 
 
 def lesen(umgebung: Mapping[str, str] | None = None, *, wurzel: Path | None = None) -> Einstellungen:
@@ -29,4 +30,5 @@ def lesen(umgebung: Mapping[str, str] | None = None, *, wurzel: Path | None = No
         bilder=wurzel or Path(env["KOLOPHON_BILDER"]),
         config=Path(env.get("KOLOPHON_REGELN") or _REPOSITORY / "config"),
         prompts=Path(env.get("KOLOPHON_PROMPTS") or _REPOSITORY / "prompts"),
+        eigene_listen=Path(env.get("KOLOPHON_BESONDERE") or _REPOSITORY / "data" / "besondere.toml"),
     )

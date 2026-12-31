@@ -36,3 +36,7 @@ ausgabe_token_hoechstens = 1000
 [aufgaben.ausgabe_waehlen]
 eingabe_token_hoechstens = 6000
 ausgabe_token_hoechstens = 600
+
+[aufgaben.buch_einordnen]
+eingabe_token_hoechstens = 6000
+ausgabe_token_hoechstens = 1000

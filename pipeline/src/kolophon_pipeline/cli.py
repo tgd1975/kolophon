@@ -94,7 +94,7 @@ def _ausfuehren(args) -> int:
         if not ergaenzt:
             protokoll.info("Nichts zu tun")
         return 0
-    konfig = konfiguration.laden(umgebung.config, umgebung.prompts)
+    konfig = konfiguration.laden(umgebung.config, umgebung.prompts, umgebung.eigene_listen)
     modell, abruf = _anschluesse(konfig)
     lauf(kontext(args.sammlung, zweck=args.zweck, speicher=_speicher(umgebung.katalog),
                  ablage=ablage, konfig=konfig, modell=modell, abruf=abruf, neu=args.neu_lesen))
