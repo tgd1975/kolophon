@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 
 from . import einstellungen, konfiguration
-from .ablage import OrdnerAblage, schema_name
+from .ablage import OrdnerAblage, Unvollstaendig, schema_name
 from .kataloge import netz
 from .lauf import kontext, lauf
 from .mistral import Mistral
@@ -127,6 +127,9 @@ def main(argumente=None) -> int:
             art = f"Datenfehler: {fehler}"
         elif isinstance(fehler, SchemaVeraltet):
             art = str(fehler)
+        elif isinstance(fehler, Unvollstaendig):
+            art = (f"Die Sammlung {fehler} trägt noch die Marke einer Wiederherstellung "
+                   "(sicherung/README.md)")
         else:
             art = type(fehler).__name__
         protokoll.error("Lauf abgebrochen: %s\n%s", art, stellen.rstrip())
