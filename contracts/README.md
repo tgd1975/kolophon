@@ -38,7 +38,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 2. `PUT /v1/captures/{aufnahme}/bilder/{bild}` je Bild, mit `X-Kolophon-SHA256`.
 3. `POST /v1/captures/{aufnahme}/abschluss` mit Reihenfolge und Anzahl. Erst dann wird verarbeitet.
 
-Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Zeitpunkte, die der Server noch nicht gespeichert hat, darf sie neu setzen, sobald die Uhr stimmt. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
+Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Zeitpunkte, die der Server noch nicht gespeichert hat, darf sie berichtigen wie bei Ereignissen. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
 
 ## Übergabe zwischen Server und Pipeline
 
@@ -58,7 +58,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 - **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
 - **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen`. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
 - **Zurück:** Der Server liest nur die Schichten `technik` und `gold_verkauf` und `stand.json`. `daten` in `rueckmeldungen` und `aenderungen` ist das `daten` der Antwort.
-- **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung und am Ende jedes Laufs, wenn es nicht zu den Tabellen passt, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
+- **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung, nach dem ersten Lauf, nach jedem Lauf mit Änderungen und wenn die Nummern nicht zu den Tabellen passen, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
 
 ## Pipeline: wiederholbar
 
@@ -89,7 +89,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. `isbn` auf `null` heißt: Das Buch hat keine.
 - **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“ und erzeugt keine Korrektur.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
-- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Die Reihenfolge der Ereignisse des Geräts bleibt dabei erhalten: Der neue Zeitpunkt liegt vor dem jedes später erzeugten Ereignisses.
+- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
 
 ## Besondere Bücher und Sperre
 
@@ -117,16 +117,25 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
 `entnommen` und `zurueckgehalten` sind immer erlaubt. Die Pipeline setzt die Sperre in jedem Fall durch.
 
-**Noch nicht verarbeitet:** Solange zu einem Exemplar ein angenommenes, unverarbeitetes `vorgemerkt`, `entscheidung_besonders` außer `doch_verkaufen`, `status_geaendert` auf anderes als `verkaufen` oder `ankauf_gemeldet` offen ist, lässt der Server es aus Listen, Paketen und Vorschlägen weg. Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch.
+**Noch nicht verarbeitet:** Der Server lässt ein Exemplar aus Listen, Paketen und Vorschlägen weg, solange dazu eines dieser Ereignisse angenommen, aber nicht verarbeitet ist:
+
+- `vorgemerkt`
+- `entscheidung_besonders` außer `doch_verkaufen`
+- `status_geaendert` außer auf `verkaufen`
+- `ankauf_gemeldet`
+
+Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch, wenn `arten` alle Gründe deckt und kein jüngeres `vorgemerkt` offen ist. Diese Regel steht einmal in `core/`; Server und Pipeline nutzen dieselbe.
 
 Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen.
+
+**Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
 
 `vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes. Ist auf einem verarbeiteten Bild gar kein Buch gefunden, meldet `results` eine offene `vormerkung`; findet sich später eines, sperrt sie es und die Meldung entfällt.
 
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
-- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis.
+- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 

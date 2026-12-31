@@ -7,7 +7,6 @@
   ],
   "anhaengen": true,
   "spalten": [
-    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Ereignisses"},
-    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Server, als es empfangen wurde"}
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Ereignisses"}
   ]
 }
