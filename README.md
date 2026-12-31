@@ -4,7 +4,7 @@ Kolophon macht aus Fotos von Bücherregalen eine durchsuchbare Bibliothek: Buchr
 
 Der Kolophon ist der Schlussvermerk alter Bücher mit Drucker, Ort und Jahr.
 
-> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md) und die [Pipeline](pipeline/README.md) bis Silber, mit ihren Tests; die Apps gibt es noch nicht.
+> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md), die [Pipeline](pipeline/README.md) bis Silber und das [Werkzeug für den Pilot](pilot/README.md), mit ihren Tests; die Apps gibt es noch nicht.
 
 ## Bestandteile
 
@@ -28,6 +28,7 @@ pipeline/     Jobs, SQL, Dashboards, Bundle
 server/       API der Databricks App, Datenbankmigrationen
 synology/     DSM-Paket (Go, SQLite)
 lokal/        lokale Umgebung für Phase 1
+pilot/        Werkzeug für den Pilot
 apps/         Android: erfassung, bibliothek, gemeinsam
 prompts/      je Aufgabe eine Datei mit Version
 config/       Schwellenwerte, Verkaufsregeln, Kataloge

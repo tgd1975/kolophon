@@ -6,7 +6,22 @@ prüfen, auswerten. Gelesen und bestimmt wird in `pipeline/`; hier entsteht nich
 ## Vorher
 
 - Die lokale Umgebung läuft auf diesem Rechner ([lokal/README.md](../lokal/README.md)).
-- Ein Mistral-Schlüssel mit Ausgabenlimit steht in `~/.config/kolophon/secrets.env` als `MISTRAL_API_KEY=…`.
+- Ein Mistral-Schlüssel mit Ausgabenlimit, in einer Datei, die nur du lesen darfst:
+
+  ```sh
+  mkdir -p ~/.config/kolophon
+  touch ~/.config/kolophon/secrets.env
+  chmod 600 ~/.config/kolophon/secrets.env
+  ```
+
+  Die Datei dann in einem Editor öffnen und eine Zeile `MISTRAL_API_KEY=…` eintragen. Den Schlüssel nie in der
+  Befehlszeile eingeben: Er bliebe in ihrem Verlauf.
+
+## Fotografieren
+
+- Ein Regalboden je Foto, gerade von vorn, mit der ganzen Höhe der Bücher und gut lesbar.
+- Ist ein Boden zu breit, mehrere Fotos von links nach rechts, jedes mit etwa einem Drittel des vorigen.
+- Bei einem Kasten die Böden von oben nach unten: B1, B2, …
 
 ## Fotos ablegen
 
@@ -26,7 +41,8 @@ data/pilot-fotos/
 - Der Name des Unterordners ist die Kennung des Kastens: bis 32 Zeichen aus A-Z, a-z, 0-9, `-` und `_`, ohne
   Umlaute und Leerzeichen.
 - Die Fotos werden nach dem Dateinamen geordnet, Zahlen darin als Zahlen (2 vor 10).
-- Nur JPEG, PNG und WebP. HEIC wird abgelehnt: in der Kamera JPEG einstellen.
+- Nur JPEG, PNG und WebP. HEIC wird abgelehnt: in der Kamera JPEG einstellen. Verknüpfungen werden auch
+  abgelehnt.
 - Deine Dateien bleiben unverändert. Gespeichert und an Mistral geschickt wird eine neu geschriebene Fassung ohne
   Ortsdaten und andere Angaben.
 
@@ -37,22 +53,26 @@ Alle Befehle im Haupt-Ordner, in derselben Shell:
 ```sh
 uv run --project lokal kolophon-lokal start --umgebung echt
 eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
-set -a; . ~/.config/kolophon/secrets.env; set +a
 ```
 
 ### 1. Einlesen
 
 ```sh
 uv run --project pilot kolophon-pilot einlesen data/pilot-fotos --nur-schaetzen
-uv run --project pilot kolophon-pilot einlesen data/pilot-fotos
+( set -a; . ~/.config/kolophon/secrets.env; set +a
+  uv run --project pilot kolophon-pilot einlesen data/pilot-fotos )
 ```
+
+Die Klammern laden den Schlüssel nur für diesen einen Befehl.
 
 Zuerst stehen die geschätzten KI-Kosten da. Erst wenn du `ja` tippst, wird etwas geschrieben und gefragt. Die
 Schätzung rechnet mit den Annahmen in `config/pilot.toml` und den Preisen und dem Tageslimit in `config/ki.toml`.
+Sie zählt immer alle Fotos im Ordner, auch schon gelesene. Am Ende steht, wie lange der Lauf gedauert hat.
 
-Warten danach noch Fotos (Tageslimit, Mistral nicht erreichbar) oder bricht der Lauf ab, denselben Befehl später
-noch einmal. Nichts wird doppelt angelegt und nichts zweimal bezahlt. Ein Ordner, dessen Fotos sich seit dem
-Einlesen geändert haben, wird abgelehnt; neue Fotos kommen in einen Ordner mit neuem Namen.
+Warten danach noch Fotos oder das Bestimmen (Tageslimit, Mistral oder ein Katalog nicht erreichbar) oder bricht
+der Lauf ab, denselben Befehl später noch einmal. Nichts wird doppelt angelegt und nichts zweimal bezahlt. Ein
+Ordner, dessen Fotos sich seit dem Einlesen geändert haben, wird abgelehnt; neue Fotos kommen in einen Ordner mit
+neuem Namen. Abgelehnt wird auch eine Sammlung, in der schon Aufnahmen anderer Geräte liegen.
 
 ### 2. Prüfen
 
@@ -63,6 +83,11 @@ uv run --project pilot kolophon-pilot vorlage
 In `data/echt/pilot/pilot/vorlage/` liegen je Regalboden eine CSV-Datei und daneben eine Seite (`.html`) mit den
 Fotos und je Buch seinem Rückenbild. Die Seite öffnet sich im Browser und braucht kein Netz. Die CSV in einem
 Tabellenprogramm öffnen (Trennzeichen Strichpunkt, Zeichensatz UTF-8) und wieder als CSV speichern.
+
+- Steht ein Rückenbild auf dem Kopf, dreht es der Haken „drehen“ daneben um.
+- Blass mit dem Namen eines Bodens sind Bücher, die auf einem Foto mit drauf sind, aber auf dessen Blatt stehen.
+- Ein Kasten, von dem noch Fotos warten, bekommt keine Vorlage. Wartet bei einem Buch noch das Bestimmen, sagt
+  `vorlage` das dazu; besser zuerst noch einmal `einlesen`.
 
 Bewertet wird der Titel, den das System für das Buch führt: der bestimmte, wenn es einen gibt, sonst der gelesene.
 Je Zeile genau ein Kreuz (`x`):
@@ -77,7 +102,10 @@ Je Zeile genau ein Kreuz (`x`):
 
 - Fehlt ein Buch ganz, kommt eine neue Zeile dazu: `übersehen`, `sprache` und, wenn du magst, `richtiger_titel`.
 - `sprache` ist ein Kürzel wie `de`, `en`, `ru`, `fr`, `it`, `es`. Ist sie falsch oder leer, berichtigen.
-- Hast du in einer CSV etwas geändert, überschreibt `vorlage` sie nicht mehr.
+- Die Spalte `exemplar` und die Datei `.stand.json` neben der CSV bleiben, wie sie sind.
+- Hast du in einer CSV etwas geändert, überschreibt `vorlage` sie nicht. Liefert ein neuer Lauf für den Boden etwas
+  anderes, kommt die ausgefüllte Datei unverändert nach `data/echt/pilot/pilot/veraltet/`. Die neue übernimmt die
+  Kreuze bei unveränderten Büchern; geänderte sind leer.
 
 ### 3. Auswerten
 
@@ -87,7 +115,11 @@ uv run --project pilot kolophon-pilot auswerten
 
 Je Sprache: richtig, falsch, erfunden, übersehen, bestimmt und das Urteil gegen `config/schwellen.toml`, dazu die
 KI-Kosten je Buch. Das Ergebnis steht auch in `data/echt/pilot/pilot/auswertung.md`. Eine Sprache mit weniger als
-20 Büchern bekommt kein Urteil.
+20 Büchern bekommt kein Urteil; ein erfundener Titel führt auch dort zu „nicht bestanden“.
+
+Gelesen wird je Boden genau `<boden>.csv`; andere CSV-Dateien nennt der Bericht und zählt sie nicht. Kein Urteil
+gibt es, solange eine Zeile ohne Kreuz ist, ein Boden fehlt, ein Kasten wartet oder seit der letzten `vorlage` ein
+Lauf etwas geändert hat.
 
 Ein fester Teil der Böden (rund 30 %) ist **zurückgehalten**: Ihre Vorlagen liegen im Unterordner
 `zurueckgehalten/`, und ohne `--endgueltig` werden sie nicht einmal gelesen. So lassen sich Prompts nicht auf sie
@@ -98,6 +130,36 @@ uv run --project pilot kolophon-pilot auswerten --endgueltig
 ```
 
 Welche Böden zurückgehalten sind, steht in `data/echt/pilot/pilot/zurueckgehalten.json`.
+
+### 4. Beenden
+
+```sh
+uv run --project lokal kolophon-lokal stop --umgebung echt
+```
+
+Die Daten bleiben.
+
+## Kasten im Bulk-Modus vergleichen
+
+Einen Kasten zusätzlich so aufnehmen, wie es die App im Bulk-Modus täte: Boden für Boden seitlich abfahren, ohne
+die Kamera zu drehen, mit vielen einzelnen Fotos, sodass jedes Buch auf zwei bis drei davon ist. Die Fotos kommen in
+einen eigenen Ordner, etwa `data/pilot-kasten/K01/B1/`, und in eine eigene Sammlung:
+
+```sh
+( set -a; . ~/.config/kolophon/secrets.env; set +a
+  uv run --project pilot kolophon-pilot einlesen data/pilot-kasten --sammlung pilot-kasten )
+uv run --project pilot kolophon-pilot vorlage --sammlung pilot-kasten
+uv run --project pilot kolophon-pilot auswerten --sammlung pilot-kasten --endgueltig
+```
+
+Zum Vergleich notieren, für denselben Kasten in beiden Arten:
+
+- die Zeit fürs Fotografieren, vom ersten bis zum letzten Foto,
+- die Dauer des Laufs, die `einlesen` am Ende nennt,
+- aus den beiden Berichten die Trefferquote und die KI-Kosten.
+
+Die Ergebnisse liegen in `data/echt/pilot/pilot_kasten/`. Die zweite Sammlung hat ihr eigenes Tageslimit: An einem
+Tag können beide zusammen das Doppelte ausgeben.
 
 ## Optionen
 
