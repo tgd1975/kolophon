@@ -27,6 +27,7 @@ body { background: var(--grund); color: var(--text); font: 16px/1.4 system-ui, s
 .fremd { border: 1px dashed #ffd000; opacity: .55; }
 .fremd b { font-weight: normal; font-size: 11px; }
 .ruecken { display: flex; align-items: center; gap: .6rem; }
+.ruecken img { flex: none; width: 28rem; max-width: 40vw; }
 .ruecken input:checked + img { transform: rotate(180deg); }
 .ruecken span { color: var(--leise); font-size: .85rem; white-space: nowrap; }
 table { border-collapse: collapse; width: 100%; }
