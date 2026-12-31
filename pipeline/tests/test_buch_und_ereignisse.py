@@ -271,3 +271,13 @@ def test_datenpruefung_haelt_ein_exemplar_ohne_standort_auf(welt):
     e.orte = []
     with pytest.raises(silber.Datenfehler, match=e.kennung):
         silber.pruefen(b)
+
+
+def test_eine_korrektur_steht_in_silber(welt):
+    exemplar = _regal(welt)[0]["exemplar"]
+    kennung = welt.ereignis("angabe_korrigiert",
+                            {"exemplar": exemplar, "feld": "titel", "wert": "Richtiger Titel"})
+    welt.lauf()
+    (zeile,) = welt.zeilen("korrekturen")
+    assert (zeile["ereignis"], zeile["exemplar"], zeile["feld"], zeile["wert"]) == (
+        kennung, exemplar, "titel", '"Richtiger Titel"')
