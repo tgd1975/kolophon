@@ -340,12 +340,13 @@ def test_abbruch_nach_dem_abschluss_sagt_dass_alles_da_ist(quelle, neu, monkeypa
     assert wiederherstellen.HALB not in meldungen
 
 
-def test_scheitert_das_schreiben_bleibt_keine_zwischendatei(tmp_path, monkeypatch):
+@pytest.mark.parametrize("stelle", ["fsync", "replace"])
+def test_scheitert_das_schreiben_bleibt_keine_zwischendatei(tmp_path, monkeypatch, stelle):
     """Sie trüge den Klartext, unter einem Namen, den niemand sucht."""
-    def voll(griff):
+    def voll(*_):
         raise OSError("kein Platz mehr")
 
-    monkeypatch.setattr(os, "fsync", voll)
+    monkeypatch.setattr(os, stelle, voll)
     with pytest.raises(OSError, match="kein Platz"):
         wiederherstellen._lege_ab(tmp_path / "ordner" / "stand.json", b"geheim")
     assert list((tmp_path / "ordner").iterdir()) == []
