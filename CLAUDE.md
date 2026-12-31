@@ -5,6 +5,7 @@ Pipeline und zwei Android-Apps, die aus Regalfotos eine Bibliothek machen. Detai
 Stand: Konzept, noch kein Programmcode. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
 
 - Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
+- Vertrag testen (Schemas, Beispiele, OpenAPI): `uv run --directory contracts pytest 2>&1 | cat`
 
 ## Regeln
 
