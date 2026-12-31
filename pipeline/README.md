@@ -103,7 +103,10 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
 - **Gründe** verschwinden nie: `besondere` wird nur ergänzt und aktualisiert. Nennt die KI beim erneuten Fragen
   denselben Grund (Art und Text), kommt keine Zeile dazu.
 - **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
-  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“.
+  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“. Fand erst eine
+  lockerere Suche etwas, zählen nur die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (`core`,
+  `suchtreffer`): gleicher Titel samt Teiltitel und Untertitel, gleiche Autoren, derselbe Band (nennt ein anderer Treffer keinen Autor, widerspricht das nicht). Wählt das
+  Modell keine (auch endgültig unbrauchbar), sind es 0. Solange die Wahl aussteht, bleibt die Zahl leer.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
@@ -157,6 +160,24 @@ und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll
 DNB, BnF und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
 Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
+
+Findet die genaue Suche nach Titel und Autor in allen befragten Katalogen nichts, folgen höchstens
+`fassungen_hoechstens` lockerere (`core`, `suchfassungen`), jede wieder durch die Kataloge: ohne Klammerzusätze,
+Bandangabe, Untertitel, zweite Sprache und die Zeichen `*?^`, erst mit dem Nachnamen des ersten Autors, dann ohne
+Autor. Wie viele Wörter des Titels dafür etwas sagen müssen, steht unter `[aussagekraft]`; reine Zahlentitel und
+sehr kurze Titel werden deshalb nur genau gesucht. Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so gefunden wird, gilt nie ohne Wahl und ersetzt
+keine zweite Lesung.
+
+**Bände:** Nur nach einer lockeren Suche sieht das Modell Untertitel und Bandzählung der Ausgaben (DNB, MARC 245 $b, $n
+und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte Ausgabe Bandnummern ohne gemeinsame, gilt
+keine Ausgabe (`core`, `bandvergleich`). Als Nummer zählt jede, die das Bereinigen wegwirft, eine nachgestellte und
+die aus der Bandzählung; die Nummer in der Reihe nur, wenn die Reihe wie das gelesene Werk heißt. Nennen beide Seiten
+den Band ausdrücklich (mit „Band“, „Teil“ und Ähnlichem, als Bandzählung, in der Form der BnF oder in der gleichnamigen
+Reihe), zählen nur diese Nummern: „Heinrich VI, 2. Teil“ ist nicht der 1. Teil. Grenzen:
+
+- Nennt eine Ausgabe keine Nummer, entscheidet allein das Modell.
+- Open Library hat kein Feld für den Band: Er ist nur bekannt, wenn er im Titel steht.
+- Die Form der BnF („Titre. 2, Sous-titre“) ist nur an künstlichen Antworten geprüft.
 
 ## Tests
 

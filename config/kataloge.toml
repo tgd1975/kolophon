@@ -8,6 +8,25 @@ versuche_je_tag = 3
 zeitlimit_sekunden = 30
 # Neutral, ohne Angaben zum Benutzer oder Projekt
 kennung = "catalog-client/1.0"
+# Findet die genaue Suche nach Titel und Autor nichts, folgen höchstens so viele lockerere: (1) ohne
+# Bandangabe, Untertitel und Zusätze, nur mit dem Nachnamen des ersten Autors, (2) ohne Autor.
+# 0 schaltet das ab.
+fassungen_hoechstens = 2
+
+# Gesucht wird nur, wenn genug Wörter des bereinigten Titels etwas sagen: mindestens so viele Zeichen,
+# keine Zahl und nicht in der Liste. Sonst kämen beliebige Bücher. Annahmen bis zum Pilot.
+[aussagekraft]
+zeichen_mindestens = 3
+woerter_mit_autor = 1
+woerter_ohne_autor = 2
+nichtssagend = [
+  "der", "die", "das", "den", "dem", "des", "ein", "eine", "einer", "und", "oder", "von", "vom", "zum", "zur",
+  "mit", "aus", "bei", "für", "über", "the", "and", "for", "les", "des", "une",
+  "gesammelte", "sämtliche", "ausgewählte", "neue", "alle", "werke", "schriften", "gedichte", "erzählungen",
+  "geschichten", "novellen", "briefe", "märchen", "roman", "romane", "dramen", "auswahl", "ausgabe",
+  "collected", "selected", "complete", "works", "poems", "stories", "novels", "letters",
+  "oeuvres", "complètes", "choisies", "poésies",
+]
 
 [reihenfolge]
 de = ["dnb", "openlibrary"]

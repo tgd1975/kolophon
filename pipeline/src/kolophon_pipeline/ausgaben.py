@@ -2,8 +2,11 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from kolophon_core.bandvergleich import anderer_band
+from kolophon_core.suchtreffer import gleiche_ausgaben
+
 from . import ids
-from .kataloge.basis import Suche, satz
+from .kataloge.basis import NUR_FUER_DIE_WAHL, Suche, satz
 
 
 @dataclass(frozen=True)
@@ -15,6 +18,8 @@ class Wahl:
     # Ausgaben zu Titel und Autor, ein Maß für die Seltenheit. None: nicht oder nicht vollständig
     # gefragt, auch nach einem Treffer zur ISBN: Er nennt immer nur diese eine Ausgabe
     treffer: int | None = None
+    # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
+    locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
@@ -38,28 +43,54 @@ def _kurz(wert, zeichen: int):
     return wert[:zeichen] if isinstance(wert, str) else wert
 
 
-def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping) -> str:
+def _unterscheidendes(z: dict, zusatz: Mapping) -> dict:
+    """Was gleichnamige Ausgaben unterscheidet: Untertitel, die Zählung des Werks und die Nummer in
+    der Reihe."""
+    band = ", ".join([*zusatz.get("bandzaehlung", ()), *zusatz.get("teiltitel", ())])
+    reihe = " ; ".join(filter(None, (z["reihe"], z["band"])))
+    untertitel = ", ".join(zusatz.get("untertitel", ()))
+    return {n: w for n, w in (("untertitel", untertitel), ("band", band), ("reihe", reihe)) if w}
+
+
+def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping,
+                 zusaetze: list[dict] | None = None) -> str:
     """Gekürzt, damit auch die längsten Angaben unter der Token-Grenze für die Wahl bleiben.
 
-    `grenzen`: `aufgaben.ausgabe_waehlen` aus config/ki.toml.
+    `grenzen`: `aufgaben.ausgabe_waehlen` aus config/ki.toml. `zusaetze`: je Kandidat, was nur die
+    Wahl braucht; nur nach einer lockeren Suche, sonst bleibt der Text Zeichen für Zeichen gleich.
     """
     zeichen = grenzen["zeichen_hoechstens"]
     ausgaben = []
-    for z in kandidaten:
+    for platz, z in enumerate(kandidaten):
         eintrag = {n: _kurz(z[n], zeichen.get(n, zeichen["sonst"])) for n in (
             "autoren", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn", "sprache")}
         eintrag["autoren"] = [
             _kurz(a, zeichen["autoren"]) for a in z["autoren"][:grenzen["autoren_je_ausgabe_hoechstens"]]]
+        if zusaetze is not None:
+            mehr = _unterscheidendes(z, zusaetze[platz])
+            eintrag |= {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in mehr.items()}
         ausgaben.append(eintrag)
     return ids.kanonisch(
         {"buch": {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in buch.items()},
          "ausgaben": ausgaben})
 
 
+def _ausgaben(saetze: tuple[dict, ...]) -> tuple[tuple[dict, ...], list[dict]]:
+    """Die Zeilen aus `ausgaben` ohne Doppelte und je Zeile, was nur die Wahl braucht."""
+    je = {}
+    for roh in saetze:
+        z = zeile({n: w for n, w in roh.items() if n not in NUR_FUER_DIE_WAHL})
+        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}
+    return tuple(z for z, _ in je.values()), [zusatz for _, zusatz in je.values()]
+
+
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
               grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
+
+    Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Das Modell
+    sieht dabei immer alles Gelesene.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
     für das Modell.
@@ -69,28 +100,45 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     ordnung = kataloge.sprache_fuer(sprache, isbn)
     if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
-    treffer, vollstaendig, nach_isbn, nach_titel = None, True, False, False
+    treffer, vollstaendig, nach_isbn, nach_titel, fassung = None, True, False, False, None
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
         treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
         vollstaendig, nach_titel = vollstaendig and auch, True
+        for lockerer in kataloge.fassungen(titel, autor):
+            # Nur wenn alle geantwortet haben und nichts da ist; sonst beim nächsten Lauf
+            if not vollstaendig or treffer.saetze:
+                break
+            treffer, vollstaendig = kataloge.suchen(lockerer, ordnung, hole)
+            if treffer and treffer.saetze:
+                fassung = lockerer
     abfrage = "beantwortet" if vollstaendig else "offen"
     if treffer is None or not (treffer.saetze or vollstaendig):
         return Wahl(abfrage=abfrage)
-    kandidaten = tuple({z["ausgabe"]: z for z in map(zeile, treffer.saetze)}.values())
+    kandidaten, zusaetze = _ausgaben(treffer.saetze)
     # Nur eine vollständige Suche nach dem Titel sagt, wie verbreitet ein Buch ist
     wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort,
-                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage)
+                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage,
+                locker=fassung is not None)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
         return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
     text = _auswahltext(
         {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten,
-        grenzen)
+        grenzen, zusaetze if fassung else None)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
-    if antwort is None or antwort.daten["index"] is None:
-        return Wahl(**wahl, begruendung=antwort and antwort.daten["begruendung"])
-    return Wahl(**wahl, gewaehlt=antwort.daten["index"], begruendung=antwort.daten["begruendung"])
+    if antwort is None:
+        # Solange die Wahl aussteht, sagt eine lockere Suche nichts: Ein Grund „selten“ verschwände nie mehr
+        return Wahl(**wahl | ({"treffer": None} if fassung else {}))
+    index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
+    if fassung:
+        ganze = [z | zusatz for z, zusatz in zip(kandidaten, zusaetze)]
+        if index is not None and anderer_band(titel, ganze[index]):
+            index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
+        # Nach einer lockeren Suche zählt nur, was dasselbe Buch ist wie das gewählte
+        if wahl["treffer"] is not None:
+            wahl["treffer"] = 0 if index is None else gleiche_ausgaben(titel, ganze, index)
+    return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)

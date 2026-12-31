@@ -2,7 +2,7 @@
 
 Pipeline und zwei Android-Apps, die aus Regalfotos eine Bibliothek machen. Details: `docs/konzept.md` und `docs/architektur.md`.
 
-Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
+Stand: Phase 1 (lokal) ist gebaut. Es fehlen der Test mit echtem Handy und Regal und die Auswertung des Pilots, siehe `TODO.md`. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
 
 ## Befehle
 

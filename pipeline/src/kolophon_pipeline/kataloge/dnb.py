@@ -1,7 +1,7 @@
 """Deutsche Nationalbibliothek über SRU, Antworten in MARC21-XML."""
 from urllib.parse import urlencode
 
-from .basis import Suche, satz, suchtext, xml
+from .basis import Suche, satz, suchtext, text, xml
 
 _SRW = "{http://www.loc.gov/zing/srw/}"
 _MARC = "{http://www.loc.gov/MARC21/slim}"
@@ -52,7 +52,7 @@ class Dnb:
                 for name in u.get("a", [])[:1]
             ]
 
-        return satz(
+        ergebnis = satz(
             "dnb", fest.get("001"),
             autoren=personen("aut"), uebersetzer=personen("trl"), illustratoren=personen("ill"),
             titel=erster("245", "a"), originaltitel=erster("240", "a"),
@@ -65,3 +65,7 @@ class Dnb:
             originalsprache=erster("041", "h"),
             themen=werte("650", "a"), orte=werte("651", "a"),
         )
+        for name, code in (("bandzaehlung", "n"), ("teiltitel", "p"), ("untertitel", "b")):
+            if da := [t for w in werte("245", code)[:5] if (t := text(w))]:
+                ergebnis[name] = da
+        return ergebnis

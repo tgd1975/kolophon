@@ -36,7 +36,7 @@ flowchart TB
 
 - **Freistellen:** Mistral Large 4 liefert je Buchrücken einen Rahmen, die Pipeline schneidet ihn aus und dreht ihn waagrecht. Schräg stehende Bücher prüft der Pilot gesondert.
 - **Lesen:** Jeder freigestellte Rücken wird einzeln gelesen. Was unlesbar ist, bleibt leer; das Modell darf nichts ergänzen.
-- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl.
+- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl. Findet die Suche mit dem ganzen gelesenen Titel und Autor nichts, sucht die Pipeline lockerer: ohne Bandangabe, Untertitel und Zusätze wie „(Hg.)“, danach ohne Autor. Was so gefunden wird, gilt nur nach der Wahl durch Mistral.
 
 ## Zwei Handy-Apps
 

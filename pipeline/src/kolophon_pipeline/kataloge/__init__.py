@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kolophon_core.isbn import sprache_der_gruppe
+from kolophon_core.suchfassungen import fassungen
 
 from .. import ids
 from ..tabellen import Tabellen
@@ -43,6 +44,11 @@ class KatalogDienst:
     def quellen(self, sprache: str | None) -> list[str]:
         reihenfolge = self.konfig["reihenfolge"]
         return list(reihenfolge.get(sprache or "", reihenfolge["standard"]))
+
+    def fassungen(self, titel: str, autor: str | None) -> list[Suche]:
+        """Die lockereren Suchen nach Titel und Autor, höchstens so viele, wie in config/ steht."""
+        lockerer = fassungen(titel, autor, **self.konfig["aussagekraft"])
+        return [Suche(titel=f.titel, autor=f.autor) for f in lockerer[:self.konfig["fassungen_hoechstens"]]]
 
     def _je_abfrage(self) -> dict[tuple[str, str], list[dict]]:
         if self._zeilen is None:
