@@ -15,8 +15,8 @@ from . import archiv, orte as wo
 from .datenbank import TABELLEN, programm_migrationen
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import (Sicherung, fehlende_spalten, pruefe, tabellenname, unpassend,
-                        zeilen_aus_parquet)
+from .sicherung import (Sicherung, anzeige, fehlende_spalten, pflichtspalten, pruefe, tabellenname,
+                        unpassend, vertrag_sha, zeilen_aus_parquet)
 
 HALB = ("Die Wiederherstellung ist unvollständig abgebrochen. Nichts davon verwenden: in einer "
         "neuen, leeren Umgebung noch einmal wiederherstellen (sicherung/README.md).")
@@ -26,7 +26,7 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
                      melde=lambda text: None) -> list[str]:
     melde("Prüfe die Sicherung vollständig, noch wird nichts geschrieben ...")
     gesichert = [pruefe(datei, passwort) for datei in dateien]
-    eigene = _pruefe_ziel(gesichert, orte, tabellen, datenbank)
+    eigene = _pruefe_ziel(gesichert, orte, tabellen, datenbank, melde)
 
     ablage = OrdnerAblage(orte.bilder)
     with contextlib.ExitStack() as sperren:
@@ -65,24 +65,36 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
     return [s.sammlung for s in gesichert]
 
 
-def _pruefe_spalten(s: Sicherung) -> None:
-    abweichungen = [f"{name}: {grund}" for name, angaben in s.verzeichnis["tabellen"].items()
-                    if (grund := unpassend(name, angaben["spalten"]))]
-    if abweichungen:
-        stand = s.verzeichnis.get("programm") or "unbekannt"
-        raise Abgelehnt(
-            "Die Spalten der Sicherung passen nicht zum Vertrag dieses Programmstands:\n  "
-            + "\n  ".join(abweichungen)
-            + f"\nGesichert wurde mit dem Stand {stand}. Mit diesem Stand wiederherstellen.")
+def _pruefe_spalten(s: Sicherung, melde) -> None:
+    gruende = {}
+    for name, angaben in s.verzeichnis["tabellen"].items():
+        if grund := unpassend(name, angaben["spalten"]):
+            gruende[name] = grund
+        elif leer := sorted(pflichtspalten(name) & s.leere.get(name, set())):
+            gruende[name] = f"Pflichtspalte {', '.join(leer)} hat leere Werte"
+    if gruende:
+        text = ("Die Spalten der Sicherung passen nicht zum Vertrag dieses Programmstands:\n  "
+                + "\n  ".join(f"{anzeige(name)}: {grund}" for name, grund in gruende.items()))
+        if schon := sorted(set(gruende) & set(s.verzeichnis.get("unpassend", []))):
+            raise Abgelehnt(
+                f"{text}\nSchon beim Sichern passten nicht: {', '.join(map(anzeige, schon))}. Auch der "
+                "Stand, mit dem gesichert wurde, kann sie nicht einspielen. Lesen lässt sich die Datei "
+                "mit gpg (sicherung/README.md, „Ohne dieses Werkzeug“).")
+        stand = s.verzeichnis["programm"] or "unbekannt"
+        raise Abgelehnt(f"{text}\nGesichert wurde mit dem Stand {stand}. Mit diesem Stand wiederherstellen.")
+    if s.verzeichnis.get("vertrag", {}).get("tabellen_sha256") != vertrag_sha():
+        melde("Hinweis: Der Vertrag der Tabellen hat sich seit dieser Sicherung geändert; eingespielt "
+              "wird nach dem heutigen.")
 
 
-def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank) -> bytes | None:
+def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
+                 melde) -> bytes | None:
     """Alles, was die Wiederherstellung ausschließt. Liefert die eigenen Listen."""
     namen = [s.sammlung for s in gesichert]
     if not gesichert or len({schema_name(n) for n in namen}) != len(namen):
         raise Abgelehnt("Je Sammlung genau eine Sicherung angeben.")
     for s in gesichert:
-        _pruefe_spalten(s)
+        _pruefe_spalten(s, melde)
 
     belegt = [*wo.belegt(orte), *(f"Tabelle {t}" for t in tabellen.belegt()),
               *(f"Datenbank {t}" for t in datenbank.belegt())]

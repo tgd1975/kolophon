@@ -222,11 +222,23 @@ def _verliert_eine_zeile(u):
     u.tabellen.einfuegen = lambda schema, tabelle, zeilen: echt(schema, tabelle, zeilen[1:])
 
 
+def _veraendert_einen_wert(u):
+    """Gleich viele Zeilen, ein Wert anders: Nur der Vergleich des Inhalts merkt es."""
+    echt = u.tabellen.einfuegen
+
+    def einfuegen(schema, tabelle, zeilen):
+        spalte = next(n for n, w in zeilen[0].items() if isinstance(w, str))
+        echt(schema, tabelle, [zeilen[0] | {spalte: "anders"}, *zeilen[1:]])
+
+    u.tabellen.einfuegen = einfuegen
+
+
 @pytest.mark.parametrize("stoerung, fehler", [
     (_bricht_bei_der_dritten_tabelle_ab, Abbruch),
     (_bricht_in_der_datenbank_ab, Abbruch),
     (_verliert_eine_zeile, Abgelehnt),
-], ids=["tabellen", "datenbank", "inhalt"])
+    (_veraendert_einen_wert, Abgelehnt),
+], ids=["tabellen", "datenbank", "zeile_fehlt", "wert_anders"])
 def test_abbruch_hinterlaesst_nichts_das_als_vollstaendig_gilt(quelle, neu, stoerung, fehler):
     datei = quelle.sichere()
     stoerung(neu)

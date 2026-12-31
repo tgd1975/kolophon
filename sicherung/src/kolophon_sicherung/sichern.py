@@ -21,7 +21,7 @@ from . import gpg, orte as wo
 from .archiv import Schreiber
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import EIGENE, pruefe, unpassend
+from .sicherung import EIGENE, anzeige, pruefe, unpassend, vertrag_sha
 
 ENDUNG = ".sicherung.gpg"
 _REPOSITORY = Path(__file__).resolve().parents[3]
@@ -98,7 +98,7 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
 
     schema = schema_name(sammlung)
     vorhanden = tabellen.vorhandene(schema)
-    angaben = {}
+    angaben, unpassende = {}, []
     for name, spalten in sorted(vorhanden.items()):
         daten = tabellen.lesen(schema, name)
         puffer = io.BytesIO()
@@ -107,8 +107,9 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
         angaben[name] = {"zeilen": daten.num_rows, "inhalt": pruefsumme(daten.to_pylist()),
                          "spalten": spalten}
         if unpassend(name, spalten):
-            melde(f"Hinweis: Die Tabelle {name} passt nicht zum Vertrag dieses Programmstands. Sie ist "
-                  "gesichert, lässt sich aber nur mit passendem Stand wiederherstellen.")
+            unpassende.append(name)
+            melde(f"Hinweis: Die Tabelle {anzeige(name)} passt nicht zum Vertrag dieses Programmstands. "
+                  "Sie ist gesichert, die Datei lässt sich mit diesem Werkzeug nicht wiederherstellen.")
     fehlende = sorted(set(vertrag.tabellen()) - set(vorhanden))
     melde(f"{len(angaben)} Tabellen, {sum(a['zeilen'] for a in angaben.values())} Zeilen"
           + (f", nicht vorhanden: {', '.join(fehlende)}" if fehlende else ""))
@@ -118,7 +119,8 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
         "erstellt": jetzt.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "programm": _programmstand(),
         "vertrag": {"version": importlib.metadata.version("kolophon-contracts"),
-                    "tabellen_sha256": pruefsumme([vertrag.tabelle(n) for n in vertrag.tabellen()])},
+                    "tabellen_sha256": vertrag_sha()},
+        "unpassend": unpassende,
         "tabellen": angaben,
         "fehlende_tabellen": fehlende,
         "datenbank": None if zeilen is None else {

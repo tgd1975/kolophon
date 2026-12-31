@@ -20,6 +20,9 @@ from . import gpg
 from .fehler import Abgelehnt
 
 FORMAT = 1
+# Größter Eintrag: Jeder liegt beim Sichern und Prüfen ganz im Arbeitsspeicher. Fotos begrenzt
+# config/grenzen.toml auf wenige Megabyte, die Tabellen einer Sammlung bleiben weit darunter.
+MAX_EINTRAG = 1 << 30
 VERZEICHNIS = "verzeichnis.json"
 _BEREICHE = ("datenbank", "sammlung", "pilot", "eigene", "tabellen")
 _BESCHAEDIGT = "Die Sicherung ist beschädigt oder unvollständig: {}."
@@ -53,6 +56,8 @@ class Schreiber:
         self._tar.addfile(eintrag, io.BytesIO(inhalt))
 
     def eintrag(self, name: str, inhalt: bytes) -> None:
+        if len(inhalt) > MAX_EINTRAG:  # sonst entstünde eine Datei, die sich nicht lesen lässt
+            raise Abgelehnt(f"{name} ist zu groß für eine Sicherung.")
         if pruefe_name(name) in self.eintraege:
             raise ValueError("Eintrag doppelt")
         self._anhaengen(name, inhalt)
@@ -68,8 +73,11 @@ def _eintraege(strom: BinaryIO) -> Iterator[tuple[str, bytes]]:
     try:
         with tarfile.open(fileobj=strom, mode="r|") as tar:
             for eintrag in tar:
-                if not eintrag.isreg():
+                # Dünn besetzt: Wenige Bytes in der Datei dehnten sich beim Lesen beliebig aus
+                if not eintrag.isreg() or eintrag.issparse():
                     raise Abgelehnt(_BESCHAEDIGT.format("unerwarteter Eintrag"))
+                if eintrag.size > MAX_EINTRAG:
+                    raise Abgelehnt(_BESCHAEDIGT.format("ein Eintrag ist zu groß"))
                 yield eintrag.name, tar.extractfile(eintrag).read()
     except (tarfile.TarError, ValueError):
         raise Abgelehnt(_BESCHAEDIGT.format("nicht lesbar")) from None
