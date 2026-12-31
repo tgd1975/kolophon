@@ -1,6 +1,7 @@
 """Ordner zur Pipeline: Eine sichtbare Datei ist vollständig."""
 import os
 
+import jsonschema
 import pytest
 
 import daten
@@ -72,8 +73,8 @@ def test_groessen(ablage):
 
 
 def test_dateien_passen_zum_vertrag(ablage):
-    with pytest.raises(Exception):
+    with pytest.raises(jsonschema.ValidationError):
         ablage.schreibe_ereignis("probe-a", daten.kennung("x"), {"empfangen": daten.ZEIT})
-    with pytest.raises(Exception):
+    with pytest.raises(jsonschema.ValidationError):
         ablage.schreibe_abschluss("probe-a", daten.kennung("x"), {})
     assert dateien(ablage) == []

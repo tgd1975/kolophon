@@ -138,3 +138,23 @@ def test_je_stapel_wird_nur_einmal_gelesen(welt, gesperrt):
     andere = daten.ereignis("paket_zugeordnet", exemplar=daten.kennung("e2"), paket="P1")
     assert sende(gesperrt, paket(), status("spenden"), andere) == [NEIN, NEIN, JA]
     assert welt.tabellen.gelesen == ["verarbeitet", "besondere", "verkauf"]
+
+
+@pytest.fixture
+def frei(welt):
+    """Ein Buch, zu dem noch nichts in `besondere` steht."""
+    welt.tabellen.schreibe("probe-a", "verkauf", verkauf(bilder=[B]))
+    return welt.api()
+
+
+def test_offene_vormerkung_dann_juengeres_doch_verkaufen(frei):
+    assert sende(frei, vorgemerkt(FRUEHER)) == [JA]
+    assert sende(frei, paket()) == [NEIN]
+    assert sende(frei, entscheidung("doch_verkaufen", SPAETER, arten=["selten"])) == [JA]
+    assert sende(frei, paket()) == [JA]
+
+
+def test_aelteres_doch_verkaufen_deckt_die_juengere_vormerkung_nicht(frei):
+    assert sende(frei, entscheidung("doch_verkaufen", SPAETER, arten=["selten"])) == [JA]
+    assert sende(frei, vorgemerkt(NOCH_SPAETER)) == [JA]
+    assert sende(frei, paket()) == [NEIN]

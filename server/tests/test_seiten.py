@@ -34,6 +34,15 @@ def test_seiten(weg):
     assert seite(weg("?since=9223372036854775807&limit=500")) == ([], 9223372036854775807, False)
 
 
+@pytest.mark.parametrize("pfad, tabelle, letzte, zeile", WEGE, ids=[w[0] for w in WEGE])
+def test_stand_wird_vor_den_tabellen_gelesen(welt, pfad, tabelle, letzte, zeile):
+    """Was die Pipeline während der Anfrage freigibt, kommt erst bei der nächsten."""
+    welt.tabellen.schreibe("probe-a", tabelle, zeile(1), zeile(2))
+    welt.stand(**{letzte: 1})
+    welt.tabellen.vor_jedem_lesen = lambda _: welt.stand(**{letzte: 2})
+    assert seite(welt.api().get(f"/v1/{pfad}")) == ([1], 1, False)
+
+
 def test_geloeschtes_und_daten_als_objekt(weg):
     eintraege = weg().json()["eintraege"]
     assert eintraege[1]["geloescht"] is True and eintraege[1]["daten"] is None

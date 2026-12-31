@@ -31,9 +31,8 @@ def _buch(gruende: list[dict]) -> dict:
 
 
 def _entscheidung(gruende: list[dict]) -> dict:
-    """Leer, solange ein Grund unentschieden ist. Sonst zählt, was sperrt, vor dem Jüngsten."""
+    """Leer, solange ein Grund unentschieden ist. Sonst zählt die jüngste Entscheidung."""
     if not all(g["entscheidung"] for g in gruende):
         return {"entscheidung": None, "entschieden": None, "notiz": None}
-    letzter = max(gruende, key=lambda g: (g["entscheidung"] != "doch_verkaufen",
-                                          g["entschieden"] or ""))
+    letzter = max(gruende, key=lambda g: g["entschieden"] or "")
     return {f: letzter[f] for f in ("entscheidung", "entschieden", "notiz")}

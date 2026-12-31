@@ -111,6 +111,16 @@ def test_andere_ereignisse_halten_nicht_zurueck(zwei, e):
     assert vorgeschlagen(zwei) == [E1, E2]
 
 
+@pytest.mark.parametrize("wert", ["9783000000027", None], ids=["neu", "geleert"])
+def test_offene_isbn_korrektur_nimmt_nur_aus_den_isbn_listen(welt, zwei, wert):
+    e = ereignis("angabe_korrigiert", feld="isbn", wert=wert)
+    assert sende(zwei, e) == [("angenommen", None)]
+    assert in_listen(zwei) == [E2]
+    assert vorgeschlagen(zwei) == [E1, E2]
+    welt.tabellen.schreibe("probe-a", "verarbeitet", {"ereignis": e["kennung"]})
+    assert in_listen(zwei) == [E1, E2]
+
+
 # --- während und nach einem abgebrochenen Lauf ---
 
 def lauf(welt, ereignis):
@@ -143,8 +153,9 @@ def test_abgebrochener_lauf_zeigt_nie_das_gesperrte(welt, zwei, e, abbruch):
 
 
 @pytest.mark.parametrize("e", [None, HAELT_ZURUECK[0]], ids=["Regel", "von Hand"])
-@pytest.mark.parametrize("weg", ["listen", "vorschlaege"])
-@pytest.mark.parametrize("vor_abfrage", range(3))
+# listen fragt dreimal, vorschlaege zweimal: je ein Fall vor jeder Abfrage
+@pytest.mark.parametrize("weg, vor_abfrage", [
+    ("listen", 0), ("listen", 1), ("listen", 2), ("vorschlaege", 0), ("vorschlaege", 1)])
 def test_lauf_zwischen_zwei_abfragen(welt, zwei, e, weg, vor_abfrage):
     """Der ganze Lauf schiebt sich vor eine Abfrage des Servers, bis hin zur letzten."""
     if e:
@@ -163,8 +174,9 @@ def test_lauf_zwischen_zwei_abfragen(welt, zwei, e, weg, vor_abfrage):
         gezeigt = [x["exemplar"] for liste in antwort["listen"] for x in liste["eintraege"]]
     else:
         gezeigt = [x["exemplar"] for x in antwort["eintraege"] if x["weg"]]
-    # Kam der Lauf vor einer der Abfragen, ist er in `verkauf` zu sehen, denn das kommt zuletzt
-    assert E1 not in gezeigt or vor_abfrage >= len(abfragen)
+    assert len(abfragen) > vor_abfrage, "der Lauf kam nicht dazwischen"
+    # Er ist in `verkauf` zu sehen, denn das kommt zuletzt
+    assert E1 not in gezeigt
 
 
 def test_lesereihenfolge(welt, zwei):
@@ -173,6 +185,13 @@ def test_lesereihenfolge(welt, zwei):
     welt.tabellen.gelesen.clear()
     vorschlaege(zwei)
     assert welt.tabellen.gelesen == ["verarbeitet", "verkauf"]
+
+
+@pytest.mark.parametrize("weg", ["listen", "vorschlaege", "besondere", "kennzahlen"])
+def test_stand_wird_vor_den_tabellen_gelesen(welt, zwei, weg):
+    """Sonst stünde ein neuerer Stand über älteren Zeilen."""
+    welt.tabellen.vor_jedem_lesen = lambda _: welt.stand(stand="2030-01-01T11:30:00Z")
+    assert zwei.get(f"/v1/verkauf/{weg}").json()["stand"] == "2030-01-01T11:00:00Z"
 
 
 def test_nie_gelaufen(welt, zwei):
@@ -247,6 +266,18 @@ def test_besondere(welt):
     # solange ein Grund unentschieden ist, ist es das Buch
     assert (zwei["entscheidung"], zwei["entschieden"], zwei["notiz"]) == (None, None, None)
     assert {g["quelle"] for g in zwei["gruende"]} == {"regel", "hand"}
+
+
+@pytest.mark.parametrize("zuerst, zuletzt", [
+    ("behalten", "doch_verkaufen"), ("doch_verkaufen", "behalten")])
+def test_besondere_zeigt_die_juengste_entscheidung(welt, zuerst, zuletzt):
+    welt.tabellen.schreibe(
+        "probe-a", "besondere",
+        grund("eins", entscheidung=zuletzt, entschieden="2030-01-01T11:00:00Z"),
+        grund("eins", art="geld", entscheidung=zuerst, entschieden="2030-01-01T10:00:00Z"),
+    )
+    [buch] = welt.api().get("/v1/verkauf/besondere").json()["buecher"]
+    assert (buch["entscheidung"], buch["entschieden"]) == (zuletzt, "2030-01-01T11:00:00Z")
 
 
 def test_kennzahlen(welt):

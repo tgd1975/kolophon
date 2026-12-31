@@ -12,7 +12,8 @@ def antwort(dienste: Dienste, sammlung: str) -> dict:
     eintraege = lesen.isbn_listen(dienste.tabellen, sammlung)
     # Zuletzt: Die Pipeline schreibt `verkauf` zuerst, so gilt auch nach Abbruch die Sperre
     frei = {z["exemplar"] for z in lesen.verkauf(dienste.tabellen, sammlung)
-            if z["zurueckgehalten"] is False and not offen.betrifft(z)}
+            if z["zurueckgehalten"] is False and not offen.betrifft(z)
+            and z["exemplar"] not in offen.isbn_offen}
     listen: dict[tuple, list] = {}
     for z in eintraege:
         if z["exemplar"] not in frei:
