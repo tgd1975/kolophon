@@ -1,6 +1,7 @@
 """Leerer Eingang, fehlende und kaputte Dateien, Metadaten."""
 import io
 import json
+from datetime import datetime
 
 import pytest
 from PIL import Image
@@ -116,3 +117,76 @@ def test_protokoll_nennt_keine_inhalte(welt, caplog):
     welt.lauf()
     titel = [l["titel"] for l in welt.modell.ruecken.values() if l["titel"]]
     assert titel and not any(t in caplog.text for t in titel)
+
+
+def test_abschluss_mit_unlesbarer_zeit_wird_je_bild_gemeldet(welt):
+    aufnahme = welt.lege_ab(zeit="2026-02-30T10:00:00Z")
+    welt.lauf()
+    assert (welt.ablage.ordner(welt.sammlung) / "abgelegt" / f"{aufnahme}.json").is_file()
+    meldung = welt.konfig.pipeline["meldungen"]["abgelegt"]
+    assert _foto_meldungen(welt) == [("fehlgeschlagen", meldung)] * len(welt.kasten)
+    vorher = welt.abzug()
+    welt.uhr.weiter(hours=1)
+    welt.lauf()
+    assert welt.abzug() == vorher
+
+
+# --- Stand ---
+
+OHNE_FOLGE = ("status_geaendert", {"exemplar": "99999999-9999-4999-8999-999999999999",
+                                   "status": "spenden"})
+
+
+def _melde(welt):
+    """Ein Ereignis, das gerade eintrifft und an nichts etwas ändert."""
+    welt.ereignis(*OHNE_FOLGE, zeit=welt.uhr().isoformat().replace("+00:00", "Z"))
+    return welt.uhr()
+
+
+def _stand(welt):
+    return datetime.fromisoformat(welt.stand()["stand"])
+
+
+def test_stand_ist_der_beginn_des_laufs(welt):
+    welt.lege_ab()
+    spaeter = []
+
+    def waehrend_des_laufs(schritt):
+        welt.uhr.weiter(minutes=1)
+        if schritt == "ereignisse":
+            spaeter.append(_melde(welt))
+
+    beginn = welt.uhr()
+    welt.lauf(waehrend_des_laufs)
+    assert _stand(welt) == beginn
+    assert _stand(welt) < spaeter[0]
+
+
+def test_ereignis_ohne_sichtbare_folge_setzt_den_stand_neu(welt):
+    welt.lege_ab()
+    welt.lauf()
+    welt.uhr.weiter(hours=1)
+    empfangen = _melde(welt)
+    welt.lauf()
+    assert _stand(welt) >= empfangen
+
+
+def test_stand_folgt_ereignissen_eines_abgebrochenen_laufs(welt):
+    welt.lege_ab()
+    welt.lauf()
+    welt.uhr.weiter(hours=1)
+    empfangen = _melde(welt)
+
+    def abbruch(schritt):
+        if schritt == "ereignisse":
+            raise RuntimeError("Abbruch")
+
+    with pytest.raises(RuntimeError):
+        welt.lauf(abbruch)
+    welt.uhr.weiter(minutes=5)
+    welt.lauf()
+    assert _stand(welt) >= empfangen
+    vorher = welt.abzug()
+    welt.uhr.weiter(minutes=5)
+    welt.lauf()
+    assert welt.abzug() == vorher, "ohne Neues bleibt der Stand"

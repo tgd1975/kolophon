@@ -1,6 +1,7 @@
 """Was die Schritte eines Laufs teilen."""
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from .ablage import OrdnerAblage
@@ -25,6 +26,7 @@ class Kontext:
     gedreht: dict[str, bytes | None] = field(default_factory=dict)  # je Ausschnitt, um 180 Grad
     abschluesse: list[dict] | None = None  # je Lauf einmal gelesen
     bestand: Any = None  # `bestand.Bestand`, je Lauf einmal
+    beginn: datetime | None = None  # des Laufs, gemessen bevor er Ereignisse liest
 
     def lies(self, datei: str) -> bytes | None:
         return self.ablage.lesen(self.sammlung, datei)

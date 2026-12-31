@@ -99,6 +99,6 @@ def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
         try:
             wann = zeit.lesen(daten["abgeschlossen"])
         except (KeyError, TypeError, ValueError, AttributeError):
-            continue
+            wann = k.uhr()  # Nur für die Reihenfolge; die Meldung ändert sich dadurch nicht
         ergebnis.append((aufnahme, bilder, wann))
     return ergebnis

@@ -20,12 +20,18 @@ def anlegen(k: Kontext) -> None:
             k.sammlung, {"datenbestand": str(uuid.uuid4()), "stand": None, **_nummern(k)})
 
 
+def _neue_ereignisse(k: Kontext, stand: str) -> bool:
+    """Auch wenn ein abgebrochener Lauf sie schon übernommen hat: Der Stand folgt ihnen."""
+    bisher = zeit.lesen(stand)
+    return any(z["empfangen"] >= bisher for z in k.tabellen.lesen("ereignisse"))
+
+
 def lauf(k: Kontext) -> None:
     alt = k.ablage.stand_lesen(k.sammlung)
     nummern = _nummern(k)
     passt = alt and all(alt[n] == w for n, w in nummern.items())
-    if not passt or alt["stand"] is None or k.tabellen.geaendert:
+    if not passt or alt["stand"] is None or k.tabellen.geaendert or _neue_ereignisse(k, alt["stand"]):
         k.ablage.stand_schreiben(k.sammlung, {
             "datenbestand": alt["datenbestand"] if alt else str(uuid.uuid4()),
-            "stand": zeit.schreiben(k.uhr()), **nummern,
+            "stand": zeit.schreiben(k.beginn or k.uhr()), **nummern,
         })

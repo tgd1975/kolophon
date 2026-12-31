@@ -61,6 +61,7 @@ def anlegen(k: Kontext) -> None:
 def lauf(k: Kontext, nach_schritt: Callable[[str], None] | None = None) -> None:
     with k.ablage.lauf_sperre(k.sammlung):
         anlegen(k)
+        k.beginn = k.uhr()
         try:
             for name, schritt in SCHRITTE:
                 protokoll.info("Sammlung %s: %s", k.sammlung, name)
