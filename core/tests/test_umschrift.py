@@ -1,6 +1,6 @@
 import pytest
 
-from kolophon_core.umschrift import enthaelt_kyrillisch, umschrift_deutsch, umschrift_iso9
+from kolophon_core.umschrift import umschrift_deutsch, umschrift_iso9
 
 
 @pytest.mark.parametrize(
@@ -52,8 +52,3 @@ def test_zerlegte_zeichen_und_betonung():
 def test_latein_bleibt_unveraendert():
     assert umschrift_deutsch("Der Nebelsee, Band 2") == "Der Nebelsee, Band 2"
     assert umschrift_iso9("Café") == "Café"
-
-
-def test_kyrillisch_erkennen():
-    assert enthaelt_kyrillisch("Band Щ")
-    assert not enthaelt_kyrillisch("Band 2")

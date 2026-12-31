@@ -21,13 +21,6 @@ _ISO9 = dict(zip(
     strict=True,
 ))
 
-_KYRILLISCH = re.compile("[\u0400-\u052f]")
-
-
-def enthaelt_kyrillisch(text: str) -> bool:
-    return bool(_KYRILLISCH.search(text))
-
-
 def umschrift_deutsch(text: str) -> str:
     """Wie im deutschen Sprachraum üblich (Достоевский wird Dostojewski)."""
     return _umschreiben(text, _deutsch)
