@@ -1,6 +1,7 @@
 """Modell und Kataloge: Anfrageform, Antworten lesen, Ausfälle. Kein Aufruf geht ins Netz."""
 import io
 import json
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -217,6 +218,9 @@ def _http(code):
     (_http(400), ModellLehntAb, None),
     (TimeoutError(), ModellNichtErreichbar, True),
     (urllib.error.URLError("weg"), ModellNichtErreichbar, False),
+    # Ohne URLError ist die Anfrage schon draußen
+    (ConnectionResetError(), ModellNichtErreichbar, True),
+    (ssl.SSLError("abgerissen"), ModellNichtErreichbar, True),
 ])
 def test_mistral_fehler_nennen_keine_inhalte(monkeypatch, fehler, erwartet, abgerechnet):
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", _Netz(fehler))

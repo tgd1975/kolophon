@@ -66,8 +66,11 @@ class Mistral:
         except http.client.HTTPException as fehler:
             # Abgerissen, nachdem die Anfrage draußen war: Das kann Geld gekostet haben
             raise ModellNichtErreichbar(type(fehler).__name__, abgerechnet=True) from None
-        except OSError as fehler:
+        except urllib.error.URLError as fehler:
+            # So meldet urllib, was schon beim Aufbau scheitert: Es kam nichts an
             raise ModellNichtErreichbar(type(fehler).__name__) from None
+        except OSError as fehler:
+            raise ModellNichtErreichbar(type(fehler).__name__, abgerechnet=True) from None
         return lies_antwort(roh)
 
 
