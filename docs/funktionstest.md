@@ -42,14 +42,17 @@ Der Test läuft in der Umgebung `test` mit **eigenem Datenordner** `~/kolophon-f
 `funktionstest`. Nie `--umgebung echt` angeben: Dann bleibt der echte Bestand unberührt. Wegen des Arbeitsspeichers
 `echt` währenddessen besser stoppen.
 
-Die Ordner dieses Tests enthalten deine Fotos unverschlüsselt. Wenn du fertig bist, von Hand löschen.
+Die Ordner dieses Tests enthalten deine Fotos unverschlüsselt; am Schluss [räumst du sie weg](#aufräumen).
 
 ### Am Rechner starten
+
+In einem neuen Terminal, damit keine Variablen von früher (etwa von `echt`) mitgehen:
 
 ```sh
 uv run --project lokal kolophon-lokal stop
 uv run --project lokal kolophon-lokal start --wurzel ~/kolophon-funktionstest
 eval "$(uv run --project lokal kolophon-lokal status --wurzel ~/kolophon-funktionstest --env)"
+echo "$KOLOPHON_KATALOG"   # muss kolophon_test sein, sonst nicht weitermachen
 # Damit die Ausgabe der Pipeline erhalten bleibt (sonst verwirft sie der Server):
 sed "s|^# protokoll = .*|protokoll = \"$HOME/kolophon-funktionstest/pipeline.log\"|" config/server.toml \
   > ~/kolophon-funktionstest/server.toml
@@ -83,12 +86,15 @@ nach Menge einige Minuten. Dann meldet die App „neue Rückmeldungen“.
 
 | Was du tust | Was du sehen musst |
 | --- | --- |
-| **Ein Boden:** „Regalfoto“, ein Foto | „Alles gesendet“. Danach unter „Verkauf“ → „Vorschläge“ je Buch Rückenbild, Titel und Weg. Unlesbare Rücken bleiben ohne Titel, kein Titel ist erfunden |
-| **Ein Kasten:** Standort `K02` ohne Boden, „Ganzer Kasten“, Boden für Boden von oben, „Nächster Boden“, „Kasten abschließen“ | Alle Bücher in der Reihenfolge im Regal, keines doppelt an den Überlappungen der Fotos |
+| **Ein Boden:** „Regalfoto“, ein Foto | „Alles gesendet“. Danach unter „Verkauf“ → „Vorschläge“ je Buch Titel und Weg, beim Antippen das Rückenbild. Unlesbare Rücken bleiben ohne Titel, kein Titel ist erfunden |
+| **Ein Kasten:** Standort `K02` ohne Boden, „Ganzer Kasten“, Boden für Boden von oben, „Nächster Boden“, „Kasten abschließen“ | Unter „Posteingang“ → „Gelesen“, Karte „Kasten K02“: alle Bücher in der Reihenfolge im Regal, keines doppelt an den Überlappungen der Fotos |
 | **Ein einzelnes Buch** mit Barcode: „Einzelnes Buch“, Vorderseite, Rückseite, Impressum, „Buch fertig“ | Genau dieses Buch mit der richtigen Ausgabe und ISBN |
-| **Ein vorgemerktes Buch:** bei einem Buch „Vormerken“ oder im Foto „Im Foto vormerken“, danach trotzdem seine ISBN scannen | Es steht unter „Besondere“, in **keiner** ISBN-Liste und keinem Paket |
-| **ISBN scannen:** drei bis fünf Bücher aus den Aufnahmen | Unter „ISBN-Listen“ stehen genau die gescannten, ohne das vorgemerkte |
+| **Ein vorgemerktes Buch:** bei einem Buch „Vormerken“ oder im Foto „Im Foto vormerken“, danach trotzdem seine ISBN scannen (wie unten, vom Buch aus) | Es steht unter „Besondere“, in **keiner** ISBN-Liste und keinem Paket |
+| **ISBN scannen:** drei bis fünf Bücher aus den Aufnahmen: je das Buch antippen, dort unter „Bearbeiten“ „ISBN scannen“ | Unter „ISBN-Listen“ stehen genau die gescannten und das einzelne Buch mit Barcode, ohne das vorgemerkte |
 | **Korrektur:** bei einem falschen oder beliebigen Titel „Korrigieren“ | Die App zeigt deinen Titel |
+
+Zum Scannen nicht den großen Knopf „ISBN scannen“ auf der Startseite nehmen: Er legt am aktiven Standort ein neues
+Buch an, das nicht vorgemerkt ist.
 
 ### Stören (nur mit Handy)
 
@@ -96,12 +102,13 @@ nach Menge einige Minuten. Dann meldet die App „neue Rückmeldungen“.
 | --- | --- |
 | Beim Senden eines Kastens das Kabel ziehen, später anstecken und `adb reverse tcp:8000 tcp:8000` wiederholen | „Alles gesendet“, so viele Fotos wie aufgenommen, keines doppelt |
 | Beim Senden den Server mit Strg+C beenden, denselben Befehl noch einmal | Dasselbe |
-| Das Handy neu starten, solange etwas wartet | Die Aufnahme ist noch da und geht danach hinaus |
+| Das Handy neu starten, solange etwas wartet, danach `adb reverse tcp:8000 tcp:8000` wiederholen | Die Aufnahme ist noch da und geht danach hinaus |
 | Den Server noch einmal neu starten, ohne etwas zu ändern | Gleich viele Bücher und Listen, deine Korrektur bleibt. In `pipeline.log` endet der Lauf ohne Fehler |
 
 ### Sichern und in eine leere Umgebung einspielen
 
-Den Server mit Strg+C beenden, dann im ersten Terminal. Das Passwort fragt das Werkzeug.
+Warte, bis die App „Alles gesendet“ zeigt. Den Server mit Strg+C beenden, dann im ersten Terminal. Das Passwort fragt
+das Werkzeug.
 
 ```sh
 mkdir -p ~/kolophon-funktionstest-sicherung
@@ -109,19 +116,31 @@ uv run --project sicherung kolophon-sicherung sichern funktionstest --ziel ~/kol
 uv run --project lokal kolophon-lokal stop --wurzel ~/kolophon-funktionstest
 uv run --project lokal kolophon-lokal start --wurzel ~/kolophon-funktionstest-neu
 eval "$(uv run --project lokal kolophon-lokal status --wurzel ~/kolophon-funktionstest-neu --env)"
+echo "$KOLOPHON_KATALOG"   # muss kolophon_test sein, sonst nicht weitermachen
 uv run --project sicherung kolophon-sicherung wiederherstellen ~/kolophon-funktionstest-sicherung/*.sicherung.gpg
 uv run --project server kolophon-server schluessel-erzeugen funktionstest --name "Testhandy neu"
 unset KOLOPHON_SERVER_KONFIG
 uv run --project server kolophon-server start --anmeldung geraeteschluessel
 ```
 
-Nur mit Handy: den neuen Schlüssel eintragen (die Adresse bleibt). Sehen musst du dieselben Bücher, dieselben
-ISBN-Listen, dieselben besonderen Bücher und deine Korrektur. Der Server braucht dafür keinen Schlüssel von Mistral.
+Die App kennt noch den alten Stand. Darum in einem zweiten Terminal ihre Daten löschen, dann neu verbinden. Das
+löscht alles in der App, auch eine andere Verbindung und Ungesendetes:
 
-Danach:
+```sh
+adb shell pm clear io.github.tgd1975.kolophon.erfassung   # nur mit Handy
+```
+
+Nur mit Handy: unter „Einrichtung“ dieselbe Adresse und den neuen Schlüssel eintragen. Sehen musst du dieselben Bücher,
+dieselben ISBN-Listen, dieselben besonderen Bücher und deine Korrektur. Der Server braucht dafür keinen Schlüssel von
+Mistral.
+
+### Aufräumen
+
+Erst wenn nichts mehr abweicht. Den Server mit Strg+C beenden, dann:
 
 ```sh
 uv run --project lokal kolophon-lokal stop --wurzel ~/kolophon-funktionstest-neu
+rm -r ~/kolophon-funktionstest ~/kolophon-funktionstest-neu ~/kolophon-funktionstest-sicherung
 ```
 
 ### Wenn etwas abweicht
