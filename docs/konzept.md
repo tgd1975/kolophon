@@ -352,7 +352,7 @@ Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entst
 
 - **Doch verkaufen** gilt nur für die Arten der Gründe, die du dabei gesehen hast. Kommt später eine andere Art dazu oder merkst du das Buch noch einmal vor, ist es wieder gesperrt.
 - **Nur ein Mensch entscheidet:** Keine Antwort der KI hebt eine Sperre auf. Ein schon abgegebenes Buch bleibt abgegeben.
-- **Zweites Exemplar:** Scannst du am Regal mit falsch eingestelltem Standort, entsteht ein zweiter Eintrag. Ist das Buch mit derselben ISBN oder demselben Titel und Autor gesperrt, ist auch der neue gesperrt, bis du entscheidest. Er nennt, wo das andere laut Bestand steht.
+- **Zweites Exemplar:** Scannst du am Regal mit falsch eingestelltem Standort, entsteht ein zweiter Eintrag. Ist das Buch mit derselben ISBN oder demselben Titel und Autor gesperrt, ist auch der neue gesperrt, bis du entscheidest. Er nennt, wo das andere laut Bestand steht. Solange das andere noch auf besonderen Wert geprüft wird, wartet auch der neue Eintrag.
 
 - **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
 - **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
