@@ -20,11 +20,11 @@ erstausgabe_moeglich = "Erstausgabe möglich"
 
 # Steht vor dem Antiquariat, sonst käme ein altes Lexikon nie hier an.
 [[regel]]
-name = "lexikon_buchclub_beschaedigt"
+name = "lexikon_buchclub"
 weg = "spenden"
 hinweis = "spenden oder Altpapier"
-begruendung = "Altes Lexikon, Buchclub-Ausgabe oder sichtbar beschädigt"
-wenn = [{ merkmal = ["altes_lexikon", "buchclub", "beschaedigt"] }]
+begruendung = "Altes Lexikon oder Buchclub-Ausgabe"
+wenn = [{ merkmal = ["altes_lexikon", "buchclub"] }]
 
 [[regel]]
 name = "fremdsprachig_ohne_isbn"
@@ -42,6 +42,15 @@ wenn = [
   { jahr_vor = "antiquariat_vor_jahr" },
   { merkmal = ["kunstband", "sammlung", "erstausgabe_moeglich"] },
 ]
+
+# Steht nach dem Antiquariat: Ein beschädigter Kunstband oder ein altes Buch wird angesehen,
+# bevor es weg ist.
+[[regel]]
+name = "beschaedigt"
+weg = "spenden"
+hinweis = "spenden oder Altpapier"
+begruendung = "Sichtbar beschädigt"
+wenn = [{ merkmal = ["beschaedigt"] }]
 
 [[regel]]
 name = "fremdsprachig_mit_isbn"
