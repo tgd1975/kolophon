@@ -1,0 +1,303 @@
+package io.github.tgd1975.kolophon.erfassung.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import io.github.tgd1975.kolophon.api.Etikett
+import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.Werte
+import io.github.tgd1975.kolophon.erfassung.abgleich.Lauf
+import io.github.tgd1975.kolophon.kamera.Codeart
+import io.github.tgd1975.kolophon.kamera.Kameravorschau
+
+@Composable
+fun Aufnehmen(modell: AppModell, stand: Stand, lauf: Lauf?) {
+    var vonHand by rememberSaveable { mutableStateOf(false) }
+    val verbindung = modell.verbindung
+    val standort = verbindung.standort
+    Blatt {
+        if (verbindung.sammlung == null || !verbindung.hatSchluessel) {
+            Karte {
+                Text(
+                    if (verbindung.sammlung == null) "Die App ist noch nicht eingerichtet."
+                    else "Es fehlt ein Geräteschlüssel. Aufnahmen bleiben am Handy.",
+                )
+                Button({ modell.oeffne(Seite.Einrichtung) }) { Text("Einrichten") }
+            }
+        }
+        if (verbindung.sammlung == null) return@Blatt
+        SyncZeile(modell, stand, lauf)
+        Karte {
+            Ueberschrift("Standort")
+            Text(standort?.let(::ortText) ?: "Noch kein Standort", style = MaterialTheme.typography.headlineSmall)
+            Reihe {
+                Button({ modell.oeffne(Seite.StandortScan) }) { Text("Etikett scannen") }
+                OutlinedButton({ vonHand = true }) { Text("Von Hand") }
+            }
+        }
+        if (standort == null) Hinweis("Zuerst den Standort setzen, dann geht es los.")
+        GrosserKnopf("Regalfoto", aktiv = standort != null) { modell.oeffne(Seite.Regalfoto) }
+        val kasten = stand.offene("kasten")
+        GrosserKnopf(
+            if (kasten == null) "Ganzer Kasten"
+            else "Kasten fortsetzen (${anzahl(stand.bilderVon(kasten.id).size, "Foto", "Fotos")})",
+            aktiv = standort != null,
+        ) { modell.oeffne(Seite.Kasten) }
+        GrosserKnopf("Einzelnes Buch", aktiv = standort != null) { modell.oeffne(Seite.Einzelbuch(null)) }
+        GrosserKnopf("ISBN scannen", aktiv = standort != null) { modell.oeffne(Seite.Isbn(null)) }
+    }
+    if (vonHand) {
+        StandortVonHand(standort, { vonHand = false }) {
+            modell.setzeStandort(it)
+            vonHand = false
+        }
+    }
+}
+
+/** Was wartet, was gestört ist und was neu gekommen ist. */
+@Composable
+private fun SyncZeile(modell: AppModell, stand: Stand, lauf: Lauf?) {
+    val aufnahmen = stand.wartendeAufnahmen.size
+    val eingaben = stand.wartendeEingaben.size
+    Karte(beiKlick = { modell.oeffne(Seite.Warteschlange) }) {
+        Text(
+            if (aufnahmen == 0 && eingaben == 0) {
+                "Alles gesendet"
+            } else {
+                "Wartet: ${anzahl(aufnahmen, "Aufnahme", "Aufnahmen")}, ${anzahl(eingaben, "Eingabe", "Eingaben")}"
+            },
+        )
+        lauf?.ursache?.let { Warnung(ursacheText(it)) }
+        if (stand.uhrAbweichung != null && lauf?.ursache != "zeit_falsch") {
+            Warnung("Die Uhr des Handys weicht von der des Servers ab.")
+        }
+        if (modell.zuAlt(stand.info?.mindestversion_app)) Warnung("Diese App ist zu alt für den Server.")
+        if (stand.abgelehnte.isNotEmpty()) {
+            Warnung(anzahl(stand.abgelehnte.size, "Eingabe wurde abgelehnt", "Eingaben wurden abgelehnt"))
+        }
+    }
+    if (stand.neu > 0) {
+        TextButton({ modell.oeffne(Seite.Posteingang) }) {
+            Text(anzahl(stand.neu, "neue Rückmeldung", "neue Rückmeldungen"))
+        }
+    }
+}
+
+@Composable
+fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Standort) -> Unit) {
+    var kasten by remember { mutableStateOf(bisher?.kasten.orEmpty()) }
+    var boden by remember { mutableStateOf(bisher?.boden.orEmpty()) }
+    var reihe by remember { mutableStateOf(bisher?.reihe?.toString().orEmpty()) }
+    val gueltig = Werte.CODE.matches(kasten.trim()) &&
+        (boden.isBlank() || Werte.CODE.matches(boden.trim())) &&
+        (reihe.isBlank() || reihe.trim().toIntOrNull() in 1..10)
+    val gross = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
+    Frage(
+        "Standort von Hand", "Übernehmen", beiAbbruch,
+        {
+            beiStandort(
+                Standort(kasten.trim(), boden.trim().ifEmpty { null }, reihe = reihe.trim().toIntOrNull()),
+            )
+        },
+        jaMoeglich = gueltig,
+    ) {
+        OutlinedTextField(kasten, { kasten = it }, label = { Text("Kasten, etwa K03") }, keyboardOptions = gross)
+        OutlinedTextField(boden, { boden = it }, label = { Text("Boden, etwa B2 (frei lassen: ganzer Kasten)") }, keyboardOptions = gross)
+        OutlinedTextField(
+            reihe, { reihe = it }, label = { Text("Reihe, 1 ist vorne (freiwillig)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        if (kasten.isNotBlank() && !gueltig) Warnung("Nur Buchstaben ohne Umlaute, Ziffern, - und _; Reihe 1 bis 10.")
+    }
+}
+
+@Composable
+fun StandortScan(modell: AppModell) {
+    var fremd by remember { mutableStateOf<Etikett?>(null) }
+    var unbekannt by remember { mutableStateOf(false) }
+    var vonHand by rememberSaveable { mutableStateOf(false) }
+    var ohneKamera by remember { mutableStateOf(false) }
+    var erledigt by remember { mutableStateOf(false) }
+    val aktiv = modell.verbindung.sammlung
+
+    fun uebernimm(etikett: Etikett) {
+        erledigt = true
+        modell.setzeStandort(Standort(etikett.kasten, etikett.boden))
+        modell.zurueck()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        MitKamera(Modifier.weight(1f).fillMaxWidth()) {
+            Kameravorschau(
+                Modifier.fillMaxSize(),
+                codes = Codeart.QR,
+                beiFehler = { ohneKamera = true },
+                beiCode = { text ->
+                    if (!erledigt && fremd == null && !vonHand) {
+                        val etikett = Etikett.lese(text)
+                        unbekannt = etikett == null
+                        if (etikett != null) {
+                            if (etikett.sammlung == aktiv?.kennung) uebernimm(etikett) else fremd = etikett
+                        }
+                    }
+                },
+            )
+        }
+        Column(Modifier.padding(16.dp)) {
+            when {
+                ohneKamera -> Warnung("Die Kamera ist nicht verfügbar.")
+                unbekannt -> Warnung("Das ist kein Standort-Etikett.")
+                else -> Text("Das QR-Etikett am Regalboden oder Kasten ins Bild halten.")
+            }
+            OutlinedButton({ vonHand = true }) { Text("Von Hand eingeben") }
+        }
+    }
+    fremd?.let { etikett ->
+        Frage("Andere Sammlung", "Trotzdem verwenden", { fremd = null }, { uebernimm(etikett) }) {
+            Text("Das Etikett gehört zur Sammlung „${etikett.sammlung}“.")
+            Text("Aktiv ist „${aktiv?.name}“ (${aktiv?.kennung}).")
+            Text("${ortText(etikett.kasten, etikett.boden)} trotzdem für „${aktiv?.name}“ verwenden?")
+        }
+    }
+    if (vonHand) {
+        StandortVonHand(modell.verbindung.standort, { vonHand = false }) {
+            modell.setzeStandort(it)
+            vonHand = false
+            modell.zurueck()
+        }
+    }
+}
+
+@Composable
+fun Einrichtung(modell: AppModell, stand: Stand) {
+    val verbindung = modell.verbindung
+    var adresse by rememberSaveable { mutableStateOf(verbindung.adresse?.text ?: "http://127.0.0.1:8000") }
+    // Der Schlüssel kommt bewusst nicht in den gespeicherten Zustand der Seite.
+    var schluessel by remember { mutableStateOf("") }
+    // Erst nach dem Erfolg leeren, damit man ihn nach einem Fehler nicht neu eintippen muss.
+    LaunchedEffect(modell.verbindet) {
+        if (!modell.verbindet && modell.verbindungsFehler == null) schluessel = ""
+    }
+    Blatt {
+        Hinweis(
+            "Adresse und Geräteschlüssel kommen vom Rechner. Über USB: http://127.0.0.1:8000 " +
+                "(mit adb reverse). Im WLAN nur https://.",
+        )
+        OutlinedTextField(
+            adresse, { adresse = it }, Modifier.fillMaxWidth(), label = { Text("Adresse") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        )
+        OutlinedTextField(
+            schluessel, { schluessel = it }, Modifier.fillMaxWidth(), label = { Text("Geräteschlüssel") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        )
+        if (verbindung.hatSchluessel) {
+            Hinweis(
+                "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten. Eine andere Adresse löscht ihn.",
+            )
+        }
+        GrosserKnopf(if (modell.verbindet) "Verbinde …" else "Verbinden", aktiv = !modell.verbindet) {
+            modell.verbinde(adresse, schluessel)
+        }
+        modell.verbindungsFehler?.let { Warnung(it) }
+        val sammlung = verbindung.sammlung
+        if (sammlung != null && verbindung.hatSchluessel) {
+            Karte {
+                Ueberschrift("Verbunden")
+                Text("Sammlung: ${sammlung.name} (${sammlung.kennung})")
+                Text("Zweck: ${if (sammlung.zumAufloesen) "auflösen" else "Bibliothek"}")
+                stand.info?.let { Text("Server: ${it.backend} ${it.version}") }
+                stand.erreicht?.let { Text("Zuletzt erreicht: ${datumText(it)}") }
+            }
+            val offen = stand.wartendeAufnahmen.size + stand.wartendeEingaben.size
+            if (offen > 0) {
+                Hinweis(
+                    "In „${sammlung.name}“ sind noch $offen Einträge nicht gesendet. " +
+                        "Bei einem Wechsel der Sammlung bleiben sie am Handy.",
+                )
+            }
+        }
+        Hinweis("Kennung dieses Geräts: ${modell.geraet}")
+    }
+}
+
+@Composable
+fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
+    var weg by remember { mutableStateOf<String?>(null) }
+    Blatt {
+        GrosserKnopf("Jetzt abgleichen") { modell.gleicheAb() }
+        lauf?.ursache?.let { Warnung(ursacheText(it)) } ?: lauf?.let { Hinweis("Der letzte Abgleich war vollständig.") }
+        stand.erreicht?.let { Hinweis("Server zuletzt erreicht: ${datumText(it)}") }
+        val aufnahmen = stand.wartendeAufnahmen
+        Ueberschrift("Aufnahmen (${aufnahmen.size})")
+        for (a in aufnahmen) {
+            val bilder = stand.bilderVon(a.id)
+            Karte {
+                Text("${artText(a.art)} · ${anzahl(bilder.size, "Foto", "Fotos")}")
+                Hinweis(
+                    "${datumText(a.begonnen.wand)} · " +
+                        "${bilder.count { it.hochgeladen }} von ${bilder.size} übertragen",
+                )
+                a.grund?.let { Warnung(ursacheText(it)) }
+                if (a.endgueltig) {
+                    Hinweis("Wird nicht von selbst wiederholt. Die Fotos bleiben am Handy.")
+                    Reihe {
+                        Button({ modell.erneut(a.id) }) { Text("Erneut versuchen") }
+                        TextButton({ weg = a.id }) { Text("Verwerfen") }
+                    }
+                }
+            }
+        }
+        val offen = stand.aufnahmen.filter { it.abgeschlossen == null }
+        for (a in offen) {
+            Karte {
+                Text("Angefangen: ${artText(a.art)} · ${anzahl(stand.bilderVon(a.id).size, "Foto", "Fotos")}")
+                TextButton({ weg = a.id }) { Text("Verwerfen") }
+            }
+        }
+        Ueberschrift("Eingaben (${stand.wartendeEingaben.size})")
+        for (e in stand.wartendeEingaben) {
+            Karte {
+                Text("${eingabeText(e.art)} · ${datumText(e.zeit.wand)}")
+                e.grund?.let { Warnung(ursacheText(it)) }
+            }
+        }
+        if (stand.abgelehnte.isNotEmpty()) Ueberschrift("Abgelehnt")
+        for (e in stand.abgelehnte) {
+            Karte {
+                Text("${eingabeText(e.art)} · ${datumText(e.zeit.wand)}")
+                Warnung(ursacheText(e.grund ?: "schema"))
+                TextButton({ modell.vergiss(e.kennung) }) { Text("Ausblenden") }
+            }
+        }
+    }
+    weg?.let { id ->
+        Frage("Aufnahme verwerfen?", "Verwerfen", { weg = null }, {
+            modell.verwerfe(id)
+            weg = null
+        }) {
+            Text("Die Fotos dieser Aufnahme werden vom Handy gelöscht.")
+        }
+    }
+}

@@ -1,0 +1,340 @@
+package io.github.tgd1975.kolophon.erfassung.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.tgd1975.kolophon.api.Eingabe
+import io.github.tgd1975.kolophon.api.Isbn
+import io.github.tgd1975.kolophon.api.Punkt
+import io.github.tgd1975.kolophon.api.Werte
+import io.github.tgd1975.kolophon.api.bereinigt
+import io.github.tgd1975.kolophon.kamera.Ausloeser
+import io.github.tgd1975.kolophon.kamera.Codeart
+import io.github.tgd1975.kolophon.kamera.Gueteproblem
+import io.github.tgd1975.kolophon.kamera.Kameravorschau
+
+/** Vorschau oben, Bedienung unten; die Bedienung scrollt, wenn die Schrift groß ist. */
+@Composable
+private fun Kameraseite(
+    ausloeser: Ausloeser?,
+    codes: Codeart? = null,
+    beiCode: (String) -> Unit = {},
+    unten: @Composable () -> Unit,
+) {
+    var ohneKamera by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val hoechstens = maxHeight * 0.55f
+        Column(Modifier.fillMaxSize()) {
+            MitKamera(Modifier.weight(1f).fillMaxWidth()) {
+                Kameravorschau(Modifier.fillMaxSize(), ausloeser, codes, beiCode) { ohneKamera = true }
+            }
+            Column(
+                Modifier.heightIn(max = hoechstens).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (ohneKamera) Warnung("Die Kamera ist nicht verfügbar.")
+                unten()
+            }
+        }
+    }
+}
+
+/** Das letzte Bild mit Hinweisen. Ein Hinweis sperrt nie. */
+@Composable
+private fun LetztesBild(modell: AppModell, stand: Stand) {
+    val zuletzt = modell.zuletzt ?: return
+    val bild = stand.bilder.firstOrNull { it.id == zuletzt.bild } ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DateiBild(bild.vorschau, "Letztes Foto", Modifier.size(72.dp))
+        Column(Modifier.weight(1f)) {
+            if (zuletzt.probleme.isEmpty()) Text("Gespeichert")
+            for (problem in zuletzt.probleme) {
+                Warnung(
+                    when (problem) {
+                        Gueteproblem.UNSCHARF -> "Vielleicht unscharf. Noch einmal?"
+                        Gueteproblem.ZU_DUNKEL -> "Ziemlich dunkel. Noch einmal?"
+                    },
+                )
+            }
+            TextButton({ modell.oeffne(Seite.Markieren(bild.id)) }) { Text("Im Foto vormerken") }
+        }
+    }
+}
+
+/** Der Auslöser ist kurz gesperrt, bis die Kamera das Bild geliefert hat, nicht bis es gespeichert ist. */
+@Composable
+private fun Ausloeseknopf(text: String, aktiv: Boolean = true, beiKlick: (fertig: () -> Unit) -> Unit) {
+    var laeuft by remember { mutableStateOf(false) }
+    GrosserKnopf(text, aktiv = aktiv && !laeuft) {
+        laeuft = true
+        beiKlick { laeuft = false }
+    }
+}
+
+@Composable
+private fun Fusszeile(modell: AppModell, stand: Stand) {
+    modell.meldung?.let { Warnung(it) }
+    if (stand.neu > 0) Hinweis(anzahl(stand.neu, "neue Rückmeldung", "neue Rückmeldungen"))
+}
+
+@Composable
+fun Regalfoto(modell: AppModell, stand: Stand) {
+    val ausloeser = remember { Ausloeser() }
+    var aufgenommen by rememberSaveable { mutableStateOf(0) }
+    val standort = modell.verbindung.standort ?: return
+    Kameraseite(ausloeser) {
+        Text("${ortText(standort)} · ${anzahl(aufgenommen, "Foto", "Fotos")}")
+        LetztesBild(modell, stand)
+        Fusszeile(modell, stand)
+        Ausloeseknopf("Foto aufnehmen") { fertig ->
+            modell.meldung = null
+            modell.nimmAuf(ausloeser, "regalfoto") {
+                aufgenommen++
+                fertig()
+            }
+        }
+    }
+}
+
+@Composable
+fun Kasten(modell: AppModell, stand: Stand) {
+    val ausloeser = remember { Ausloeser() }
+    var verwerfen by remember { mutableStateOf(false) }
+    val offen = stand.offene("kasten")
+    val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
+    val kasten = offen?.let { modell.standortVon(it.standort).kasten } ?: modell.verbindung.standort?.kasten ?: return
+    val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme ?: 2000
+    val voll = bilder.size + modell.inArbeit >= hoechstens
+    Kameraseite(ausloeser) {
+        Text("Kasten $kasten · ${anzahl(bilder.size, "Foto", "Fotos")}", style = MaterialTheme.typography.titleLarge)
+        if (offen != null && kasten != modell.verbindung.standort?.kasten) {
+            Warnung("Dieser Kasten ist noch offen. Erst abschließen, dann beginnt der nächste.")
+        }
+        if (bilder.isEmpty()) Hinweis("Boden für Boden abfahren, die Fotos sollen sich überlappen.")
+        LetztesBild(modell, stand)
+        Fusszeile(modell, stand)
+        if (voll) Warnung("Mehr als $hoechstens Fotos nimmt der Server je Aufnahme nicht. Bitte abschließen.")
+        Ausloeseknopf("Foto aufnehmen", aktiv = !voll) { fertig ->
+            modell.meldung = null
+            modell.nimmAuf(ausloeser, "kasten", danach = fertig)
+        }
+        if (modell.inArbeit > 0) Hinweis("Wird gespeichert …")
+        Reihe {
+            Button(
+                { offen?.let { modell.schliesse(it.id) { modell.zurueck() } } },
+                enabled = bilder.isNotEmpty() && modell.inArbeit == 0,
+            ) { Text("Kasten abschließen") }
+            TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
+        }
+    }
+    if (verwerfen && offen != null) {
+        Frage("Kasten verwerfen?", "Verwerfen", { verwerfen = false }, {
+            modell.verwerfe(offen.id)
+            verwerfen = false
+            modell.zurueck()
+        }) { Text("${anzahl(bilder.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.") }
+    }
+}
+
+@Composable
+fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
+    val ausloeser = remember { Ausloeser() }
+    var seite by rememberSaveable { mutableStateOf("vorderseite") }
+    var barcode by rememberSaveable { mutableStateOf<String?>(null) }
+    var eingeben by remember { mutableStateOf(false) }
+    var verwerfen by remember { mutableStateOf(false) }
+    val offen = stand.aufnahmen.lastOrNull { it.art == "buch" && it.abgeschlossen == null && it.exemplar == exemplar }
+    val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
+    val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
+
+    fun naechste() {
+        val folge = Werte.SEITEN.take(3)
+        seite = folge.firstOrNull { it != seite && it !in fertigeSeiten } ?: seite
+    }
+
+    Kameraseite(ausloeser, Codeart.STRICHCODE, { code ->
+        // Der Barcode eines Buchs beginnt mit 978 oder 979; andere Aufkleber überschreiben ihn nicht.
+        if (Werte.BARCODE.matches(code) && (barcode == null || Isbn.lese(code) != null)) barcode = code
+    }) {
+        if (exemplar != null) Hinweis("Nachscan: ${stand.buecher[exemplar]?.titel ?: "erfasstes Buch"}")
+        val ort = offen?.let { modell.standortVon(it.standort) }
+            ?: exemplar?.let { stand.buecher[it]?.standort }
+            ?: modell.verbindung.standort
+        ort?.let { Text(ortText(it)) }
+        Marken(Werte.SEITEN, seite, { if (it in fertigeSeiten) "✓ ${seiteText(it)}" else seiteText(it) }) { seite = it }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(barcode?.let { "Barcode: $it" } ?: "Barcode: ins Bild halten", Modifier.weight(1f))
+            TextButton({ eingeben = true }) { Text("Eingeben") }
+        }
+        LetztesBild(modell, stand)
+        Fusszeile(modell, stand)
+        Ausloeseknopf("${seiteText(seite)} aufnehmen", aktiv = ort != null) { fertig ->
+            modell.meldung = null
+            modell.nimmAuf(ausloeser, "buch", seite, exemplar, ort) {
+                naechste()
+                fertig()
+            }
+        }
+        Reihe {
+            Button(
+                { offen?.let { modell.schliesse(it.id, barcode) { modell.zurueck() } } },
+                enabled = bilder.isNotEmpty() && modell.inArbeit == 0,
+            ) { Text("Buch fertig") }
+            TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
+        }
+        Hinweis("Fehlende Seiten lassen sich weglassen. Das Impressum hilft bei Büchern ohne ISBN.")
+    }
+    if (eingeben) {
+        var text by remember { mutableStateOf(barcode.orEmpty()) }
+        val ziffern = text.filter { it in '0'..'9' }
+        Frage("Barcode eingeben", "Übernehmen", { eingeben = false }, {
+            barcode = ziffern
+            eingeben = false
+        }, jaMoeglich = Werte.BARCODE.matches(ziffern)) {
+            OutlinedTextField(text, { text = it }, label = { Text("8 bis 14 Ziffern") }, keyboardOptions = Tastatur.ZAHL)
+        }
+    }
+    if (verwerfen && offen != null) {
+        Frage("Buch verwerfen?", "Verwerfen", { verwerfen = false }, {
+            modell.verwerfe(offen.id)
+            verwerfen = false
+            barcode = null
+            seite = "vorderseite"
+        }) { Text("Die Fotos dieses Buchs werden vom Handy gelöscht.") }
+    }
+}
+
+/** Ein Tipp auf das Buch im eigenen Foto merkt es vor. */
+@Composable
+fun Markieren(modell: AppModell, stand: Stand, bildId: String) {
+    val bild = stand.bilder.firstOrNull { it.id == bildId }
+    var punkt by remember { mutableStateOf<Punkt?>(null) }
+    var art by rememberSaveable { mutableStateOf("unbestimmt") }
+    var grund by rememberSaveable { mutableStateOf("") }
+
+    fun merke(wo: Punkt?) {
+        modell.gib(Eingabe.Vorgemerkt(bild = bildId, punkt = wo, artDesWerts = art, grund = bereinigt(grund)))
+        modell.zurueck()
+    }
+
+    Blatt {
+        if (bild == null) {
+            Hinweis("Dieses Foto ist nicht mehr am Handy.")
+            return@Blatt
+        }
+        Hinweis("Auf das Buch im Foto tippen, das zurückgehalten werden soll.")
+        Antippbild(bild.vorschau, punkt) { punkt = it }
+        Ueberschrift("Art des Werts")
+        Marken(Werte.WERTARTEN, art, ::wertText) { art = it }
+        OutlinedTextField(grund, { grund = it }, Modifier.fillMaxWidth(), label = { Text("Grund (freiwillig)") })
+        GrosserKnopf("Dieses Buch vormerken", aktiv = punkt != null) { merke(punkt) }
+        OutlinedButton({ merke(null) }, Modifier.fillMaxWidth()) { Text("Alle Bücher des Fotos vormerken") }
+    }
+}
+
+/** Das Bild in seinem Seitenverhältnis; der Punkt zählt von links oben als Anteil. */
+@Composable
+private fun Antippbild(pfad: String, punkt: Punkt?, beiPunkt: (Punkt) -> Unit) {
+    val verhaeltnis = remember(pfad) { seitenverhaeltnis(pfad) }
+    Box(Modifier.fillMaxWidth().seitenverhaeltnisVon(verhaeltnis)) {
+        DateiBild(pfad, "Foto zum Antippen", Modifier.fillMaxSize())
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = "Stelle im Foto wählen" }
+                .pointerInput(pfad) {
+                    detectTapGestures { ort ->
+                        beiPunkt(
+                            Punkt(
+                                (ort.x / size.width).coerceIn(0f, 1f).toDouble(),
+                                (ort.y / size.height).coerceIn(0f, 1f).toDouble(),
+                            ),
+                        )
+                    }
+                },
+        ) {
+            punkt?.let {
+                val mitte = Offset((it.x * size.width).toFloat(), (it.y * size.height).toFloat())
+                drawCircle(Color.Black, 22.dp.toPx(), mitte, style = Stroke(7.dp.toPx()))
+                drawCircle(Color.Yellow, 22.dp.toPx(), mitte, style = Stroke(3.dp.toPx()))
+            }
+        }
+    }
+}
+
+@Composable
+fun IsbnScan(modell: AppModell, stand: Stand, exemplar: String?) {
+    var gelesen by rememberSaveable { mutableStateOf<String?>(null) }
+    var zuletzt by rememberSaveable { mutableStateOf<String?>(null) }
+    var getippt by rememberSaveable { mutableStateOf("") }
+    var anzahlNeu by rememberSaveable { mutableStateOf(0) }
+    val standort = modell.verbindung.standort
+    if (exemplar == null && standort == null) return
+
+    fun uebernimm(isbn: String) {
+        val ziel = if (exemplar == null) standort else null
+        modell.gib(Eingabe.IsbnGescannt(isbn, exemplar, ziel))
+        zuletzt = isbn
+        gelesen = null
+        getippt = ""
+        anzahlNeu++
+        if (exemplar != null) modell.zurueck()
+    }
+
+    Kameraseite(null, Codeart.STRICHCODE, { code ->
+        val isbn = Isbn.lese(code)
+        if (isbn != null && isbn != zuletzt) gelesen = isbn
+    }) {
+        Text(
+            if (exemplar != null) "Zu: ${stand.buecher[exemplar]?.titel ?: "erfasstes Buch"}"
+            else "${ortText(standort!!)} · ${anzahl(anzahlNeu, "ISBN", "ISBN")} übernommen",
+        )
+        val isbn = gelesen
+        if (isbn == null) {
+            Hinweis("Den Strichcode ins Bild halten.")
+        } else {
+            Text(isbn, style = MaterialTheme.typography.headlineSmall)
+            GrosserKnopf("Übernehmen") { uebernimm(isbn) }
+        }
+        val eingegeben = Isbn.lese(getippt)
+        OutlinedTextField(
+            getippt, { getippt = it }, Modifier.fillMaxWidth(), label = { Text("ISBN eintippen") },
+            singleLine = true, keyboardOptions = Tastatur.ZAHL,
+        )
+        if (getippt.length >= 10 && eingegeben == null) Warnung("Das ist keine gültige ISBN.")
+        OutlinedButton({ eingegeben?.let(::uebernimm) }, enabled = eingegeben != null) { Text("Eingetippte übernehmen") }
+    }
+}

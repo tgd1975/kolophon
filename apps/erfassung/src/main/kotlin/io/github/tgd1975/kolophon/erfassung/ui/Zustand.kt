@@ -1,0 +1,90 @@
+package io.github.tgd1975.kolophon.erfassung.ui
+
+import io.github.tgd1975.kolophon.api.BesonderesBuch
+import io.github.tgd1975.kolophon.api.Besondere
+import io.github.tgd1975.kolophon.api.Info
+import io.github.tgd1975.kolophon.api.IsbnListe
+import io.github.tgd1975.kolophon.api.IsbnListen
+import io.github.tgd1975.kolophon.api.VerkaufsVorschlaege
+import io.github.tgd1975.kolophon.api.VerkaufsVorschlag
+import io.github.tgd1975.kolophon.api.VertragJson
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
+import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
+import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
+import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
+import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
+import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
+import io.github.tgd1975.kolophon.erfassung.daten.Zustand
+import io.github.tgd1975.kolophon.erfassung.fach.Buch
+import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
+import io.github.tgd1975.kolophon.erfassung.fach.Sicht
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.DeserializationStrategy
+
+/** Alles, was die Oberfläche zeigt, aus der Datenbank der aktiven Sammlung. */
+data class Stand(
+    val aufnahmen: List<AufnahmeZeile> = emptyList(),
+    val bilder: List<BildZeile> = emptyList(),
+    val ereignisse: List<EreignisZeile> = emptyList(),
+    val buecher: Map<String, Buch> = emptyMap(),
+    val posteingang: Posteingang = Posteingang(),
+    val neu: Int = 0,
+    val info: Info? = null,
+    val listen: List<IsbnListe> = emptyList(),
+    val besondere: List<BesonderesBuch> = emptyList(),
+    val vorschlaege: List<VerkaufsVorschlag> = emptyList(),
+    val verkaufStand: String? = null,
+    val erreicht: Long? = null,
+    val uhrAbweichung: Long? = null,
+) {
+    fun bilderVon(aufnahme: String) = bilder.filter { it.aufnahme == aufnahme }
+
+    fun offene(art: String) = aufnahmen.lastOrNull { it.art == art && it.abgeschlossen == null }
+
+    val wartendeAufnahmen get() = aufnahmen.filter { it.abgeschlossen != null && !it.fertig }
+    val wartendeEingaben get() = ereignisse.filter { it.zustand == Zustand.WARTET }
+    val abgelehnte get() = ereignisse.filter { it.zustand == Zustand.ABGELEHNT }
+}
+
+private fun <T> lies(werte: Map<String, String>, name: String, leser: DeserializationStrategy<T>): T? =
+    werte[name]?.let { runCatching { VertragJson.decodeFromString(leser, it) }.getOrNull() }
+
+private fun baue(
+    aufnahmen: List<AufnahmeZeile>,
+    bilder: List<BildZeile>,
+    ereignisse: List<EreignisZeile>,
+    eintraege: List<EintragZeile>,
+    ablage: List<AblageZeile>,
+): Stand {
+    val werte = ablage.associate { it.name to it.inhalt }
+    val buecher = Sicht.buecher(eintraege, ereignisse)
+    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher)
+    val listen = lies(werte, Ablage.LISTEN, IsbnListen.serializer())
+    val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
+    val besondere = lies(werte, Ablage.BESONDERE, Besondere.serializer())
+    return Stand(
+        aufnahmen = aufnahmen,
+        bilder = bilder,
+        ereignisse = ereignisse,
+        buecher = buecher,
+        posteingang = Posteingang.aus(eintraege, buecher),
+        neu = eintraege.count { it.neu },
+        info = lies(werte, Ablage.INFO, Info.serializer()),
+        listen = Sicht.listen(listen?.listen.orEmpty(), ohne, buecher),
+        besondere = Sicht.besondere(besondere?.buecher.orEmpty(), ereignisse),
+        vorschlaege = vorschlaege?.eintraege.orEmpty().filter { it.exemplar !in ohne },
+        verkaufStand = listen?.stand ?: vorschlaege?.stand,
+        erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
+        uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
+    )
+}
+
+fun beobachte(db: Datenbank): Flow<Stand> {
+    val z = db.zugriff()
+    return combine(
+        z.beobachteAufnahmen(), z.beobachteBilder(), z.beobachteEreignisse(), z.beobachteEintraege(),
+        z.beobachteAblage(), ::baue,
+    )
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur für den Augenblick vor der ersten Zeichnung, damit nichts hell aufblitzt. -->
+<resources>
+    <style name="Erscheinung" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
