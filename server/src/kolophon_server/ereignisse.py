@@ -1,0 +1,126 @@
+"""Ereignisse annehmen: je Ereignis ein Ergebnis, abgelehnte werden nicht gespeichert."""
+import kolophon_contracts as vertrag
+
+from . import eingabe, fachlogik, fehler, zeit
+from .anmeldung import Zugang, geraet_passt
+from .dienste import Dienste
+from .speicher import Ereignis
+from .tabellen import lesen
+
+_MELDUNGEN = {
+    "schema": "Das Ereignis passt nicht zum Vertrag.",
+    "inhalt_abweichend": "Unter dieser Kennung gibt es schon ein anderes Ereignis.",
+    "zweck_falsch": "Das passt nicht zum Zweck der Sammlung.",
+    "vorgemerkt": "Dieses Buch ist vorgemerkt.",
+    "isbn_ungueltig": "Die Prüfziffer der ISBN stimmt nicht.",
+    "sammlung_falsch": "Das Ereignis gehört zu einer anderen Sammlung.",
+    "zeit_falsch": fehler.meldung("zeit_falsch"),
+    "geraet_falsch": fehler.meldung("geraet_falsch"),
+}
+# Diese Arten können ein gesperrtes Buch in einen Verkauf bringen
+_VERKAUFSARTEN = ("paket_zugeordnet", "ankauf_gemeldet", "status_geaendert")
+
+
+def nimm_an(dienste: Dienste, wer: Zugang, stapel: list) -> list[dict]:
+    ergebnisse = []
+    try:
+        for stelle, ereignis in enumerate(stapel):
+            ergebnisse.append(_ergebnis(stelle, ereignis, *_eines(dienste, wer, ereignis)))
+    finally:
+        # Auch wenn der Stapel abbricht: Was angenommen ist, wird verarbeitet
+        if any(e["ergebnis"] != "abgelehnt" for e in ergebnisse):
+            dienste.pipeline.anstossen(wer.sammlung)
+    return ergebnisse
+
+
+def _ergebnis(stelle: int, ereignis, ergebnis: str, grund: str | None) -> dict:
+    kennung = ereignis.get("kennung") if isinstance(ereignis, dict) else None
+    if not isinstance(kennung, str) or not eingabe.UUID.fullmatch(kennung):
+        kennung = None
+    return {"stelle": stelle, "kennung": kennung, "ergebnis": ergebnis,
+            "grund": grund, "meldung": _MELDUNGEN.get(grund)}
+
+
+def _eines(dienste: Dienste, wer: Zugang, ereignis) -> tuple[str, str | None]:
+    """Die Reihenfolge der Prüfungen: erst was nie geht, dann Wiederholung, dann die Lage."""
+    sammlung = wer.sammlung.kennung
+    zeitpunkt = _zeitpunkt(ereignis)
+    if zeitpunkt is None:
+        return "abgelehnt", "schema"
+    if ereignis["sammlung"] != sammlung:
+        return "abgelehnt", "sammlung_falsch"
+    if not geraet_passt(dienste.speicher, wer, ereignis["geraet"]):
+        return "abgelehnt", "geraet_falsch"
+    vorhanden = dienste.speicher.ereignis(sammlung, ereignis["kennung"])
+    if vorhanden is None:
+        grund = _ablehnung(dienste, wer, ereignis, zeitpunkt)
+        if grund:
+            return "abgelehnt", grund
+        neu = Ereignis(ereignis["kennung"], ereignis, zeit.schreibe(dienste.uhr()))
+        gespeichert = dienste.speicher.ereignis_anlegen(sammlung, neu)
+        ergebnis = "angenommen" if gespeichert == neu else "bekannt"
+    else:
+        gespeichert, ergebnis = vorhanden, "bekannt"
+    if gespeichert.inhalt != ereignis:
+        return "abgelehnt", "inhalt_abweichend"
+    # Auch beim bekannten: Ein Abbruch kann zwischen Speicher und Ablage liegen
+    dienste.ablage.schreibe_ereignis(sammlung, gespeichert.kennung, {
+        "empfangen": gespeichert.empfangen, "ereignis": gespeichert.inhalt})
+    return ergebnis, None
+
+
+def _zeitpunkt(ereignis):
+    """None, wenn das Ereignis nicht zum Vertrag passt."""
+    if not eingabe.zeichen_in_ordnung(ereignis) or not vertrag.ist_gueltig("ereignisse/ereignis", ereignis):
+        return None
+    try:
+        return zeit.lies(ereignis["zeitpunkt"])
+    except ValueError:
+        return None
+
+
+def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt) -> str | None:
+    art, daten = ereignis["art"], ereignis["daten"]
+    if zeit.in_der_zukunft(zeitpunkt, dienste.uhr()):
+        return "zeit_falsch"
+    if not _passt_zum_zweck(wer.sammlung.zweck, art, daten):
+        return "zweck_falsch"
+    isbn = _isbn(art, daten)
+    if isbn is not None and not fachlogik.isbn_gueltig(isbn):
+        return "isbn_ungueltig"
+    if wer.sammlung.zweck == "aufloesen" and art in _VERKAUFSARTEN:
+        return _sperre(dienste, wer, ereignis)
+    return None
+
+
+def _isbn(art: str, daten: dict) -> str | None:
+    if art == "isbn_gescannt":
+        return daten["isbn"]
+    if art == "angabe_korrigiert" and daten["feld"] == "isbn":
+        return daten["wert"]
+    return None
+
+
+def _passt_zum_zweck(zweck: str, art: str, daten: dict) -> bool:
+    if zweck == "aufloesen":
+        return not (art == "status_geaendert" and daten["status"] == "vorhanden")
+    if art == "status_geaendert":
+        return daten["status"] in ("vorhanden", "abgegeben")
+    return art not in ("paket_zugeordnet", "ankauf_gemeldet")
+
+
+def _sperre(dienste: Dienste, wer: Zugang, ereignis: dict) -> str | None:
+    """Trägt Gründe zusammen; ob sie sperren, entscheidet core/."""
+    sammlung = wer.sammlung.kennung
+    exemplar = ereignis["daten"]["exemplar"]
+    angenommene = [e.inhalt for e in dienste.speicher.ereignisse(
+        sammlung, ("vorgemerkt", "entscheidung_besonders"))]
+    gruende, bilder, verarbeitet = [], [], set()
+    stand = dienste.ablage.stand_wenn_da(sammlung)
+    if stand is not None and stand["stand"] is not None:
+        # Lesereihenfolge laut Vertrag: verarbeitet zuerst, verkauf zuletzt
+        verarbeitet = lesen.verarbeitet(dienste.tabellen, sammlung)
+        gruende = lesen.besondere_zu(dienste.tabellen, sammlung, exemplar)
+        bilder = lesen.verkauf_bilder(dienste.tabellen, sammlung, exemplar)
+    return fachlogik.ablehnungsgrund(
+        ereignis, gruende=gruende, angenommene=angenommene, bilder=bilder, verarbeitet=verarbeitet)
