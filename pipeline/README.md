@@ -103,7 +103,10 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
 - **Gründe** verschwinden nie: `besondere` wird nur ergänzt und aktualisiert. Nennt die KI beim erneuten Fragen
   denselben Grund (Art und Text), kommt keine Zeile dazu.
 - **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
-  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“.
+  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“. Fand erst eine
+  lockerere Suche etwas, gilt: Wählt das Modell keine Ausgabe (auch endgültig unbrauchbar), sind es 0. Wählt es eine,
+  zählen die Treffer der Suche mit Nachnamen; ohne Autor nur ein einziger Treffer, sonst bleibt die Zahl leer. Solange
+  die Wahl aussteht, bleibt sie leer.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
   `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
   auch nach einem Abbruch kein gesperrtes Buch in einer Liste.
@@ -152,6 +155,12 @@ und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll
 DNB, BnF und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
 Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
+
+Findet die genaue Suche nach Titel und Autor in allen befragten Katalogen nichts, folgen höchstens
+`fassungen_hoechstens` lockerere (`core`, `suchfassungen`), jede wieder durch die Kataloge: ohne Klammerzusätze,
+Bandangabe, Untertitel und zweite Sprache mit dem Nachnamen des ersten Autors, dann ohne Autor, wenn der Titel genug
+sagt (`[ohne_autor]`). Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so
+gefunden wird, gilt nie ohne Wahl und ersetzt keine zweite Lesung.
 
 ## Tests
 
