@@ -1,0 +1,143 @@
+"""Verwaltung über die Befehlszeile und was vor dem Start geprüft wird."""
+import json
+import sys
+
+import pytest
+
+import daten
+from nachgestellt import SpeicherImSpeicher
+from pruefer import Api
+
+from kolophon_server import cli
+from kolophon_server.app import create_app
+from kolophon_server.verwaltung import Verwaltungsfehler
+
+# Steht für den ersten Lauf der Pipeline, der stand.json schreibt
+PIPELINE = """
+import json, pathlib, sys
+ordner = pathlib.Path(sys.argv[1]) / sys.argv[2]
+(ordner / "stand.json").write_text(json.dumps({
+    "datenbestand": "00000000-0000-4000-8000-000000000001", "stand": None,
+    "letzte_aenderung": 0, "letzte_rueckmeldung": 0}))
+"""
+
+
+@pytest.fixture
+def welt_cli(tmp_path, monkeypatch, capsys):
+    speicher = SpeicherImSpeicher()
+    monkeypatch.setattr(cli, "baue_speicher", lambda: speicher)
+    for name in ("KOLOPHON_BILDER", "KOLOPHON_KATALOG", "KOLOPHON_SERVER_KONFIG"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "grenzen.toml").write_text(
+        "bild_bytes = 100\nbild_pixel = 100\nbilder_je_aufnahme = 2\njson_bytes = 1000\n")
+    befehl = [sys.executable, "-c", PIPELINE, "{wurzel}", "{schema}"]
+    (tmp_path / "server.toml").write_text(f"[pipeline]\nbefehl = {json.dumps(befehl)}\n")
+
+    def rufe(*argumente):
+        optionen = ["--konfig", str(tmp_path / "server.toml"),
+                    "--grenzen", str(tmp_path / "grenzen.toml"),
+                    "--bilder", str(tmp_path / "bilder"), "--katalog", "kolophon_test"]
+        code = cli.main([*optionen, *argumente])
+        aus = capsys.readouterr()
+        return code, aus.out, aus.err
+
+    rufe.speicher, rufe.ordner, rufe.optionen = speicher, tmp_path, None
+    return rufe
+
+
+def anlegen(rufe, kennung="probe-a", zweck="aufloesen"):
+    return rufe("sammlung-anlegen", kennung, "--name", "Probe", "--zweck", zweck)
+
+
+def test_sammlung_anlegen(welt_cli):
+    assert anlegen(welt_cli)[0] == 0
+    ordner = welt_cli.ordner / "bilder" / "probe_a"
+    assert sorted(p.name for p in ordner.iterdir()) == [
+        "bilder", "eingang", "ereignisse", "stand.json"]
+    assert anlegen(welt_cli)[0] == 0  # wiederholbar
+    code, _, fehler = anlegen(welt_cli, zweck="bibliothek")
+    assert code == 1 and "gibt es schon" in fehler
+
+
+@pytest.mark.parametrize("kennung", ["Probe", "a b", "../weg", "probe_a", ""])
+def test_ungueltige_kennung(welt_cli, kennung):
+    code, _, fehler = anlegen(welt_cli, kennung)
+    assert code == 1 and fehler
+    assert welt_cli.speicher.sammlungen() == []
+
+
+def test_schluessel_einmal_im_klartext_und_sperrbar(welt_cli):
+    anlegen(welt_cli)
+    code, aus, _ = welt_cli("schluessel-erzeugen", "probe-a", "--name", "Handy")
+    assert code == 0
+    angaben = dict(z.split(": ", 1) for z in aus.strip().splitlines())
+    kennung, klartext = angaben["Kennung"], angaben["Geräteschlüssel (nur jetzt sichtbar)"]
+    assert len(klartext) >= 43  # 32 zufällige Byte
+    assert klartext not in repr(vars(welt_cli.speicher))
+
+    args = cli.parser().parse_args([
+        "--bilder", str(welt_cli.ordner / "bilder"), "--katalog", "k",
+        "--grenzen", str(welt_cli.ordner / "grenzen.toml"),
+        "--konfig", str(welt_cli.ordner / "server.toml"), "migrieren"])
+    api = Api(create_app(cli.baue_dienste(args), anmeldung="geraeteschluessel"), klartext)
+    assert api.get("/v1/info").status_code == 200
+
+    _, liste, _ = welt_cli("schluessel-liste")
+    assert kennung in liste and "Handy" in liste and klartext not in liste
+    assert "gesperrt" not in liste
+    assert welt_cli("schluessel-sperren", kennung)[0] == 0
+    assert "gesperrt" in welt_cli("schluessel-liste", "probe-a")[1]
+    assert api.get("/v1/info").status_code == 401
+
+
+def test_unbekanntes(welt_cli):
+    assert welt_cli("schluessel-erzeugen", "fehlt", "--name", "x")[0] == 1
+    assert welt_cli("schluessel-sperren", daten.kennung("fehlt"))[0] == 1
+
+
+def test_migrieren(welt_cli):
+    code, aus, _ = welt_cli("migrieren")
+    assert code == 0 and aus
+
+
+def test_ohne_ordner_der_bilder(welt_cli, capsys):
+    code = cli.main(["sammlung-anlegen", "probe-a", "--name", "x", "--zweck", "aufloesen"])
+    assert code == 1 and "KOLOPHON_BILDER" in capsys.readouterr().err
+
+
+class _Pipeline:
+    def __init__(self):
+        self.laeufe = []
+
+    def anstossen(self, sammlung):
+        self.laeufe.append(sammlung.kennung)
+
+
+def test_vor_dem_start(welt, monkeypatch):
+    monkeypatch.setenv("SPARK_REMOTE", "sc://localhost:1")
+    welt.pipeline.laeufe.clear()
+    cli.bereite_start_vor(welt.dienste)
+    # holt nach, was vor einem Abbruch liegen blieb
+    assert welt.pipeline.laeufe == ["probe-a", "probe-b", "regal"]
+
+
+def test_start_braucht_spark(welt, monkeypatch):
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    with pytest.raises(Verwaltungsfehler, match="SPARK_REMOTE"):
+        cli.bereite_start_vor(welt.dienste)
+
+
+def test_start_braucht_alle_migrationen(welt, monkeypatch):
+    monkeypatch.setenv("SPARK_REMOTE", "sc://localhost:1")
+    monkeypatch.setattr(welt.speicher, "ausstehende", lambda: ["0002_neu.sql"])
+    welt.pipeline.laeufe.clear()
+    with pytest.raises(Verwaltungsfehler, match="migrieren"):
+        cli.bereite_start_vor(welt.dienste)
+    assert welt.pipeline.laeufe == []
+
+
+def test_mitgelieferte_konfiguration():
+    from kolophon_server import einstellungen
+
+    werte = einstellungen.lade(cli.WURZEL / "config" / "server.toml")
+    assert werte.backend == "lokal" and werte.basispfad == ""

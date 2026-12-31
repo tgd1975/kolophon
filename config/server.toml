@@ -1,0 +1,12 @@
+# Server: was sich je Umgebung unterscheidet. Keine Geheimnisse und keine Adressen; die Verbindungen
+# kommen aus den Umgebungsvariablen (lokal/README.md).
+
+backend = "lokal"           # nur zum Anzeigen in info
+mindestversion_app = "0.0.0"
+basispfad = ""              # "/api", wenn die Databricks App die Anmeldung per Token verlangt
+
+[pipeline]
+# Befehl, der einen Lauf startet, als Liste ohne Shell. Leer: Der Server startet nichts.
+# Platzhalter: {sammlung}, {schema}, {zweck}, {wurzel}
+befehl = []
+# protokoll = "Datei für die Ausgabe der Läufe"
