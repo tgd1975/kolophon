@@ -209,7 +209,7 @@ def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, ver
         pruefung = alle_gruende(
             [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
             zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), ungueltig=(),
+            nachfotos_offen=(), nachfoto_gescheitert=(), ungueltig=(),
         )["e1"]
         ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
         assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN

@@ -584,10 +584,62 @@ def test_ohne_lesbares_rueckenbild_wird_nicht_gefragt(welt, caplog, schaden):
         lauf.lauf(k, beschaedigen)
     exemplar, = betroffen
     assert titel not in {json.loads(f.text).get("titel") for f in _fragen(welt)}
-    assert _verkauf(welt)[exemplar]["hinweis"] == PRUEFUNG_AUSSTEHT
+    # Fehlt die Datei, kann sie noch kommen; eine kaputte bleibt kaputt (G3)
+    assert _verkauf(welt)[exemplar]["hinweis"] == (PRUEFUNG_AUSSTEHT if schaden is None else VON_HAND)
     meldungen = [r.getMessage() for r in caplog.records if exemplar in r.getMessage()]
     assert meldungen and all(titel not in r.getMessage() for r in caplog.records)
     assert len(_fragen(welt)) == len(welt.zeilen("exemplare")) - 1
+
+
+def test_ein_dauerhaft_unlesbares_rueckenbild_gibt_ein_mensch_frei(welt):
+    """G3"""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    k = welt.kontext()
+
+    def beschaedigen(schritt):
+        if schritt == "bestimmen":
+            e, = (e for e in k.bestand.exemplare.values() if e.gelesen.get("titel") == titel)
+            (welt.ablage.ordner(welt.sammlung) / "bilder" / f"{e.ruecken_sha256}.jpg").write_bytes(b"kein Bild")
+
+    lauf.lauf(k, beschaedigen)
+    x = _titel(welt)[titel]
+    _scannen(welt, _titel(welt), [titel])
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"
+
+
+@pytest.mark.parametrize("schaden", ["ki_antwort_ungueltig", "bild_unlesbar", "abgelegt"])
+def test_ein_endgueltig_gescheitertes_nachfoto_entscheidet_ein_mensch(welt, schaden):
+    """G4: Was auf ihm zu sehen war, hat niemand gesehen."""
+    buecher = _regal(welt)
+    x = buecher[sorted(buecher)[0]]
+    _scannen(welt, buecher)
+    _ereignis(welt, "paket_zugeordnet", {"exemplar": x, "paket": "P1"}, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and x in _verpackt(welt)
+    _doch(welt, x, 5)  # vor dem Nachfoto: galt nicht für das, was darauf ist
+
+    bild = b"kein Bild" if schaden == "bild_unlesbar" else seitenbild("Nachfoto")
+    antwort = {"ki_antwort_ungueltig": {"unsinn": True}, "bild_unlesbar": None, "abgelegt": seite()}[schaden]
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, antwort)], exemplar=x, zeit="2026-11-02T10:20:00Z")
+    if schaden == "abgelegt":  # Prüfsumme falsch: Die Aufnahme wandert nach abgelegt/
+        (welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg").write_bytes(b"anders")
+    welt.lauf()
+    zeile = _verkauf(welt)[x]
+    assert x not in _gelistet(welt) and x not in _verpackt(welt)
+    assert (zeile["hinweis"], zeile["weg"], zeile["zurueckgehalten"]) == (VON_HAND, None, False)
+    assert aufnahme in {z["ereignis"] for z in welt.zeilen("verarbeitet")}  # G5: nicht weiter verstecken
+
+    _doch(welt, x, 40)
+    welt.lauf()
+    assert x in _gelistet(welt) and x in _verpackt(welt)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor
 
 
 # --- Grenzen der Frage ---
@@ -639,7 +691,8 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
     if warum == "tageslimit":
         welt.konfig = _zu_teuer(konfig, "seite_lesen")
     bild = seitenbild("Nachfoto")
-    lege_buch_ab(welt, [("vorderseite", bild, seite(titel=titel))], exemplar=x, zeit="2026-11-02T12:00:00Z")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite(titel=titel))], exemplar=x,
+                            zeit="2026-11-02T12:00:00Z")
     datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
     if warum == "bild_fehlt":
         datei.unlink()
@@ -652,11 +705,13 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
         PRUEFUNG_AUSSTEHT, None, None, False)
     assert _fuer_app(welt, x)["paket"] is None
     assert len(_fragen(welt)) == gefragt  # erst wenn alles gelesen ist
+    assert aufnahme not in {z["ereignis"] for z in welt.zeilen("verarbeitet")}  # G5
 
     welt.konfig = konfig
     datei.write_bytes(bild)
     welt.lauf()
     assert _gelistet(welt) == alle == _verpackt(welt)
+    assert aufnahme in {z["ereignis"] for z in welt.zeilen("verarbeitet")}
 
 
 def _ohne_titel(welt) -> str:

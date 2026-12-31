@@ -41,8 +41,12 @@ def lauf(k: Kontext) -> None:
             for eingabe, text, e in gruppe:
                 bild = None
                 if sha := e.ruecken_sha256:
-                    bild = foto_fuer_modell(k, fotos.get(sha) or bilddatei(sha))
+                    datei = fotos.get(sha) or bilddatei(sha)
+                    bild = foto_fuer_modell(k, datei)
                     if bild is None:
+                        # Eine fehlende Datei kann noch kommen, eine kaputte bleibt kaputt
+                        if k.lies(datei) is not None:
+                            k.ruecken_unlesbar.add(sha)
                         # Nur mit dem Text gefragt, gälte es als geprüft, ohne dass der Rücken zu sehen war
                         protokoll.warning("Exemplar %s: Bild des Rückens fehlt oder ist unlesbar", e.kennung)
                         continue

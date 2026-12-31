@@ -7,6 +7,7 @@ an einer Stelle, was gefragt wird.
 """
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.status import Status
@@ -18,6 +19,7 @@ from .bildstand import bildstand
 from .exemplar import Exemplar
 from .herkunft import buch_exemplare, regal_exemplare
 from .kontext import Kontext
+from .schritte.dateien import abgelegte_nachfotos, abschluesse
 from .vorbereiten import fund_kennung
 
 
@@ -38,6 +40,9 @@ class Bestand:
     ziele: dict[str, set[str]] = field(default_factory=dict)  # je Ereignis die Exemplare
     abgelehnt: frozenset[str] = frozenset()  # fehlerhafte Ereignisse
     nachfotos_offen: set[str] = field(default_factory=set)  # Exemplare, deren Fotos noch warten
+    nachfotos_gescheitert: set[str] = field(default_factory=set)  # Exemplare, eines ganz unlesbar
+    nachfotos_verarbeitet: set[str] = field(default_factory=set)  # Aufnahmen, über die Gold Bescheid weiß
+    abgelegt_um: dict[str, datetime] = field(default_factory=dict)  # je Exemplar das jüngste abgelegte
 
     def katalog_offen(self) -> set[str]:
         """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
@@ -105,6 +110,24 @@ def _grundlage(k: Kontext) -> tuple[Bestand, list[dict]]:
     return b, fertige
 
 
+def _nachfotos(k: Kontext, b: Bestand) -> None:
+    """Sobald die Exemplare feststehen: was aus ihren Nachfotos geworden ist."""
+    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
+    for a in b.aufnahmen:
+        if a["exemplar"] in b.exemplare and all(b.fertig[bild] for bild in a["bilder"]):
+            b.nachfotos_verarbeitet.add(a["aufnahme"])
+            if any(bild in b.gescheitert for bild in a["bilder"]):
+                b.nachfotos_gescheitert.add(a["exemplar"])
+    # Eine abgelegte Aufnahme wird nie mehr gelesen, außer der Server schreibt sie noch einmal
+    noch = {a["aufnahme"] for a in b.aufnahmen} | {d["aufnahme"] for d in abschluesse(k)}
+    for aufnahme, exemplar, wann in abgelegte_nachfotos(k):
+        if aufnahme not in noch and exemplar in b.exemplare:
+            b.nachfotos_verarbeitet.add(aufnahme)
+            b.nachfotos_gescheitert.add(exemplar)
+            if wann:
+                b.abgelegt_um[exemplar] = max(wann, b.abgelegt_um.get(exemplar, wann))
+
+
 def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     hole = hole or k.kataloge.gespeichert
     waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
@@ -112,7 +135,7 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     ereignisse = b.ereignisse = app_ereignisse(k)
     regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
-    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
+    _nachfotos(k, b)
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar

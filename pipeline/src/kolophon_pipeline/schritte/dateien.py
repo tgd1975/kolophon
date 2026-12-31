@@ -84,21 +84,36 @@ def ereignisdateien(k: Kontext) -> list[dict]:
     return ergebnis
 
 
-def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
-    """Je abgelegter Aufnahme Kennung, Bilder und Abschlusszeit, soweit die Datei sie noch nennt."""
-    ergebnis = []
+def _abgelegte(k: Kontext):
+    """Je abgelegter Aufnahme ihr Inhalt, soweit er noch eine Kennung und Bilder nennt."""
     for name in k.ablage.dateien(k.sammlung, "abgelegt"):
         daten = _json(k.lies(f"abgelegt/{name}"))
-        if not isinstance(daten, dict) or not isinstance(daten.get("bilder"), list):
-            continue
-        aufnahme = daten.get("aufnahme")
-        bilder = [b["bild"] for b in daten["bilder"]
-                  if isinstance(b, dict) and vertrag.ist_gueltig("gemeinsam/Uuid", b.get("bild"))]
-        if not vertrag.ist_gueltig("gemeinsam/Uuid", aufnahme):
-            continue
-        try:
-            wann = zeit.lesen(daten["abgeschlossen"])
-        except (KeyError, TypeError, ValueError, AttributeError):
-            wann = k.uhr()  # Nur für die Reihenfolge; die Meldung ändert sich dadurch nicht
-        ergebnis.append((aufnahme, bilder, wann))
-    return ergebnis
+        if (isinstance(daten, dict) and isinstance(daten.get("bilder"), list)
+                and vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("aufnahme"))):
+            yield daten
+
+
+def _abschluss_um(daten: dict):
+    try:
+        return zeit.lesen(daten["abgeschlossen"])
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+
+
+def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
+    """Je abgelegter Aufnahme Kennung, Bilder und Abschlusszeit, soweit die Datei sie noch nennt."""
+    return [
+        (daten["aufnahme"],
+         [b["bild"] for b in daten["bilder"]
+          if isinstance(b, dict) and vertrag.ist_gueltig("gemeinsam/Uuid", b.get("bild"))],
+         _abschluss_um(daten) or k.uhr())  # Nur für die Reihenfolge; die Meldung ändert sich dadurch nicht
+        for daten in _abgelegte(k)
+    ]
+
+
+def abgelegte_nachfotos(k: Kontext) -> list[tuple[str, str, object]]:
+    """Je abgelegter Aufnahme eines erfassten Buchs Kennung, Exemplar und Abschlusszeit oder None."""
+    return [
+        (daten["aufnahme"], daten["exemplar"], _abschluss_um(daten)) for daten in _abgelegte(k)
+        if vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("exemplar"))
+    ]

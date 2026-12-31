@@ -53,23 +53,26 @@ class Pruefstand:
 
 
 def pruefstand(
-    *, bekannt: bool, katalog_offen: bool, nachfotos_offen: bool, titel_bekannt: bool,
-    antwort_brauchbar: bool | None,
+    *, bekannt: bool, katalog_offen: bool, nachfotos_offen: bool, nachfoto_gescheitert: bool,
+    titel_bekannt: bool, antwort_brauchbar: bool | None,
 ) -> Pruefstand:
     """Was als „noch nicht geprüft“ gilt, an dieser einen Stelle.
 
     `bekannt`: Die Regeln haben das Buch gesehen. `katalog_offen`: Abfrage oder Wahl der
     Ausgabe stehen aus. `nachfotos_offen`: Hochgeladene Fotos zu diesem Buch sind noch nicht
-    verarbeitet. `antwort_brauchbar`: None, solange die Antwort zu den jetzigen Angaben
-    aussteht; False, wenn sie nicht brauchbar ist oder das Fragen aufgegeben wurde.
+    verarbeitet. `nachfoto_gescheitert`: Eines ließ sich endgültig nicht lesen; was darauf ist,
+    hat niemand gesehen. `antwort_brauchbar`: None, solange die Antwort zu den jetzigen Angaben
+    aussteht; False, wenn sie nicht brauchbar ist oder keine mehr kommt.
     """
     if not bekannt or katalog_offen or nachfotos_offen:
         return Pruefstand(False)  # Es kommt noch etwas
     if not titel_bekannt:  # Ohne ihn greifen Listen, Reihen und Alter ins Leere
         return Pruefstand(False, TITEL_FEHLT)
-    if antwort_brauchbar is False:
+    if antwort_brauchbar is None:
+        return Pruefstand(False)
+    if nachfoto_gescheitert or not antwort_brauchbar:
         return Pruefstand(False, VON_HAND)
-    return Pruefstand(antwort_brauchbar is True)
+    return Pruefstand(True)
 
 
 @dataclass(frozen=True)
@@ -143,6 +146,7 @@ def alle_gruende(
     bisher: Mapping[str, Sequence[Grund]],
     katalog_offen: Collection[str],
     nachfotos_offen: Collection[str],
+    nachfoto_gescheitert: Collection[str],
     ungueltig: Collection[str],
 ) -> dict[str, Pruefung]:
     """Je Exemplar die Zeilen für `besondere`. Keine bisherige geht verloren.
@@ -151,7 +155,8 @@ def alle_gruende(
     `ereignisse`: `ereignisse.je_exemplar`. `zeitpunkte`: je Buch die Zeit der jüngsten
     Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
     `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht. `nachfotos_offen`: mit
-    hochgeladenen, noch nicht verarbeiteten Fotos. `ungueltig`: Zu den jetzigen Angaben kam
+    hochgeladenen, noch nicht verarbeiteten Fotos. `nachfoto_gescheitert`: mit einem endgültig
+    gescheiterten Nachfoto. `ungueltig`: Zu den jetzigen Angaben kam
     keine Antwort, die passt, und es kommt auch keine mehr.
 
     Wann ein Buch geprüft ist, sagt `pruefstand`.
@@ -184,6 +189,7 @@ def alle_gruende(
         stand = pruefstand(
             bekannt=exemplar in buecher, katalog_offen=exemplar in katalog_offen,
             nachfotos_offen=exemplar in nachfotos_offen,
+            nachfoto_gescheitert=exemplar in nachfoto_gescheitert,
             titel_bekannt=exemplar in buecher and bool(buecher[exemplar].titel),
             antwort_brauchbar=brauchbar)
         neu += gruende_von_hand(ereignisse.get(exemplar, ()))
