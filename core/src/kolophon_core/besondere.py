@@ -93,7 +93,7 @@ class BesondereRegeln:
 
 
 class EigeneListenFehler(ValueError):
-    """Die eigenen Listen sind unbrauchbar. Die Meldung nennt Abschnitte, nie, was darin steht."""
+    """Die eigenen Listen sind unbrauchbar. Die Meldung nennt bekannte Namen, nie, was in der Datei steht."""
 
 
 def _nur_listen(quelle: Mapping, fehler: type[ValueError]) -> Iterable[tuple[str, list[str]]]:
@@ -102,7 +102,8 @@ def _nur_listen(quelle: Mapping, fehler: type[ValueError]) -> Iterable[tuple[str
         raise fehler("listen ist kein Abschnitt")
     for name, werte in listen.items():
         if name not in _LISTEN:
-            raise fehler(f"unbekannte Liste: {name}")
+            # Auch ein unbekannter Name kann privat sein: Er bleibt aus der Meldung
+            raise fehler(f"unbekannte Liste, erlaubt sind: {', '.join(_LISTEN)}")
         if not (isinstance(werte, (list, tuple)) and all(isinstance(w, str) and w.strip() for w in werte)):
             raise fehler(f"{name} ist keine Liste nicht leerer Texte")
         yield name, werte
@@ -113,7 +114,7 @@ def besondere_regeln_lesen(daten: Mapping, eigene: Mapping | None = None) -> Bes
     # Sonst wirkte eine Liste ohne „[listen]“ oder unter falschem Namen einfach nicht
     for name in eigene or {}:
         if name != "listen":
-            raise EigeneListenFehler(f"unbekannter Abschnitt: {name}")
+            raise EigeneListenFehler("unbekannter Abschnitt, erlaubt ist nur listen")
     listen: dict[str, tuple[str, ...]] = {name: () for name in _LISTEN}
     for quelle, fehler in ((daten, ValueError), (eigene or {}, EigeneListenFehler)):
         for name, werte in _nur_listen(quelle, fehler):

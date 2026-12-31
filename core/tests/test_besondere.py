@@ -65,8 +65,10 @@ def test_unbekannte_liste_wird_abgewiesen():
 
 
 @pytest.mark.parametrize("eigene, genannt", [
-    ({"themen": ["Musterwert"]}, "themen"),  # „[listen]“ vergessen
-    ({"merkmale": {"a": "Musterwert"}}, "merkmale"),
+    ({"themen": ["Musterwert"]}, "listen"),  # „[listen]“ vergessen
+    ({"merkmale": {"a": "Musterwert"}}, "listen"),
+    ({"Musterwert": {}}, "listen"),  # auch ein unbekannter Name kann privat sein
+    ({"listen": {"Musterwert": ["x"]}}, "themen"),
     ({"listen": ["Musterwert"]}, "listen"),
     ({"listen": {"themen": "Musterwert"}}, "themen"),
     ({"listen": {"themen": {"Musterwert": 1}}}, "themen"),
@@ -75,7 +77,7 @@ def test_unbekannte_liste_wird_abgewiesen():
     ({"listen": {"namen": ["Musterwert", 7]}}, "namen"),
 ])
 def test_eigene_listen_nur_mit_listen_nicht_leerer_texte(eigene, genannt):
-    """G2: Die Meldung nennt den Abschnitt und nie, was darin steht."""
+    """G2: Die Meldung nennt bekannte Namen und nie, was in der Datei steht, auch keinen unbekannten Namen."""
     with pytest.raises(EigeneListenFehler) as fehler:
         besondere_regeln_lesen(lade("besondere.toml"), eigene)
     assert genannt in str(fehler.value) and "Musterwert" not in str(fehler.value)

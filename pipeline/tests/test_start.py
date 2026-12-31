@@ -105,8 +105,8 @@ def test_das_protokoll_nennt_nur_die_anzahl_der_eigenen_eintraege(start, monkeyp
 
 
 @pytest.mark.parametrize("inhalt, abschnitt", [
-    ('themen = ["Geheimes Thema"]\n', "themen"),
-    ('[orte]\nnamen = ["Geheimort"]\n', "orte"),
+    ('themen = ["Geheimes Thema"]\n', "listen"),
+    ('[Geheimort]\nnamen = ["x"]\n', "listen"),
     ('[listen]\nverlage = "Geheimverlag"\n', "verlage"),
 ])
 def test_unbrauchbare_eigene_listen_nennen_nur_den_abschnitt(
