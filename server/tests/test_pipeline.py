@@ -1,5 +1,6 @@
 """Pipeline-Start: nie zwei Läufe zugleich, und nach einem laufenden folgt genau ein weiterer."""
 import logging
+import os
 import sys
 import time
 
@@ -119,6 +120,46 @@ def test_zu_langer_lauf_wird_abgebrochen(tmp_path, caplog):
         assert not pipeline.fuehre_aus(A)
     assert time.monotonic() - beginn < 10
     assert "abgebrochen" in caplog.text and not (tmp_path / "x").exists()
+
+
+# Startet einen Unterprozess wie `uv run` die Pipeline und wartet auf ihn
+MIT_UNTERPROZESS = """
+import pathlib, signal, subprocess, sys
+signal.signal(signal.SIGINT, signal.default_int_handler)  # auch wenn pytest es ignoriert erbt
+kind = subprocess.Popen([sys.executable, "-c", "import signal, time; "
+                         "signal.signal(signal.SIGINT, signal.default_int_handler); time.sleep(30)"])
+pathlib.Path(sys.argv[1], "kind").write_text(str(kind.pid))
+kind.wait()
+"""
+
+
+def lebt(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_zu_langer_lauf_nimmt_seine_unterprozesse_mit(tmp_path):
+    pipeline = Pipelinestart(
+        [sys.executable, "-c", MIT_UNTERPROZESS, "{wurzel}"], tmp_path, zeitgrenze=1)
+    assert not pipeline.fuehre_aus(A)
+    pid = int((tmp_path / "kind").read_text())
+    bis(lambda: not lebt(pid))
+
+
+def test_abbrechen_beendet_den_lauf_und_verwirft_wartende(tmp_path):
+    pipeline = Pipelinestart([sys.executable, "-c", MIT_UNTERPROZESS, "{wurzel}"], tmp_path)
+    pipeline.anstossen(A)
+    pipeline.anstossen(B)
+    bis(lambda: (tmp_path / "kind").exists() and (tmp_path / "kind").read_text())
+    pid = int((tmp_path / "kind").read_text())
+    (tmp_path / "kind").unlink()
+    pipeline.abbrechen()
+    assert pipeline.warte(10)
+    bis(lambda: not lebt(pid))
+    assert not (tmp_path / "kind").exists(), "Der wartende Lauf ist noch gestartet"
 
 
 @pytest.mark.parametrize("vorher", [None, 0o644], ids=["neu", "vorhanden"])

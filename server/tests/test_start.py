@@ -62,6 +62,20 @@ def test_vorgabe_ist_nur_der_eigene_rechner(start, caplog):
     assert "auf 127.0.0.1, Port 8000, ohne TLS" in caplog.text
 
 
+def test_mit_dem_server_endet_auch_der_lauf(start, monkeypatch, welt):
+    """Der Lauf hat eine eigene Prozessgruppe: Strg+C am Server erreicht ihn nicht von selbst."""
+    abgebrochen = []
+    monkeypatch.setattr(welt.dienste.pipeline, "abbrechen", lambda: abgebrochen.append(1))
+
+    def strg_c(app, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.uvicorn, "run", strg_c)
+    with pytest.raises(KeyboardInterrupt):
+        start("--anmeldung", "geraeteschluessel")
+    assert abgebrochen
+
+
 def test_angabe_auch_aus_der_umgebung(start, monkeypatch):
     monkeypatch.setenv("KOLOPHON_ANMELDUNG", "geraeteschluessel")
     code, gestartet = start()

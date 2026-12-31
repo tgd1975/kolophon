@@ -54,7 +54,7 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 
 | Modus | Gedacht für | Verarbeitung | Rückmeldung |
 | --- | --- | --- | --- |
-| Ganzer Kasten | erste Erfassung ganzer Räume | Databricks, alle Bilder eines Kastens parallel | je Kasten |
+| Ganzer Kasten | erste Erfassung ganzer Räume | Databricks, alle Bilder eines Kastens in einem Lauf | je Kasten |
 | Regalfoto | Nachfotos, kleine Regale | Pipeline, Foto für Foto | je Boden |
 | Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text in der Pipeline | je Buch |
 
@@ -114,7 +114,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 **Ablauf für einen ganzen Kasten**
 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
-2. Databricks verarbeitet die Bilder parallel: Buchrücken finden, freistellen, lesen. Wie schnell das geht, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
+2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Gebaut ist bisher ein Modellaufruf nach dem anderen, Silber rechnet der Treiber. Wie schnell parallele Aufrufe wären, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
 4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
 
@@ -193,6 +193,7 @@ Der Bestand enthält Deutsch, Englisch, Französisch, Italienisch, Russisch, Spa
 | Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
+- **Stand:** Gebaut sind DNB, BnF und Open Library; SBN, FantLab und Google Books folgen später.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.

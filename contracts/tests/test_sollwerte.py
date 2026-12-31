@@ -70,10 +70,11 @@ def test_vorgemerkt_nennt_genau_ein_ziel():
 FREIWILLIG = {
     "api/schema.json#/$defs/Fehler/properties/fehler/properties/details": {"feld", "fehlende", "vorgang"},
     "api/schema.json#/$defs/AufnahmeAnlegen": {"exemplar"},
-    "api/schema.json#/$defs/BildAngabe": {"seite", "barcode", "bewegung"},
+    "api/schema.json#/$defs/BildAngabe": {"seite", "barcode", "bewegung", "naechster_boden"},
     "gemeinsam.schema.json#/$defs/Standort": {"raum", "boden", "reihe", "position"},
     "ablage/abschluss.schema.json#": {"exemplar"},
-    "ablage/abschluss.schema.json#/properties/bilder/items": {"seite", "barcode", "bewegung"},
+    "ablage/abschluss.schema.json#/properties/bilder/items": {
+        "seite", "barcode", "bewegung", "naechster_boden"},
 }
 
 

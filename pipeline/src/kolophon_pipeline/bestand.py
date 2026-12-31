@@ -1,0 +1,136 @@
+"""Aus Bronze: welche Exemplare es gibt und was über sie gilt.
+
+Alles wird aus den Rohdaten neu gerechnet; aus Silber zählt nur, was bleiben muss: welcher Fund
+und welcher Scan schon zu welchem Exemplar gehört. Nach außen geht hier nichts, außer die
+Aufrufer geben mit `hole` und `waehle` Funktionen mit, die Katalog und Modell fragen. So steht
+an einer Stelle, was gefragt wird.
+"""
+import json
+from dataclasses import dataclass, field
+
+from kolophon_core.ereignisse import AppEreignis, je_exemplar
+from kolophon_core.status import Status
+from kolophon_core.vertragsfelder import gescannte_isbn
+
+from . import regale, scanzuordnung
+from .auswerten import ausgabe_bestimmen, auswerten
+from .bildstand import bildstand
+from .exemplar import Exemplar
+from .herkunft import buch_exemplare, regal_exemplare
+from .kontext import Kontext
+from .vorbereiten import fund_kennung
+
+
+@dataclass
+class Bestand:
+    exemplare: dict[str, Exemplar]
+    regale: regale.Regale
+    ausgaben: dict[str, dict]  # alle bekannten Zeilen aus `ausgaben`
+    bild_exemplare: dict[str, set[str]]
+    fertig: dict[str, bool]  # je Bild; True auch für endgültig gescheiterte
+    gescheitert: dict[str, str]  # je Bild der Fehlercode
+    aufnahmen: list[dict]  # alle, in ihrer Reihenfolge
+    standorte: dict[str, dict]  # je Aufnahme
+    offene: list[AppEreignis]
+    buecher: dict[str, int]  # je Regalbild: Funde der jüngsten geltenden Antwort
+    ortsscans: dict[str, str] = field(default_factory=dict)  # Scan am Regal -> Exemplar
+
+    def katalog_offen(self) -> set[str]:
+        """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
+        return {n for n, e in self.exemplare.items() if e.wahl.abfrage == "offen"}
+
+
+def _einmal_je_exemplar(eintraege: list) -> list:
+    """Nennt eine Freigabe ein Exemplar zweimal, gilt die letzte Ausgabe."""
+    je: dict = {}
+    for i, x in enumerate(eintraege):
+        kennung = x.get("exemplar") if isinstance(x, dict) else None
+        if kennung is None:
+            je[i] = x
+        elif x.get("ausgabe") or kennung not in je:
+            je[kennung] = x
+    return list(je.values())
+
+
+def app_ereignisse(k: Kontext) -> list[AppEreignis]:
+    ergebnis = []
+    for z in k.tabellen.lesen("ereignisse"):
+        daten = json.loads(z["daten"])
+        if z["art"] == "freigegeben" and isinstance(daten.get("exemplare"), list):
+            daten["exemplare"] = _einmal_je_exemplar(daten["exemplare"])
+        ergebnis.append(AppEreignis(
+            z["ereignis"], z["geraet"], z["zeitpunkt"], z["art"], daten, z["empfangen"]))
+    return ergebnis
+
+
+def _standorte(aufnahmen: list[dict]) -> dict[str, dict]:
+    return {
+        a["aufnahme"]: {n: a[n] for n in ("raum", "kasten", "boden", "reihe", "position")}
+        for a in aufnahmen
+    }
+
+
+def _grundlage(k: Kontext) -> tuple[Bestand, list[dict]]:
+    """Der Bestand ohne Exemplare und die fertigen Aufnahmen."""
+    aufnahmen = sorted(k.tabellen.lesen("aufnahmen"), key=lambda a: (a["abgeschlossen"], a["aufnahme"]))
+    fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
+    zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
+
+    fertig, gescheitert, geltend, buecher, fertige = {}, {}, {}, {}, []
+    for a in aufnahmen:
+        for bild in a["bilder"]:
+            stand = bildstand(k, a["art"], bild, fotos[bild]["sha256"], zeilen)
+            fertig[bild] = stand.fertig
+            if stand.fehler:
+                gescheitert[bild] = stand.fehler
+            geltend[bild] = stand.antworten
+            if stand.antworten:
+                buecher[bild] = len(
+                    {fund_kennung(bild, r["rahmen"]) for r in stand.antworten[-1].daten["buchruecken"]})
+        if all(fertig[bild] for bild in a["bilder"]):
+            fertige.append(a)
+
+    standorte = _standorte(aufnahmen)
+    regal = [a for a in fertige if a["art"] != "buch"]
+    b = Bestand(
+        {}, regale.zuordnen(k, regal, fotos, standorte, geltend),
+        {z["ausgabe"]: z for z in k.tabellen.lesen("ausgaben")}, {}, fertig, gescheitert, aufnahmen,
+        standorte, [], buecher,
+    )
+    return b, fertige
+
+
+def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
+    hole = hole or k.kataloge.gespeichert
+    waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
+    b, fertige = _grundlage(k)
+    ereignisse = app_ereignisse(k)
+    regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
+    buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
+
+    # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
+    vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
+    for kennung, e in b.exemplare.items():
+        isbn = gescannte_isbn([*vorab.get(kennung, ()), *e.barcodes])
+        ausgabe_bestimmen(k, e, isbn, hole, waehle)
+        for z in e.wahl.kandidaten:
+            b.ausgaben[z["ausgabe"]] = z
+
+    korrekturen = {x.kennung for x in ereignisse if x.art == "angabe_korrigiert"}
+    # Die Bibliothek verkauft nichts: Ihre Bücher sind von Anfang an vorhanden
+    start = Status.VORHANDEN if k.zweck == "bibliothek" else Status.OFFEN
+    ereignisse = scanzuordnung.zuordnen(k, b, ereignisse, korrekturen, start, hole, waehle)
+
+    zuordnung = je_exemplar(ereignisse, b.regale.rahmen, b.ausgaben)
+    b.offene = list(zuordnung.offen)
+    for kennung, e in b.exemplare.items():
+        e.ereignisse = list(zuordnung.je_exemplar.get(kennung, ())) + e.barcodes
+        auswerten(b, e, korrekturen, k.konfig.schwellen, start)
+    return b
+
+
+def holen(k: Kontext) -> Bestand:
+    """Je Lauf einmal zusammengesetzt; ein einzeln aufgerufener Schritt rechnet selbst."""
+    if k.bestand is None:
+        k.bestand = zusammensetzen(k)
+    return k.bestand

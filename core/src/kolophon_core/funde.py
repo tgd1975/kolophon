@@ -1,7 +1,7 @@
 """Was auf Fotos eines Regalbodens gesehen wurde und was daraus wird."""
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from .vergleich import lesbar
@@ -39,6 +39,7 @@ class Fund:
     schrift: str | None = None  # ISO 15924
     oben: float = 0.0
     unten: float = 1.0
+    angeschnitten: bool = False  # berührt den linken oder rechten Bildrand, siehe `am_rand`
 
     def __post_init__(self):
         for feld in _TEXTE:
@@ -55,6 +56,12 @@ class Fund:
             return False
         # Breite null liefert das Modell selten; so ein Fund passt zu keinem anderen
         return self.links <= self.rechts and self.oben <= self.unten and 0 <= self.sicherheit <= 1
+
+
+def am_rand(fund: Fund, bildrand_hoechstens: float) -> Fund:
+    """Vermerkt, ob der Fund den Bildrand berührt. `links` und `rechts` sind Anteile des Bildes."""
+    beruehrt = fund.links <= bildrand_hoechstens or fund.rechts >= 1 - bildrand_hoechstens
+    return replace(fund, angeschnitten=beruehrt)
 
 
 def eindeutig(funde: Iterable[Fund]) -> list[Fund]:

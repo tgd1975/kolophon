@@ -1,0 +1,122 @@
+"""Kataloge fragen. Jede Rohantwort liegt in `katalogantworten`; dieselbe Abfrage geht nie zweimal
+hinaus, außer die frühere ist gescheitert.
+"""
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .. import ids
+from ..tabellen import Tabellen
+from .basis import Katalog, Suche
+from .bnf import Bnf
+from .dnb import Dnb
+from .netz import KatalogNichtErreichbar
+from .openlibrary import OpenLibrary
+
+def vorhandene() -> dict[str, Katalog]:
+    return {k.name: k for k in (Dnb(), Bnf(), OpenLibrary())}
+
+
+@dataclass(frozen=True)
+class Treffer:
+    saetze: tuple[dict, ...]
+    katalogantwort: str
+
+
+class KatalogDienst:
+    def __init__(self, tabellen: Tabellen, konfig, abruf: Callable | None, uhr: Callable,
+                 schlaf: Callable = time.sleep):
+        self.tabellen, self.konfig, self.abruf, self.uhr, self.schlaf = tabellen, konfig, abruf, uhr, schlaf
+        self.kataloge = vorhandene()
+        self._puffer: list[dict] = []
+        self._zeilen: dict[tuple[str, str], list[dict]] | None = None
+        self._zuletzt: dict[str, float] = {}
+        self._treffer: dict[tuple[str, str], Treffer] = {}  # schon Ausgelesenes
+        self._ausgefallen: set[str] = set()
+
+    def quellen(self, sprache: str | None) -> list[str]:
+        reihenfolge = self.konfig["reihenfolge"]
+        return list(reihenfolge.get(sprache or "", reihenfolge["standard"]))
+
+    def _je_abfrage(self) -> dict[tuple[str, str], list[dict]]:
+        if self._zeilen is None:
+            self._zeilen = {}
+            for z in self.tabellen.lesen("katalogantworten"):
+                self._zeilen.setdefault((z["quelle"], z["anfrage"]), []).append(z)
+        return self._zeilen
+
+    def _url(self, quelle: str, suche: Suche) -> str:
+        return self.kataloge[quelle].url(suche, self.konfig["treffer_hoechstens"])
+
+    def gespeichert(self, quelle: str, suche: Suche) -> Treffer | None:
+        """Ohne Abfrage. None: noch keine brauchbare Antwort."""
+        schluessel = (quelle, self._url(quelle, suche))
+        if schluessel in self._treffer:
+            return self._treffer[schluessel]
+        for z in self._je_abfrage().get(schluessel, ()):
+            if z["status"] == 200:
+                try:
+                    saetze = self.kataloge[quelle].lies(z["rohantwort"] or "")
+                except ValueError:
+                    continue
+                saetze = saetze[:self.konfig["treffer_hoechstens"]]  # Manche liefern mehr
+                self._treffer[schluessel] = Treffer(tuple(saetze), z["katalogantwort"])
+                return self._treffer[schluessel]
+        return None
+
+    def frage(self, quelle: str, suche: Suche) -> Treffer | None:
+        """Gespeichertes, sonst eine Abfrage mit einer Wiederholung. None: unbekannt."""
+        for _ in range(2):
+            if (da := self.gespeichert(quelle, suche)) is not None:
+                return da
+            url = self._url(quelle, suche)
+            bisher = self._je_abfrage().get((quelle, url), [])
+            heute = self.uhr().date()
+            if (self.abruf is None or quelle in self._ausgefallen
+                    or sum(z["zeitpunkt"].date() == heute for z in bisher) >= self.konfig["versuche_je_tag"]):
+                return None
+            self._warten(quelle)
+            try:
+                status, roh = self.abruf(url)
+            except KatalogNichtErreichbar:
+                self._ausgefallen.add(quelle)
+                status, roh = None, None
+            z = {
+                "katalogantwort": ids.kennung("katalog", quelle, url, len(bisher) + 1),
+                "quelle": quelle, "anfrage": url, "zeitpunkt": self.uhr(), "status": status,
+                "rohantwort": roh,
+            }
+            self._je_abfrage().setdefault((quelle, url), []).append(z)
+            self._puffer.append(z)
+            if len(self._puffer) >= 10:
+                self.spuelen()
+        return self.gespeichert(quelle, suche)
+
+    def _warten(self, quelle: str) -> None:
+        abstand = self.konfig[quelle]["abstand_sekunden"]
+        rest = self._zuletzt.get(quelle, float("-inf")) + abstand - time.monotonic()
+        if rest > 0:
+            self.schlaf(rest)
+        self._zuletzt[quelle] = time.monotonic()
+
+    def spuelen(self) -> None:
+        if self._puffer:
+            self.tabellen.anhaengen("katalogantworten", self._puffer)
+            self._puffer = []
+
+    def suchen(self, suche: Suche, sprache: str | None, hole: Callable) -> tuple[Treffer | None, bool]:
+        """Die Kataloge der Sprache der Reihe nach, bis einer etwas findet.
+
+        `hole` ist `frage` oder `gespeichert`. Zurück: die Treffer und ob alle befragten Kataloge
+        geantwortet haben.
+        """
+        vollstaendig, leer = True, None
+        for quelle in self.quellen(sprache):
+            treffer = hole(quelle, suche)
+            if treffer is None:
+                vollstaendig = False
+            elif treffer.saetze:
+                return treffer, vollstaendig
+            else:
+                leer = treffer
+        return leer, vollstaendig

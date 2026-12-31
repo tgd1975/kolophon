@@ -18,6 +18,7 @@
     {"name": "breite", "typ": "INT", "pflicht": false, "beschreibung": "Pixel"},
     {"name": "hoehe", "typ": "INT", "pflicht": false, "beschreibung": "Pixel"},
     {"name": "bewegung_x", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Verschiebung zum vorigen Bild, Anteil der Breite"},
-    {"name": "bewegung_y", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Verschiebung zum vorigen Bild, Anteil der Höhe"}
+    {"name": "bewegung_y", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Verschiebung zum vorigen Bild, Anteil der Höhe"},
+    {"name": "naechster_boden", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen"}
   ]
 }

@@ -1,0 +1,38 @@
+# Bildmodell der Pipeline. Preise laut docs.mistral.ai/models/mistral-large-4-0 (abgerufen 31.12.2026).
+
+modell = "mistral-large-4-0"
+adresse = "https://api.mistral.ai/v1/chat/completions"
+# Der Schlüssel steht nur in dieser Umgebungsvariable, nie in einer Datei des Repositorys.
+schluessel_variable = "MISTRAL_API_KEY"
+zeitlimit_sekunden = 120
+
+preis_eingabe_usd_je_million = 0.70
+preis_ausgabe_usd_je_million = 2.10
+
+# Tageslimit je Sammlung in US-Dollar (Tag nach UTC). Annahme; erhöhen nur mit Freigabe.
+tageslimit_usd = 2.0
+
+# Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
+ungueltige_antworten_hoechstens = 2
+
+# Lehnt das Modell so viele verschiedene Eingaben ab, bevor es mit diesem Prompt je brauchbar
+# geantwortet hat, liegt es wohl an der Anfrage: Die Aufgabe wartet bis zum nächsten Lauf.
+abgelehnte_eingaben_bis_halt = 2
+
+# Grenzen je Aufruf. Vor jedem Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
+# Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung.
+[aufgaben.buchruecken_finden]
+eingabe_token_hoechstens = 20000
+ausgabe_token_hoechstens = 8000
+
+[aufgaben.ruecken_lesen]
+eingabe_token_hoechstens = 6000
+ausgabe_token_hoechstens = 600
+
+[aufgaben.seite_lesen]
+eingabe_token_hoechstens = 20000
+ausgabe_token_hoechstens = 1000
+
+[aufgaben.ausgabe_waehlen]
+eingabe_token_hoechstens = 6000
+ausgabe_token_hoechstens = 600

@@ -11,7 +11,7 @@
   "spalten": [
     {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Ereignis"},
     {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
-    {"name": "feld", "typ": "STRING", "pflicht": true, "beschreibung": "Feld aus angabe_korrigiert, oder ausgabe"},
+    {"name": "feld", "typ": "STRING", "pflicht": true, "beschreibung": "Feld aus angabe_korrigiert, ausgabe, oder isbn_gescannt bei einem Scan am Regal"},
     {"name": "wert", "typ": "STRING", "pflicht": false, "beschreibung": "Wert als JSON; leer heißt leer"},
     {"name": "geraet", "typ": "STRING", "pflicht": true, "beschreibung": "Gerät"},
     {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Gerät"}

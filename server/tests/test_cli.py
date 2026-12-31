@@ -51,6 +51,15 @@ def anlegen(rufe, kennung="probe-a", zweck="aufloesen"):
     return rufe("sammlung-anlegen", kennung, "--name", "Probe", "--zweck", zweck)
 
 
+def test_der_lauf_startet_im_ordner_des_repositories(welt_cli):
+    """Der mitgelieferte Befehl nennt `pipeline` relativ dazu, egal von wo der Server startet."""
+    befehl = [sys.executable, "-c", "import os, sys; open(sys.argv[1] + '/ordner', 'w')"
+              ".write(os.getcwd())", "{wurzel}"]
+    (welt_cli.ordner / "server.toml").write_text(f"[pipeline]\nbefehl = {json.dumps(befehl)}\n")
+    assert anlegen(welt_cli)[0] == 0
+    assert (welt_cli.ordner / "bilder" / "ordner").read_text() == str(cli.WURZEL)
+
+
 def test_der_lauf_bekommt_den_katalog_des_servers(welt_cli):
     assert anlegen(welt_cli)[0] == 0
     assert (welt_cli.ordner / "bilder" / "katalog").read_text() == "kolophon_test"
@@ -153,8 +162,8 @@ def test_mitgelieferte_konfiguration():
     werte = einstellungen.lade(cli.WURZEL / "config" / "server.toml")
     assert werte.backend == "lokal" and werte.basispfad == ""
     assert " ".join(werte.pipeline_befehl) == (
-        "kolophon-pipeline lauf --sammlung {sammlung} --schema {schema} --zweck {zweck} "
-        "--wurzel {wurzel}")
+        "uv run --project pipeline --frozen kolophon-pipeline lauf --sammlung {sammlung} "
+        "--schema {schema} --zweck {zweck} --wurzel {wurzel}")
     assert werte.pipeline_zeitgrenze_sekunden > 0 and werte.mindestens_frei_bytes > 0
     assert werte.bilder_gleichzeitig == 4
 

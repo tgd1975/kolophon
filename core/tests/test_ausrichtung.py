@@ -196,3 +196,66 @@ def test_auch_verwackelte_gleiche_titel_dauern_nicht_lange(schwellen):
     abschnitte = ausrichten(fotos, schwellen, GRENZEN)
     assert time.perf_counter() - beginn < 2
     assert len(abschnitte) == 2
+
+
+def angeschnitten(name, buecher, *, ab, gelesen=...):
+    """Wie `foto`, aber mit den am Bildrand abgeschnittenen Rücken, wie das Modell sie meldet."""
+    funde = []
+    for nummer, titel in enumerate(buecher):
+        links = max(0.0, (nummer - ab) * BREITE)
+        rechts = min(1.0, (nummer - ab + 1) * BREITE)
+        if rechts - links <= 1e-9:
+            continue
+        ganz = rechts - links > BREITE - 1e-9
+        if not ganz and gelesen is not ...:
+            titel = gelesen
+        funde.append(Fund(f"{name}-{nummer}", name, links, rechts, titel=titel, sicherheit=0.7))
+    return Foto(name, tuple(funde))
+
+
+@pytest.mark.parametrize("ab", [3.7, 3.5, 3.2])
+def test_anschnitt_am_bildrand_zaehlt_nicht_doppelt(schwellen, ab):
+    """Vom Rücken am Rand ist weniger als die Hälfte zu sehen; er steht ganz im Nachbarfoto."""
+    fotos = [angeschnitten("f1", REGAL, ab=0.3), angeschnitten("f2", REGAL, ab=ab)]
+    abschnitte, (ruecken,) = lies(fotos, schwellen)
+    assert len(abschnitte) == 1
+    assert [r.titel for r in ruecken] == REGAL[:14]
+
+
+@pytest.mark.parametrize("gelesen", ["Qu", None])
+def test_text_eines_anschnitts_widerspricht_nie(schwellen, gelesen):
+    fotos = [angeschnitten("f1", REGAL, ab=0.0), angeschnitten("f2", REGAL, ab=3.7, gelesen=gelesen)]
+    _, (ruecken,) = lies(fotos, schwellen)
+    # Den letzten zeigt nur ein Anschnitt: Dort gilt, was darauf steht
+    assert [r.titel for r in ruecken] == REGAL[:13] + [gelesen]
+    assert not any(r.widerspruch for r in ruecken)
+
+
+def test_text_eines_anschnitts_bestaetigt(schwellen):
+    fotos = [angeschnitten("f1", REGAL, ab=0.0), angeschnitten("f2", REGAL, ab=3.7)]
+    _, (ruecken,) = lies(fotos, schwellen)
+    ganz, bestaetigt = ruecken[0], ruecken[3]
+    assert bestaetigt.titel == "Dohle" and len(bestaetigt.funde) == 2
+    assert bestaetigt.sicherheit > ganz.sicherheit
+
+
+def test_regal_noch_einmal_fotografiert(schwellen):
+    """Dieselben zwei Fotos als zweite Aufnahme: Jedes Buch bleibt eines."""
+    regal = REGAL[:4] + ["Zeder", "Zeder"] + REGAL[4:13]
+    erste = [foto("a", regal), foto("b", regal, ab=5)]
+    zweite = [foto("a2", regal), foto("b2", regal, ab=5)]
+    abschnitte, (ruecken,) = lies(erste + zweite, schwellen)
+    assert len(abschnitte) == 1
+    assert [r.titel for r in ruecken] == regal
+    assert all(len(r.funde) >= 2 for r in ruecken)
+
+
+def test_ohne_anschluss_zum_vorigen_gilt_ein_frueheres_foto(schwellen):
+    """Nach einem fremden Stück Regal wieder am Anfang: Das erste Foto passt."""
+    fern = ["Quarz", "Raps", "Salbei", "Tanne"]
+    fotos = [foto("a", REGAL), foto("x", fern), foto("a2", REGAL)]
+    abschnitte = ausrichten(fotos, schwellen, GRENZEN)
+    assert [[x.foto for x in a.ausschnitte] for a in abschnitte] == [["a", "a2"], ["x"]]
+    # Auch das nächste Foto findet seinen Abschnitt wieder
+    abschnitte = ausrichten(fotos + [foto("x2", fern)], schwellen, GRENZEN)
+    assert [[x.foto for x in a.ausschnitte] for a in abschnitte] == [["a", "a2"], ["x", "x2"]]

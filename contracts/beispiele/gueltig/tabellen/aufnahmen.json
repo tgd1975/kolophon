@@ -5,6 +5,8 @@
   "raum": null,
   "kasten": "K03",
   "boden": null,
+  "reihe": 1,
+  "position": null,
   "exemplar": null,
   "begonnen": "2030-03-04T09:15:00Z",
   "abgeschlossen": "2030-03-04T09:20:00Z",

@@ -38,7 +38,13 @@ def exemplare_zuordnen(
     frueher: dict[str, list[Fund]] = {}  # alle früheren Funde je Bild
     juengste: dict[str, tuple[Fund, ...]] = {}  # die neueste Antwort je Bild
     je_kennung = {a.kennung: a for a in antworten}
-    for antwort in sorted(je_kennung.values(), key=lambda a: (a.zeitpunkt, a.kennung)):
+    der_reihe_nach = sorted(je_kennung.values(), key=lambda a: (a.zeitpunkt, a.kennung))
+    # Schon Zugeordnetes steht für den Vergleich zwischen Bildern von Anfang an bereit: Die
+    # Antwort einer zweiten Aufnahme kann gleich alt sein oder älter einsortiert werden
+    for antwort in der_reihe_nach:
+        if bekannt := tuple(f for f in eindeutig(antwort.funde) if f.kennung in bisher):
+            juengste[bekannt[0].foto] = bekannt
+    for antwort in der_reihe_nach:
         funde = eindeutig(antwort.funde)
         if not funde:
             continue

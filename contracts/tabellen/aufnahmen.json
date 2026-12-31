@@ -14,6 +14,8 @@
     {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
     {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
     {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden laut Etikett, beim ganzen Kasten leer"},
+    {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "Reihe am Boden, 1 ist vorn"},
+    {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "Platz am Boden, von links ab 1"},
     {"name": "begonnen", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Beginn der Aufnahme"},
     {"name": "abgeschlossen", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Abschluss"},
     {"name": "anzahl", "typ": "INT", "pflicht": true, "beschreibung": "Zahl der Bilder"},

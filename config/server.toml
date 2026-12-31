@@ -12,9 +12,10 @@ bilder_gleichzeitig = 4
 
 [pipeline]
 # Befehl, der einen Lauf startet, als Liste ohne Shell. Leer: Der Server startet nichts.
-# Platzhalter: {sammlung}, {schema}, {zweck}, {wurzel}
-befehl = ["kolophon-pipeline", "lauf", "--sammlung", "{sammlung}", "--schema", "{schema}",
-          "--zweck", "{zweck}", "--wurzel", "{wurzel}"]
+# Er läuft im Ordner des Repositories. Platzhalter: {sammlung}, {schema}, {zweck}, {wurzel}
+befehl = ["uv", "run", "--project", "pipeline", "--frozen", "kolophon-pipeline", "lauf",
+          "--sammlung", "{sammlung}", "--schema", "{schema}", "--zweck", "{zweck}",
+          "--wurzel", "{wurzel}"]
 # Ein Lauf, der länger dauert, gilt als hängend und wird abgebrochen
 zeitgrenze_sekunden = 21_600
 # protokoll = "absoluter Pfad einer Datei für die Ausgabe der Läufe"
