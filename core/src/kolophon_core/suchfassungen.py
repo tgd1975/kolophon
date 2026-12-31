@@ -3,7 +3,7 @@
 Aus dem Gelesenen wird nur weggelassen, nie etwas ergänzt oder geraten.
 """
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
 from .vergleich import vergleichsform
@@ -18,6 +18,13 @@ _ORDNUNG = r"(?:erst|zweit|dritt|viert|fünft|sechst|siebt|siebent|acht|neunt|ze
 _BANDANGABE = re.compile(
     rf"\b(?:(?:\d{{1,3}}\.?|[ivxl]{{1,6}}\.|{_ORDNUNG}) ?{_BAND}\b\.?|{_BAND}\b\.? ?{_ZAHLEN}\.?)",
     re.IGNORECASE)
+
+_ZIFFERN = r"(?<!\w)\d{1,3}(?!\w)"
+_EINZELN = re.compile(
+    rf"(?P<von>{_ZIFFERN}) ?[-–] ?(?P<bis>{_ZIFFERN})|(?P<zahl>{_ZIFFERN})"
+    rf"|\b(?P<wort>[ivx]{{1,6}}|{_ORDNUNG})\b", re.IGNORECASE)
+_STAEMME = ("erst", "zweit", "dritt", "viert", "fünft", "sechst", "sieb", "acht", "neunt", "zehnt")
+_ROEMISCH = {"i": 1, "v": 5, "x": 10}
 
 # Nach ihnen folgt der Untertitel oder der Titel in einer zweiten Sprache. Nur mit Leerzeichen,
 # damit „Catch-22“, „Er/Sie“ und „12:00“ ganz bleiben
@@ -61,6 +68,46 @@ def titel_bereinigt(titel: str | None) -> str | None:
         text = _erster_teil(text, _TRENNER_TITEL)
         if text == vorher:
             return text or None
+
+
+def _zahl(wort: str) -> int | None:
+    """Eine römische Zahl bis 39 oder ein Ordnungswort."""
+    wort = wort.casefold()
+    for nummer, stamm in enumerate(_STAEMME, 1):
+        if wort.startswith(stamm):
+            return nummer
+    # Ohne Beachtung der Schreibweise passt auch „ı“ auf „i“
+    if not set(wort) <= _ROEMISCH.keys():
+        return None
+    werte = [_ROEMISCH[z] for z in wort]
+    return sum(-w if w < max(werte[i:]) else w for i, w in enumerate(werte))
+
+
+def _zahlen(text: str) -> set[int]:
+    zahlen: set[int] = set()
+    for treffer in _EINZELN.finditer(text):
+        if treffer["von"]:
+            von, bis = int(treffer["von"]), int(treffer["bis"])
+            zahlen |= set(range(von, bis + 1)) or {von, bis}
+        else:
+            zahlen.add(int(treffer["zahl"]) if treffer["zahl"] else _zahl(treffer["wort"]))
+    return zahlen - {None}
+
+
+def _bandnummern(titel: str | None) -> set[int]:
+    """Die Nummern der Bandangaben in einem Titel."""
+    return set().union(*(_zahlen(t[0]) for t in _BANDANGABE.finditer(_geordnet(titel))))
+
+
+def anderer_band(gelesen: str | None, titel: str | None, zaehlung: Iterable[str] = ()) -> bool:
+    """Nennen Gelesenes und Ausgabe je eine Bandnummer, aber keine gemeinsame?
+
+    `titel` und `zaehlung`: der Titel der Ausgabe und die Bandzählung des Katalogs. Nennt eine
+    Seite keine Nummer, ist es kein Widerspruch.
+    """
+    eine = _bandnummern(gelesen)
+    andere = _bandnummern(titel).union(*(_zahlen(z) for z in zaehlung))
+    return bool(eine and andere and not eine & andere)
 
 
 def nachname(autor: str | None) -> str | None:

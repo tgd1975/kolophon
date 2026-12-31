@@ -160,7 +160,9 @@ Findet die genaue Suche nach Titel und Autor in allen befragten Katalogen nichts
 `fassungen_hoechstens` lockerere (`core`, `suchfassungen`), jede wieder durch die Kataloge: ohne Klammerzusätze,
 Bandangabe, Untertitel und zweite Sprache mit dem Nachnamen des ersten Autors, dann ohne Autor, wenn der Titel genug
 sagt (`[ohne_autor]`). Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so
-gefunden wird, gilt nie ohne Wahl und ersetzt keine zweite Lesung.
+gefunden wird, gilt nie ohne Wahl und ersetzt keine zweite Lesung. Nur dabei sieht das Modell auch die Bandzählung
+der Ausgaben (DNB, MARC 245 $n und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte
+Ausgabe verschiedene Bandnummern, gilt keine Ausgabe (`core`, `anderer_band`).
 
 ## Tests
 

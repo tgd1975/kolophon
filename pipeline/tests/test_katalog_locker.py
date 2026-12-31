@@ -199,6 +199,91 @@ def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
     assert ergebnis.kandidaten and ergebnis.treffer is None
 
 
+# --- mehrere Bände ---
+
+
+class Dnb:
+    """Die DNB findet die Bände nur unter dem Titel ohne Bandangabe. `baende`: (245 $n, 245 $p)."""
+
+    def __init__(self, *baende, titel=TITEL):
+        self.baende, self.titel = baende, titel
+
+    def __call__(self, url):
+        abfrage = parse_qs(urlsplit(url).query).get("query", [""])[0]
+        if f'tit="{self.titel}"' not in abfrage:
+            return (200, '{"docs": []}') if "openlibrary" in url else (200, LEERES_SRU)
+        saetze = "".join(
+            '<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
+            f'<controlfield tag="001">{nummer}</controlfield>'
+            f'<datafield tag="245" ind1="1" ind2="0"><subfield code="a">{self.titel}</subfield>'
+            + (f'<subfield code="n">{n}</subfield>' if n else "")
+            + (f'<subfield code="p">{p}</subfield>' if p else "")
+            + '</datafield><datafield tag="490" ind1="0" ind2=" ">'
+            '<subfield code="a">Erfundene Reihe</subfield><subfield code="v">17</subfield></datafield>'
+            "</record></recordData>"
+            for nummer, (n, p) in enumerate(self.baende, 1))
+        return 200, f'<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">{saetze}</searchRetrieveResponse>'
+
+
+def _baende(wahl, *baende, titel=f"{TITEL} 2. Band"):
+    return _bestimmen(_dienst(Dnb(*baende)), titel, wahl=wahl, sprache="de")
+
+
+def test_nach_lockerer_suche_sieht_das_modell_die_baende():
+    wahl = Wahl(index=1)
+    ergebnis = _baende(wahl, ("Band 1", "Die Ebbe"), ("Band 2", None))
+    erste, zweite = wahl.texte[0]["ausgaben"]
+    assert (erste["band"], zweite["band"]) == ("Band 1, Die Ebbe", "Band 2")
+    assert erste["reihe"] == "Erfundene Reihe ; 17"
+    assert (ergebnis.gewaehlt, ergebnis.treffer, ergebnis.begruendung) == (1, 2, "erfunden")
+
+
+def test_der_text_der_genauen_suche_bleibt_zeichen_fuer_zeichen():
+    """Sonst gälten gespeicherte Wahlen nicht mehr: Ihre Eingabe ist die Prüfsumme des Texts."""
+    texte = []
+    _bestimmen(_dienst(Dnb(("Band 2", "Die Flut"), titel="Die Papierstadt")), "Die Papierstadt",
+               wahl=lambda eingabe, text, anzahl: texte.append(text), sprache="de")
+    assert texte == [
+        '{"ausgaben":[{"auflage":null,"autoren":[],"erscheinungsjahr":null,"isbn":null,"sprache":null,'
+        '"titel":"Die Papierstadt","verlag":null}],"buch":{"autor":"Fantasius","isbn":null,"sprache":"de",'
+        '"titel":"Die Papierstadt","verlag":null}}']
+
+
+def test_die_zeilen_der_ausgaben_bleiben_wie_im_vertrag():
+    """Die Bandzählung geht nur an das Modell: `band` ist die Nummer in der Reihe."""
+    ergebnis = _baende(Wahl(), ("Band 2", "Die Flut"))
+    vertrag = json.loads((WURZEL / "contracts" / "tabellen" / "ausgaben.json").read_text("utf-8"))
+    (z,) = ergebnis.kandidaten
+    assert set(z) == {s["name"] for s in vertrag["spalten"]}
+    assert (z["reihe"], z["band"], z["titel"]) == ("Erfundene Reihe", "17", TITEL)
+
+
+def test_ein_anderer_band_als_gelesen_gilt_nicht_als_bestimmt():
+    ergebnis = _baende(Wahl(index=0), ("Band 1", None), ("Band 3", None))
+    assert len(ergebnis.kandidaten) == 2
+    assert (ergebnis.gewaehlt, ergebnis.begruendung, ergebnis.treffer) == (None, None, 0)
+
+
+def test_ohne_bandzaehlung_der_ausgabe_bleibt_die_wahl_beim_modell():
+    # Die 17 der Verlagsreihe ist keine Bandzählung des Werks
+    assert _baende(Wahl(), (None, None)).gewaehlt == 0
+
+
+def test_der_text_mit_baenden_bleibt_unter_der_token_grenze():
+    konfig, lang = _konfig(), "ü" * 500
+    anzahl = konfig.kataloge["treffer_hoechstens"]
+    z = {"autoren": [lang] * 100, "titel": lang, "verlag": lang, "auflage": lang, "reihe": lang,
+         "band": lang, "erscheinungsjahr": 1999, "isbn": "9783000000010", "sprache": "de"}
+    text = ausgaben._auswahltext(
+        {"titel": lang, "autor": lang, "verlag": lang, "sprache": "de", "isbn": None}, (z,) * anzahl,
+        _grenzen_der_wahl(), [{"bandzaehlung": [lang] * 3, "teiltitel": [lang] * 3}] * anzahl)
+    assert len(text) + len(konfig.prompts["ausgabe_waehlen"].text) < _grenzen_der_wahl()["eingabe_token_hoechstens"]
+
+
+def _grenzen_der_wahl():
+    return _konfig().ki["aufgaben"]["ausgabe_waehlen"]
+
+
 # --- im ganzen Lauf ---
 
 

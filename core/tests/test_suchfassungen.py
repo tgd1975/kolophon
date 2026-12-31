@@ -5,7 +5,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from kolophon_core.suchfassungen import Fassung, fassungen, nachname, titel_bereinigt
+from kolophon_core.suchfassungen import (
+    Fassung, anderer_band, fassungen, nachname, titel_bereinigt,
+)
 
 NICHTSSAGEND = ("der", "die", "das", "und", "gesammelte", "werke", "gedichte", "roman")
 
@@ -126,3 +128,23 @@ def test_es_wird_nur_weggelassen(text):
         assert all(wort in rest for wort in _woerter(ergebnis)), (text, ergebnis)
     einmal = titel_bereinigt(text)
     assert titel_bereinigt(einmal) == einmal
+
+
+@pytest.mark.parametrize("gelesen, ausgabe, zaehlung, anderer", [
+    ("Die Flut 2. Band", "Die Flut", ["Band 1"], True),
+    ("Die Flut 2. Band", "Die Flut", ["Band 2"], False),
+    ("Die Flut Band II", "Die Flut", ["2"], False),
+    ("Die Flut Zweiter Band", "Die Flut", ["Band 3"], True),
+    ("Die Flut Bd. 2", "Die Flut", ["III."], True),
+    ("Die Flut (Band 2)", "Die Flut", ["[1]"], True),
+    ("Die Flut Band 2", "Die Flut Band 1", [], True),  # der Band steht im Titel der Ausgabe
+    ("Die Flut Band 2", "Die Flut", ["1-3"], False),
+    ("Die Flut Teil 1 und 2", "Die Flut", ["2"], False),
+    ("Die Flut Band 2", "Die Flut", ["Teil 1", "Band 2"], False),
+    ("Die Flut Band 2", "Die Flut", [], False),  # die Ausgabe nennt keinen
+    ("Die Flut Band 2", "Die Flut 1914", ["Anhang"], False),
+    ("Die Flut", "Die Flut", ["Band 1"], False),  # keiner gelesen
+    ("Die Flut Band 2", "Die Flut", ["ıv"], False),  # kein römisches i, kein Absturz
+])
+def test_widerspruch_zwischen_gelesenem_und_genanntem_band(gelesen, ausgabe, zaehlung, anderer):
+    assert anderer_band(gelesen, ausgabe, zaehlung) == anderer
