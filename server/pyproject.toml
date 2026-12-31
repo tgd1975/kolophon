@@ -1,0 +1,35 @@
+[project]
+name = "kolophon-server"
+version = "0.1.0"
+description = "API von Kolophon für Erfassung und Verkauf"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "psycopg[binary]>=3.2,<4",
+    "kolophon-contracts",
+]
+
+# Spark Connect wie in Databricks. Als Zusatz, weil sich pyspark-client und pyspark
+# (der Server in lokal/) in einer Umgebung nicht vertragen.
+[project.optional-dependencies]
+spark = ["pyspark-client==4.1.0"]
+
+[project.scripts]
+kolophon-server = "kolophon_server.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "pyyaml>=6"]
+
+[tool.uv.sources]
+kolophon-contracts = { path = "../contracts", editable = true }
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht PostgreSQL und Spark aus lokal/, läuft nur einmal gleichzeitig"]
