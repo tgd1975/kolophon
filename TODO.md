@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-15
+Nächste Kennung: TD-16
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -15,6 +15,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-15 - **Ausgabenlimit bei Mistral:** als monatliches Limit der Organisation gesetzt, es deckelt alles, was über das Kontingent des Tarifs hinaus Geld kostet; ein eigenes Limit je Schlüssel entfällt. [2026-12-31]
 - [x] TD-12 - **Export und Import einer Sammlung:** in `sicherung/`, verschlüsselt sichern, prüfen und wiederherstellen – [#11](https://github.com/tgd1975/kolophon/issues/11). [2026-12-31]
 - [x] TD-11 - **Erfassungs-App:** in `apps/`, Aufnehmen, Posteingang und Verkauf – [#10](https://github.com/tgd1975/kolophon/issues/10). [2026-12-31]
 - [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
