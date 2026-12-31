@@ -27,6 +27,7 @@ import io.github.tgd1975.kolophon.api.KastenMeldung
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
+import io.github.tgd1975.kolophon.erfassung.fach.ausgabeZurFreigabe
 import io.github.tgd1975.kolophon.erfassung.fach.nachStandort
 
 /** Eine Zeile für ein Buch, in allen Listen gleich. */
@@ -138,10 +139,6 @@ fun Posteingang(modell: AppModell, stand: Stand) {
         }
     }
 }
-
-/** Eine unsichere Ausgabe bestätigt niemand nebenbei: Sie wird nur beim Buch selbst gewählt. */
-fun ausgabeZurFreigabe(buch: Buch): String? =
-    buch.ausgabe?.ausgabe?.takeIf { buch.bestaetigt || buch.erkennung == "sicher" }
 
 @Composable
 fun BodenSeite(modell: AppModell, stand: Stand, seite: Seite.Boden) {

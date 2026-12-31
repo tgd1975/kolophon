@@ -3,6 +3,7 @@ package io.github.tgd1975.kolophon.erfassung
 import io.github.tgd1975.kolophon.api.BesonderesBuch
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.IsbnListe
+import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.ListenEintrag
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Wertgrund
@@ -13,8 +14,10 @@ import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
 import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
+import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
+import io.github.tgd1975.kolophon.erfassung.fach.ausgabeZurFreigabe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -155,5 +158,28 @@ class SichtTest {
         assertEquals(listOf("B4"), p.luecken.single().luecken.map { it.boden })
         assertEquals(listOf(id(2), id(3)), p.unsicher.map { it.exemplar })
         assertEquals(listOf(id(1)), p.erkannt.map { it.exemplar })
+    }
+
+    /** Ein vorgemerktes Buch ohne Entscheidung ist eine offene Frage, auch wenn es sicher erkannt ist. */
+    @Test
+    fun unentschiedeneBesondereBuecherStehenBeiDenOffenenFragen() {
+        val eintraege = listOf(buchEintrag(1), buchEintrag(2, vorgemerkt = true))
+        val offen = Posteingang.aus(eintraege, Sicht.buecher(eintraege, emptyList()))
+        assertEquals(listOf(id(2)), offen.unsicher.map { it.exemplar })
+        val entschieden = eingabe(1, Eingabe.EntscheidungBesonders(id(2), "behalten", listOf("geld")), 2_000)
+        val danach = Posteingang.aus(eintraege, Sicht.buecher(eintraege, listOf(entschieden)))
+        assertEquals(emptyList<String>(), danach.unsicher.map { it.exemplar })
+        assertEquals(listOf(id(1), id(2)), danach.erkannt.map { it.exemplar })
+    }
+
+    @Test
+    fun dieFreigabeBestaetigtNurSicheres() {
+        fun buch(erkennung: String) = Buch(
+            id(1), id(500), Standort("K03", "B2"), erkennung,
+            ausgabe = Kandidat(id(700), "dnb", null, emptyList(), "Titel", null, null, null, null, "de", null),
+        )
+        assertEquals(id(700), ausgabeZurFreigabe(buch("sicher")))
+        assertEquals(null, ausgabeZurFreigabe(buch("unsicher")))
+        assertEquals(id(700), ausgabeZurFreigabe(buch("unsicher").copy(bestaetigt = true)))
     }
 }

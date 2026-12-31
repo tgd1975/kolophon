@@ -58,6 +58,10 @@ data class Buch(
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
 }
 
+/** Eine unsichere Ausgabe bestätigt niemand nebenbei: Sie wird nur beim Buch selbst gewählt. */
+fun ausgabeZurFreigabe(buch: Buch): String? =
+    buch.ausgabe?.ausgabe?.takeIf { buch.bestaetigt || buch.erkennung == "sicher" }
+
 /** Die Reihenfolge des Vertrags: Kasten, Boden, Reihe, Position, Kennung; Leeres zuerst. */
 val nachStandort: Comparator<Buch> = compareBy<Buch>(
     { it.standort.kasten }, { it.standort.boden.orEmpty() }, { it.standort.reihe ?: 0 },
