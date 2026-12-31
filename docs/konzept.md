@@ -448,7 +448,7 @@ Databricks hostet laut [Dokumentation](https://docs.databricks.com/aws/en/large-
 | Nutzung | Free Edition: nur nicht kommerziell | für den Privathaushalt gedacht |
 | Bilder | [Mistral](https://docs.mistral.ai/resources/known-limitations): 20 MB je Bild, PNG, JPEG, WebP oder GIF; große Bilder werden verkleinert | Böden in Ausschnitten senden, Rücken einzeln lesen |
 
-**KI-Kosten:** grob 5 bis 15 US-Dollar für 3.000 Bücher. Annahmen: [0,70 US-Dollar je Million Eingabe-Token und 2,10 US-Dollar je Million Ausgabe-Token](https://openrouter.ai/mistralai/mistral-large-4-0), rund 1.500 Eingabe- und 300 bis 1.500 Ausgabe-Token je Buch. Im Bulk-Modus ist es wegen der Überlappung etwa das Zwei- bis Dreifache. Databricks-Kosten sind nicht enthalten.
+**KI-Kosten:** grob 30 bis 45 US-Dollar für 3.000 Bücher; beim Tageslimit von 2 US-Dollar verteilt sich das auf gut zwei bis drei Wochen. Annahmen: [0,70 US-Dollar je Million Eingabe-Token und 2,10 US-Dollar je Million Ausgabe-Token](https://openrouter.ai/mistralai/mistral-large-4-0), rund 3.000 Eingabe- und 4.000 bis 6.000 Ausgabe-Token je Buch. Im Bulk-Modus ist es wegen der Überlappung etwa das Zwei- bis Dreifache. Databricks-Kosten sind nicht enthalten.
 
 **Lokal betreiben:** Die Gewichte von Mistral Large 4 sind offen, das Modell ist mit rund einer Billion Parametern aber zu groß für einen Heimserver. Die Modellanbindung bleibt deshalb austauschbar, damit später ein kleineres lokales Modell passt.
 

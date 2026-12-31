@@ -13,6 +13,7 @@ from kolophon_pipeline import bestand
 from kolophon_pipeline.ki import KiDienst
 from kolophon_pipeline.mistral import Mistral
 from kolophon_pipeline.modell import Antwort, ModellLehntAb, ModellNichtErreichbar
+from kolophon_pipeline.schritte import finden
 from kolophon_pipeline.tabellen import Tabellen
 
 
@@ -254,7 +255,7 @@ def test_neue_leere_lesung_gilt_erst_mit_der_gedrehten(welt):
 
     vorher = titel()
     prompts = dict(welt.konfig.prompts)
-    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="2")
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     grenzen = welt.konfig.ki["aufgaben"]["ruecken_lesen"]
     reserve = (grenzen["eingabe_token_hoechstens"] * 0.70
@@ -287,7 +288,7 @@ def test_ohne_neue_wahl_gilt_die_aeltere(welt):
     vorher = ausgaben()
     assert any(a.aufgabe == "ausgabe_waehlen" for a in welt.modell.aufrufe)
     prompts = dict(welt.konfig.prompts)
-    prompts["ausgabe_waehlen"] = replace(prompts["ausgabe_waehlen"], version="2")
+    prompts["ausgabe_waehlen"] = replace(prompts["ausgabe_waehlen"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     _mit_limit(welt, 0.0)
     aufrufe = len(welt.modell.aufrufe)
@@ -300,7 +301,8 @@ def test_neuer_prompt_kostet_erst_mit_neu_lesen(welt):
     welt.lauf()
     aufrufe = len(welt.modell.aufrufe)
     prompts = dict(welt.konfig.prompts)
-    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="2")
+    alt = prompts["ruecken_lesen"].version
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     welt.lauf()
     assert len(welt.modell.aufrufe) == aufrufe
@@ -308,7 +310,7 @@ def test_neuer_prompt_kostet_erst_mit_neu_lesen(welt):
     neue = welt.modell.aufrufe[aufrufe:]
     assert neue and {a.aufgabe for a in neue} == {"ruecken_lesen"}
     assert {z["prompt_version"] for z in welt.zeilen("ki_antworten")
-            if z["aufgabe"] == "ruecken_lesen"} == {"1", "2"}
+            if z["aufgabe"] == "ruecken_lesen"} == {alt, "neu"}
 
 
 # --- Tageslimit und Zählung ---
@@ -372,3 +374,74 @@ def test_mehr_funde_als_erwartet_ist_unbrauchbar(welt):
     welt.lauf()
     assert set(_staende(welt)) == {("fehlgeschlagen", "ki_antwort_ungueltig")}
     assert not welt.zeilen("buchruecken")
+
+
+def _mit_ueberstand(antwort, ueberstand):
+    """Der letzte Rahmen ragt rechts und unten um `ueberstand` hinaus."""
+    daten = json.loads(antwort)
+    rahmen = daten["buchruecken"][-1]["rahmen"]
+    rahmen.update(breite=1 - rahmen["x"] + ueberstand, hoehe=1 - rahmen["y"] + ueberstand)
+    return json.dumps(daten)
+
+
+@pytest.mark.parametrize("ueberstand, gilt", [(0.04, True), (0.06, False)])
+def test_ein_wenig_ueberstehender_rahmen_endet_am_bildrand(welt, ueberstand, gilt):
+    welt.lege_ab()
+    echtes = welt.modell.frage
+
+    leer = dict.fromkeys(("autor", "titel", "verlag", "sprache", "schrift")) | {"selbsteinschaetzung": 0}
+
+    def frage(anfrage):
+        if anfrage.aufgabe == "ruecken_lesen":  # der gestutzte Ausschnitt ist im Testkasten unbekannt
+            return Antwort(json.dumps(leer), 1000, 100)
+        antwort = echtes(anfrage)
+        if anfrage.aufgabe != "buchruecken_finden":
+            return antwort
+        return replace(antwort, inhalt=_mit_ueberstand(antwort.inhalt, ueberstand))
+
+    welt.modell.frage = frage
+    welt.lauf()
+    funde = welt.zeilen("buchruecken")
+    assert bool(funde) is gilt
+    assert all(f["x"] + f["breite"] <= 1 and f["y"] + f["hoehe"] <= 1 for f in funde)
+    assert {s for s, _ in _staende(welt)} == ({"verarbeitet"} if gilt else {"fehlgeschlagen"})
+    welt.lauf()
+    assert welt.zeilen("buchruecken") == funde
+
+
+@pytest.mark.parametrize("x, breite, gilt", [(0.99, 0.03, True), (1, 0.03, False), (1, 0, True)])
+def test_nach_dem_stutzen_bleibt_von_einem_rahmen_etwas_uebrig(x, breite, gilt):
+    rahmen = {"x": x, "y": 0, "breite": breite, "hoehe": 1}
+    assert finden.pruefung(80, 0.05)({"buchruecken": [{"rahmen": rahmen}]}) is gilt
+
+
+def test_die_denkstufe_steht_beim_prompt_und_geht_ans_modell(welt):
+    prompts = dict(welt.konfig.prompts)
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], nachdenken="medium")
+    welt.konfig = replace(welt.konfig, prompts=prompts)
+    welt.lege_ab()
+    welt.lauf()
+    assert {a.nachdenken for a in welt.modell.aufrufe if a.aufgabe == "ruecken_lesen"} == {"medium"}
+
+
+def test_jeder_prompt_nennt_seine_denkstufe(welt):
+    """Fehlte sie, gälte still die Vorgabe des Modells, und die kann sich ändern."""
+    assert {p.nachdenken for p in welt.konfig.prompts.values()} <= {"low", "medium", "high"}
+
+
+def test_eine_abgeschnittene_antwort_steht_im_protokoll(welt, caplog):
+    dienst = _ki(welt, Antwort("", 1000, 600, abgeschnitten=True), Speicher())
+    dienst.frage("ruecken_lesen", "e" * 64, None, bild=b"x")
+    assert "abgeschnitten" in caplog.text
+
+
+def test_neuer_prompt_fragt_was_der_alte_aufgegeben_hat(welt):
+    welt.lege_ab()
+    echtes = welt.modell.frage
+    welt.modell.frage = lambda a: Antwort("", 1000, 600) if a.aufgabe == "ruecken_lesen" else echtes(a)
+    welt.lauf()
+    prompts = dict(welt.konfig.prompts)
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="neu")
+    welt.konfig, welt.modell.frage = replace(welt.konfig, prompts=prompts), echtes
+    welt.lauf()
+    assert any(z["gueltig"] and z["prompt_version"] == "neu" for z in welt.zeilen("ki_antworten"))

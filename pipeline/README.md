@@ -129,9 +129,12 @@ Stand. Das Dashboard kann dieselben Abfragen nehmen.
 `config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
 nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
 
-`buch_einordnen` kostet je Buch geschätzt 0,002 US-Dollar (rund 1.500 Eingabe- und 300 Ausgabe-Token), geschätzt
-höchstens 0,0063: Der Text ist in der Länge begrenzt, was das Bild an Token braucht, ist nicht gemessen. Bei 3.000
-Büchern sind das etwa 6 US-Dollar, nicht gemessen. Ändert sich, was über ein Buch bekannt ist, etwa durch einen Scan,
+Mistral Large 4 denkt vor jeder Antwort nach, abschalten lässt sich das nicht. Wie lange (`nachdenken`: `low`, `medium`
+oder `high`), steht mit der Version beim Prompt in `prompts/`. Das Nachdenken zählt als Ausgabe und braucht mehr Token
+als die Antwort. Steht im Protokoll „abgeschnitten“, ist `ausgabe_token_hoechstens` in `config/ki.toml` zu knapp.
+
+`buch_einordnen` kostet je Buch geschätzt 0,005 US-Dollar (rund 1.500 Eingabe- und 2.000 Ausgabe-Token), höchstens
+0,021. Der Text ist in der Länge begrenzt. Bei 3.000 Büchern sind das etwa 16 US-Dollar, nicht gemessen. Ändert sich, was über ein Buch bekannt ist, etwa durch einen Scan,
 eine Korrektur oder ein Nachfoto, wird es noch einmal gefragt, und das kostet noch einmal.
 
 Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, wartet diese

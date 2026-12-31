@@ -14,22 +14,23 @@ zurueckgehalten_anteil = 0.3
 # im teuersten Fall (ein unlesbarer Rücken wird gedreht noch einmal gelesen); dazu kommen dort die
 # Wiederholungen unbrauchbarer Antworten aus ki.toml. Eine Aufgabe aus ki.toml, die hier fehlt,
 # zählt je Buchrücken mit ihren Obergrenzen. Keine Annahme liegt über der Grenze in ki.toml.
-# Grundlage: Konzept, rund 1500 Eingabe- und bis 1500 Ausgabe-Token je Buch.
+# Grundlage: Finden und Lesen im ersten Pilotlauf gemessen, die Ausgabe samt Nachdenken; die beiden
+# anderen sind noch geschätzt.
 [schaetzung.buchruecken_finden]
 je = "foto"
-eingabe_token = 5000
+eingabe_token = 2900
 ausgabe_token = 2500
 
 [schaetzung.ruecken_lesen]
 je = "ruecken"
-eingabe_token = 1000
-ausgabe_token = 600
+eingabe_token = 800
+ausgabe_token = 1500
 hoechstens_mal = 2
 
 [schaetzung.ausgabe_waehlen]
 je = "ruecken"
 eingabe_token = 500
-ausgabe_token = 300
+ausgabe_token = 2000
 
 [schaetzung.seite_lesen]
 je = "nie"
@@ -37,4 +38,4 @@ je = "nie"
 [schaetzung.buch_einordnen]
 je = "ruecken"
 eingabe_token = 1500
-ausgabe_token = 300
+ausgabe_token = 2000
