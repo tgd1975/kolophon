@@ -1,5 +1,8 @@
 """Fehlerhafte Antworten, Ausfälle, Kostenlimit und Anweisungen, die keine sind."""
+import io
 import json
+import urllib.error
+import urllib.request
 from dataclasses import replace
 
 import pytest
@@ -8,6 +11,7 @@ from hilfen import Speicher, Welt
 import nachgestellt
 from kolophon_pipeline import bestand
 from kolophon_pipeline.ki import KiDienst
+from kolophon_pipeline.mistral import Mistral
 from kolophon_pipeline.modell import Antwort, ModellLehntAb, ModellNichtErreichbar
 from kolophon_pipeline.tabellen import Tabellen
 
@@ -101,6 +105,36 @@ def test_abgelehnte_anfrage_endet_nach_zwei_versuchen(welt):
     welt.modell.frage = das_zweite_bild_wird_abgelehnt
     welt.lauf()
     assert _staende(welt).count(("fehlgeschlagen", "ki_antwort_ungueltig")) == 1
+
+
+def test_limit_beim_anbieter_mitten_im_lauf_gibt_kein_foto_auf(welt, monkeypatch, caplog):
+    """HTTP 402: Ausgabenlimit erreicht oder Guthaben leer. Das liegt nicht am Foto."""
+    def limit_erreicht(*_, **__):
+        raise urllib.error.HTTPError("https://x", 402, "", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", limit_erreicht)
+    mistral = Mistral("https://api.example.invalid/v1/chat/completions", "nur-ein-testwert", 5)
+    welt.lege_ab()
+    echtes, aufrufe = welt.modell.frage, []
+
+    def ab_dem_zweiten_bild_ist_schluss(anfrage):
+        aufrufe.append(anfrage.aufgabe)
+        return (mistral.frage if aufrufe.count("buchruecken_finden") >= 2 else echtes)(anfrage)
+
+    welt.modell.frage = ab_dem_zweiten_bild_ist_schluss
+    welt.lauf()
+    assert aufrufe.count("buchruecken_finden") == 2 and aufrufe[-1] == "buchruecken_finden"
+    assert _staende(welt) == [("wartet", "ki_nicht_erreichbar")] * len(welt.kasten)
+    assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == [
+        "KI nicht erreichbar, der Rest wartet: HTTP 402"]
+    (offen,) = [z for z in welt.zeilen("ki_antworten") if not z["gueltig"]]
+    assert offen["rohantwort"] is None and offen["kosten_usd"] == 0
+
+    welt.modell.frage = echtes
+    welt.lauf()
+    assert {s for s, _ in _staende(welt)} == {"verarbeitet"}
+    bezahlt = [(z["aufgabe"], z["eingabe"]) for z in welt.zeilen("ki_antworten") if z["gueltig"]]
+    assert len(bezahlt) == len(set(bezahlt)), "Nichts wird zweimal bezahlt"
 
 
 def test_ohne_modell_wartet_alles_und_nichts_geht_verloren(welt):
