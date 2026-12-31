@@ -443,9 +443,11 @@ class Abgleich(
         val fehler = Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start)
         schreibe(Ablage.UHRFEHLER, fehler.alsText())
         fun betroffen(zeit: Zeitstempel) = Uhrkorrektur.betroffen(zeit, jetzt, serverZeit)
-        // Offene Aufnahmen können aus einem früheren Start stammen: auch deren Uhr merken.
+        // Offene Aufnahmen können aus einem früheren Start stammen: auch deren Uhr merken. Im
+        // laufenden Start nicht, dort sagt die Laufzeit später genau, um wie viel sie falsch ging.
         val fruehere = z.aufnahmen().filter { it.abgeschlossen == null }
             .flatMap { a -> listOf(a.begonnen) + z.bilder(a.id).map { it.aufgenommen } }
+            .filter { it.start != jetzt.start }
             .mapNotNull { zeit -> betroffen(zeit)?.let { Uhrfehler(it, zeit.basis, zeit.start) } }
         // Gleich auch für später: Eine zweite falsche Uhr überschreibt die erste.
         merkeFalscheUhren(listOf(fehler) + fruehere)

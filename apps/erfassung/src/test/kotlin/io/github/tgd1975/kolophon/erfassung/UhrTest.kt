@@ -365,6 +365,44 @@ class FalscheUhrTest {
         pruefeZeiten(buch, wahr, wahr, wahrZu)
     }
 
+    /** Ohne Neustart zählt allein die Laufzeit: Die gemessene Abweichung wird nicht noch einmal abgezogen. */
+    @Test
+    fun abschlussSolangeDieUhrNochFalschGehtWirdNurEinmalBerichtigt() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        gib("entnommen")
+        assertEquals("zeit_falsch", u.laufe().ursache)
+        vergehe(60_000)
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
+    /** Eine erste falsche Uhr, die nie beim Server gemessen wurde, bleibt auch über den Neustart bekannt. */
+    @Test
+    fun eineNieGemesseneErsteUhrUeberstehtDenNeustart() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        u.uhr.vorlauf = 2 * STUNDE
+        vergehe(60_000)
+        gib("entnommen")
+        u.laufe()
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        u.laufe()
+        u.uhr.neustart()
+        vergehe(60_000)
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
     /** G9: Ein Regalfoto, das erst nach der Berichtigung eingetragen wird, hat trotzdem die richtige Zeit. */
     @Test
     fun einSpaeterEingetragenesRegalfotoBekommtDieRichtigeZeit() {
