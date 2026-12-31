@@ -1,0 +1,41 @@
+[project]
+name = "kolophon-pilot"
+version = "0.1.0"
+description = "Werkzeug für den Pilot: Fotos einlesen, Ergebnisse von Hand prüfen, auswerten"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "kolophon-contracts",
+    "kolophon-core",
+    "kolophon-pipeline",
+    "kolophon-lokal",
+    "pillow>=11,<13",
+]
+
+[project.scripts]
+kolophon-pilot = "kolophon_pilot.cli:main"
+
+[tool.uv.sources]
+kolophon-contracts = { path = "../contracts", editable = true }
+kolophon-core = { path = "../core", editable = true }
+kolophon-pipeline = { path = "../pipeline", editable = true }
+kolophon-lokal = { path = "../lokal", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+# Lokal der Weg zu Spark, wie in pipeline/
+spark = ["pyspark-client==4.1.0"]
+
+[tool.uv]
+default-groups = ["dev", "spark"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Nachgestellte Antworten aus pipeline/; die Bildprüfung des Servers, um dagegen zu prüfen
+pythonpath = ["../pipeline/tests", "../server/src"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht Java, Docker und die lokale Umgebung"]
