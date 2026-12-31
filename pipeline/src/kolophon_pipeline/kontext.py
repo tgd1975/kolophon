@@ -1,0 +1,29 @@
+"""Was die Schritte eines Laufs teilen."""
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from .ablage import OrdnerAblage
+from .kataloge import KatalogDienst
+from .ki import KiDienst
+from .konfiguration import Konfiguration
+from .tabellen import Tabellen
+
+
+@dataclass
+class Kontext:
+    sammlung: str
+    zweck: str  # "aufloesen" oder "bibliothek"
+    tabellen: Tabellen
+    ablage: OrdnerAblage
+    konfig: Konfiguration
+    ki: KiDienst
+    kataloge: KatalogDienst
+    uhr: Callable
+    gruende: dict[str, str] = field(default_factory=dict)  # je Bild: warum es in diesem Lauf wartet
+    unlesbar: set[str] = field(default_factory=set)  # Bilder, die sich nicht öffnen lassen
+
+    def lies(self, datei: str) -> bytes | None:
+        return self.ablage.lesen(self.sammlung, datei)
+
+    def meldung(self, code: str) -> str:
+        return self.konfig.pipeline["meldungen"][code]

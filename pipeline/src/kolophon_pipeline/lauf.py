@@ -1,0 +1,74 @@
+"""Ein Lauf: dieselben Schritte in derselben Reihenfolge, im Test wie im Echtbetrieb.
+
+Jeder Schritt darf wiederholt werden. Nach einem Abbruch holt der nächste Lauf alles nach.
+"""
+import logging
+from collections.abc import Callable
+
+from . import zeit
+from .ablage import OrdnerAblage, schema_name
+from .kataloge import KatalogDienst
+from .ki import KiDienst
+from .konfiguration import Konfiguration
+from .kontext import Kontext
+from .modell import Bildmodell
+from .schritte import (aenderungen, auftraege, eingang, ereignisse, finden, gold_verkauf, katalog,
+                       lesen, rueckmeldungen, seiten, silber, stand, thumbnails, verarbeitet, waehlen)
+from .tabellen import Speicher, Tabellen
+
+protokoll = logging.getLogger("kolophon_pipeline")
+
+
+def _gold_und_verarbeitet(k: Kontext) -> None:
+    verarbeitet.lauf(k, gold_verkauf.lauf(k))
+
+
+SCHRITTE: tuple[tuple[str, Callable], ...] = (
+    ("eingang", eingang.lauf),
+    ("ereignisse", ereignisse.lauf),
+    ("finden", finden.lauf),
+    ("lesen", lesen.lauf),
+    ("seiten", seiten.lauf),
+    ("katalog", katalog.lauf),
+    ("waehlen", waehlen.lauf),
+    ("silber", silber.lauf),
+    ("gold_verkauf", _gold_und_verarbeitet),  # `verarbeitet` erst danach
+    ("auftraege", auftraege.lauf),
+    ("rueckmeldungen", rueckmeldungen.lauf),
+    ("aenderungen", aenderungen.lauf),
+    ("thumbnails", thumbnails.lauf),
+    ("stand", stand.lauf),
+)
+
+
+def kontext(sammlung: str, *, speicher: Speicher, ablage: OrdnerAblage, konfig: Konfiguration,
+            modell: Bildmodell | None, abruf: Callable | None, zweck: str = "aufloesen",
+            uhr: Callable = zeit.jetzt, neu: bool = False,
+            schlaf: Callable | None = None) -> Kontext:
+    tabellen = Tabellen(speicher, schema_name(sammlung))
+    kataloge = KatalogDienst(tabellen, konfig.kataloge, abruf, uhr,
+                             **({"schlaf": schlaf} if schlaf else {}))
+    return Kontext(sammlung, zweck, tabellen, ablage, konfig,
+                   KiDienst(tabellen, modell, konfig, uhr, neu=neu), kataloge, uhr)
+
+
+def anlegen(k: Kontext) -> None:
+    """Ordner, Schema, Tabellen und `stand.json`; Vorhandenes bleibt."""
+    k.ablage.anlegen(k.sammlung)
+    k.tabellen.anlegen()
+    stand.anlegen(k)
+
+
+def lauf(k: Kontext, nach_schritt: Callable[[str], None] | None = None) -> None:
+    with k.ablage.lauf_sperre(k.sammlung):
+        anlegen(k)
+        try:
+            for name, schritt in SCHRITTE:
+                protokoll.info("Sammlung %s: %s", k.sammlung, name)
+                schritt(k)
+                if nach_schritt:
+                    nach_schritt(name)
+        finally:
+            # Bezahlte Antworten gehen auch bei einem Fehler mitten im Schritt nicht verloren
+            k.ki.spuelen()
+            k.kataloge.spuelen()
