@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.erfassung.abgleich.Lauf
-import io.github.tgd1975.kolophon.erfassung.fach.Scan
-import io.github.tgd1975.kolophon.erfassung.fach.deute
+import io.github.tgd1975.kolophon.erfassung.fach.Suche
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Kameravorschau
 
@@ -135,17 +134,19 @@ fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Sta
 
 @Composable
 fun StandortScan(modell: AppModell) {
-    var fremd by remember { mutableStateOf<Scan.AndereSammlung?>(null) }
-    var unbekannt by remember { mutableStateOf(false) }
+    var suche by remember { mutableStateOf(Suche()) }
     var vonHand by rememberSaveable { mutableStateOf(false) }
     var ohneKamera by remember { mutableStateOf(false) }
-    var erledigt by remember { mutableStateOf(false) }
     val aktiv = modell.verbindung.sammlung
 
-    fun uebernimm(standort: Standort) {
-        erledigt = true
-        modell.setzeStandort(standort)
-        modell.zurueck()
+    fun weiter(neu: Suche) {
+        val vorher = suche
+        suche = neu
+        val standort = neu.gewaehlt
+        if (standort != null && vorher.gewaehlt == null) {
+            modell.setzeStandort(standort)
+            modell.zurueck()
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -154,30 +155,20 @@ fun StandortScan(modell: AppModell) {
                 Modifier.fillMaxSize(),
                 codes = Codeart.QR,
                 beiFehler = { ohneKamera = true },
-                beiCode = { text ->
-                    if (!erledigt && fremd == null && !vonHand) {
-                        val scan = deute(text, aktiv?.kennung)
-                        unbekannt = scan == Scan.KeinEtikett
-                        when (scan) {
-                            is Scan.Passt -> uebernimm(scan.standort)
-                            is Scan.AndereSammlung -> fremd = scan
-                            Scan.KeinEtikett -> {}
-                        }
-                    }
-                },
+                beiCode = { text -> if (!vonHand) weiter(suche.lies(text, aktiv?.kennung)) },
             )
         }
         Column(Modifier.padding(16.dp)) {
             when {
                 ohneKamera -> Warnung("Die Kamera ist nicht verfügbar.")
-                unbekannt -> Warnung("Das ist kein Standort-Etikett.")
+                suche.unbekannt -> Warnung("Das ist kein Standort-Etikett.")
                 else -> Text("Das QR-Etikett am Regalboden oder Kasten ins Bild halten.")
             }
             OutlinedButton({ vonHand = true }) { Text("Von Hand eingeben") }
         }
     }
-    fremd?.let { scan ->
-        Frage("Andere Sammlung", "Trotzdem verwenden", { fremd = null }, { uebernimm(scan.standort) }) {
+    suche.frage?.let { scan ->
+        Frage("Andere Sammlung", "Trotzdem verwenden", { weiter(suche.lehneAb()) }, { weiter(suche.stimmeZu()) }) {
             Text("Das Etikett gehört zur Sammlung „${scan.sammlung}“.")
             Text("Aktiv ist „${aktiv?.name}“ (${aktiv?.kennung}).")
             Text("${ortText(scan.standort)} trotzdem für „${aktiv?.name}“ verwenden?")
