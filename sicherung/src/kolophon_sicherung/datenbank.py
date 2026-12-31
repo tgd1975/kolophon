@@ -7,7 +7,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 import psycopg
-from kolophon_server.speicher.postgres import MIGRATIONEN, SpeicherInPostgres, wende_an
+from kolophon_server.speicher.postgres import (MIGRATIONEN, SpeicherInPostgres, ausstehende_migrationen,
+                                              hat_daten, wende_an)
 from psycopg import sql
 from psycopg.rows import dict_row
 
@@ -69,16 +70,11 @@ class Stand:
         }
 
     def hat_daten(self) -> bool:
-        vorhanden = _vorhandene(self._db)
-        return any(
-            self._db.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {}) AS da").format(
-                sql.Identifier(tabelle))).fetchone()["da"]
-            for tabelle in ("aufnahmen", "ereignisse") if tabelle in vorhanden)
+        return hat_daten(self._db)
 
     def migriere(self) -> list[str]:
         """Noch in der Sperre: Zwischen Sicherung und Migration kommt nichts dazu."""
-        angewendet = set(self.migrationen())
-        offen = [name for name in programm_migrationen() if name not in angewendet]
+        offen = ausstehende_migrationen(self._db)
         wende_an(self._db, offen)
         return offen
 

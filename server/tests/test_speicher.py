@@ -1,5 +1,6 @@
 """Der Anschluss für die eigenen Daten: dieselben Erwartungen an den nachgestellten und
 an PostgreSQL."""
+import shutil
 import uuid
 from dataclasses import replace
 
@@ -10,7 +11,8 @@ from conftest import GRENZEN, NUN, lege_bild_hoch
 from nachgestellt import PipelineAttrappe, SpeicherImSpeicher
 from pruefer import Api
 
-from kolophon_server.speicher import Aufnahme, Bild, Ereignis, Sammlung, Schluessel
+from kolophon_server.speicher import (Aufnahme, Bild, DatenVorhanden, Ereignis, Sammlung,
+                                      Schluessel)
 
 A = Sammlung("probe-a", "Sammlung A", "aufloesen")
 B = Sammlung("probe-b", "Sammlung B", "aufloesen")
@@ -206,7 +208,58 @@ def test_gleichzeitige_anfragen_gegen_postgresql(postgres_schema, tmp_path):
     assert ergebnisse == ["abgelehnt"] * 4 + ["angenommen"] + ["bekannt"] * 3
 
 
-def test_hat_daten_erst_mit_aufnahmen_oder_ereignissen(speicher):
-    assert not speicher.hat_daten()
-    speicher.aufnahme_anlegen("probe-a", K1, {})
-    assert speicher.hat_daten()
+# --- Migrieren mit Daten: erst sichern (docs/architektur.md) ---
+
+def _neue_migration(speicher, monkeypatch, tmp_path):
+    if isinstance(speicher, SpeicherImSpeicher):
+        speicher.offen = ["0002_test.sql"]
+        return
+    from kolophon_server.speicher import postgres
+
+    ordner = tmp_path / "migrationen"
+    shutil.copytree(postgres.MIGRATIONEN, ordner)
+    (ordner / "0002_test.sql").write_text("ALTER TABLE sammlungen ADD COLUMN notiz text;")
+    monkeypatch.setattr(postgres, "MIGRATIONEN", ordner)
+
+
+@pytest.mark.parametrize("daten", [
+    lambda s: s.aufnahme_anlegen("probe-a", K1, {}),
+    lambda s: s.ereignis_anlegen("probe-a", Ereignis(K1, {"art": "vorgemerkt"}, "2030-01-01T12:00:00Z")),
+], ids=["aufnahme", "ereignis"])
+def test_mit_daten_migriert_nur_wer_gesichert_hat(speicher, monkeypatch, tmp_path, daten):
+    _neue_migration(speicher, monkeypatch, tmp_path)
+    daten(speicher)
+    with pytest.raises(DatenVorhanden):
+        speicher.migriere(nur_ohne_daten=True)
+    assert speicher.ausstehende() == ["0002_test.sql"]
+    assert speicher.migriere() == ["0002_test.sql"]  # so ruft es, wer gesichert hat
+    assert speicher.migriere(nur_ohne_daten=True) == []  # nichts steht an
+
+
+def test_ohne_daten_migriert_auch_der_server(speicher, monkeypatch, tmp_path):
+    _neue_migration(speicher, monkeypatch, tmp_path)
+    assert speicher.migriere(nur_ohne_daten=True) == ["0002_test.sql"]
+
+
+@pytest.mark.dienste
+def test_zwischen_pruefung_und_migration_kommen_keine_daten_dazu(postgres_schema, monkeypatch, tmp_path):
+    import psycopg
+
+    from kolophon_server.speicher import postgres
+
+    speicher = postgres.SpeicherInPostgres(postgres_schema)
+    speicher.migriere()
+    speicher.sammlung_anlegen(A)
+    _neue_migration(speicher, monkeypatch, tmp_path)
+    echt = postgres.wende_an
+
+    def wende_an(db, namen):
+        with psycopg.connect(postgres_schema, autocommit=True) as anderer:
+            anderer.execute("SET lock_timeout = '1s'")
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                anderer.execute("INSERT INTO ereignisse (sammlung, kennung, art, inhalt, empfangen) "
+                                "VALUES ('probe-a', 'k', 'x', '{}', 'x')")
+        echt(db, namen)
+
+    monkeypatch.setattr(postgres, "wende_an", wende_an)
+    assert speicher.migriere(nur_ohne_daten=True) == ["0002_test.sql"]
