@@ -186,6 +186,26 @@ class ErzeugteKoerperTest {
         assertEquals(emptyList<String>(), Vertrag.fehler("api/AufnahmeAbschluss", json))
     }
 
+    /** contracts/README.md, „Aufnahme": `naechster_boden` je Bild, freiwillig und wahr oder falsch. */
+    @Test
+    fun abschlussMitNaechstemBodenBestehtDasSchema() {
+        fun abschluss(zweites: BildAngabe) = VertragJson.encodeToString(
+            AufnahmeAbschluss.serializer(),
+            AufnahmeAbschluss(
+                2,
+                listOf(BildAngabe(bild, "a".repeat(64), Zeit.text(2_000)), zweites),
+                Zeit.text(3_000),
+            ),
+        )
+        val zweites = BildAngabe(ausgabe, "b".repeat(64), Zeit.text(2_500), naechster_boden = true)
+        val json = abschluss(zweites)
+        assertTrue("\"naechster_boden\":true" in json)
+        assertEquals(emptyList<String>(), Vertrag.fehler("api/AufnahmeAbschluss", json))
+        // Gegenprobe: Das Schema kennt das Feld und prüft seinen Typ.
+        val falsch = json.replace("\"naechster_boden\":true", "\"naechster_boden\":\"ja\"")
+        assertTrue(Vertrag.fehler("api/AufnahmeAbschluss", falsch).isNotEmpty())
+    }
+
     @Test
     fun derPrueferSelbstLehntFalschesAb() {
         assertTrue(Vertrag.fehler("api/AufnahmeAnlegen", """{"aufnahme":"x"}""").isNotEmpty())
