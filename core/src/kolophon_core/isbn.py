@@ -1,14 +1,18 @@
 """ISBN prüfen und auf die 13-stellige Form vereinheitlichen. Geraten wird nie."""
 import re
 
+# Ohne Rückschritte, damit auch eine unsinnige Eingabe sofort abgewiesen wird
 _EINGABE = re.compile(
-    r"\s*(?:ISBN(?:-1[03])?\s*:?\s*)?([0-9X][0-9X \-\u2010-\u2015]*?)\s*", re.IGNORECASE
+    r"(?:ISBN(?:-1[03])?(?:\s*:)?\s*)?([0-9X](?:[ \-\u2010-\u2015]*+[0-9X])*+)", re.IGNORECASE
 )
+_HOECHSTENS_ZEICHEN = 40  # den ISBN-Teil längerer Texte sucht der Aufrufer nicht
 
 
 def isbn13(text: str | None) -> str | None:
     """13 Ziffern ohne Trennzeichen oder None, wenn `text` keine gültige ISBN ist."""
-    treffer = _EINGABE.fullmatch(text) if text else None
+    if not text or len(text) > _HOECHSTENS_ZEICHEN:
+        return None
+    treffer = _EINGABE.fullmatch(text.strip())
     if not treffer:
         return None
     zeichen = re.sub(r"[^0-9X]", "", treffer[1].upper())
