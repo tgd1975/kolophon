@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import einstellungen
 from . import stand
 from .app import App
-from .pruefung import Pruefung
+from .pruefung import Pruefung, unterschiede
 from .server import Server
 from .umgebung import Umgebung
 
@@ -28,6 +28,13 @@ class Test:
     def melde(self, text: str) -> None:
         minuten, sekunden = divmod(int(time.monotonic() - self.beginn), 60)
         print(f"[{minuten:2d}:{sekunden:02d}] {text}", flush=True)
+
+    def neues_handy(self, sammlung: str, name: str, variablen: dict[str, str]) -> None:
+        """Erzeugt einen Geräteschlüssel; die App dieser Sammlung nimmt ihn."""
+        ausgabe = self.umgebung.uv("server", "kolophon-server", "schluessel-erzeugen", sammlung,
+                                   "--name", name, env=variablen)
+        schluessel = ausgabe.rsplit("(nur jetzt sichtbar): ", 1)[1].split()[0]
+        self.apps[sammlung] = App(self.server.port, schluessel, sammlung)
 
     def nach_dem_anstoss(self, was: Callable[[], object]) -> list[dict]:
         """Ruft `was` auf und wartet die Läufe ab, die der Server daraufhin startet."""
@@ -54,18 +61,21 @@ class Test:
     def bilder(self, sammlung: str) -> Path:
         return self.umgebung.e.bilder / sammlung.replace("-", "_")
 
-    def abbild(self, sammlung: str) -> dict:
-        """Alles, was die Sammlung ausmacht: Tabellen, Datenbank, Dateien und Antworten."""
-        aufnahmen = self.aufnahmen[sammlung]
+    def bestand(self, sammlung: str) -> dict:
+        """Was gespeichert ist: Tabellen, Datenbank und Dateien."""
         return {
             "tabellen": stand.tabellen(self.spark, self.umgebung.e.katalog, sammlung),
             "datenbank": stand.datenbank(self.umgebung.variablen(), sammlung),
             "dateien": stand.dateien(self.bilder(sammlung)),
-            "antworten": stand.antworten(self.apps[sammlung], aufnahmen,
-                                         [s for a in aufnahmen for s in a.summen]),
         }
 
+    def abbild(self, sammlung: str) -> dict:
+        """Dazu, was der Server darüber antwortet."""
+        aufnahmen = self.aufnahmen[sammlung]
+        return self.bestand(sammlung) | {"antworten": stand.antworten(
+            self.apps[sammlung], aufnahmen, [s for a in aufnahmen for s in a.summen])}
+
     def gleich(self, kriterium: str, vorher: dict, nachher: dict, was: str) -> None:
-        for teil, werte in vorher.items():
-            anders = stand.unterschiede(werte, nachher[teil])
+        for teil, werte in nachher.items():
+            anders = unterschiede(vorher[teil], werte)
             self.pruefung.ist(kriterium, not anders, f"{was}: {teil} gleich, anders: {anders}")

@@ -204,6 +204,22 @@ def erzeuge_kasten(startwert, boeden=2, bilder_je_boden=3):
     return Kasten(startwert, bilder)
 
 
+def lade_kasten(ordner: Path) -> list[dict]:
+    """Die Bilder eines gespeicherten Testkastens: name, boden, ruecken (die Wahrheit) und inhalt."""
+    ordner = Path(ordner)
+    wahrheit = json.loads((ordner / "wahrheit.json").read_text(encoding="utf-8"))
+    return [{**b, "inhalt": (ordner / f"{b['name']}.jpg").read_bytes()} for b in wahrheit["bilder"]]
+
+
+def bewegung(kasten: list[dict], platz: int) -> dict | None:
+    """Wie das Handy beim Abfahren: seitwärts, zum nächsten Boden hinunter und zurück."""
+    if platz == 0:
+        return None
+    if kasten[platz]["boden"] != kasten[platz - 1]["boden"]:
+        return {"x": -1.33, "y": 1.0}
+    return {"x": 0.67, "y": 0.0}
+
+
 def main():
     parser = argparse.ArgumentParser(prog="python -m kolophon_lokal.regalbilder")
     parser.add_argument("ziel", type=Path)

@@ -51,8 +51,3 @@ def antworten(app: App, aufnahmen: list, summen: list[str]) -> dict:
             status, inhalt = app.roh("GET", f"/v1/images/{summe}?groesse={groesse}")
             ergebnis[f"{summe}/{groesse}"] = (status, hashlib.sha256(inhalt).hexdigest())
     return ergebnis
-
-
-def unterschiede(vorher: dict, nachher: dict) -> list[str]:
-    """Nur die Namen, die abweichen."""
-    return sorted(str(n) for n in vorher.keys() | nachher.keys() if vorher.get(n) != nachher.get(n))

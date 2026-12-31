@@ -46,22 +46,6 @@ def erzeuge(ordner: Path) -> None:
                                                  encoding="utf-8")
 
 
-def kasten(ordner: Path, name: str) -> list[dict]:
-    """Je Bild: name, boden, ruecken (die Wahrheit) und inhalt."""
-    wahrheit = json.loads((ordner / name / "wahrheit.json").read_text(encoding="utf-8"))
-    return [{**b, "inhalt": (ordner / name / f"{b['name']}.jpg").read_bytes()}
-            for b in wahrheit["bilder"]]
-
-
 def buecher(kasten: list[dict]) -> int:
     """So viele Bücher stehen im Kasten; schmale Anschnitte zählen nicht."""
     return len({(b["boden"], r["exemplar"]) for b in kasten for r in b["ruecken"] if not r["rest"]})
-
-
-def bewegung(kasten: list[dict], platz: int) -> dict | None:
-    """Wie das Handy beim Abfahren: seitwärts, zum nächsten Boden hinunter und zurück."""
-    if platz == 0:
-        return None
-    if kasten[platz]["boden"] != kasten[platz - 1]["boden"]:
-        return {"x": -1.33, "y": 1.0}
-    return {"x": 0.67, "y": 0.0}

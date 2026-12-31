@@ -47,3 +47,17 @@ class Pruefung:
 
     def alles(self) -> bool:
         return all(map(self.bestanden, KRITERIEN))
+
+
+def unterschiede(vorher: dict, nachher: dict) -> list[str]:
+    """Nur die Namen, die abweichen."""
+    return sorted(str(n) for n in vorher.keys() | nachher.keys() if vorher.get(n) != nachher.get(n))
+
+
+def je_exemplar(eintraege: list[dict]) -> dict[str, dict]:
+    """Ein dict verschluckte das zweite Mal, und ein doppeltes Buch fiele nicht auf."""
+    ergebnis = {e["exemplar"]: e for e in eintraege}
+    if len(ergebnis) != len(eintraege):
+        raise RuntimeError(f"Ein Exemplar kommt doppelt vor: {len(eintraege)} Einträge, "
+                           f"{len(ergebnis)} Exemplare.")
+    return ergebnis

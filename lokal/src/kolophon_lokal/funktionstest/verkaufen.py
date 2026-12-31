@@ -1,12 +1,12 @@
 """Vom Barcode zur ISBN-Liste, die Vormerkung, der zweite Lauf und die zweite Sammlung."""
 from collections import Counter
 
-from ..regalbilder import BILD_BREITE, BILD_HOEHE
+from ..regalbilder import BILD_BREITE, BILD_HOEHE, lade_kasten
 from . import daten, stand
 from .ablauf import Test
 
 _NEU_BESTAETIGT = "Bestätigter Titel"
-_WERT = {"art_des_werts": "persoenlich", "grund": None}
+WERT = {"art_des_werts": "persoenlich", "grund": None}
 
 
 def _ort(eintrag: dict) -> dict:
@@ -42,7 +42,7 @@ def barcode_und_korrektur(t: Test) -> None:
     if not p.ist("isbn", len(frei) >= 12, f"genug Bücher mit Verkaufsweg: {len(frei)}"):
         raise RuntimeError("Zu wenige Bücher für den Test.")
     # Fürs Vormerken am Bild: ein Buch, das ganz auf dem ersten Foto des zweiten Bodens steht
-    kasten = daten.kasten(t.ordner, "kasten-a")
+    kasten = lade_kasten(t.ordner / "kasten-a")
     platz = next(i for i, b in enumerate(kasten) if b["boden"] == 2)
     je_titel = {e["titel"]: e for e in frei}
     ruecken = next(r for r in kasten[platz]["ruecken"]
@@ -90,8 +90,8 @@ def vormerken(t: Test) -> None:
 
     def senden():
         _angenommen(t, "vorgemerkt", [
-            app.ereignis("vorgemerkt", {"exemplar": weg, **_WERT}),
-            app.ereignis("vorgemerkt", {"bild": m["bild"], "punkt": m["punkt"], **_WERT}),
+            app.ereignis("vorgemerkt", {"exemplar": weg, **WERT}),
+            app.ereignis("vorgemerkt", {"bild": m["bild"], "punkt": m["punkt"], **WERT}),
             app.ereignis("isbn_gescannt", {"exemplar": am_bild, "isbn": m["am_bild"]["isbn"]}),
         ])
         p.ist("vorgemerkt", weg not in app.listen(),
@@ -109,6 +109,7 @@ def pakete(t: Test) -> None:
         ereignisse = [app.ereignis("paket_zugeordnet", {"exemplar": e, "paket": "P1"})
                       for e in (*sorted(gesperrt), ins_paket)]
         t.gemerkt["ereignisse"].extend(ereignisse)
+        t.gemerkt["abgelehnt"] = {e["kennung"] for e in ereignisse[:len(gesperrt)]}
         ergebnisse = app.sende(ereignisse)
         p.ist("vorgemerkt", ergebnisse == [("abgelehnt", "vorgemerkt")] * 2 + [("angenommen", None)],
               f"kein vorgemerktes Buch kommt in ein Paket: {ergebnisse}")
@@ -140,8 +141,10 @@ def zweiter_lauf(t: Test) -> None:
 
     def senden():
         ergebnisse = app.sende(t.gemerkt["ereignisse"])
-        p.ist("zweiter_lauf", {e for e, _ in ergebnisse} <= {"bekannt", "abgelehnt"},
-              "kein Ereignis gilt als neu")
+        soll = [("abgelehnt", "vorgemerkt") if e["kennung"] in t.gemerkt["abgelehnt"]
+                else ("bekannt", None) for e in t.gemerkt["ereignisse"]]
+        p.ist("zweiter_lauf", len(t.gemerkt["abgelehnt"]) == 2 and ergebnisse == soll,
+              f"nur die zwei Paket-Ereignisse abgelehnt, alles andere bekannt: {ergebnisse}")
         for aufnahme in t.aufnahmen[daten.SAMMLUNG]:
             p.ist("zweiter_lauf", app.abschliessen(aufnahme) == 200, "Abschluss wiederholt: 200")
 
@@ -161,6 +164,9 @@ def zweite_pruefen(t: Test) -> None:
     p = t.pruefung
     nachher = t.abbild(daten.ZWEITE)
     t.gleich("zweite", t.gemerkt["zweite"], nachher, "die zweite Sammlung")
+    soll = daten.buecher(lade_kasten(t.ordner / "kasten-b"))
+    ist = len(nachher["antworten"]["vorschlaege"])
+    p.ist("zweite", soll > 0 and ist == soll, f"sie hat ihre Bücher: {ist} von {soll}")
     (eigene,) = t.aufnahmen[daten.ZWEITE]
     fremd = {eigene.nummer, *eigene.bilder, *eigene.summen, *nachher["antworten"]["vorschlaege"]}
     erste = repr(t.gemerkt["abbild"])

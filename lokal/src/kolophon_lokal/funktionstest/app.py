@@ -2,10 +2,50 @@
 import hashlib
 import http.client
 import json
+import re
 import uuid
 from datetime import UTC, datetime
 
+import kolophon_contracts as vertrag
+from jsonschema import ValidationError
+
+from .pruefung import je_exemplar
+
 _JSON = {"Content-Type": "application/json"}
+_BILD = {"Content-Type": "image/jpeg"}
+_ZEIT = 30  # so lange wartet die App (apps/, ApiKlient.kt)
+# Womit der Server laut contracts/api auf welche Route antwortet, wenn es gelingt
+_ANTWORTEN = [(methode, re.compile(pfad), f"api/{name}") for methode, pfad, name in (
+    ("GET", "/v1/info", "Info"),
+    ("POST", "/v1/captures", "AufnahmeStand"),
+    ("GET", "/v1/captures/[^/]+", "AufnahmeStand"),
+    ("PUT", "/v1/captures/[^/]+/bilder/[^/]+", "BildStand"),
+    ("POST", "/v1/captures/[^/]+/abschluss", "AufnahmeStand"),
+    ("GET", "/v1/results", "Rueckmeldungen"),
+    ("GET", "/v1/changes", "Aenderungen"),
+    ("POST", "/v1/events", "EreignisAntwort"),
+    ("GET", "/v1/verkauf/vorschlaege", "VerkaufsVorschlaege"),
+    ("GET", "/v1/verkauf/listen", "IsbnListen"),
+    ("GET", "/v1/verkauf/besondere", "Besondere"),
+    ("GET", "/v1/verkauf/kennzahlen", "Kennzahlen"),
+)]
+
+
+def fehlercode(antwort: dict) -> str | None:
+    return antwort.get("fehler", {}).get("code")
+
+
+def _lies(methode: str, pfad: str, status: int, inhalt: bytes) -> dict:
+    """Die Antwort, geprüft gegen den Vertrag."""
+    antwort = json.loads(inhalt)
+    route = pfad.partition("?")[0]
+    name = "api/Fehler" if status >= 400 else next(
+        n for m, muster, n in _ANTWORTEN if m == methode and muster.fullmatch(route))
+    try:
+        vertrag.pruefe(name, antwort)
+    except ValidationError:
+        raise RuntimeError(f"{methode} {route}: Die Antwort {status} passt nicht zu {name}.") from None
+    return antwort
 
 
 def jetzt() -> str:
@@ -44,11 +84,11 @@ class App:
         self.geraet = str(uuid.uuid4())
         self._schluessel = schluessel
 
-    def _verbindung(self, zeit: float = 120) -> http.client.HTTPConnection:
+    def _verbindung(self, zeit: float = _ZEIT) -> http.client.HTTPConnection:
         return http.client.HTTPConnection("127.0.0.1", self.port, timeout=zeit)
 
     def roh(self, methode: str, pfad: str, koerper: bytes | None = None,
-            kopf: dict | None = None, zeit: float = 120) -> tuple[int, bytes]:
+            kopf: dict | None = None, zeit: float = _ZEIT) -> tuple[int, bytes]:
         verbindung = self._verbindung(zeit)
         try:
             verbindung.request(methode, pfad, koerper,
@@ -58,15 +98,15 @@ class App:
         finally:
             verbindung.close()
 
-    def anfrage(self, methode: str, pfad: str, koerper=None, zeit: float = 120) -> tuple[int, dict]:
+    def anfrage(self, methode: str, pfad: str, koerper=None) -> tuple[int, dict]:
         daten = None if koerper is None else json.dumps(koerper).encode()
-        status, inhalt = self.roh(methode, pfad, daten, _JSON if daten else None, zeit)
-        return status, json.loads(inhalt)
+        status, inhalt = self.roh(methode, pfad, daten, _JSON if daten else None)
+        return status, _lies(methode, pfad, status, inhalt)
 
     def hole(self, pfad: str) -> dict:
         status, antwort = self.anfrage("GET", pfad)
         if status != 200:
-            raise RuntimeError(f"GET {pfad}: {status} {antwort.get('code')}")
+            raise RuntimeError(f"GET {pfad}: {status} {fehlercode(antwort)}")
         return antwort
 
     def anlegen(self, aufnahme: Aufnahme) -> int:
@@ -80,8 +120,11 @@ class App:
 
     def bild(self, aufnahme: Aufnahme, bild: str) -> int:
         inhalt = aufnahme.inhalte[bild]
-        return self.roh("PUT", f"/v1/captures/{aufnahme.nummer}/bilder/{bild}", inhalt,
-                        {"X-Kolophon-SHA256": hashlib.sha256(inhalt).hexdigest()})[0]
+        pfad = f"/v1/captures/{aufnahme.nummer}/bilder/{bild}"
+        status, antwort = self.roh(
+            "PUT", pfad, inhalt, _BILD | {"X-Kolophon-SHA256": hashlib.sha256(inhalt).hexdigest()})
+        _lies("PUT", pfad, status, antwort)
+        return status
 
     def halber_upload(self, aufnahme: Aufnahme, bild: str,
                       inhalt: bytes) -> http.client.HTTPConnection:
@@ -90,6 +133,7 @@ class App:
         verbindung.putrequest("PUT", f"/v1/captures/{aufnahme.nummer}/bilder/{bild}")
         for name, wert in (("X-Kolophon-Geraet", self._schluessel),
                            ("X-Kolophon-SHA256", hashlib.sha256(inhalt).hexdigest()),
+                           *_BILD.items(),
                            ("Content-Length", str(len(inhalt)))):
             verbindung.putheader(name, wert)
         verbindung.endheaders()
@@ -104,7 +148,7 @@ class App:
         """Je Ereignis Ergebnis und Grund."""
         status, antwort = self.anfrage("POST", "/v1/events", {"ereignisse": ereignisse})
         if status != 200:
-            raise RuntimeError(f"Ereignisse: {status} {antwort.get('code')}")
+            raise RuntimeError(f"Ereignisse: {status} {fehlercode(antwort)}")
         return [(e["ergebnis"], e["grund"]) for e in antwort["ergebnisse"]]
 
     def alle(self, pfad: str, liste: str, naechste: str, parameter: str) -> list[dict]:
@@ -120,10 +164,9 @@ class App:
             weiter = seite[naechste]
 
     def vorschlaege(self) -> dict[str, dict]:
-        return {e["exemplar"]: e
-                for e in self.alle("/v1/verkauf/vorschlaege", "eintraege", "weiter", "ab")}
+        return je_exemplar(self.alle("/v1/verkauf/vorschlaege", "eintraege", "weiter", "ab"))
 
     def listen(self) -> dict[str, dict]:
         """Je Exemplar in einer ISBN-Liste sein Eintrag."""
-        return {e["exemplar"]: e
-                for liste in self.hole("/v1/verkauf/listen")["listen"] for e in liste["eintraege"]}
+        return je_exemplar([e for liste in self.hole("/v1/verkauf/listen")["listen"]
+                            for e in liste["eintraege"]])

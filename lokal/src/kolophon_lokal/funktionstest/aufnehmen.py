@@ -6,9 +6,10 @@ import time
 import tomllib
 import uuid
 
+from ..regalbilder import bewegung, lade_kasten
 from . import daten, stand
 from .ablauf import Test
-from .app import App, Aufnahme
+from .app import Aufnahme
 from .server import lebt
 from .umgebung import REPOSITORY
 
@@ -29,10 +30,7 @@ def einrichten(t: Test) -> None:
                        f"sammlung-anlegen {sammlung} läuft durch")
         t.pruefung.ist("befehl", (t.bilder(sammlung) / "stand.json").is_file(),
                        f"{sammlung}: stand.json ist da")
-        ausgabe = t.umgebung.uv("server", "kolophon-server", "schluessel-erzeugen", sammlung,
-                                "--name", "Funktionstest", env=variablen)
-        schluessel = ausgabe.rsplit("(nur jetzt sichtbar): ", 1)[1].split()[0]
-        t.apps[sammlung] = App(t.server.port, schluessel, sammlung)
+        t.neues_handy(sammlung, "Funktionstest", variablen)
         t.aufnahmen[sammlung] = []
     t.melde("Server starten: Er holt je Sammlung einen Lauf nach")
     t.laeufe_gut("befehl", t.nach_dem_anstoss(lambda: t.server.start(variablen)), "Serverstart")
@@ -57,9 +55,9 @@ def befehl_pruefen(t: Test) -> None:
 def netzausfall(t: Test) -> None:
     """Der künstliche Kasten: Netz weg, Server weg, Pipeline weg, Server beendet sich."""
     app, p, server = t.apps[daten.SAMMLUNG], t.pruefung, t.server
-    kasten = daten.kasten(t.ordner, "kasten-a")
+    kasten = lade_kasten(t.ordner / "kasten-a")
     aufnahme = Aufnahme(daten.SAMMLUNG, app.geraet, "kasten", _STANDORT, [
-        (b["inhalt"], {"bewegung": daten.bewegung(kasten, i)}) for i, b in enumerate(kasten)])
+        (b["inhalt"], {"bewegung": bewegung(kasten, i)}) for i, b in enumerate(kasten)])
     t.aufnahmen[daten.SAMMLUNG].append(aufnahme)
     bilder = aufnahme.bilder
     p.ist("netz", app.anlegen(aufnahme) == 201, "Aufnahme angelegt")
@@ -129,7 +127,7 @@ def fotos_pruefen(t: Test) -> None:
     fotos = stand.tabellen(t.spark, t.umgebung.e.katalog, daten.SAMMLUNG)["fotos"]
     p.ist("netz", sum(aufnahme.nummer in z for z in fotos) == len(aufnahme.bilder),
           "Tabelle fotos: je Foto eine Zeile")
-    soll = daten.buecher(daten.kasten(t.ordner, "kasten-a")) + 1  # dazu das einzelne Buch
+    soll = daten.buecher(lade_kasten(t.ordner / "kasten-a")) + 1  # dazu das einzelne Buch
     ist = len(app.vorschlaege())
     p.ist("netz", ist == soll, f"kein Buch fehlt oder ist doppelt: {ist} von {soll}")
     p.fertig("netz")
@@ -138,7 +136,7 @@ def fotos_pruefen(t: Test) -> None:
 def zweite_sammlung(t: Test) -> None:
     """Die zweite Sammlung nimmt auf, während vier Uploads hängen."""
     app, p = t.apps[daten.ZWEITE], t.pruefung
-    kasten = daten.kasten(t.ordner, "kasten-b")
+    kasten = lade_kasten(t.ordner / "kasten-b")
     aufnahme = Aufnahme(daten.ZWEITE, app.geraet, "kasten", {**_STANDORT, "kasten": "Z01"},
                         [(b["inhalt"], {}) for b in kasten])
     t.aufnahmen[daten.ZWEITE].append(aufnahme)
@@ -151,7 +149,7 @@ def zweite_sammlung(t: Test) -> None:
     beginn = time.monotonic()
     status = app.bild(aufnahme, bild)
     dauer = time.monotonic() - beginn
-    p.ist("uploads", status == 201 and dauer < 60, f"fünfter Upload: {status} nach {dauer:.0f} s")
+    p.ist("uploads", status == 201 and dauer < 30, f"fünfter Upload: {status} nach {dauer:.0f} s")
     p.ist("uploads", dauer > 5, f"die Plätze waren wirklich belegt: {dauer:.0f} s gewartet")
     for verbindung in haengend:
         p.ist("uploads", verbindung.getresponse().status == 503, "hängender Upload endet mit 503")
