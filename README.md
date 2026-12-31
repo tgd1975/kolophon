@@ -4,7 +4,7 @@ Kolophon macht aus Fotos von Bücherregalen eine durchsuchbare Bibliothek: Buchr
 
 Der Kolophon ist der Schlussvermerk alter Bücher mit Drucker, Ort und Jahr.
 
-> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md) und die [Pipeline](pipeline/README.md) bis Silber, mit ihren Tests; die Apps gibt es noch nicht.
+> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md) und die [Pipeline](pipeline/README.md) bis Gold Verkauf, mit ihren Tests; die Apps gibt es noch nicht.
 
 ## Bestandteile
 
