@@ -11,6 +11,7 @@ from .kontext import Kontext
 from .scanzuordnung import ist_ortsscan, neue_kennung
 from .vorbereiten import lesung
 
+
 def regal_exemplare(k: Kontext, b, fertige: list[dict]) -> None:
     zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
     aufnahmen = {a["aufnahme"]: a for a in fertige}
