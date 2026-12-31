@@ -63,6 +63,8 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   Lauf daneben (`sammlung-anlegen`, ein Lauf von vor dem Neustart) sichert sich die Pipeline selbst. Der Lauf bekommt
   `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe: Nach der Zeitgrenze endet er samt Unterprozessen,
   beim Beenden des Servers bekommt er Strg+C.
+- **Ohne Spark:** Ist sein Port zu, antwortet der Server binnen Sekunden mit 503; antwortet er nicht, nach
+  `tabellen_zeitgrenze_sekunden`. Aufnahmen und Bilder nimmt er weiter an.
 - **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt

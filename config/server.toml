@@ -9,6 +9,8 @@ basispfad = ""              # "/api", wenn die Databricks App die Anmeldung per 
 mindestens_frei_bytes = 1_000_000_000
 # Höchstens so viele Uploads liegen zugleich im Speicher, weitere warten
 bilder_gleichzeitig = 4
+# Antwortet Spark so lange nicht, bekommt die App 503. Ist sein Port zu, sofort
+tabellen_zeitgrenze_sekunden = 30
 
 [pipeline]
 # Befehl, der einen Lauf startet, als Liste ohne Shell. Leer: Der Server startet nichts.

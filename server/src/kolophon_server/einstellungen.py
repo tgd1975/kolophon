@@ -15,6 +15,7 @@ class Einstellungen:
     pipeline_zeitgrenze_sekunden: int = 21_600
     mindestens_frei_bytes: int = 1_000_000_000
     bilder_gleichzeitig: int = 4  # so viele Uploads liegen höchstens zugleich im Speicher
+    tabellen_zeitgrenze_sekunden: int = 30  # ein Lesen aus Spark, danach 503
 
 
 def lade(pfad: Path) -> Einstellungen:
@@ -32,7 +33,7 @@ def lade(pfad: Path) -> Einstellungen:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", werte.mindestversion_app):
         raise ValueError("mindestversion_app ist eine Version wie 1.2.3")
     for name, mindestens in (("pipeline_zeitgrenze_sekunden", 1), ("mindestens_frei_bytes", 0),
-                             ("bilder_gleichzeitig", 1)):
+                             ("bilder_gleichzeitig", 1), ("tabellen_zeitgrenze_sekunden", 1)):
         wert = getattr(werte, name)
         if type(wert) is not int or wert < mindestens:
             raise ValueError(f"{name} ist eine ganze Zahl ab {mindestens}")

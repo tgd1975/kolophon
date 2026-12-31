@@ -82,7 +82,7 @@ def baue_dienste(args: argparse.Namespace) -> Dienste:
         ordner=WURZEL)
     return Dienste(
         speicher=baue_speicher(), ablage=Ablage(bilder, werte.mindestens_frei_bytes),
-        tabellen=TabellenInSpark(katalog), pipeline=pipeline, grenzen=hoechstens,
+        tabellen=TabellenInSpark(katalog, werte.tabellen_zeitgrenze_sekunden), pipeline=pipeline, grenzen=hoechstens,
         einstellungen=werte,
     )
 

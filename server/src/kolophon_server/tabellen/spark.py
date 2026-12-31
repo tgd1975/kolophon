@@ -3,11 +3,18 @@
 Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine Parameter: Der Parser von Delta lässt
 sie fallen. Deshalb gehen die Werte als einzeilige Tabelle mit, also als Daten und nie im
 SQL-Text, und ein LIMIT setzt das DataFrame.
+
+Ohne erreichbaren Spark versuchte es der Client minutenlang. Deshalb prüft jedes Lesen zuerst den
+Port, wiederholt nur kurz und gibt nach der Zeitgrenze auf.
 """
 import os
+import queue
 import re
+import socket
 import threading
+from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from .. import protokoll, zeit
 from ..fehler import Fehler
@@ -18,6 +25,9 @@ from . import mit_namen
 _SITZUNG_WEG = ("SESSION_CHANGED", "SESSION_CLOSED", "SESSION_NOT_FOUND", "NO_ACTIVE_SESSION")
 _LIMIT = re.compile(r"\s+LIMIT :([a-z_]+)$")
 _PARAMETER = re.compile(r":([a-z_]+)")
+# So lange darf der Aufbau der Verbindung zum Port dauern
+_SEKUNDEN_BIS_ZUM_PORT = 2
+_WIEDERHOLUNGEN = 2  # vom Client selbst: Vorgabe wären 15 mit bis zu einer Minute Pause
 
 
 def binde(sql: str, parameter: dict | None) -> tuple[str, dict, int | None]:
@@ -36,9 +46,38 @@ def binde(sql: str, parameter: dict | None) -> tuple[str, dict, int | None]:
     return _PARAMETER.sub(lambda t: f"(SELECT `{t[1]}` FROM {{werte}})", sql), werte, hoechstens
 
 
+def _pruefe_erreichbar() -> None:
+    adresse = urlsplit(os.environ.get("SPARK_REMOTE", ""))
+    if adresse.scheme == "sc":
+        socket.create_connection(
+            (adresse.hostname, adresse.port or 15002), _SEKUNDEN_BIS_ZUM_PORT).close()
+
+
+def _mit_frist(sekunden: float, aufgabe: Callable):
+    """Das Ergebnis, sonst TimeoutError. Die Aufgabe läuft dann verlassen weiter: In einem Faden,
+    den niemand abwartet, hält sie weder die Anfrage noch das Ende des Servers auf."""
+    ausgang: queue.SimpleQueue = queue.SimpleQueue()
+
+    def arbeite():
+        try:
+            ausgang.put((aufgabe(), None))
+        except BaseException as fehler:  # auch er gehört dem Aufrufer
+            ausgang.put((None, fehler))
+
+    threading.Thread(target=arbeite, daemon=True).start()
+    try:
+        ergebnis, fehler = ausgang.get(timeout=sekunden)
+    except queue.Empty:
+        raise TimeoutError from None
+    if fehler is not None:
+        raise fehler
+    return ergebnis
+
+
 class TabellenInSpark:
-    def __init__(self, katalog: str):
+    def __init__(self, katalog: str, zeitgrenze: float = 30):
         self.katalog = katalog
+        self.zeitgrenze = zeitgrenze  # Sekunden für ein Lesen
         self._sitzung = None  # eine je Programm, neu erst, wenn Spark sie nicht mehr kennt
         self._sperre = threading.Lock()
 
@@ -60,11 +99,14 @@ class TabellenInSpark:
     def _neue_sitzung(self):
         from pyspark.logger import PySparkLogger
         from pyspark.sql import SparkSession
+        from pyspark.sql.connect.client.retries import DefaultPolicy
 
         # Sie schreiben bei Fehlern Abfrage, Plan und Werte mit
         for name in ("SQLQueryContextLogger", "DataFrameQueryContextLogger"):
             PySparkLogger.getLogger(name).disabled = True
-        return SparkSession.builder.getOrCreate()
+        sitzung = SparkSession.builder.getOrCreate()
+        sitzung.client.set_retry_policies([DefaultPolicy(max_retries=_WIEDERHOLUNGEN)])
+        return sitzung
 
     def _verwirf(self, sitzung) -> None:
         with self._sperre:
@@ -80,20 +122,24 @@ class TabellenInSpark:
         text, _ = mit_namen(sql, lambda tabelle: self.name(sammlung, tabelle))
         text, werte, hoechstens = binde(text, parameter)
         try:
-            sitzung = self.sitzung()
-            try:
-                zeilen = _frage(sitzung, text, werte, hoechstens)
-            except Exception as fehler:
-                if not any(zeichen in str(fehler) for zeichen in _SITZUNG_WEG):
-                    raise
-                # Lesen lässt sich wiederholen: einmal mit neuer Sitzung
-                self._verwirf(sitzung)
-                zeilen = _frage(self.sitzung(), text, werte, hoechstens)
+            zeilen = _mit_frist(self.zeitgrenze, lambda: self._frage_spark(text, werte, hoechstens))
         except Exception as fehler:
             # Die Meldung nennt Werte, ins Protokoll kommen nur Art und Ort
             protokoll.log.error("Tabellen nicht lesbar: %s", protokoll.ort(fehler))
             raise Fehler("nicht_bereit") from None
         return [{n: _wert(w) for n, w in z.asDict(recursive=True).items()} for z in zeilen]
+
+    def _frage_spark(self, text: str, werte: dict, hoechstens: int | None) -> list:
+        _pruefe_erreichbar()
+        sitzung = self.sitzung()
+        try:
+            return _frage(sitzung, text, werte, hoechstens)
+        except Exception as fehler:
+            if not any(zeichen in str(fehler) for zeichen in _SITZUNG_WEG):
+                raise
+            # Lesen lässt sich wiederholen: einmal mit neuer Sitzung
+            self._verwirf(sitzung)
+            return _frage(self.sitzung(), text, werte, hoechstens)
 
 
 def _frage(sitzung, text: str, werte: dict, hoechstens: int | None) -> list:

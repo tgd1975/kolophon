@@ -1,4 +1,7 @@
 """Werte gehen als Daten an Spark, nie in den SQL-Text, und pyspark protokolliert sie nicht."""
+import socket
+import threading
+
 import pytest
 
 from kolophon_server.fehler import Fehler
@@ -83,6 +86,7 @@ def spark(monkeypatch):
             self.sitzungen.append(Sitzung(self))
             return self.sitzungen[-1]
 
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)  # sonst prüfte der Anschluss den echten Port
     ersatz = Spark()
     ersatz.sitzungen = []
     monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: ersatz.neu())
@@ -125,3 +129,44 @@ def test_bleibt_die_neue_sitzung_auch_fremd_ist_nach_einem_versuch_schluss(spark
     with pytest.raises(Fehler, match="nicht_bereit"):
         TabellenInSpark("k").lies("probe-a", "SELECT * FROM {verkauf}")
     assert len(spark.sitzungen) == 2
+
+
+# --- Spark ist nicht erreichbar ---
+
+def _lies_in_frist(tabellen, sekunden):
+    """Der Fehler eines Lesens, das in `sekunden` fertig sein muss."""
+    ergebnis = []
+
+    def lies():
+        try:
+            tabellen.lies("probe-a", "SELECT * FROM {verkauf}")
+        except Exception as fehler:
+            ergebnis.append(fehler)
+
+    faden = threading.Thread(target=lies, daemon=True)
+    faden.start()
+    faden.join(sekunden)
+    assert not faden.is_alive(), f"hängt nach {sekunden} s noch"
+    return ergebnis[0]
+
+
+def test_ohne_spark_kommt_503_binnen_sekunden(monkeypatch):
+    """Mit dem echten Client: Er versuchte es sonst minutenlang."""
+    with socket.socket() as zu:
+        zu.bind(("127.0.0.1", 0))
+        port = zu.getsockname()[1]
+    monkeypatch.setenv("SPARK_REMOTE", f"sc://localhost:{port}")
+    fehler = _lies_in_frist(TabellenInSpark("k"), 10)
+    assert isinstance(fehler, Fehler) and fehler.code == "nicht_bereit"
+
+
+def test_stummer_spark_kommt_503_nach_der_zeitgrenze(monkeypatch):
+    """Der Port nimmt an, aber es antwortet niemand."""
+    with socket.socket() as stumm:
+        stumm.bind(("127.0.0.1", 0))
+        stumm.listen()
+        monkeypatch.setenv("SPARK_REMOTE", f"sc://localhost:{stumm.getsockname()[1]}")
+        tabellen = TabellenInSpark("k", zeitgrenze=1)
+        for _ in range(2):  # auch der zweite Aufruf wartet nicht auf den ersten
+            fehler = _lies_in_frist(tabellen, 10)
+            assert isinstance(fehler, Fehler) and fehler.code == "nicht_bereit"
