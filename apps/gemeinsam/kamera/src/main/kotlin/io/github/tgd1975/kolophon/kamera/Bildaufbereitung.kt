@@ -18,7 +18,12 @@ object Bildaufbereitung {
     private const val VORSCHAUKANTE = 1600
 
     fun bereite(jpeg: ByteArray, drehung: Int, grenzen: Bildgrenzen): FertigesBild {
-        var bild = requireNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)) { "Kein lesbares Bild" }
+        val masse = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, masse)
+        val wahl = BitmapFactory.Options().apply {
+            inSampleSize = stichprobe(masse.outWidth, masse.outHeight, grenzen.pixel)
+        }
+        var bild = requireNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, wahl)) { "Kein lesbares Bild" }
         bild = dreheUndVerkleinere(bild, drehung, grenzen.pixel)
         var guete = 95
         var fertig = komprimiere(bild, guete)
@@ -46,6 +51,15 @@ object Bildaufbereitung {
         )
     }
 
+    /** inSampleSize: so grob wie möglich, ohne unter die Zielgröße zu fallen. */
+    internal fun stichprobe(breite: Int, hoehe: Int, pixel: Long): Int {
+        var jeder = 1
+        while (breite / (jeder * 2) > 0 && (breite / (jeder * 2)).toLong() * (hoehe / (jeder * 2)) >= pixel) {
+            jeder *= 2
+        }
+        return jeder
+    }
+
     private fun dreheUndVerkleinere(bild: Bitmap, drehung: Int, pixel: Long): Bitmap {
         val faktor = sqrt(pixel.toDouble() / (bild.width.toLong() * bild.height)).coerceAtMost(1.0).toFloat()
         if (drehung % 360 == 0 && faktor >= 1f) return bild
@@ -53,9 +67,13 @@ object Bildaufbereitung {
         val breite = (bild.width * faktor).toInt().coerceAtLeast(1)
         val hoehe = (bild.height * faktor).toInt().coerceAtLeast(1)
         val klein = if (faktor < 1f) Bitmap.createScaledBitmap(bild, breite, hoehe, true) else bild
+        // Das Größere gleich freigeben: Zwei volle Bilder sind für manches Handy eines zu viel.
+        if (klein !== bild) bild.recycle()
         if (drehung % 360 == 0) return klein
         val matrix = Matrix().apply { postRotate(drehung.toFloat()) }
-        return Bitmap.createBitmap(klein, 0, 0, klein.width, klein.height, matrix, true)
+        val gedreht = Bitmap.createBitmap(klein, 0, 0, klein.width, klein.height, matrix, true)
+        if (gedreht !== klein) klein.recycle()
+        return gedreht
     }
 
     private fun passendZu(bild: Bitmap, kante: Int): Bitmap {

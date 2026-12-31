@@ -34,6 +34,17 @@ class BildaufbereitungTest {
 
     private fun ByteArray.text() = String(this, Charsets.ISO_8859_1)
 
+    /** SN1: Schon beim Entpacken verkleinern, aber nie unter die Zielgröße. */
+    @Test
+    fun grosseBilderWerdenGroeberEntpackt() {
+        assertEquals(1, Bildaufbereitung.stichprobe(4000, 3000, 16_000_000))
+        assertEquals(1, Bildaufbereitung.stichprobe(8000, 6000, 16_000_000))
+        assertEquals(2, Bildaufbereitung.stichprobe(8000, 6000, 12_000_000))
+        assertEquals(4, Bildaufbereitung.stichprobe(8000, 6000, 3_000_000))
+        val fertig = Bildaufbereitung.bereite(testbild(1600, 1200), 90, Bildgrenzen(bytes = 1_000_000, pixel = 120_000))
+        assertEquals("Zielgröße wie ohne Stichprobe", 300 to 400, masse(fertig.jpeg))
+    }
+
     @Test
     fun ohneOrtsdatenUndAufrecht() {
         val fertig = Bildaufbereitung.bereite(
