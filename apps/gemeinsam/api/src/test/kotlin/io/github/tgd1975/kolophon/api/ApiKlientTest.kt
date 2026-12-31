@@ -81,6 +81,22 @@ class ApiKlientTest {
         assertTrue(klient().info() is Antwort.Abgelehnt)
     }
 
+    /** R2: Sehr tiefe Verschachtelung ist eine unlesbare Antwort, kein Absturz. */
+    @Test
+    fun zuTiefVerschachteltIstUnlesbar() {
+        val tief = """{"a":""" + "[".repeat(200_000) + "]".repeat(200_000) + "}"
+        server.enqueue(
+            json(
+                200,
+                """{"eintraege":[{"nummer":1,"art":"buch","kennung":"k","zeitpunkt":"2027-01-01T00:00:00Z",
+                "geloescht":false,"daten":$tief}],"naechste":1,"weitere":false}""",
+            ),
+        )
+        val antwort = klient().rueckmeldungen(0) as Antwort.Abgelehnt
+        assertEquals(200, antwort.status)
+        assertNull(antwort.code)
+    }
+
     @Test
     fun umleitungenWerdenNichtVerfolgt() {
         val fremd = MockWebServer().apply { start(java.net.InetAddress.getByName("127.0.0.1"), 0) }

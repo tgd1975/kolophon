@@ -144,6 +144,9 @@ class ApiKlient(
                 Antwort.Abgelehnt(status, null, null, null, zeit)
             } catch (_: IllegalArgumentException) {
                 Antwort.Abgelehnt(status, null, null, null, zeit)
+            } catch (_: StackOverflowError) {
+                // Zu tief geschachtelt: unlesbar wie jede andere Antwort, die nicht passt.
+                Antwort.Abgelehnt(status, null, null, null, zeit)
             }
         } catch (_: IOException) {
             return Antwort.KeinNetz
@@ -159,6 +162,8 @@ class ApiKlient(
             null
         } catch (_: IllegalArgumentException) {
             // SerializationException gehört dazu: kein Körper nach Vertrag.
+            null
+        } catch (_: StackOverflowError) {
             null
         }
         return Antwort.Abgelehnt(status, fehler?.fehler?.code, fehler?.fehler?.meldung, fehler?.fehler?.details, zeit)
