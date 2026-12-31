@@ -1,5 +1,4 @@
 """Tabellen über Spark Connect, lokal wie in Databricks. Nur, was Serverless kann."""
-import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta

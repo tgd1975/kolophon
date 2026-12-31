@@ -18,6 +18,7 @@ from .ablage import OrdnerAblage, schema_name
 from .kataloge import netz
 from .lauf import kontext, lauf
 from .mistral import Mistral
+from .schritte.silber import Datenfehler
 
 protokoll = logging.getLogger("kolophon_pipeline")
 
@@ -96,5 +97,7 @@ def main(argumente=None) -> int:
     except Exception as fehler:
         # Die Meldung eines Fehlers enthält oft die Werte; die Stellen im Programm nicht
         stellen = "".join(traceback.format_tb(fehler.__traceback__))
-        protokoll.error("Lauf abgebrochen: %s\n%s", type(fehler).__name__, stellen.rstrip())
+        # Nur die eigene Datenprüfung nennt ausschließlich Kennungen
+        art = f"Datenfehler: {fehler}" if isinstance(fehler, Datenfehler) else type(fehler).__name__
+        protokoll.error("Lauf abgebrochen: %s\n%s", art, stellen.rstrip())
         return 1

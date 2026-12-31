@@ -2,6 +2,7 @@
 from ..ki import Offen
 from ..kontext import Kontext
 from ..vorbereiten import lesung
+from .dateien import protokoll
 
 
 def lauf(k: Kontext) -> None:
@@ -18,6 +19,8 @@ def lauf(k: Kontext) -> None:
                 if isinstance(ergebnis, Offen):
                     if not ergebnis.endgueltig:
                         k.gruende[fund["bild"]] = ergebnis.grund
+                    protokoll.info("Aufnahme %s, Bild %s: %s", fund["aufnahme"], fund["bild"],
+                                   ergebnis.grund)
                     return None
                 return ergebnis
 

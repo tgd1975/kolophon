@@ -2,6 +2,7 @@
 from ..ki import Offen
 from ..kontext import Kontext
 from ..vorbereiten import foto_fuer_modell
+from .dateien import protokoll
 
 
 def lauf(k: Kontext) -> None:
@@ -17,4 +18,5 @@ def lauf(k: Kontext) -> None:
         ergebnis = k.ki.frage("seite_lesen", sha, seite["aufnahme"], bild=eingabe)
         if isinstance(ergebnis, Offen):
             k.gruende[seite["bild"]] = ergebnis.grund
+            protokoll.info("Aufnahme %s, Bild %s: %s", seite["aufnahme"], seite["bild"], ergebnis.grund)
         k.ki.spuelen()
