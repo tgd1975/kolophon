@@ -8,18 +8,10 @@ from collections.abc import Iterable
 from itertools import combinations
 from statistics import median
 
-from .funde import Erkennung, Fund, Ruecken
+from .funde import Erkennung, Fund, Ruecken, eindeutig
 from .geometrie import ueberlappung
 from .schwellen import Schwellen
-from .vergleich import vergleichsform
-
-
-def eindeutig(funde: Iterable[Fund]) -> list[Fund]:
-    """Jede Kennung einmal, unabhängig von der Reihenfolge des Eintreffens."""
-    je_kennung: dict[str, Fund] = {}
-    for fund in sorted(funde, key=repr):
-        je_kennung.setdefault(fund.kennung, fund)
-    return sorted(je_kennung.values(), key=lambda f: f.kennung)
+from .vergleich import sprachkuerzel, vergleichsform
 
 
 def zusammenfuehren(funde: Iterable[Fund], schwellen: Schwellen) -> tuple[Ruecken, ...]:
@@ -48,6 +40,16 @@ def zusammenfuehren(funde: Iterable[Fund], schwellen: Schwellen) -> tuple[Ruecke
     return tuple(sorted(ruecken, key=lambda r: (r.links + r.rechts, r.kennung)))
 
 
+def erkennung_nach_katalog(
+    ruecken: Ruecken, eindeutiger_treffer: bool, schwellen: Schwellen
+) -> Erkennung:
+    """Ein eindeutiger Katalogtreffer ersetzt die zweite Lesung, nie einen Widerspruch."""
+    gelesen = ruecken.titel is not None and not ruecken.widerspruch
+    if eindeutiger_treffer and gelesen and ruecken.sicherheit >= schwellen.sicher_ab_sicherheit:
+        return Erkennung.SICHER
+    return ruecken.erkennung
+
+
 def baende_vertraeglich(a: Fund, b: Fund) -> bool:
     """Zwei verschieden gelesene Bandnummern sind nie derselbe Rücken."""
     return not (a.band and b.band) or vergleichsform(a.band) == vergleichsform(b.band)
@@ -64,7 +66,7 @@ def _passen(funde: list[Fund], mindestens: float) -> bool:
 
 def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:
     funde = sorted(funde, key=lambda f: f.kennung)
-    sprache = _einig(funde, "sprache", str.lower)[0]
+    sprache = sprachkuerzel(_einig(funde, "sprache", sprachkuerzel)[0]) or None
     titel, stuetzen, verschiedene_titel = _einig(funde, "titel", lambda t: vergleichsform(t, sprache))
     autor, _, verschiedene_autoren = _einig(funde, "autor", vergleichsform)
     band = _einig(funde, "band", vergleichsform)[0]
@@ -76,7 +78,8 @@ def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:
     widerspruch = verschiedene_titel or verschiedene_autoren
     if not any(f.titel or f.autor for f in funde):
         erkennung = Erkennung.UNLESBAR
-    elif not widerspruch and sicherheit >= schwellen.sicher_ab_sicherheit:
+    # Die Selbsteinschätzung einer einzelnen Lesung reicht bis zum Pilot nie
+    elif not widerspruch and len(stuetzen) >= 2 and sicherheit >= schwellen.sicher_ab_sicherheit:
         erkennung = Erkennung.SICHER
     else:
         erkennung = Erkennung.UNSICHER

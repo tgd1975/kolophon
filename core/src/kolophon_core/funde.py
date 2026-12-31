@@ -1,6 +1,12 @@
 """Was auf Fotos eines Regalbodens gesehen wurde und was daraus wird."""
+import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+
+from .vergleich import lesbar
+
+_TEXTE = ("titel", "autor", "band", "sprache", "verlag", "schrift")
 
 
 class Erkennung(StrEnum):
@@ -15,7 +21,9 @@ class Fund:
 
     `links` und `rechts` sind Positionen entlang des Bodens. Für das Zusammenführen müssen
     alle Funde dieselbe Skala haben; vor `ausrichten` sind es Anteile der Bildbreite (0 bis 1).
-    Was nicht lesbar war, bleibt None.
+    `oben` und `unten` sind Anteile der Bildhöhe und unterscheiden liegende Bücher im selben
+    Bild. Was nicht lesbar war, bleibt None. Ungültige Zahlen oder Typen brechen nichts ab:
+    Solche Funde sind nicht `gueltig` und werden beim Zusammenführen einzeln verworfen.
     """
 
     kennung: str
@@ -29,13 +37,31 @@ class Fund:
     sicherheit: float = 0.0
     verlag: str | None = None
     schrift: str | None = None  # ISO 15924
+    oben: float = 0.0
+    unten: float = 1.0
 
     def __post_init__(self):
+        for feld in _TEXTE:
+            if isinstance(wert := getattr(self, feld), str):
+                object.__setattr__(self, feld, lesbar(wert))
+
+    @property
+    def gueltig(self) -> bool:
+        zahlen = (self.links, self.rechts, self.oben, self.unten, self.sicherheit)
+        if not all(isinstance(z, (int, float)) and math.isfinite(z) for z in zahlen):
+            return False
+        if not all(isinstance(getattr(self, f), str | None) for f in _TEXTE):
+            return False
         # Breite null liefert das Modell selten; so ein Fund passt zu keinem anderen
-        if self.links > self.rechts:
-            raise ValueError(f"Fund {self.kennung}: links liegt rechts von rechts")
-        if not 0 <= self.sicherheit <= 1:
-            raise ValueError(f"Fund {self.kennung}: sicherheit muss zwischen 0 und 1 liegen")
+        return self.links <= self.rechts and self.oben <= self.unten and 0 <= self.sicherheit <= 1
+
+
+def eindeutig(funde: Iterable[Fund]) -> list[Fund]:
+    """Die gültigen Funde, jede Kennung einmal, unabhängig von der Reihenfolge."""
+    je_kennung: dict[str, Fund] = {}
+    for fund in sorted((f for f in funde if f.gueltig), key=repr):
+        je_kennung.setdefault(fund.kennung, fund)
+    return sorted(je_kennung.values(), key=lambda f: f.kennung)
 
 
 @dataclass(frozen=True)

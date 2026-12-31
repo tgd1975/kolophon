@@ -1,4 +1,4 @@
-"""Schwellenwerte aus config/schwellen.toml."""
+"""Schwellenwerte aus config/schwellen.toml und Obergrenzen aus config/grenzen.toml."""
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 
@@ -9,6 +9,7 @@ class Schwellen:
     luecke_ab_rueckenbreiten: float
     massstab_abweichung_hoechstens: float
     antiquariat_vor_jahr: int
+    lexikon_alt_vor_jahr: int
     isbn_wahrscheinlich_ab_jahr: int
     historisch_vor_jahr: int
     selten_hoechstens_treffer: int
@@ -24,8 +25,27 @@ class Schwellen:
         return getattr(self, name)
 
 
+@dataclass(frozen=True)
+class Grenzen:
+    bild_bytes: int
+    bild_pixel: int
+    bilder_je_aufnahme: int
+    json_bytes: int
+    funde_je_foto: int
+
+
 def schwellen_lesen(daten: Mapping) -> Schwellen:
-    erwartet = {f.name for f in fields(Schwellen)}
+    return _lesen(Schwellen, daten)
+
+
+def grenzen_lesen(daten: Mapping) -> Grenzen:
+    return _lesen(Grenzen, daten)
+
+
+def _lesen(klasse, daten: Mapping):
+    erwartet = {f.name for f in fields(klasse)}
     if set(daten) != erwartet:
-        raise ValueError(f"Schwellen fehlen oder sind unbekannt: {sorted(set(daten) ^ erwartet)}")
-    return Schwellen(**daten)
+        raise ValueError(
+            f"{klasse.__name__} fehlen oder sind unbekannt: {sorted(set(daten) ^ erwartet)}"
+        )
+    return klasse(**daten)

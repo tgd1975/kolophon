@@ -16,6 +16,10 @@ massstab_abweichung_hoechstens = 0.25
 # Verkauf: Vor diesem Jahr erschienen gilt als „älter als etwa 1970“. Annahme bis zum Pilot.
 antiquariat_vor_jahr = 1970
 
+# Verkauf: Ein Lexikon von vor diesem Jahr gilt als „alt“ und geht zum Spenden.
+# Annahme bis zum Pilot.
+lexikon_alt_vor_jahr = 1970
+
 # Verkauf: Ab diesem Jahr ist eine ISBN wahrscheinlich, auch wenn noch keine gelesen ist.
 # Annahme bis zum Pilot.
 isbn_wahrscheinlich_ab_jahr = 1970

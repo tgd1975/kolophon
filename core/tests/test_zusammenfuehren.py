@@ -1,10 +1,12 @@
+import dataclasses
 import random
 
+import pytest
 from hypothesis import given, strategies as st
 
 from kolophon_core.funde import Ausschnitt, Erkennung, Fund
 from kolophon_core.luecken import luecken
-from kolophon_core.zusammenfuehren import zusammenfuehren
+from kolophon_core.zusammenfuehren import erkennung_nach_katalog, zusammenfuehren
 
 
 def fund(kennung, foto, links, titel=None, *, breite=1.0, sicherheit=0.6, **mehr):
@@ -132,14 +134,97 @@ def test_erkennung(schwellen):
     def erkennung(*funde):
         return zusammenfuehren(funde, schwellen)[0].erkennung
 
-    assert erkennung(fund("a", "f1", 0, "Nebelsee", sicherheit=0.95)) == Erkennung.SICHER
-    assert erkennung(fund("a", "f1", 0, "Nebelsee")) == Erkennung.UNSICHER
+    # Eine einzelne Lesung ist nie allein wegen der Selbsteinschätzung sicher
+    assert erkennung(fund("a", "f1", 0, "Nebelsee", sicherheit=1)) == Erkennung.UNSICHER
     assert erkennung(fund("a", "f1", 0, "Nebelsee", sicherheit=0.7),
                      fund("b", "f2", 0, "Nebelsee", sicherheit=0.7)) == Erkennung.SICHER
+    assert erkennung(fund("a", "f1", 0, "Nebelsee"), fund("b", "f2", 0)) == Erkennung.UNSICHER
     assert erkennung(fund("a", "f1", 0, "Nebelsee", sicherheit=1, autor="A. Muster"),
                      fund("b", "f2", 0, "Nebelsee", sicherheit=1, autor="B. Muster")) == Erkennung.UNSICHER
     assert erkennung(fund("a", "f1", 0, autor="A. Muster")) == Erkennung.UNSICHER
     assert erkennung(fund("a", "f1", 0)) == Erkennung.UNLESBAR
+
+
+def test_eindeutiger_katalogtreffer_macht_eine_lesung_sicher(schwellen):
+    def nach_katalog(eindeutig, *funde):
+        return erkennung_nach_katalog(zusammenfuehren(funde, schwellen)[0], eindeutig, schwellen)
+
+    sicher_gelesen = fund("a", "f1", 0, "Nebelsee", sicherheit=0.95)
+    assert nach_katalog(True, sicher_gelesen) == Erkennung.SICHER
+    assert nach_katalog(False, sicher_gelesen) == Erkennung.UNSICHER
+    assert nach_katalog(True, fund("a", "f1", 0, "Nebelsee")) == Erkennung.UNSICHER
+    assert nach_katalog(True, fund("a", "f1", 0)) == Erkennung.UNLESBAR
+
+
+def test_sprachkennungen_gelten_als_dieselbe(schwellen):
+    r = zusammenfuehren(
+        [fund("a", "f1", 0, "Der Nebelsee", sprache="ger"), fund("b", "f2", 0, "Nebelsee", sprache="de-AT")],
+        schwellen,
+    )[0]
+    assert (r.sprache, r.widerspruch) == ("de", False)
+
+
+@pytest.mark.parametrize("leer", ["", "   ", "???", "- – —", "?.", "…"])
+def test_nur_zeichen_ohne_buchstaben_und_ziffern_sind_unlesbar(schwellen, leer):
+    funde = [fund(k, f, 0, leer, sicherheit=0.95, autor=leer, band=leer) for k, f in
+             (("a", "f1"), ("b", "f2"))]
+    r = zusammenfuehren(funde, schwellen)[0]
+    assert (r.titel, r.autor, r.band, r.erkennung) == (None, None, None, Erkennung.UNLESBAR)
+
+
+@pytest.mark.parametrize(
+    "kaputt",
+    [dict(links=float("nan")), dict(rechts=float("inf")), dict(links=3.0), dict(sicherheit=1.5),
+     dict(sicherheit=-0.1), dict(sicherheit=float("nan")), dict(sicherheit=None), dict(links="0"),
+     dict(titel=7), dict(oben=float("nan")), dict(oben=0.9, unten=0.1)],
+)
+def test_ungueltiger_fund_wird_einzeln_verworfen(schwellen, kaputt):
+    schlecht = Fund(**{"kennung": "x", "foto": "f1", "links": 0.0, "rechts": 1.0, **kaputt})
+    assert not schlecht.gueltig
+    ruecken = zusammenfuehren([schlecht, fund("a", "f1", 0, "Nebelsee")], schwellen)
+    assert [r.funde for r in ruecken] == [("a",)]
+
+
+def spanne(kennung, foto, links, rechts, **mehr):
+    return Fund(kennung, foto, links, rechts, **{"sicherheit": 0.6, **mehr})
+
+
+def test_fund_ohne_band_verbindet_nicht_zwei_baende(schwellen):
+    ruecken = zusammenfuehren(
+        [fund("a", "f1", 0, "Chronik", band="1"), fund("b", "f2", 0, "Chronik"),
+         fund("c", "f3", 0, "Chronik", band="2")],
+        schwellen,
+    )
+    assert len(ruecken) == 2
+    assert not any({"a", "c"} <= set(r.funde) for r in ruecken)
+
+
+def test_schrittweise_verschobene_funde_werden_nicht_zu_einem(schwellen):
+    kette = [spanne(f"k{i}", f"f{i}", i * 0.3, i * 0.3 + 1) for i in range(5)]
+    ruecken = zusammenfuehren(kette, schwellen)
+    assert len(ruecken) >= 2
+    assert not any({"k0", "k3"} <= set(r.funde) for r in ruecken)
+
+
+def test_abweichende_lesung_senkt_die_sicherheit(schwellen):
+    einig = [fund("a", "f1", 0, "Nebelsee", sicherheit=0.9), fund("b", "f2", 0, "Nebelsee", sicherheit=0.9)]
+    streit = einig + [fund("c", "f3", 0, "Nebelmeer", sicherheit=0.9)]
+    assert (zusammenfuehren(streit, schwellen)[0].sicherheit
+            < zusammenfuehren(einig, schwellen)[0].sicherheit)
+
+
+def test_die_ueberlappungsschwelle_gilt_einschliesslich(schwellen):
+    def anzahl(*funde, ab=None):
+        werte = dataclasses.replace(schwellen, ueberlappung_mindestens=ab) if ab else schwellen
+        return len(zusammenfuehren(funde, werte))
+
+    assert schwellen.ueberlappung_mindestens == 0.5
+    # Schnitt durch Vereinigung genau 0,5
+    assert anzahl(spanne("a", "f1", 0, 2), spanne("b", "f2", 1, 2)) == 1
+    assert anzahl(spanne("a", "f1", 0, 2.01), spanne("b", "f2", 1.01, 2.01)) == 2
+    assert anzahl(spanne("a", "f1", 0, 2), spanne("b", "f2", 1, 2), ab=0.6) == 2
+    # Auch die Prüfung gegen die Mitte der Gruppe lässt den Grenzwert zu
+    assert anzahl(spanne("a", "f1", 0, 2), spanne("b", "f2", 0, 2), spanne("c", "f3", 1, 2)) == 1
 
 
 def test_verlag_und_schrift_werden_uebernommen(schwellen):
