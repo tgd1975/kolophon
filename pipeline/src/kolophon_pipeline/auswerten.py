@@ -1,10 +1,13 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
+from collections.abc import Iterable
+
 from kolophon_core.hinweise import gruende_von_hand
+from kolophon_core.ki_angaben import ki_angaben
 from kolophon_core.korrekturen import KiAngabe, aktueller_stand
 from kolophon_core.sperre import sperrangaben
 from kolophon_core.status import Status, status_verlauf
 from kolophon_core.vergleich import sprachkuerzel
-from kolophon_core.vertragsfelder import gescannte_isbn
+from kolophon_core.vertragsfelder import buch_aus_angaben, gescannte_isbn
 from kolophon_core.zusammenfuehren import erkennung_nach_katalog
 
 from . import ausgaben
@@ -38,37 +41,24 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
 
 
-def _ki_angaben(e: Exemplar, bestaetigte_ausgabe: bool) -> list[KiAngabe]:
-    """Was Lesung, Katalog und Seiten sagen; später Genanntes gilt.
+def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
+                   fruehere: Iterable[dict] = ()) -> list[KiAngabe]:
+    """Was Lesung, Katalog, Seiten und Einordnung sagen (`core`).
 
     Hat ein Mensch die Ausgabe bestätigt, sagt die Wahl der KI nichts mehr.
     """
-    werte: dict = {}
-    gelesen = e.gelesen
-    if gelesen.get("titel"):
-        werte["titel"] = gelesen["titel"]
-    if gelesen.get("autor"):
-        werte["autoren"] = tuple(t.strip() for t in gelesen["autor"].split(";") if t.strip())
-    for feld in ("verlag", "schrift"):
-        if gelesen.get(feld):
-            werte[feld] = gelesen[feld]
-    if sprachkuerzel(gelesen.get("sprache")):
-        werte["sprache"] = sprachkuerzel(gelesen["sprache"])
-    if e.wahl.gewaehlt is not None and not bestaetigte_ausgabe:
-        gewaehlt = e.wahl.kandidaten[e.wahl.gewaehlt]
-        werte["ausgabe"] = gewaehlt["ausgabe"]
-        for feld in ausgaben.FELDER:
-            if gewaehlt[feld] not in (None, []):
-                werte[feld] = tuple(gewaehlt[feld]) if isinstance(gewaehlt[feld], list) else gewaehlt[feld]
-    werte.update(e.seiten)  # Die Seiten stammen vom Buch selbst
-    if e.wahl.treffer is not None:
-        werte["katalogtreffer"] = e.wahl.treffer
-    return [KiAngabe(f"ki:{e.kennung}", e.zeit, feld, wert) for feld, wert in werte.items()]
+    bestaetigt = any(x.feld == "ausgabe" for x in e.ereignisse)
+    gewaehlt = None if e.wahl.gewaehlt is None or bestaetigt else e.wahl.kandidaten[e.wahl.gewaehlt]
+    return ki_angaben(
+        e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
+        treffer=e.wahl.treffer, widmung_gesehen=e.widmung_gesehen, einordnung=einordnung,
+        fruehere=fruehere)
 
 
 def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -> None:
     bestaetigte_ausgabe = any(x.feld == "ausgabe" for x in e.ereignisse)
-    e.stand = aktueller_stand(_ki_angaben(e, bestaetigte_ausgabe), e.ereignisse)
+    ki = angaben_der_ki(e)
+    e.stand = aktueller_stand(ki, e.ereignisse)
     e.zeit = max([e.zeit, *(x.zeitpunkt for x in e.ereignisse)])
     gewaehlt = None if e.wahl.gewaehlt is None else e.wahl.kandidaten[e.wahl.gewaehlt]["ausgabe"]
     bestaetigte = e.menschlich("ausgabe")
@@ -104,8 +94,9 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.verlauf = status_verlauf(e.ereignisse, start)
     e.angaben = sperrangaben(
         e.stand, e.verlauf.status, gruende_von_hand(e.ereignisse),
-        geprueft=False,  # Die Prüfung auf besondere Bücher kommt mit Gold Verkauf
+        geprueft=False,  # Die Prüfung auf besondere Bücher macht `bewerten`
     )
+    e.buch = buch_aus_angaben(e.kennung, ki, e.ereignisse)
 
 
 def geltende_isbn(b, e: Exemplar) -> str | None:

@@ -2,19 +2,14 @@
 from dataclasses import replace
 
 from kolophon_core.ereignisse import AppEreignis, Rahmen, barcode_ereignis
-from kolophon_core.isbn import isbn13
-from kolophon_core.vergleich import lesbar, sprachkuerzel
+from kolophon_core.ki_angaben import seiten_zusammen
 from kolophon_core.zusammenfuehren import zusammenfuehren
 
 from . import ids, regale
 from .exemplar import Exemplar, ort
-from .kataloge.basis import jahr
 from .kontext import Kontext
 from .scanzuordnung import ist_ortsscan, neue_kennung
 from .vorbereiten import lesung
-
-_SEITEN = ("impressum", "vorderseite", "rueckseite", "ruecken")  # Vorrang beim Zusammenführen
-
 
 def regal_exemplare(k: Kontext, b, fertige: list[dict]) -> None:
     zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
@@ -78,10 +73,8 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
         if nachscan:
             standort = _ergaenzt(standort, e, ereignisse, aufnahme["abgeschlossen"])
         e.orte.append((aufnahme["abgeschlossen"], aufnahme["aufnahme"], standort))
-        eigene = sorted(seiten.get(aufnahme["aufnahme"], ()),
-                        key=lambda s: (_SEITEN.index(s["seite"]) if s["seite"] in _SEITEN else 9, s["bild"]))
-        gelesen: dict = {}
-        for seite in eigene:
+        antworten = []
+        for seite in sorted(seiten.get(aufnahme["aufnahme"], ()), key=lambda s: s["bild"]):
             b.bild_exemplare.setdefault(seite["bild"], set()).add(kennung)
             b.regale.rahmen.setdefault(seite["bild"], []).append(Rahmen(kennung, 0.0, 0.0, 1.0, 1.0))
             if seite["seite"] == "ruecken":
@@ -94,20 +87,10 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
                 a.daten["widmung_handschriftlich"] is True
                 for a in k.ki.alle("seite_lesen", seite["sha256"]))
             antwort = k.ki.gespeichert("seite_lesen", seite["sha256"])
-            if antwort is None:
-                continue
-            d = antwort.daten
-            if seite["seite"] == "impressum":
-                e.impressum_isbn = isbn13(d["isbn_text"]) or e.impressum_isbn
-            werte = {
-                "titel": lesbar(d["titel"]), "autoren": tuple(filter(lesbar, d["autoren"])),
-                "verlag": lesbar(d["verlag"]), "auflage": lesbar(d["auflage"]),
-                "erscheinungsjahr": jahr(d["erscheinungsjahr"]), "druckjahr": jahr(d["druckjahr"]),
-                "sprache": sprachkuerzel(d["sprache"]) or None, "isbn": isbn13(d["isbn_text"]),
-            }
-            for feld, wert in werte.items():
-                if wert and feld not in gelesen:
-                    gelesen[feld] = wert
+            if antwort is not None:
+                antworten.append((seite["seite"], antwort.daten))
+        gelesen, impressum = seiten_zusammen(antworten)
+        e.impressum_isbn = impressum or e.impressum_isbn
         e.seiten.update(gelesen)
 
 
