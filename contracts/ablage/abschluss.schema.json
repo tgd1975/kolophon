@@ -34,7 +34,7 @@
           "datei": {
             "description": "Pfad ab dem Ordner der Sammlung",
             "type": "string",
-            "pattern": "^bilder/[0-9a-f]{64}\\.(jpg|png|webp)$(?![\\s\\S])"
+            "pattern": "^bilder/[0-9a-f]{64}\\.(jpg|png|webp)$"
           },
           "aufgenommen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
           "seite": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Seite" }, { "type": "null" }] },
