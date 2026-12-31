@@ -86,7 +86,8 @@ class Speicher(Protocol):
     def abschluss_vormerken(self, sammlung: str, aufnahme: str, abschluss: dict) -> Aufnahme: ...
     def abschluss_fertig(self, sammlung: str, aufnahme: str) -> None: ...
     def nachfotos(self, sammlung: str) -> list[tuple[str, str]]:
-        """Abgeschlossene Aufnahmen zu einem erfassten Buch: `(aufnahme, exemplar)`, nach Aufnahme."""
+        """Aufnahmen zu einem erfassten Buch, deren Abschlussdatei liegt: `(aufnahme, exemplar)`,
+        nach Aufnahme. Ohne Datei sähe die Pipeline sie nie, und ihr Buch bliebe ausgeblendet."""
 
     def ereignis(self, sammlung: str, kennung: str) -> Ereignis | None: ...
     def ereignis_anlegen(self, sammlung: str, ereignis: Ereignis) -> tuple[Ereignis, bool]:

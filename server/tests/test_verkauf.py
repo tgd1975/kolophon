@@ -204,6 +204,17 @@ def test_ein_nachfoto_ohne_abschluss_haelt_nichts_zurueck(welt, zwei):
     assert in_listen(zwei) == [E1, E2]
 
 
+def test_ein_nachfoto_ohne_abschlussdatei_haelt_nichts_zurueck(welt, zwei, monkeypatch):
+    """Die Pipeline sieht es nie: Kommt die App nicht wieder, bliebe das Buch für immer verschwunden."""
+    def kein_platz(*a, **k):
+        raise OSError("Platte voll")
+
+    nachfoto(welt, E1, abschliessen=False)
+    monkeypatch.setattr(welt.ablage, "schreibe_abschluss", kein_platz)
+    assert schliesse_ab(welt.api(), aufnahme="nachfoto").status_code >= 500
+    assert in_listen(zwei) == [E1, E2]
+
+
 def test_lesereihenfolge(welt, zwei):
     listen(zwei)
     assert welt.tabellen.gelesen == ["verarbeitet", "isbn_listen", "verkauf"]

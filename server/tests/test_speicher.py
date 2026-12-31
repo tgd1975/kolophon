@@ -107,6 +107,10 @@ def test_nachfotos(speicher):
         speicher.aufnahme_anlegen(sammlung, aufnahme, inhalt)
         if fertig:
             speicher.abschluss_vormerken(sammlung, aufnahme, {"anzahl": 1})
+            speicher.abschluss_fertig(sammlung, aufnahme)
+    # Nur vorgemerkt: Die Abschlussdatei liegt nicht, die Pipeline sieht die Aufnahme nie
+    speicher.aufnahme_anlegen("probe-a", "halb", nachscan)
+    speicher.abschluss_vormerken("probe-a", "halb", {"anzahl": 1})
     assert speicher.nachfotos("probe-a") == [("n1", K1), ("n2", K1)]
 
 

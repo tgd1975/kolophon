@@ -152,7 +152,7 @@ class SpeicherInPostgres:
 
     def nachfotos(self, sammlung):
         zeilen = self._zeilen("SELECT aufnahme, inhalt FROM aufnahmen "
-                              'WHERE sammlung = %s AND abschluss IS NOT NULL ORDER BY aufnahme COLLATE "C"',
+                              'WHERE sammlung = %s AND fertig ORDER BY aufnahme COLLATE "C"',
                               sammlung)
         return [(z["aufnahme"], exemplar) for z in zeilen
                 if (exemplar := json.loads(z["inhalt"]).get("exemplar"))]
