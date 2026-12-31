@@ -107,6 +107,14 @@ class KiDienst:
                 ergebnisse.append(Ergebnis(daten, z))
         return ergebnisse
 
+    def eingaben(self, aufgabe: str, laenge: int) -> dict[str, list[str]]:
+        """Die gefragten Eingaben einer Aufgabe, nach ihren ersten `laenge` Zeichen."""
+        je: dict[str, list[str]] = {}
+        for name, eingabe in sorted(self._je_eingabe()):
+            if name == aufgabe:
+                je.setdefault(eingabe[:laenge], []).append(eingabe)
+        return je
+
     def gespeichert(self, aufgabe: str, eingabe: str) -> Ergebnis | None:
         """Die jüngste Antwort mit aktuellem Modell und Prompt, sonst die jüngste überhaupt."""
         alle = self.alle(aufgabe, eingabe)

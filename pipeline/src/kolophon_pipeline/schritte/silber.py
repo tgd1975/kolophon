@@ -25,8 +25,7 @@ def _exemplar(e: Exemplar) -> dict:
         "zustand": e.menschlich("zustand"), "status": e.status,
         "breite_relativ": e.breite_relativ, "hoehe_relativ": e.hoehe_relativ,
         "signiert": signiert, "widmung": widmung,
-        "gattung": None,  # buch_einordnen kommt mit Gold Verkauf
-        "merkmale": ["widmung"] if e.widmung_gesehen else [],
+        "gattung": e.buch.gattung, "merkmale": sorted(e.buch.merkmale),
         "katalogtreffer": e.wahl.treffer,
     }
 
@@ -40,7 +39,8 @@ def _statusverlauf(e: Exemplar) -> list[dict]:
         for w in e.verlauf.wechsel
     }
     # Zurückgehalten setzt die Pipeline selbst, ohne Ereignis
-    if e.status != str(e.verlauf.status) and e.angaben.vorgemerkt_um is not None:
+    if (e.status == "zurueckgehalten" and e.status != str(e.verlauf.status)
+            and e.angaben.vorgemerkt_um is not None):
         zeilen.setdefault((e.angaben.vorgemerkt_um, e.status), {
             "exemplar": e.kennung, "status": e.status, "zeitpunkt": e.angaben.vorgemerkt_um,
             "ereignis": None})

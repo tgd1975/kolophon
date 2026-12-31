@@ -19,7 +19,8 @@ def _ausgabe(zeile: dict) -> dict:
 
 def _exemplar(e: Exemplar) -> dict:
     status = e.status
-    verkauf = status in ("offen", "verkaufen") and not e.vorgemerkt
+    # Ein Paket wirkt erst nach der Prüfung auf besondere Bücher; die Bibliothek verkauft nichts
+    verkauf = e.bewertung is not None and e.bewertung.freigabe.darf
     return {
         "exemplar": e.kennung, "ausgabe": e.ausgabe, "aufnahme": e.aufnahme,
         "standort": angaben.standort(standorte(e)[-1]), "status": status, "erkennung": e.erkennung,

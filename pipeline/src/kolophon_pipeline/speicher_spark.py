@@ -111,6 +111,10 @@ class SparkSpeicher:
             zeilen.append(werte)
         return zeilen
 
+    def abfragen(self, schema: str, sql: str) -> list[dict]:
+        namen = {name: self._voll(schema, name) for name in vertrag.tabellen()}
+        return [z.asDict() for z in self.spark.sql(sql.format(**namen)).collect()]
+
     def einfuegen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None:
         self._merge(schema, tabelle, zeilen, "WHEN NOT MATCHED THEN INSERT *")
 

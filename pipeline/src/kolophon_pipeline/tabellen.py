@@ -25,6 +25,9 @@ class Speicher(Protocol):
 
     def loeschen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None: ...
 
+    def abfragen(self, schema: str, sql: str) -> list[dict]:
+        """Eine Abfrage; `{tabelle}` im Text steht für die Tabelle dieses Schemas."""
+
 
 _TYPEN = {
     "STRING": str,
@@ -87,6 +90,9 @@ class Tabellen:
 
     def lesen(self, tabelle: str) -> list[dict]:
         return [dict(z) for z in self._stand(tabelle).values()]
+
+    def abfragen(self, sql: str) -> list[dict]:
+        return self.speicher.abfragen(self.schema, sql)
 
     def anhaengen(self, tabelle: str, zeilen: Iterable[dict]) -> int:
         stand = self._stand(tabelle)
