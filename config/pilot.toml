@@ -30,7 +30,7 @@ hoechstens_mal = 2
 [schaetzung.ausgabe_waehlen]
 je = "ruecken"
 eingabe_token = 500
-ausgabe_token = 1000
+ausgabe_token = 2000
 
 [schaetzung.seite_lesen]
 je = "nie"
@@ -38,4 +38,4 @@ je = "nie"
 [schaetzung.buch_einordnen]
 je = "ruecken"
 eingabe_token = 1500
-ausgabe_token = 1000
+ausgabe_token = 2000

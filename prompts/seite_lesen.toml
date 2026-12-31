@@ -1,5 +1,5 @@
 version = "2"
-nachdenken = "medium"
+nachdenken = "high"
 text = """
 Du siehst eine Seite eines Buchs: Vorderseite, Rücken, Rückseite oder Impressum.
 

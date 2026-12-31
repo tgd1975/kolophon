@@ -23,7 +23,8 @@ abgelehnte_eingaben_bis_halt = 2
 # Grenzen je Aufruf. Vor jedem Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
 # Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung. Das Modell denkt vor jeder Antwort
 # nach, abschalten lässt sich das nicht; wie lange, steht als `nachdenken` beim Prompt. Auch das
-# zählt als Ausgabe: Im Pilot brauchte ein Buchrücken im Mittel 1500, einzelne bis 5900 Token.
+# zählt als Ausgabe: Ein Buchrücken brauchte mit `medium` im Mittel 1500, höchstens 3000 Token,
+# mit `high` bis 5900.
 # Ist die Grenze zu knapp, kommt keine Antwort, bezahlt ist sie trotzdem.
 [aufgaben.buchruecken_finden]
 eingabe_token_hoechstens = 20000

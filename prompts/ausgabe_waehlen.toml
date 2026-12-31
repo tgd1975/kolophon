@@ -1,5 +1,5 @@
 version = "2"
-nachdenken = "medium"
+nachdenken = "high"
 text = """
 Du bekommst als JSON, was auf einem Buch gelesen wurde, und eine Liste möglicher Ausgaben aus einem Katalog.
 

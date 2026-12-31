@@ -1,5 +1,5 @@
 version = "3"
-nachdenken = "medium"
+nachdenken = "high"
 text = """
 Du bekommst als JSON, was über ein Buch bekannt ist, und meist ein Bild seines Buchrückens. Ordne das Buch ein.
 

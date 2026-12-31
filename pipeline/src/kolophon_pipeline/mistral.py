@@ -87,7 +87,7 @@ def lies_antwort(roh: bytes) -> Antwort:
         daten = json.loads(roh)
         verbrauch = daten.get("usage") or {}
         wahl = daten["choices"][0]
-        inhalt = wahl["message"]["content"]
+        inhalt = wahl["message"].get("content")  # fehlt vielleicht, wenn nur nachgedacht wurde
         if isinstance(inhalt, list):  # Modelle mit Nachdenkschritt liefern Teile
             inhalt = "".join(t.get("text", "") for t in inhalt if t.get("type") == "text")
         if inhalt is not None and not isinstance(inhalt, str):

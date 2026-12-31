@@ -133,8 +133,8 @@ Mistral Large 4 denkt vor jeder Antwort nach, abschalten lässt sich das nicht. 
 oder `high`), steht mit der Version beim Prompt in `prompts/`. Das Nachdenken zählt als Ausgabe und braucht mehr Token
 als die Antwort. Steht im Protokoll „abgeschnitten“, ist `ausgabe_token_hoechstens` in `config/ki.toml` zu knapp.
 
-`buch_einordnen` kostet je Buch geschätzt 0,003 US-Dollar (rund 1.500 Eingabe- und 1.000 Ausgabe-Token), höchstens
-0,021. Der Text ist in der Länge begrenzt. Bei 3.000 Büchern sind das etwa 9 US-Dollar, nicht gemessen. Ändert sich, was über ein Buch bekannt ist, etwa durch einen Scan,
+`buch_einordnen` kostet je Buch geschätzt 0,005 US-Dollar (rund 1.500 Eingabe- und 2.000 Ausgabe-Token), höchstens
+0,021. Der Text ist in der Länge begrenzt. Bei 3.000 Büchern sind das etwa 16 US-Dollar, nicht gemessen. Ändert sich, was über ein Buch bekannt ist, etwa durch einen Scan,
 eine Korrektur oder ein Nachfoto, wird es noch einmal gefragt, und das kostet noch einmal.
 
 Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, wartet diese

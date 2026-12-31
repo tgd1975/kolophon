@@ -424,6 +424,11 @@ def test_die_denkstufe_steht_beim_prompt_und_geht_ans_modell(welt):
     assert {a.nachdenken for a in welt.modell.aufrufe if a.aufgabe == "ruecken_lesen"} == {"medium"}
 
 
+def test_jeder_prompt_nennt_seine_denkstufe(welt):
+    """Fehlte sie, gälte still die Vorgabe des Modells, und die kann sich ändern."""
+    assert {p.nachdenken for p in welt.konfig.prompts.values()} <= {"low", "medium", "high"}
+
+
 def test_eine_abgeschnittene_antwort_steht_im_protokoll(welt, caplog):
     dienst = _ki(welt, Antwort("", 1000, 600, abgeschnitten=True), Speicher())
     dienst.frage("ruecken_lesen", "e" * 64, None, bild=b"x")
