@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from kolophon_lokal.voraussetzungen import pruefe_ausgeschlossen
 from kolophon_pipeline import einstellungen, konfiguration, zeit
 from kolophon_pipeline import cli as pipeline_cli
-from kolophon_pipeline.ablage import OrdnerAblage, schema_name
+from kolophon_pipeline.ablage import OrdnerAblage, Unvollstaendig, schema_name
 from kolophon_pipeline.tabellen import Tabellen
 
 from . import auswerten, csvdatei, einlesen, ordner, schaetzung, seite, vorlage
@@ -249,6 +249,10 @@ def main(argumente=None, *, anschluss=None, eingabe: Callable = input) -> int:
         return {"vorlage": _vorlage, "auswerten": _auswerten}[args.befehl](args, anschluss)
     except Abgelehnt as fehler:
         print(fehler, file=sys.stderr)
+        return 2
+    except Unvollstaendig as fehler:
+        print(f"Die Sammlung {fehler} trägt noch die Marke einer Wiederherstellung "
+              "(sicherung/README.md).", file=sys.stderr)
         return 2
     except Exception as fehler:
         if not _ist_datenbank(fehler):

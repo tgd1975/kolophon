@@ -145,6 +145,13 @@ def zeile_einer_fremden_sammlung(i):
     i.setze("datenbank/bilder.jsonl", json.dumps(zeile).encode() + b"\n")
 
 
+def fremde_zeile_nach_einer_eigenen(i):
+    eigene = i.eintraege["datenbank/bilder.jsonl"]
+    zeile = json.loads(eigene.splitlines()[0]) | {"sammlung": "nachbar", "bild": "bild-nachbar"}
+    i.setze("datenbank/bilder.jsonl", eigene + json.dumps(zeile).encode() + b"\n")
+    i.verzeichnis["datenbank"]["zeilen"]["bilder"] += 1
+
+
 def fremde_tabelle_der_datenbank(i):
     i.setze("datenbank/schluessel.jsonl", b'{"id": "x", "sammlung": "probe-a"}\n')
     i.verzeichnis["datenbank"]["zeilen"]["schluessel"] = 1
@@ -173,7 +180,7 @@ FAELLE = [
     falsche_pruefsumme, anderer_inhalt, eintrag_fehlt, verzeichnis_fehlt, doppelter_eintrag,
     eintrag_nach_dem_verzeichnis, anderes_format, pfad_hinaus, verknuepfung, ordner_als_eintrag, duenn_besetzt,
     zusaetzliche_kopfdaten, kopfdaten_fuer_alle, falsche_zeilenzahl, falsche_zahl_der_datenbank, tabelle_nicht_lesbar, datenbank_nicht_lesbar,
-    zeile_einer_fremden_sammlung, fremde_tabelle_der_datenbank, steuerzeichen_in_erstellt,
+    zeile_einer_fremden_sammlung, fremde_zeile_nach_einer_eigenen, fremde_tabelle_der_datenbank, steuerzeichen_in_erstellt,
     steuerzeichen_in_programm, steuerzeichen_im_tabellennamen, steuerzeichen_im_spaltennamen,
 ]
 
