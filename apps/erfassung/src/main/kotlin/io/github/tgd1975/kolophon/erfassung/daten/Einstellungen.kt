@@ -18,9 +18,13 @@ class Einstellungen(private val werte: SharedPreferences, private val tresor: Tr
     val adresse: Serveradresse? get() = werte.getString(ADRESSE, null)?.let(Serveradresse::lese)
 
     /** null ohne Schlüssel für genau die eingestellte Adresse. */
-    fun schluessel(): String? {
+    fun schluessel(): String? = zugang()?.second
+
+    /** Adresse und Schlüssel aus einer Lesung der Adresse, damit nie ein Schlüssel an eine andere geht. */
+    fun zugang(): Pair<Serveradresse, String>? {
         val ziel = adresse ?: return null
-        return werte.getString(SCHLUESSEL, null)?.let { tresor.oeffne(it, ziel.text) }
+        val schluessel = werte.getString(SCHLUESSEL, null)?.let { tresor.oeffne(it, ziel.text) } ?: return null
+        return ziel to schluessel
     }
 
     val sammlung: Sammlung?

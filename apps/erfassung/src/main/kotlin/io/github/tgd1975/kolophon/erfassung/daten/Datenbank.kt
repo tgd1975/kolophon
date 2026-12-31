@@ -14,6 +14,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import io.github.tgd1975.kolophon.api.Werte
 import kotlinx.coroutines.flow.Flow
 
 /** Zeitpunkt einer Eingabe mit allem, was eine verstellte Uhr später berichtigen lässt. */
@@ -208,7 +209,10 @@ abstract class Datenbank : RoomDatabase() {
 
     companion object {
         /** Jede Sammlung hat ihre eigene Datei: keine Abfrage über mehrere Sammlungen. */
-        fun dateiname(sammlung: String) = "sammlung-$sammlung.db"
+        fun dateiname(sammlung: String): String {
+            require(Werte.SAMMLUNG.matches(sammlung)) { "Keine Sammlungskennung" }
+            return "sammlung-$sammlung.db"
+        }
 
         fun oeffne(context: Context, sammlung: String): Datenbank =
             Room.databaseBuilder(context, Datenbank::class.java, dateiname(sammlung)).build()

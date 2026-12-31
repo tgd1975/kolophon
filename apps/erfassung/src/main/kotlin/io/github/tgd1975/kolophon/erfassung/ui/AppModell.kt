@@ -7,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.tgd1975.kolophon.api.Antwort
-import io.github.tgd1975.kolophon.api.ApiKlient
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Sammlung
 import io.github.tgd1975.kolophon.api.Serveradresse
@@ -18,6 +16,8 @@ import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.KolophonApp
 import io.github.tgd1975.kolophon.erfassung.abgleich.AbgleichArbeit
 import io.github.tgd1975.kolophon.erfassung.fach.Speicher
+import io.github.tgd1975.kolophon.erfassung.fach.Verbunden
+import io.github.tgd1975.kolophon.erfassung.fach.verbinde
 import io.github.tgd1975.kolophon.kamera.Ausloeser
 import io.github.tgd1975.kolophon.kamera.Bildaufbereitung
 import io.github.tgd1975.kolophon.kamera.Bildgrenzen
@@ -153,41 +153,21 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     }
 
     fun verbinde(eingabeAdresse: String, eingabeSchluessel: String) {
-        val adresse = Serveradresse.lese(eingabeAdresse)
-        if (adresse == null) {
-            verbindungsFehler = "Diese Adresse geht nicht. Unverschlüsselt nur http://127.0.0.1, sonst https://."
-            return
-        }
-        val neuer = eingabeSchluessel.trim()
-        if (neuer.any { it !in '!'..'~' }) {
-            verbindungsFehler = "Der Schlüssel enthält Zeichen, die nicht vorkommen dürfen."
-            return
-        }
-        val bisher = einstellungen.schluessel().takeIf { einstellungen.adresse == adresse }
-        // Eine andere Adresse löscht den gespeicherten Schlüssel.
-        einstellungen.setzeAdresse(adresse)
-        verbindung = liesVerbindung()
-        val schluessel = neuer.ifEmpty { bisher }
-        if (schluessel == null) {
-            verbindungsFehler = "Für diese Adresse braucht es einen Geräteschlüssel."
-            return
-        }
         verbindet = true
         verbindungsFehler = null
         viewModelScope.launch {
-            when (val antwort = withContext(Dispatchers.IO) { ApiKlient(adresse, schluessel).info() }) {
-                is Antwort.Erfolg -> {
-                    einstellungen.verbinde(adresse, schluessel, antwort.wert.sammlung)
-                    sammlung.value = antwort.wert.sammlung.kennung
+            val ergebnis = verbinde(einstellungen, eingabeAdresse, eingabeSchluessel)
+            // Auch ohne Erfolg: Eine andere Adresse hat den Schlüssel gelöscht.
+            verbindung = liesVerbindung()
+            when (ergebnis) {
+                is Verbunden.Ja -> {
+                    sammlung.value = ergebnis.info.sammlung.kennung
                     verbindung = liesVerbindung()
                     gleicheAb()
                     // Bei der ersten Einrichtung gibt es noch nichts, wohin man zurück könnte.
                     if (seite == Seite.Einrichtung) oeffne(Seite.Aufnehmen)
                 }
-                Antwort.KeinNetz -> verbindungsFehler = ursacheText("kein_netz")
-                is Antwort.Abgelehnt -> verbindungsFehler = ursacheText(
-                    antwort.code ?: if (antwort.status == 401) "nicht_angemeldet" else "antwort_unlesbar",
-                )
+                is Verbunden.Nein -> verbindungsFehler = ursacheText(ergebnis.ursache)
             }
             verbindet = false
         }

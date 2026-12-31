@@ -98,6 +98,9 @@ fun eingabeText(art: String) = mapOf(
 /** Warum etwas noch nicht angekommen oder abgelehnt ist. */
 fun ursacheText(ursache: String) = when (ursache) {
     "kein_netz" -> "Keine Verbindung zum Server."
+    "adresse_unzulaessig" -> "Diese Adresse geht nicht. Unverschlüsselt nur http://127.0.0.1, sonst https://."
+    "schluessel_zeichen" -> "Der Schlüssel enthält Zeichen, die nicht vorkommen dürfen."
+    "schluessel_fehlt" -> "Für diese Adresse braucht es einen Geräteschlüssel."
     "nicht_angemeldet" -> "Der Geräteschlüssel gilt nicht."
     "geraet_falsch" -> "Dieser Schlüssel gehört zu einem anderen Gerät."
     "sammlung_falsch" -> "Der Server führt für diesen Schlüssel eine andere Sammlung."

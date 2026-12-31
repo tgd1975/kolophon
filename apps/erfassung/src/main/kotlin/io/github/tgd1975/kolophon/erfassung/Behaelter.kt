@@ -2,6 +2,7 @@ package io.github.tgd1975.kolophon.erfassung
 
 import android.content.Context
 import io.github.tgd1975.kolophon.api.ApiKlient
+import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.erfassung.abgleich.Abgleich
 import io.github.tgd1975.kolophon.erfassung.abgleich.Lauf
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
@@ -29,13 +30,12 @@ class Behaelter(private val context: Context) {
     fun datenbank(sammlung: String): Datenbank =
         datenbanken.getOrPut(sammlung) { Datenbank.oeffne(context, sammlung) }
 
-    fun dateien(sammlung: String) = Dateien(File(context.filesDir, sammlung))
-
-    fun klient(): ApiKlient? {
-        val adresse = einstellungen.adresse ?: return null
-        val schluessel = einstellungen.schluessel() ?: return null
-        return ApiKlient(adresse, schluessel)
+    fun dateien(sammlung: String): Dateien {
+        require(Werte.SAMMLUNG.matches(sammlung)) { "Keine Sammlungskennung" }
+        return Dateien(File(context.filesDir, sammlung))
     }
+
+    fun klient(): ApiKlient? = einstellungen.zugang()?.let { (adresse, schluessel) -> ApiKlient(adresse, schluessel) }
 
     /** null, solange die App nicht eingerichtet ist. Nie zwei Läufe zugleich. */
     suspend fun gleicheAb(): Lauf? = sperre.withLock {
