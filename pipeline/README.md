@@ -93,7 +93,7 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   abgelegt ist, auch wenn die abgelegte Datei kein Exemplar mehr nennt. Bis dahin lässt der Server das Buch weg.
   Nach einem Update dieser Regeln einmal einen Lauf anstoßen (`kolophon-pipeline lauf`): Erst er trägt ein, was
   frühere Läufe nicht eingetragen haben.
-- **Abgelegte Aufnahmen** vermerkt die Pipeline in `abgelegt/aufnahme-<aufnahme>.json` mit der Zeit des Ablegens.
+- **Abgelegte Aufnahmen** mit unbrauchbarer Abschlussdatei vermerkt die Pipeline in `abgelegt/aufnahme-<aufnahme>.json` mit der Zeit des Ablegens.
   Sie zählt nur, wenn die Datei selbst keine lesbare Zeit mehr nennt; fehlt der Vermerk dann, holt ein Lauf ihn nach
   (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.

@@ -60,7 +60,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 
 - **Vollständig:** Eine sichtbare Datei ist vollständig. Wie, entscheidet der Anschluss an den Speicher.
 - **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Je Sammlung höchstens ein Lauf zugleich; die Pipeline stellt das selbst sicher, in Databricks der Job. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
-- **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen` und vermerkt in `abgelegt/aufnahme-<aufnahme>.json`, seit wann sie abgelegt ist. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
+- **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen` und vermerkt, wenn die Abschlussdatei selbst unbrauchbar ist, in `abgelegt/aufnahme-<aufnahme>.json`, seit wann sie abgelegt ist. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
 - **Zurück:** Der Server liest nur die Schichten `technik` und `gold_verkauf` und `stand.json`. `daten` in `rueckmeldungen` und `aenderungen` ist das `daten` der Antwort.
 - **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung, nach dem ersten Lauf, nach jedem Lauf mit Änderungen und wenn die Nummern nicht zu den Tabellen passen, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
 
@@ -133,7 +133,7 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 - `status_geaendert` außer auf `verkaufen`
 - `ankauf_gemeldet`
 
-Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. In Listen und Vorschlägen muss die App dafür nichts tun. Wo sie eigene Zuordnungen über den Stand des Servers legt (Paketansicht), blendet sie ein Buch mit eigenem Nachfoto dort selbst aus, bis `info.stand` jünger ist als die Annahme des Abschlusses.
+Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. In den Antworten des Servers zu Listen und Vorschlägen fehlt es von selbst. In der Paketansicht und in dem, was die App am Handy gespeichert hat, blendet sie ein Buch mit eigenem, abgeschlossenem Nachfoto selbst aus, bis jedes Bild der Aufnahme als `foto` mit `verarbeitet` oder `fehlgeschlagen` gemeldet ist.
 
 Eine angenommene, aber nicht verarbeitete ISBN-Korrektur (`angabe_korrigiert` mit `feld: isbn`) nimmt das Exemplar nur aus den ISBN-Listen, nicht aus den Vorschlägen. Die App blendet es bis dahin ebenso nur aus den ISBN-Listen aus.
 
@@ -157,7 +157,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - ein ISBN-Scan mit einer anderen ISBN als der Scan davor,
   - eine andere bestätigte Ausgabe als die davor.
 
-  Der erste Scan und die erste bestätigte Ausgabe heben nichts auf: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand. Gründe aus Regeln und KI sperren weiterhin. „Davor“ ist nur, was ein Mensch gescannt, korrigiert oder bestätigt hat; eine ISBN, die die KI las oder der Katalog nannte, zählt nicht. Es zählt die Zeit des Geräts (`zeitpunkt`, `abgeschlossen`), nicht `empfangen` und nicht die Reihenfolge des Eintreffens.
+  Der erste Scan und die erste bestätigte Ausgabe heben nichts auf: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand. Gründe aus Regeln und KI sperren weiterhin. Verglichen wird ein Scan nur mit dem vorigen Scan, eine bestätigte Ausgabe nur mit der vorigen bestätigten Ausgabe; was die KI las oder der Katalog nannte, zählt nicht. Es zählt die Zeit des Geräts (`zeitpunkt`, `abgeschlossen`), nicht `empfangen` und nicht die Reihenfolge des Eintreffens.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 
