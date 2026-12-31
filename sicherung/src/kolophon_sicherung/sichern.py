@@ -163,8 +163,12 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
 
 
 def _fehlende_dateien(zeilen: dict, namen: set[str]) -> int:
-    """Einträge der Datenbank, deren Datei nicht in der Ablage liegt."""
-    abgelegt = [n for n in namen if n.startswith("abgelegt/")]
+    """Einträge der Datenbank, deren Datei nicht in der Ablage liegt.
+
+    `abgelegt/aufnahme-<Kennung>.json` ist nur der Vermerk der Pipeline, wann sie eine Aufnahme
+    abgelegt hat, nicht die Aufnahme."""
+    abgelegt = [n for n in namen
+                if n.startswith("abgelegt/") and not n.startswith("abgelegt/aufnahme-")]
 
     def fehlt(name: str, datei: str) -> bool:
         return name not in namen and not any(a.endswith(datei) for a in abgelegt)

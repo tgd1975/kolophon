@@ -174,6 +174,24 @@ def test_was_schon_vorher_fehlte_wird_gemeldet_und_nicht_verhindert(quelle, monk
     assert any("Zu 1 Einträgen" in m for m in meldungen)
 
 
+@pytest.mark.parametrize("aufnahme_da", [True, False])
+def test_der_vermerk_einer_abgelegten_aufnahme_ersetzt_sie_nicht(quelle, monkeypatch, aufnahme_da):
+    """Die Pipeline schreibt neben die abgelegte Aufnahme, wann sie das getan hat."""
+    monkeypatch.setattr(sichern, "_WARTEN", 0.01)
+    ordner = quelle.orte.sammlung("probe-a")
+    aufnahme = next((ordner / "eingang").iterdir())
+    vermerk = f"abgelegt/aufnahme-{aufnahme.name}"
+    schreibe(ordner / vermerk, "{}")
+    if aufnahme_da:
+        aufnahme.rename(ordner / "abgelegt" / aufnahme.name)
+    else:
+        aufnahme.unlink()
+    meldungen = []
+    datei = quelle.sichere(melde=meldungen.append)
+    assert any("Zu 1 Einträgen" in m for m in meldungen) is not aufnahme_da
+    assert f"sammlung/{vermerk}" in pruefe(datei, PASSWORT).verzeichnis["eintraege"]
+
+
 def test_unbekannte_sammlung_legt_nichts_an(quelle):
     with pytest.raises(Abgelehnt, match="gibt es hier nicht"):
         quelle.sichere("vertippt")
