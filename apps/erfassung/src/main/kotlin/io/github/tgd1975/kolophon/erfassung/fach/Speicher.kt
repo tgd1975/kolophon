@@ -109,6 +109,13 @@ class Speicher(
         offene(rohbilder, art, exemplar)
             .lastOrNull { it.eingetragen || exemplar != null || it.standort.kasten == standort?.kasten }?.id
 
+    /** Weder eingetragen noch wartend: Von der Aufnahme ist nichts mehr da. */
+    suspend fun hatKeinFoto(rohbilder: Rohbilder, aufnahme: String): Boolean {
+        // Wie in offene: erst die Aufträge, dann die Datenbank.
+        val wartend = rohbilder.offene().any { it.aufnahme == aufnahme }
+        return !wartend && z.bilder(aufnahme).isEmpty()
+    }
+
     suspend fun istOffen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.let { it.abgeschlossen == null } == true
 
     suspend fun istAbgeschlossen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.abgeschlossen != null

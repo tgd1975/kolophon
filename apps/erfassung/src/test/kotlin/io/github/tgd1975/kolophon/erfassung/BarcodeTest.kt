@@ -219,6 +219,48 @@ class BarcodeTest {
         dasNaechsteBuchBleibtOhneBarcode(a)
     }
 
+    /** Fotografiert ein Bild, das sich nicht lesen lässt, und verwirft es in der Warteschlange. */
+    private fun unlesbaresFotoVerwerfen() {
+        imUi { nimmAuf({ Kamerabild("kein Bild".toByteArray(), 0) }, "buch", "rueckseite") {} }
+        warteBis { rohbilder().liste().isNotEmpty() }
+        warte()
+        runBlocking { repeat(BuildConfig.ROHBILD_VERSUCHE) { app.behaelter.verarbeiteRohbilder() } }
+        zeige("Ein Foto lässt sich nicht lesen.")
+        tippe("Zur Warteschlange")
+        zeige("Dieses Foto lässt sich nicht lesen.")
+        regel.onAllNodes(hasText("Verwerfen")).onFirst().performScrollTo().performClick()
+        regel.waitForIdle()
+        regel.onAllNodes(hasText("Verwerfen")).onLast().performClick()
+        warteBis { rohbilder().liste().isEmpty() }
+        warte()
+        imUi { zurueck() }
+    }
+
+    /** G11: Vom Buch ist kein Foto mehr da, also gilt auch sein Barcode nicht weiter. */
+    @Test
+    fun mitDemLetztenWartendenFotoGehtDerBarcode() {
+        starte()
+        imUi { oeffne(hier) }
+        zeige("Vorderseite aufnehmen")
+        lies(BARCODE)
+        val vorher = modell.ziel(hier)
+        unlesbaresFotoVerwerfen()
+        zeige("Vorderseite aufnehmen")
+        warteBis { modell.ziel(hier).let { it != null && it != vorher } }
+        regel.onNodeWithText("Barcode: ins Bild halten").assertExists()
+    }
+
+    /** G11: Hat das Buch noch ein Foto, bleiben Ziel und Barcode. */
+    @Test
+    fun solangeEinFotoBleibtBleibtDerBarcode() {
+        var a = ""
+        starte { a = buchMitVorderseite() }
+        mitBarcodeBeiA { a }
+        unlesbaresFotoVerwerfen()
+        zeige("Barcode: $BARCODE")
+        assertEquals(a, modell.ziel(hier))
+    }
+
     /** D2 */
     @Test
     fun einCodeVorDerWahlGehoertKeinemBuch() {
