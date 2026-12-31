@@ -4,6 +4,7 @@ Läufe überlappen nie. Wird während eines Laufs angestoßen, folgt genau ein w
 Sammlung; er sieht alles, was bis dahin in der Ablage liegt.
 """
 import os
+import signal
 import subprocess
 import threading
 from collections.abc import Mapping, Sequence
@@ -26,11 +27,15 @@ class Pipelinestart:
         self._offen: dict[str, Sammlung] = {}
         self._faden: threading.Thread | None = None
         self._sperre = threading.Lock()
+        self._lauf: subprocess.Popen | None = None
+        self._beendet = False
 
     def anstossen(self, sammlung: Sammlung) -> None:
         if not self.befehl:
             return
         with self._sperre:
+            if self._beendet:
+                return
             self._offen[sammlung.kennung] = sammlung
             if self._faden is None:
                 self._faden = threading.Thread(target=self._arbeite, daemon=True)
@@ -52,6 +57,18 @@ class Pipelinestart:
             faden.join(sekunden)
         return self._faden is None
 
+    def abbrechen(self) -> None:
+        """Beim Ende des Servers: wartende Läufe verfallen, ein laufender bekommt Strg+C.
+
+        Von selbst erreicht es ihn in seiner eigenen Prozessgruppe nicht. Was liegen bleibt,
+        holt der nächste Start nach.
+        """
+        with self._sperre:
+            self._beendet = True
+            self._offen.clear()
+            if self._lauf is not None:
+                _an_die_gruppe(self._lauf, signal.SIGINT)
+
     def fuehre_aus(self, sammlung: Sammlung) -> bool:
         """Ein Lauf, auf den gewartet wird. Ein Fehlschlag steht nur im Protokoll."""
         if not self.befehl:
@@ -65,9 +82,7 @@ class Pipelinestart:
             befehl.append(teil)
         try:
             with self._oeffne_ausgabe() as ziel:
-                ergebnis = subprocess.run(
-                    befehl, env=os.environ | self.umgebung, stdin=subprocess.DEVNULL, stdout=ziel,
-                    stderr=ziel, timeout=self.zeitgrenze, cwd=self.ordner)
+                ergebnis = self._starte_und_warte(befehl, ziel)
         except subprocess.TimeoutExpired:
             protokoll.log.error("Pipeline für %s nach %d Sekunden abgebrochen", sammlung.kennung,
                                 self.zeitgrenze)
@@ -75,10 +90,24 @@ class Pipelinestart:
         except OSError as fehler:
             protokoll.log.error("Pipeline nicht gestartet: %s", protokoll.ort(fehler))
             return False
-        if ergebnis.returncode:
-            protokoll.log.error("Pipeline für %s endete mit %d", sammlung.kennung,
-                                ergebnis.returncode)
-        return ergebnis.returncode == 0
+        if ergebnis:
+            protokoll.log.error("Pipeline für %s endete mit %d", sammlung.kennung, ergebnis)
+        return ergebnis == 0
+
+    def _starte_und_warte(self, befehl: list[str], ziel) -> int:
+        # Eigene Prozessgruppe: `uv run` startet die Pipeline als Unterprozess, der mit enden muss
+        with self._sperre:
+            lauf = self._lauf = subprocess.Popen(
+                befehl, env=os.environ | self.umgebung, stdin=subprocess.DEVNULL, stdout=ziel,
+                stderr=ziel, cwd=self.ordner, start_new_session=True)
+        with lauf:
+            try:
+                return lauf.wait(self.zeitgrenze)
+            except BaseException:  # auch Zeitgrenze und Strg+C bei `sammlung-anlegen`
+                _an_die_gruppe(lauf, signal.SIGKILL)
+                raise
+            finally:
+                self._lauf = None
 
     def _oeffne_ausgabe(self):
         if not self.ausgabe:
@@ -86,3 +115,11 @@ class Pipelinestart:
         griff = os.open(self.ausgabe, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         os.fchmod(griff, 0o600)  # auch eine schon vorhandene Datei liest nur der Besitzer
         return os.fdopen(griff, "ab")
+
+
+def _an_die_gruppe(lauf: subprocess.Popen, zeichen: signal.Signals) -> None:
+    if lauf.returncode is None:  # sonst kann die Kennung schon jemand anderem gehören
+        try:
+            os.killpg(lauf.pid, zeichen)
+        except ProcessLookupError:
+            pass

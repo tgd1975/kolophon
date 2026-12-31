@@ -124,9 +124,12 @@ def _start(args: argparse.Namespace) -> int:
     protokoll.log.info("Kolophon-Server auf %s, Port %d, %s TLS", args.adresse, args.port,
                        "mit" if all(tls) else "ohne")
     # Kein Zugriffsprotokoll des Webservers: Es enthielte Pfade und Abfragewerte
-    uvicorn.run(create_app(dienste, anmeldung=anmeldung), host=args.adresse, port=args.port,
-                ssl_certfile=args.tls_zertifikat, ssl_keyfile=args.tls_schluessel,
-                access_log=False, server_header=False, proxy_headers=False, log_config=None)
+    try:
+        uvicorn.run(create_app(dienste, anmeldung=anmeldung), host=args.adresse, port=args.port,
+                    ssl_certfile=args.tls_zertifikat, ssl_keyfile=args.tls_schluessel,
+                    access_log=False, server_header=False, proxy_headers=False, log_config=None)
+    finally:
+        dienste.pipeline.abbrechen()
     return 0
 
 
