@@ -1,0 +1,17 @@
+{
+  "name": "probe",
+  "schicht": "gold_bibliothek",
+  "beschreibung": "Beispiel",
+  "schluessel": [
+    "kennung"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {
+      "name": "kennung",
+      "typ": "STRING",
+      "pflicht": true,
+      "beschreibung": "Kennung"
+    }
+  ]
+}

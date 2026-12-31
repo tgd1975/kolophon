@@ -1,0 +1,16 @@
+{
+  "buchruecken": "00000000-0000-4000-8000-000000000081",
+  "bild": "00000000-0000-4000-8000-000000000011",
+  "aufnahme": "00000000-0000-4000-8000-000000000001",
+  "ki_antwort_finden": "00000000-0000-4000-8000-000000000082",
+  "x": 0.1,
+  "y": 0.1,
+  "breite": 0.05,
+  "hoehe": 0.8,
+  "winkel": 0.0,
+  "boden_im_bild": 1,
+  "sha256": "7de080b2000430abd071d640c5737cda8dfd6bcdc2c367d3aa9c0d02107ecaec",
+  "rohantwort": null,
+  "modell": "nachgestellt",
+  "prompt_version": "1"
+}

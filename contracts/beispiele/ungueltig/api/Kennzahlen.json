@@ -1,0 +1,38 @@
+{
+  "stand": "2030-03-04T09:20:00Z",
+  "uebrig_je_kasten": [
+    {
+      "kasten": "K03",
+      "anzahl": 168
+    }
+  ],
+  "je_schritt": [
+    {
+      "schritt": "erfasst",
+      "anzahl": 168
+    }
+  ],
+  "ankaufsquote": [
+    {
+      "gruppe": "belletristik",
+      "gescannt": 10,
+      "angenommen": 4,
+      "quote": 40
+    }
+  ],
+  "besondere": [
+    {
+      "art_des_werts": "bibliophil",
+      "anzahl": 2,
+      "offen": 1
+    }
+  ],
+  "offene_pruefungen": 9,
+  "ki_kosten_usd": 0.42,
+  "trefferquote": [
+    {
+      "sprache": "de",
+      "quote": null
+    }
+  ]
+}

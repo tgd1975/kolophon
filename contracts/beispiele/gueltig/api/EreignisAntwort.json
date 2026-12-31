@@ -1,0 +1,22 @@
+{
+  "ergebnisse": [
+    {
+      "kennung": "00000000-0000-4000-8000-000000000051",
+      "ergebnis": "angenommen",
+      "grund": null,
+      "meldung": null
+    },
+    {
+      "kennung": "00000000-0000-4000-8000-000000000052",
+      "ergebnis": "bekannt",
+      "grund": null,
+      "meldung": null
+    },
+    {
+      "kennung": "00000000-0000-4000-8000-000000000053",
+      "ergebnis": "abgelehnt",
+      "grund": "vorgemerkt",
+      "meldung": "Das Buch ist vorgemerkt."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "stand": "2030-03-04T09:20:00Z",
+  "listen": [
+    {
+      "liste": 1,
+      "weg": "ankauf",
+      "eintraege": [
+        {
+          "isbn": "9780000000002",
+          "exemplar": "00000000-0000-4000-8000-000000000021",
+          "titel": "Die Gezeiten der Papierstadt",
+          "standort": {
+            "kasten": "K03",
+            "boden": "B2"
+          },
+          "paket": null
+        },
+        {
+          "isbn": "9780000000019",
+          "exemplar": "00000000-0000-4000-8000-000000000022",
+          "titel": null,
+          "standort": {
+            "kasten": "K03",
+            "boden": "B2"
+          },
+          "paket": "P1"
+        }
+      ]
+    }
+  ]
+}
