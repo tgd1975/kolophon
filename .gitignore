@@ -1,5 +1,5 @@
 # Fotos und Bestandsdaten gehören nie ins Repository
-/data/
+/data
 /fotos/
 *.jpg
 *.jpeg
@@ -43,6 +43,12 @@
 *.p12
 *.pfx
 keystore.properties
+*.env
+*.pgpass
+*.passwort
+*.token
+*.log
+**/etc/conf/token.txt
 local.properties
 .databrickscfg
 
@@ -64,6 +70,16 @@ build/
 # Databricks und Synology
 .databricks/
 *.spk
+
+# Lokale Umgebung: Datenordner außerhalb von /data/ und Reste von Spark und Unity Catalog
+/daten/
+/lokal/data/
+/lokal/daten/
+_delta_log/
+spark-warehouse/
+metastore_db/
+derby.log
+*.der
 
 # Editor und persönliche Einstellungen
 .idea/

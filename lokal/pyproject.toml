@@ -1,0 +1,29 @@
+[project]
+name = "kolophon-lokal"
+version = "0.1.0"
+description = "Lokale Umgebung von Kolophon: Spark Connect, Unity Catalog, PostgreSQL und Testkasten"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Nur, was andere Projekte brauchen, wenn sie die Testfunktionen einbinden.
+dependencies = ["pillow>=11,<13"]
+
+[project.scripts]
+kolophon-lokal = "kolophon_lokal.cli:main"
+
+# Die Gruppe "spark" bringt den Spark-Server mit. Andere Projekte bekommen sie nicht,
+# weil sich pyspark und pyspark-client in einer Umgebung nicht vertragen.
+[dependency-groups]
+spark = ["pyspark[connect]==4.1.0", "pandas>=2.2,<3"]
+dev = ["pytest>=8,<10"]
+
+[tool.uv]
+default-groups = ["dev", "spark"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht Java, Docker und die laufende lokale Umgebung"]
