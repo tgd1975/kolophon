@@ -97,7 +97,7 @@ liest nur den Text; was erst zur Laufzeit zusammengesetzt wird, sieht sie nicht.
 
 ```sh
 uv run --directory lokal pytest              # ohne Dienste, wenige Sekunden
-uv run --directory lokal pytest -m dienste   # startet und stoppt die Testumgebung selbst, rund 3 Minuten
+uv run --directory lokal pytest -m dienste   # startet und stoppt die Testumgebung selbst, rund 2 Minuten
 ```
 
 Die Dienste-Tests brauchen eine gestoppte Testumgebung und legen ihre Daten unter `~/.cache/kolophon/dienste-tests/`
