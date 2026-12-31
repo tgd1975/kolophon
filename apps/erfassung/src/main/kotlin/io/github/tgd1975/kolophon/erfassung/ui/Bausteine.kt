@@ -207,7 +207,7 @@ fun MitKamera(modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) {
 }
 
 /** Größer wird kein Bild geladen: Riesige Maße können in wenigen Bytes stecken. */
-internal const val KANTE_MAX = 2_048
+internal const val KANTE_MAX = BuildConfig.FOTO_KANTE
 
 /**
  * Liest zuerst nur die Maße und lädt dann verkleinert, bis keine Kante länger ist als kante.

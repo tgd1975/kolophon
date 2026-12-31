@@ -12,5 +12,6 @@
   "eintrag_bytes_hoechstens": 1000000,
   "eintrag_tiefe_hoechstens": 32,
   "ausloesen_sekunden": 10,
-  "vorschau_kante": 512
+  "vorschau_kante": 512,
+  "foto_kante": 2048
 }
