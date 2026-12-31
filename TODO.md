@@ -6,7 +6,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Für dich
 
-- [ ] TD-2 - **Fotos für den Pilot:** zehn unterschiedliche Regalböden mit der normalen Kamera, dazu ein Kasten mit überlappenden Bildern; Ablage nach [pilot/README.md](pilot/README.md), „Fotos ablegen“ – ohne sie lässt sich die Trefferquote nicht messen.
+- [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der Regalböden sind da. Es fehlt noch ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
 
 ## Phase 1 (lokal)
