@@ -5,7 +5,8 @@ info:
   summary: Gemeinsame API von Databricks App und Synology-Plugin
   description: |
     Jeder Aufruf braucht den Geräteschlüssel im Kopf X-Kolophon-Geraet; er gilt für genau eine
-    Sammlung. Authorization bleibt frei für die OAuth-Anmeldung der Databricks App.
+    Sammlung. Authorization bleibt frei für die OAuth-Anmeldung der Databricks App. Was zu einer
+    anderen Sammlung gehört, ist für diesen Schlüssel unbekannt: 404.
 
     Welche Aufrufe ein Backend anbietet, steht in info.faehigkeiten. Ein nicht angebotener
     Aufruf antwortet 404 mit dem Code nicht_verfuegbar; ebenso die Verkaufsaufrufe einer
@@ -17,7 +18,7 @@ servers:
     variables:
       adresse:
         default: http://127.0.0.1:8000
-        description: in der App eingestellt
+        description: in der App eingestellt; http nur für 127.0.0.1, sonst HTTPS
       basispfad:
         default: ""
         description: leer lokal; /api, wenn die Databricks App die Anmeldung per Token verlangt
@@ -36,33 +37,41 @@ paths:
             application/json:
               schema: { $ref: "./schema.json#/$defs/Info" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/captures:
     post:
       operationId: aufnahmeAnlegen
       summary: Aufnahme anlegen
-      description: Die App vergibt die Kennung. Dieselbe Anfrage noch einmal ist unschädlich.
+      description: |
+        Die App vergibt die Kennung. Dieselbe Anfrage noch einmal ist unschädlich. Passt sammlung
+        nicht zum Schlüssel, antwortet der Server 404 nicht_gefunden.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "./schema.json#/$defs/AufnahmeAnlegen" }
       responses:
-        "201":
-          description: angelegt
-          content:
-            application/json:
-              schema: { $ref: "./schema.json#/$defs/AufnahmeStand" }
         "200":
           description: war schon mit gleichem Inhalt angelegt
           content:
             application/json:
               schema: { $ref: "./schema.json#/$defs/AufnahmeStand" }
+        "201":
+          description: angelegt
+          content:
+            application/json:
+              schema: { $ref: "./schema.json#/$defs/AufnahmeStand" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
-        "403": { $ref: "#/components/responses/SammlungFalsch" }
+        "403": { $ref: "#/components/responses/GeraetFalsch" }
+        "404": { $ref: "#/components/responses/NichtGefunden" }
         "409": { $ref: "#/components/responses/Konflikt" }
+        "413": { $ref: "#/components/responses/ZuGross" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/captures/{aufnahme}:
@@ -79,6 +88,9 @@ paths:
               schema: { $ref: "./schema.json#/$defs/AufnahmeStand" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtGefunden" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/captures/{aufnahme}/bilder/{bild}:
     parameters:
@@ -92,8 +104,10 @@ paths:
       operationId: bildHochladen
       summary: Ein Bild hochladen
       description: |
-        Der Körper ist die Bilddatei, ohne Ortsdaten. Dasselbe Bild mit derselben Prüfsumme noch
-        einmal ist unschädlich. Gleicher Inhalt unter zwei Kennungen ist erlaubt.
+        Der Körper ist die Bilddatei. Dasselbe Bild mit derselben Prüfsumme noch einmal ist
+        unschädlich; gleicher Inhalt unter zwei Kennungen ist erlaubt. Den Typ bestimmt der Server
+        aus den ersten Bytes (sonst 415). Ein Bild mit Ortsdaten weist er ab (422
+        ortsdaten_enthalten). Über den Grenzen aus info.grenzen bricht er beim Lesen ab (413).
       parameters:
         - name: X-Kolophon-SHA256
           in: header
@@ -107,13 +121,13 @@ paths:
           image/png: {}
           image/webp: {}
       responses:
-        "201":
-          description: gespeichert
+        "200":
+          description: war schon gespeichert
           content:
             application/json:
               schema: { $ref: "./schema.json#/$defs/BildStand" }
-        "200":
-          description: war schon gespeichert
+        "201":
+          description: gespeichert
           content:
             application/json:
               schema: { $ref: "./schema.json#/$defs/BildStand" }
@@ -122,7 +136,10 @@ paths:
         "409": { $ref: "#/components/responses/Konflikt" }
         "413": { $ref: "#/components/responses/ZuGross" }
         "415": { $ref: "#/components/responses/TypNichtUnterstuetzt" }
-        "422": { $ref: "#/components/responses/PruefsummeFalsch" }
+        "422": { $ref: "#/components/responses/BildAbgelehnt" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/captures/{aufnahme}/abschluss:
     parameters:
@@ -135,6 +152,7 @@ paths:
         schreibt dafür die Abschlussdatei (ablage/abschluss.schema.json). Fehlen Bilder, antwortet
         er 409 unvollstaendig mit details.fehlende. Weicht anzahl von der Länge der Liste ab,
         antwortet er 422. Derselbe Abschluss noch einmal ist unschädlich, ein anderer ist 409 konflikt.
+        Danach stößt der Server einen Lauf der Pipeline an.
       requestBody:
         required: true
         content:
@@ -149,13 +167,20 @@ paths:
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtGefunden" }
         "409": { $ref: "#/components/responses/Konflikt" }
+        "413": { $ref: "#/components/responses/ZuGross" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/results:
     get:
       operationId: rueckmeldungen
       summary: Rückmeldungen für den Posteingang
-      description: Liefert Einträge mit nummer größer als since. Eigene Nummernfolge je Sammlung.
+      description: |
+        Liefert Einträge mit nummer größer als since, eigene Nummernfolge je Sammlung. Auch sicher
+        erkannte Bücher kommen als buch. Ist info.letzte_rueckmeldung kleiner als since, beginnt die
+        App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"
@@ -167,13 +192,17 @@ paths:
               schema: { $ref: "./schema.json#/$defs/Rueckmeldungen" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/changes:
     get:
       operationId: aenderungen
       summary: Neue, geänderte und gelöschte Einträge
-      description: Liefert Einträge mit nummer größer als since. Die Nummern vergibt nur die Pipeline.
+      description: |
+        Liefert Einträge mit nummer größer als since; die Nummern vergibt nur die Pipeline. Ist
+        info.letzte_aenderung kleiner als since, beginnt die App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"
@@ -185,6 +214,8 @@ paths:
               schema: { $ref: "./schema.json#/$defs/Aenderungen" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/events:
@@ -194,7 +225,7 @@ paths:
       description: |
         Antwortet 200 auch dann, wenn einzelne Ereignisse abgelehnt sind. bekannt heißt: Kennung
         mit gleichem Inhalt schon angenommen. Die App darf angenommen, bekannt und abgelehnt aus
-        ihrer Warteschlange nehmen; abgelehnte zeigt sie an.
+        ihrer Warteschlange nehmen; abgelehnte zeigt sie an. stelle ordnet das Ergebnis zu.
       requestBody:
         required: true
         content:
@@ -207,7 +238,10 @@ paths:
             application/json:
               schema: { $ref: "./schema.json#/$defs/EreignisAntwort" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
+        "413": { $ref: "#/components/responses/ZuGross" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/images/{hash}:
@@ -227,12 +261,42 @@ paths:
       responses:
         "200":
           description: die Bilddatei
+          headers:
+            X-Content-Type-Options:
+              required: true
+              schema: { const: nosniff }
           content:
             image/jpeg: {}
             image/png: {}
             image/webp: {}
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtGefunden" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
+
+  /v1/verkauf/vorschlaege:
+    get:
+      operationId: verkaufsVorschlaege
+      summary: Verkaufsweg je Buch, seitenweise
+      parameters:
+        - name: ab
+          in: query
+          description: weiter aus der vorigen Antwort; fehlt für die erste Seite
+          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: eine Seite
+          content:
+            application/json:
+              schema: { $ref: "./schema.json#/$defs/VerkaufsVorschlaege" }
+        "401": { $ref: "#/components/responses/NichtAngemeldet" }
+        "404": { $ref: "#/components/responses/NichtVerfuegbar" }
+        "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/verkauf/listen:
     get:
@@ -246,6 +310,8 @@ paths:
               schema: { $ref: "./schema.json#/$defs/IsbnListen" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtVerfuegbar" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/verkauf/besondere:
@@ -261,6 +327,8 @@ paths:
               schema: { $ref: "./schema.json#/$defs/Besondere" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtVerfuegbar" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
   /v1/verkauf/kennzahlen:
@@ -275,6 +343,8 @@ paths:
               schema: { $ref: "./schema.json#/$defs/Kennzahlen" }
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "404": { $ref: "#/components/responses/NichtVerfuegbar" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
 components:
@@ -307,13 +377,13 @@ components:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
           example:
             fehler: { code: nicht_angemeldet, meldung: Der Geräteschlüssel gilt nicht., details: null }
-    SammlungFalsch:
-      description: Schlüssel gilt für eine andere Sammlung (sammlung_falsch)
+    GeraetFalsch:
+      description: Der Schlüssel ist an ein anderes Gerät gebunden (geraet_falsch)
       content:
         application/json:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
           example:
-            fehler: { code: sammlung_falsch, meldung: Dieses Gerät gehört zu einer anderen Sammlung., details: null }
+            fehler: { code: geraet_falsch, meldung: Dieser Schlüssel gehört zu einem anderen Gerät., details: null }
     NichtGefunden:
       description: unbekannt (nicht_gefunden)
       content:
@@ -352,15 +422,15 @@ components:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
           example:
             fehler: { code: typ_nicht_unterstuetzt, meldung: Nur JPEG, PNG oder WebP., details: null }
-    PruefsummeFalsch:
-      description: Körper passt nicht zur Prüfsumme (pruefsumme_falsch) oder Anfrage ungültig
+    BildAbgelehnt:
+      description: Prüfsumme passt nicht (pruefsumme_falsch) oder Bild mit Ortsdaten (ortsdaten_enthalten)
       content:
         application/json:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
           example:
-            fehler: { code: pruefsumme_falsch, meldung: Die Prüfsumme passt nicht zum Bild., details: null }
+            fehler: { code: ortsdaten_enthalten, meldung: Das Bild enthält Ortsdaten., details: null }
     Ungueltig:
-      description: Anfrage passt nicht zum Vertrag (anfrage_ungueltig)
+      description: Anfrage passt nicht zum Vertrag (anfrage_ungueltig) oder Zeitpunkt in der Zukunft (zeit_falsch)
       content:
         application/json:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
@@ -373,3 +443,17 @@ components:
           schema: { $ref: "./schema.json#/$defs/Fehler" }
           example:
             fehler: { code: nicht_bereit, meldung: Bitte später noch einmal., details: null }
+    ZuViele:
+      description: Zu viele Anfragen (zu_viele_anfragen)
+      content:
+        application/json:
+          schema: { $ref: "./schema.json#/$defs/Fehler" }
+          example:
+            fehler: { code: zu_viele_anfragen, meldung: Zu viele Anfragen, bitte warten., details: null }
+    Intern:
+      description: Unerwarteter Fehler (intern)
+      content:
+        application/json:
+          schema: { $ref: "./schema.json#/$defs/Fehler" }
+          example:
+            fehler: { code: intern, meldung: Ein Fehler ist aufgetreten., details: { vorgang: 00000000-0000-4000-8000-000000000091 } }

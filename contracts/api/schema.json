@@ -15,7 +15,7 @@
               "enum": [
                 "anfrage_ungueltig",
                 "nicht_angemeldet",
-                "sammlung_falsch",
+                "geraet_falsch",
                 "nicht_gefunden",
                 "nicht_verfuegbar",
                 "konflikt",
@@ -23,17 +23,21 @@
                 "zu_gross",
                 "typ_nicht_unterstuetzt",
                 "pruefsumme_falsch",
+                "ortsdaten_enthalten",
+                "zeit_falsch",
+                "zu_viele_anfragen",
                 "intern",
                 "nicht_bereit"
               ]
             },
-            "meldung": { "description": "für Menschen, deutsch", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+            "meldung": { "description": "fester deutscher Text", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
             "details": {
-              "description": "null oder Angaben zum Fehler: feld, fehlende",
               "type": ["object", "null"],
+              "additionalProperties": false,
               "properties": {
-                "feld": { "type": "string" },
-                "fehlende": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } }
+                "feld": { "description": "Name des Felds, nie sein Wert", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+                "fehlende": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } },
+                "vorgang": { "description": "Kennung zum Wiederfinden im Protokoll", "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }
               }
             }
           }
@@ -52,7 +56,8 @@
         "stand",
         "datenbestand",
         "letzte_aenderung",
-        "letzte_rueckmeldung"
+        "letzte_rueckmeldung",
+        "grenzen"
       ],
       "properties": {
         "backend": {
@@ -87,14 +92,31 @@
           "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
         },
         "letzte_aenderung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
-        "letzte_rueckmeldung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" }
+        "letzte_rueckmeldung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "grenzen": {
+          "description": "Höchstwerte für Uploads aus config/",
+          "type": "object",
+          "required": ["bild_bytes", "bild_pixel", "bilder_je_aufnahme", "json_bytes"],
+          "properties": {
+            "bild_bytes": { "type": "integer", "minimum": 1 },
+            "bild_pixel": { "description": "Breite mal Höhe", "type": "integer", "minimum": 1 },
+            "bilder_je_aufnahme": { "type": "integer", "minimum": 1 },
+            "json_bytes": { "type": "integer", "minimum": 1 }
+          }
+        }
       }
     },
     "AufnahmeAnlegen": {
       "type": "object",
       "additionalProperties": false,
       "required": ["aufnahme", "sammlung", "geraet", "art", "standort", "begonnen"],
+      "if": { "required": ["exemplar"], "properties": { "exemplar": { "not": { "type": "null" } } } },
+      "then": { "properties": { "art": { "const": "buch" } } },
       "properties": {
+        "exemplar": {
+          "description": "Nachscan eines erfassten Buchs, nur bei art buch",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        },
         "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "sammlung": { "$ref": "../gemeinsam.schema.json#/$defs/SammlungKennung" },
         "geraet": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
@@ -130,12 +152,13 @@
       "additionalProperties": false,
       "required": ["anzahl", "bilder", "abgeschlossen"],
       "properties": {
-        "anzahl": { "description": "gleich der Länge von bilder", "type": "integer", "minimum": 1 },
+        "anzahl": { "description": "gleich der Länge von bilder", "type": "integer", "minimum": 1, "maximum": 2000 },
         "abgeschlossen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
         "bilder": {
           "description": "in der Reihenfolge der Aufnahme",
           "type": "array",
           "minItems": 1,
+          "maxItems": 2000,
           "items": { "$ref": "#/$defs/BildAngabe" }
         }
       }
@@ -286,7 +309,10 @@
       ],
       "properties": {
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
-        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "aufnahme": {
+          "description": "null: nur durch ISBN-Scan angelegt",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        },
         "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
         "erkennung": { "$ref": "../gemeinsam.schema.json#/$defs/Erkennung" },
         "bestaetigt": { "type": "boolean" },
@@ -304,7 +330,7 @@
           "type": "array",
           "items": { "$ref": "#/$defs/Kandidat" }
         },
-        "vorgemerkt": { "type": "boolean" },
+        "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
         "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
       }
     },
@@ -331,7 +357,7 @@
         "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "auflage": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
-        "erscheinungsjahr": { "type": ["integer", "null"] },
+        "erscheinungsjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
         "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
         "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
         "begruendung": {
@@ -415,8 +441,8 @@
         "band": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "auflage": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
-        "erscheinungsjahr": { "type": ["integer", "null"] },
-        "druckjahr": { "type": ["integer", "null"] },
+        "erscheinungsjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
+        "druckjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
         "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
         "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
         "originalschreibweise": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
@@ -467,10 +493,13 @@
         },
         "zustand": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "signiert": { "type": ["boolean", "null"] },
-        "widmung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "widmung": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" },
         "isbn_gescannt": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
-        "vorgemerkt": { "type": "boolean" },
-        "entscheidung": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }] },
+        "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
+        "entscheidung": {
+          "description": "null, solange ein Grund unentschieden ist",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }]
+        },
         "paket": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }] },
         "angenommen": { "type": ["boolean", "null"] },
         "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
@@ -486,11 +515,7 @@
           "type": "array",
           "minItems": 1,
           "maxItems": 500,
-          "items": {
-            "type": "object",
-            "required": ["kennung"],
-            "properties": { "kennung": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } }
-          }
+          "items": {}
         }
       }
     },
@@ -503,30 +528,94 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["kennung", "ergebnis", "grund", "meldung"],
+            "required": ["stelle", "kennung", "ergebnis", "grund", "meldung"],
             "properties": {
-              "kennung": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+              "stelle": { "description": "Platz im Stapel ab 0", "type": "integer", "minimum": 0 },
+              "kennung": {
+                "description": "null, wenn die Kennung fehlt oder ungültig ist",
+                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+              },
               "ergebnis": { "enum": ["angenommen", "bekannt", "abgelehnt"] },
               "grund": {
                 "enum": [
                   "schema",
                   "sammlung_falsch",
+                  "geraet_falsch",
+                  "zeit_falsch",
                   "inhalt_abweichend",
-                  "unbekanntes_ziel",
                   "zweck_falsch",
                   "vorgemerkt",
                   "isbn_ungueltig",
                   null
                 ]
               },
-              "meldung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+              "meldung": { "description": "fester deutscher Text", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
             },
-            "if": { "properties": { "ergebnis": { "const": "abgelehnt" } } },
-            "then": { "properties": { "grund": { "type": "string" } } },
-            "else": { "properties": { "grund": { "type": "null" } } }
+            "allOf": [
+              {
+                "if": { "properties": { "ergebnis": { "const": "abgelehnt" } } },
+                "then": { "properties": { "grund": { "not": { "type": "null" } } } },
+                "else": { "properties": { "grund": { "type": "null" } } }
+              },
+              {
+                "if": { "properties": { "kennung": { "type": "null" } } },
+                "then": { "properties": { "ergebnis": { "const": "abgelehnt" } } }
+              }
+            ]
           }
         }
       }
+    },
+    "VerkaufsVorschlaege": {
+      "type": "object",
+      "required": ["stand", "eintraege", "weiter"],
+      "properties": {
+        "stand": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "eintraege": {
+          "description": "sortiert nach Kasten, Boden, Reihe, Position, Kennung",
+          "type": "array",
+          "items": { "$ref": "#/$defs/VerkaufsVorschlag" }
+        },
+        "weiter": {
+          "description": "das ab der nächsten Seite; null auf der letzten",
+          "type": ["string", "null"],
+          "maxLength": 200
+        }
+      }
+    },
+    "VerkaufsVorschlag": {
+      "type": "object",
+      "required": [
+        "exemplar",
+        "standort",
+        "titel",
+        "autoren",
+        "ruecken_bild",
+        "weg",
+        "hinweis",
+        "begruendung",
+        "zurueckgehalten",
+        "isbn",
+        "status"
+      ],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "weg": {
+          "description": "null: zurückgehalten, nicht mehr im Verkauf oder keine Regel passt",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Verkaufsweg" }, { "type": "null" }]
+        },
+        "hinweis": { "description": "was zu tun ist, aus der Regel", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "begruendung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "zurueckgehalten": { "type": "boolean" },
+        "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "status": { "$ref": "../gemeinsam.schema.json#/$defs/Status" }
+      },
+      "if": { "properties": { "zurueckgehalten": { "const": true } } },
+      "then": { "properties": { "weg": { "type": "null" } } }
     },
     "IsbnListen": {
       "type": "object",
@@ -540,9 +629,9 @@
             "required": ["liste", "weg", "eintraege"],
             "properties": {
               "liste": { "description": "Nummer des Blocks ab 1", "type": "integer", "minimum": 1 },
-              "weg": { "description": "Verkaufsweg aus den Regeln in config/", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+              "weg": { "$ref": "../gemeinsam.schema.json#/$defs/Verkaufsweg" },
               "eintraege": {
-                "description": "ein Eintrag je Exemplar; kein vorgemerktes ohne Entscheidung",
+                "description": "ein Eintrag je Exemplar; nie ein gesperrtes",
                 "type": "array",
                 "minItems": 1,
                 "maxItems": 100,
@@ -578,7 +667,17 @@
     "BesonderesBuch": {
       "description": "Ohne Geldwert: Die KI schätzt keinen (Entscheidung 0013)",
       "type": "object",
-      "required": ["exemplar", "standort", "autoren", "titel", "ruecken_bild", "gruende", "entscheidung", "entschieden"],
+      "required": [
+        "exemplar",
+        "standort",
+        "autoren",
+        "titel",
+        "ruecken_bild",
+        "gruende",
+        "entscheidung",
+        "entschieden",
+        "notiz"
+      ],
       "properties": {
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
@@ -592,9 +691,7 @@
             "type": "object",
             "required": ["art_des_werts", "grund", "beleg", "quelle", "sicherheit"],
             "properties": {
-              "art_des_werts": {
-                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }, { "type": "null" }]
-              },
+              "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
               "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
               "beleg": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
               "quelle": { "enum": ["regel", "ki", "hand"] },
@@ -603,15 +700,19 @@
             "if": { "properties": { "quelle": { "enum": ["regel", "ki"] } } },
             "then": {
               "properties": {
-                "art_des_werts": { "type": "string" },
-                "grund": { "type": "string" },
-                "beleg": { "type": "string" }
+                "art_des_werts": { "not": { "const": "unbestimmt" } },
+                "grund": { "not": { "type": "null" } },
+                "beleg": { "not": { "type": "null" } }
               }
             }
           }
         },
-        "entscheidung": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }] },
-        "entschieden": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] }
+        "entscheidung": {
+          "description": "null, solange ein Grund unentschieden ist; dann sind entschieden und notiz auch null",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }]
+        },
+        "entschieden": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "notiz": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" }
       }
     },
     "Kennzahlen": {
@@ -670,9 +771,7 @@
             "type": "object",
             "required": ["art_des_werts", "anzahl", "offen"],
             "properties": {
-              "art_des_werts": {
-                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }, { "type": "null" }]
-              },
+              "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
               "anzahl": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
               "offen": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" }
             }
