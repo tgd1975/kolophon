@@ -37,6 +37,7 @@ class Einordnung:
     kennung: str
     zeitpunkt: datetime
     hinweise: object  # wie geliefert; None, wenn die Antwort nicht lesbar war
+    gilt: bool = True  # False: Ihre Gründe bleiben, über die Prüfung sagt sie nichts mehr
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,7 @@ class Pruefung:
     """Was die Prüfung auf besondere Bücher zu einem Exemplar ergab."""
 
     gruende: tuple[Grund, ...]  # die bisherigen und die neuen
-    geprueft: bool  # die jüngste Antwort von `buch_einordnen` war brauchbar
+    geprueft: bool  # die jüngste geltende Antwort von `buch_einordnen` war brauchbar
 
 
 def ki_hinweis(roh) -> Hinweis | None:
@@ -106,7 +107,7 @@ def alle_gruende(
     `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht.
 
     Geprüft ist ein Buch erst, wenn die Regeln es gesehen haben, die Kataloge geantwortet
-    haben und die jüngste KI-Antwort brauchbar ist.
+    haben und die jüngste geltende KI-Antwort brauchbar ist.
     """
     buecher = {buch.exemplar: buch for buch in buecher}
     reihen = reihen_hinweise(buecher.values(), regeln)
@@ -126,7 +127,8 @@ def alle_gruende(
         for antwort in einmalig(ki.get(exemplar, ())):
             rohe = antwort.hinweise if isinstance(antwort.hinweise, (list, tuple)) else None
             gelesen = [ki_hinweis(roh) for roh in rohe or ()]
-            geprueft = rohe is not None and None not in gelesen
+            if antwort.gilt:
+                geprueft = rohe is not None and None not in gelesen
             neu += [
                 Grund(h.art, antwort.zeitpunkt, "ki", f"{antwort.kennung}/{platz}",
                       h.grund, h.beleg, h.sicherheit)

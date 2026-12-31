@@ -79,6 +79,24 @@ def status_mit_sperre(angaben: Sperrangaben) -> Status:
     return angaben.status
 
 
+def geltende_entscheidung(angaben: Sperrangaben) -> Entscheidungsart | None:
+    """Die Entscheidung zum Buch, erst wenn kein Grund mehr offen ist."""
+    if angaben.entscheidung is None or _unentschieden(angaben):
+        return None
+    return angaben.entscheidung.art
+
+
+def urteil_zum_grund(grund: Grund, angaben: Sperrangaben) -> Entscheidung | None:
+    """Die Entscheidung, wenn sie diesen Grund trägt: was bei ihm in `besondere` steht."""
+    entscheidung = angaben.entscheidung
+    if not deckt(entscheidung, grund.art):
+        return None
+    # Wer danach noch einmal vormerkt, hat noch etwas gesehen
+    if grund.quelle == "hand" and grund.zeitpunkt >= entscheidung.zeitpunkt:
+        return None
+    return entscheidung
+
+
 def ablehnungsgrund(art: str, daten: Mapping, angaben: Sperrangaben) -> str | None:
     """Der Ablehnungsgrund "vorgemerkt", wenn das Ereignis abgewiesen werden muss, sonst None.
 

@@ -178,3 +178,14 @@ def test_geprueft_erst_nach_regeln_und_katalog(besondere_regeln, schwellen):
     assert geprueft([Buch("e1")])
     assert not geprueft([])
     assert not geprueft([Buch("e1")], {"e1"})
+
+
+def test_eine_antwort_die_nicht_mehr_gilt_behaelt_ihre_gruende_und_prueft_nichts(pruefe):
+    alt = Einordnung("k9", um(0), [hinweis("bibliophil")], gilt=False)
+    ergebnis = pruefe(ki=[alt])
+    assert [g.quelle for g in ergebnis.gruende] == ["ki"] and not ergebnis.geprueft
+    # die geltende Antwort entscheidet, auch wenn eine alte im Schlüssel nach ihr kommt
+    neu = antwort(kennung="k1")
+    assert pruefe(ki=[alt, neu]).geprueft
+    assert not pruefe(ki=[Einordnung("k1", um(0), None), Einordnung("k9", um(0), [], gilt=False)]
+                      ).geprueft

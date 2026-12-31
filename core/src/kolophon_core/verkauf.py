@@ -17,6 +17,11 @@ class Verkaufsweg:
     regel: str | None
 
 
+def ankaufsgruppe(buch: Buch) -> str:
+    """Je Gruppe wertet die Kennzahl aus, was der Ankauf genommen hat."""
+    return buch.gattung or "unbekannt"
+
+
 def isbn_wahrscheinlich(buch: Buch, schwellen: Schwellen) -> bool | None:
     """None: weder ISBN noch Jahr bekannt."""
     if isbn13(buch.isbn):
