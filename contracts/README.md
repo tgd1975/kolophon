@@ -28,7 +28,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 - **Grenzen:** Bytes, Pixel und Zahl der Bilder sowie die Größe eines JSON-Körpers stehen in `config/` und in `info.grenzen`. Der Server bricht schon beim Lesen ab (413). Die `maxLength` und `maxItems` der Schemas sind die äußeren Schranken.
 - **Bilder:** Typ aus den ersten Bytes (sonst 415), keine Ortsdaten (422 `ortsdaten_enthalten`), Auslieferung mit `X-Content-Type-Options: nosniff`.
 - **Zeit:** Liegt ein Zeitpunkt aus der App mehr als 5 Minuten in der Zukunft, lehnt der Server ab (`zeit_falsch`).
-- **Fehler:** immer `{"fehler": {"code", "meldung", "details"}}`, auch wenn das Framework eine andere Form liefert. `meldung` ist ein fester Text ohne Werte aus der Anfrage.
+- **Fehler:** immer `{"fehler": {"code", "meldung", "details"}}`, auch wenn das Framework eine andere Form liefert. `meldung` ist ein fester Text ohne Werte aus der Anfrage. Eine Methode, die es zu einem Pfad nicht gibt, ergibt 405 mit `anfrage_ungueltig`.
 - **Eingaben:** Werte aus Anfragen, Büchern, Katalogen und KI gehen nur als gebundene Parameter in SQL und nie als Text in einen Pfad; in Dateinamen stehen nur geprüfte Kennungen und Prüfsummen. Ein ungültiges `ab` ergibt 422.
 - **Protokoll:** nie Werte oder Köpfe. Ein `ValidationError` enthält die geprüften Daten und gehört deshalb nicht hinein.
 
@@ -55,7 +55,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 ```
 
 - **Vollständig:** Eine sichtbare Datei ist vollständig. Wie, entscheidet der Anschluss an den Speicher.
-- **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
+- **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Je Sammlung höchstens ein Lauf zugleich; die Pipeline stellt das selbst sicher, in Databricks der Job. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
 - **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen`. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
 - **Zurück:** Der Server liest nur die Schichten `technik` und `gold_verkauf` und `stand.json`. `daten` in `rueckmeldungen` und `aenderungen` ist das `daten` der Antwort.
 - **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung, nach dem ersten Lauf, nach jedem Lauf mit Änderungen und wenn die Nummern nicht zu den Tabellen passen, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
