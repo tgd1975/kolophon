@@ -73,6 +73,8 @@ class KiDienst:
         self._puffer: list[dict] = []
         self._zeilen: dict[tuple[str, str], list[dict]] | None = None
         self._ausgefallen = False
+        # Je Aufgabe: Eingaben, die abgelehnt wurden, bevor es eine brauchbare Antwort gab
+        self._abgelehnt: dict[str, set[str]] = {}
         # Die Schemaprüfung ist teuer und jede Antwort wird in einem Lauf oft gebraucht
         self._ausgelesen: dict[tuple[str, str], dict | None] = {}
 
@@ -136,6 +138,13 @@ class KiDienst:
             for (name, _), zeilen in self._je_eingabe().items() if name == aufgabe for z in zeilen
         )
 
+    def _angehalten(self, aufgabe: str, eingabe: str) -> bool:
+        """Solange nichts Brauchbares kam: je Eingabe ein Versuch, nach zwei abgelehnten keiner mehr."""
+        abgelehnt = self._abgelehnt.get(aufgabe)
+        if not abgelehnt or self._je_brauchbar(aufgabe):
+            return False
+        return eingabe in abgelehnt or len(abgelehnt) >= self.konfig.ki["abgelehnte_eingaben_bis_halt"]
+
     def versuche(self, aufgabe: str, eingabe: str) -> int:
         return max((z["versuch"] for z in self._je_eingabe().get((aufgabe, eingabe), ())), default=0)
 
@@ -168,7 +177,7 @@ class KiDienst:
             bisher = [z for z in self._je_eingabe().get((aufgabe, eingabe), ()) if self._ist_aktuell(z)]
             if self.aufgegeben(aufgabe, eingabe):
                 return Offen(UNGUELTIG, endgueltig=True)
-            if self.modell is None or self._ausgefallen:
+            if self.modell is None or self._ausgefallen or self._angehalten(aufgabe, eingabe):
                 return Offen(NICHT_ERREICHBAR)
             reserve = self.teuerster_aufruf(aufgabe)
             if self.ausgegeben_heute() + reserve > self.konfig.ki["tageslimit_usd"]:
@@ -194,7 +203,7 @@ class KiDienst:
             except ModellLehntAb:
                 if not self._je_brauchbar(aufgabe):
                     # Vielleicht passt die Form der Anfrage nicht: kein Foto deswegen aufgeben
-                    self._ausgefallen = True
+                    self._abgelehnt.setdefault(aufgabe, set()).add(eingabe)
                     self._festhalten(zeile, None, False, kosten=0.0)
                     return Offen(NICHT_ERREICHBAR)
                 self._festhalten(zeile, "", False, kosten=0.0)

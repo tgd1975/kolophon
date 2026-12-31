@@ -15,6 +15,10 @@ tageslimit_usd = 2.0
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
 ungueltige_antworten_hoechstens = 2
 
+# Lehnt das Modell so viele verschiedene Eingaben ab, bevor es mit diesem Prompt je brauchbar
+# geantwortet hat, liegt es wohl an der Anfrage: Die Aufgabe wartet bis zum nächsten Lauf.
+abgelehnte_eingaben_bis_halt = 2
+
 # Grenzen je Aufruf. Vor jedem Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
 # Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung.
 [aufgaben.buchruecken_finden]

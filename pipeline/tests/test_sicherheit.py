@@ -14,7 +14,7 @@ import urllib.response
 import pytest
 from PIL import Image
 
-from hilfen import CONFIG, WURZEL, Speicher, Uhr, lege_buch_ab
+from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt, lege_buch_ab
 from kolophon_pipeline import ausgaben, bilder, cli, konfiguration
 from kolophon_pipeline.kataloge import KatalogDienst, netz
 from kolophon_pipeline.kataloge.basis import Suche, text
@@ -261,27 +261,65 @@ def test_fehlschlaege_zaehlen_je_tag():
     assert len(set(nummern)) == len(nummern) == len(abrufe)
 
 
-# --- Abgelehnte Form ---
+# --- Abgelehnte Anfragen ---
 
-def test_abgelehnte_form_gibt_kein_foto_auf(welt):
-    """Lehnt das Modell schon die Anfrage an sich ab, warten die Fotos, statt zu scheitern."""
+def _lehnt_ab(welt, welche):
+    """`welche(anfrage)` wird abgelehnt; zurück die Anfragen ans Finden."""
+    echtes, gefragt = welt.modell.frage, []
+
+    def frage(anfrage):
+        if anfrage.aufgabe == "buchruecken_finden":
+            gefragt.append(anfrage.bild)
+        if welche(anfrage):
+            raise ModellLehntAb("HTTP 422")
+        return echtes(anfrage)
+
+    welt.modell.frage = frage
+    return gefragt
+
+
+def _staende(welt):
+    return sorted((z["stand"], z["fehler"]) for z in welt.zeilen("auftraege"))
+
+
+def test_zwei_verschiedene_ablehnungen_halten_die_aufgabe_an(tmp_path, kasten_vorlage):
+    """Dann liegt es wohl an der Form der Anfrage: kein Foto wird deswegen aufgegeben."""
+    welt = Welt(tmp_path / "ablage", kasten_vorlage)
     welt.lege_ab()
-    echtes, aufrufe = welt.modell.frage, []
-
-    def lehnt_ab(anfrage):
-        aufrufe.append(anfrage)
-        raise ModellLehntAb("HTTP 422")
-
-    welt.modell.frage = lehnt_ab
-    for _ in range(3):
+    echtes = welt.modell.frage
+    gefragt = _lehnt_ab(welt, lambda a: a.aufgabe == "buchruecken_finden")
+    for i in range(1, 4):
         welt.lauf()
         welt.uhr.weiter(minutes=1)
-    assert len(aufrufe) == 3, "je Lauf ein Versuch, dann Ruhe"
-    assert {(z["stand"], z["fehler"]) for z in welt.zeilen("auftraege")} == {
-        ("wartet", "ki_nicht_erreichbar")}
+        assert len(gefragt) == 2 * i and len(set(gefragt)) == 2, "je Lauf zwei Eingaben, dann Ruhe"
+    assert set(_staende(welt)) == {("wartet", "ki_nicht_erreichbar")}
     welt.modell.frage = echtes
     welt.lauf()
-    assert {z["stand"] for z in welt.zeilen("auftraege")} == {"verarbeitet"}
+    assert {s for s, _ in _staende(welt)} == {"verarbeitet"}
+
+
+def test_nach_einer_ablehnung_geht_es_mit_der_naechsten_eingabe_weiter(tmp_path, kasten_vorlage):
+    welt = Welt(tmp_path / "ablage", kasten_vorlage)
+    welt.lege_ab()
+    erstes = []
+
+    def das_erste_bild(anfrage):
+        if anfrage.aufgabe != "buchruecken_finden":
+            return False
+        erstes.append(anfrage.bild) if not erstes else None
+        return anfrage.bild == erstes[0]
+
+    gefragt = _lehnt_ab(welt, das_erste_bild)
+    welt.lauf()
+    assert len(gefragt) == len(kasten_vorlage) == len(set(gefragt)), "jedes Bild genau einmal"
+    assert _staende(welt).count(("wartet", "ki_nicht_erreichbar")) == 1
+    assert _staende(welt).count(("verarbeitet", None)) == len(kasten_vorlage) - 1
+
+    # Jetzt gibt es brauchbare Antworten: Die Ablehnungen dieses Bilds zählen wie jede andere
+    welt.uhr.weiter(minutes=1)
+    welt.lauf()
+    assert _staende(welt).count(("fehlgeschlagen", "ki_antwort_ungueltig")) == 1
+    assert len(gefragt) == len(kasten_vorlage) + 2
 
 
 # --- Protokoll von pyspark ---

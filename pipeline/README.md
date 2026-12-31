@@ -57,8 +57,10 @@ bleibt ein Scan offen, der zu keinem Buch dort passt.
 `config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
 nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
 
-Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, liegt es
-vermutlich an der Form: Der Lauf fragt nicht weiter und nichts wird aufgegeben. Weiterleitungen folgt der Aufruf nie.
+Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, wartet diese
+Eingabe und die nächste wird gefragt. Sind es zwei verschiedene (`abgelehnte_eingaben_bis_halt`), liegt es vermutlich
+an der Form: Die Aufgabe wartet bis zum nächsten Lauf und nichts wird aufgegeben. Danach zählt eine Ablehnung wie jede
+unbrauchbare Antwort. Weiterleitungen folgt der Aufruf nie.
 
 ## Kataloge
 
