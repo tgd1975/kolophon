@@ -40,7 +40,7 @@ flowchart TB
 | --- | --- | --- |
 | Bildmodell | Mistral Large 4 | lokales Modell am Heimserver |
 | Buchkatalog | DNB, BnF, SBN, Open Library | Quellen für Russisch und Spanisch |
-| Bildspeicher | Databricks-Volume | NAS-Ordner |
+| Bildspeicher | Ordner am Rechner (Phase 1), Databricks-Volume (Phase 2) | NAS-Ordner |
 | Ankäufer | Liste für Sell4More | direkte Schnittstelle, falls es eine gibt |
 
 ### App
@@ -60,6 +60,7 @@ kolophon/
   pipeline/     Jobs, SQL, Dashboards, Bundle
   server/       API und Datenbankmigrationen
   synology/     DSM-Paket
+  lokal/        lokale Umgebung: Container, Start, Testkasten
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
@@ -69,6 +70,29 @@ kolophon/
 ```
 
 Fotos, Testbilder und Bestandsdaten liegen nie im Repository. Sie zeigen private Räume und Besitz.
+
+## Lokale Umgebung
+
+Phase 1 läuft ohne Databricks, aber mit denselben offenen Bausteinen. Alles, was sich unterscheidet, liegt in der Konfiguration oder hinter einem Anschluss. In `core/` und in den Pipeline-Schritten gibt es keine Abfrage wie „wenn lokal, dann“.
+
+| In Databricks | Lokal | Unterschied |
+| --- | --- | --- |
+| Serverless-Rechenleistung | Apache Spark am eigenen Rechner, angesprochen über Spark Connect | keine Kontingente, andere Laufzeiten |
+| Tabellen in Unity Catalog | [Unity Catalog](https://github.com/unitycatalog/unitycatalog) als Container mit Delta Lake, gleiche dreiteilige Namen | Anmeldung abgeschaltet; die Schnittstellen gelten laut Projekt noch nicht als stabil |
+| Volume für Bilder | Ordner mit gleichem Aufbau, Wurzelpfad aus der Konfiguration | keine Rechteprüfung |
+| Jobs | kleines Startprogramm, das dieselben Schritte in derselben Reihenfolge aufruft | kein Zeitplan, kein Auslöser bei neuen Dateien |
+| Databricks App | dasselbe FastAPI-Programm als lokaler Prozess | keine OAuth-Anmeldung, kein 24-Stunden-Stopp |
+| Lakebase | PostgreSQL als Container | Anmeldung |
+| Geheimnisspeicher | Datei außerhalb des Repositorys | nur die Quelle |
+| Dashboard | Kennzahlen als SQL-Abfragen, Ausgabe als Tabelle | Seiten entstehen erst in Phase 2 |
+
+- **Versionen wie im Ziel:** Maßgeblich ist die Serverless-Umgebung, derzeit [Version 6](https://docs.databricks.com/aws/en/release-notes/serverless/environment-version/) mit Python 3.12. Für Unity Catalog mit Delta beschreibt das [Delta-Projekt](https://delta.io/blog/2026-07-03-unity-catalog-delta-api) eine lokale Kombination: Unity Catalog 0.5 mit Delta 4.3 und den Paketen für Spark 4.1.
+- **Nur was Serverless kann:** Laut [Dokumentation](https://docs.databricks.com/aws/en/compute/serverless/limitations) gibt es dort nur Spark Connect, keine RDDs, kein `checkpoint` und keine globalen temporären Views. Spark Connect ist deshalb auch lokal Pflicht. Zeitzone UTC und strenges SQL (ANSI) sind lokal gleich eingestellt.
+- **KI in Tests:** Automatische Tests verwenden gespeicherte, künstliche Antworten. Mistral wird nur im Pilot, in der Auswertung und im echten Betrieb gefragt.
+- **Handy:** Die Erfassungs-App spricht den Rechner per USB oder im selben WLAN an. Die Adresse ist eine Einstellung in der App. Auch lokal braucht jedes Gerät einen Schlüssel.
+- **Daten:** Fotos, Tabellen und Datenbank liegen unter `data/` im Haupt-Ordner, das von Git ausgeschlossen ist. Ab dem Pilot sind sie echt und werden gesichert.
+
+**Annahmen, die der erste Schritt von Phase 1 prüft:** Spark Connect, Delta und Unity Catalog arbeiten in diesen Versionen lokal zusammen, und der Arbeitsspeicher eines normalen PCs reicht. Falls Unity Catalog lokal Probleme macht, genügen Delta-Tabellen im eingebauten Katalog von Spark; die Tabellennamen kommen dann aus der Konfiguration.
 
 ## KI in der Pipeline: Workflow vor Agent
 
@@ -178,7 +202,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 - **Branches:** ein Hauptzweig, kurze Branches, Zusammenführen nur mit grünen Prüfungen.
 - **Databricks:** Jobs, Tabellen und Dashboards stehen als Code im Repository und werden über [Declarative Automation Bundles](https://docs.databricks.com/aws/en/developers/best-practices) ausgeliefert. Notebooks dienen nur zum Ausprobieren.
-- **Umgebungen:** Entwicklung und Echtbetrieb mit getrennten Datenbeständen. Eine dritte Umgebung lohnt sich für eine Person nicht.
+- **Umgebungen:** Entwickelt wird lokal, der Echtbetrieb läuft ab Phase 2 in Databricks, mit getrennten Datenbeständen. Vor jeder Auslieferung läuft in Databricks ein Testkasten in einer eigenen Testsammlung. Eine dritte Umgebung lohnt sich für eine Person nicht.
 - **Versionen:** Innerhalb von `v1` darf die API nur ergänzt werden. Das Backend meldet, welche App-Version es mindestens braucht.
 - **Datenbank:** Jede Schemaänderung ist eine nummerierte Migration, vorher läuft automatisch eine Sicherung.
 
@@ -213,12 +237,15 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes sicherbar und löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
 | 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
+| 14 | MVP zuerst lokal, dann Übertragung in die Cloud | schnell und ohne Kontingente entwickeln, derselbe Code im Ziel | gleich in der Cloud, Databricks Connect, lokal nur SQLite oder DuckDB |
 
 ## Risiken
 
 | Risiko | Gegenmaßnahme | Klärt sich |
 | --- | --- | --- |
-| Free Edition erreicht Mistral oder Kataloge nicht | bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet | vor dem Pilot |
+| Free Edition erreicht Mistral oder Kataloge nicht | bezahlter Zugang, ein Bildmodell, das Databricks selbst anbietet, oder Lesen und Katalogabfrage bleiben lokal | im Zugriffstest vorab |
+| Lokal läuft es, in Databricks nicht | gleiche Versionen, nur Funktionen von Serverless, Zugriffstest vorab, Testkasten vor der Datenübernahme | zu Beginn von Phase 2 |
+| Lokale Daten gehen vor der Übertragung verloren | `data/` ab dem Pilot sichern | in Phase 1 |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | App wird nicht rechtzeitig fertig | normale Kamera und QR-Etiketten, Pipeline ohne App | nach dem Pilot |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
