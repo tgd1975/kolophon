@@ -19,6 +19,8 @@
 *.db-*
 *.parquet
 *.csv
+# Stand der Pilot-Vorlagen: Titel aus dem Bestand
+*.stand.json
 *.xls
 *.xlsx
 *.mrc

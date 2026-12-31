@@ -44,8 +44,8 @@ selten_hoechstens_treffer = 1
 # Bestätigung. Annahme bis zum Pilot.
 sicher_ab_sicherheit = 0.9
 
-# Schwelle des Pilots, als Anzahl statt Prozent: je so viele Bücher einer Sprache höchstens
-# so viele falsche und erfundene Titel. Annahme bis zum Pilot.
+# Schwelle des Pilots, als Anzahl statt Prozent: je so viele Bücher einer Sprache höchstens so viele
+# nicht richtige (falsch, erfunden oder übersehen) und so viele erfundene Titel. Annahme bis zum Pilot.
 titel_je_sprache = 20
 falsche_titel_hoechstens = 2
 erfundene_titel_hoechstens = 0

@@ -61,6 +61,7 @@ kolophon/
   server/       API und Datenbankmigrationen
   synology/     DSM-Paket
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
+  pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
