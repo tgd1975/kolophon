@@ -24,8 +24,10 @@ braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
 nötig, `KOLOPHON_REGELN`, `KOLOPHON_PROMPTS` und `KOLOPHON_BESONDERE` (Vorgabe `data/besondere.toml`: eigene Themen,
-Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`; die Datei darf fehlen). Ohne
-Schlüssel wartet, was das Modell bräuchte.
+Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Fehlt die Vorgabedatei, warnt
+der Lauf; fehlt eine in `KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der
+Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
+das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang). Exit 1:
 abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
@@ -35,13 +37,14 @@ hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läu
 ### Vorhandene Tabellen
 
 Fehlt einer vorhandenen Tabelle eine Spalte des Vertrags, bricht der Lauf vor dem ersten Schreiben ab und nennt
-Tabelle und Spalten. Ein Lauf ändert nie selbst ein Schema. Fehlende freiwillige Spalten ergänzt
+Tabelle und Spalten. Ein Lauf ändert nie selbst ein Schema. Welche freiwilligen Spalten fehlen, nennt
 
 ```sh
 uv run --project pipeline kolophon-pipeline anpassen --sammlung <kennung>
 ```
 
-Im echten Bestand ist das eine Migration und braucht eine Freigabe. Pflichtspalten ergänzt auch dieser Befehl nicht.
+Erst mit `--ausfuehren` ergänzt der Befehl sie. Im echten Bestand ist das eine Migration und braucht eine Freigabe.
+Pflichtspalten ergänzt auch er nicht.
 
 ## Schritte
 

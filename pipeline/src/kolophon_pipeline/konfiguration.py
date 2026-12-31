@@ -28,6 +28,7 @@ class Konfiguration:
     prompts: Mapping[str, Prompt]
     verkauf: Verkaufsregeln
     besondere: BesondereRegeln
+    eigene_eintraege: int = 0  # für das Protokoll; die Werte bleiben draußen
 
 
 def _toml(datei: Path) -> dict:
@@ -47,4 +48,5 @@ def laden(config: Path, prompts: Path, eigene_listen: Path | None = None) -> Kon
         prompts={name: Prompt(**_toml(prompts / f"{name}.toml")) for name in AUFGABEN},
         verkauf=verkaufsregeln_lesen(_toml(config / "verkaufsregeln.toml")),
         besondere=besondere_regeln_lesen(_toml(config / "besondere.toml"), eigene),
+        eigene_eintraege=sum(len(werte) for werte in (eigene or {}).get("listen", {}).values()),
     )

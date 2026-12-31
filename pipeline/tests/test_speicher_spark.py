@@ -149,10 +149,23 @@ def test_vollstaendige_und_zusaetzliche_spalten_stoeren_nicht():
     assert not any(t.startswith("ALTER") for t in spark.sql_texte)
 
 
+def test_anpassen_nennt_ohne_schalter_nur_was_fehlt():
+    """S3: Eine Migration geschieht nie nebenbei."""
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe")})
+    assert SparkSpeicher(spark, "kolophon_test").anpassen("probe") == {"verkauf": ["gruppe"]}
+    assert not spark.aenderungen()
+
+
+def test_die_meldung_nennt_die_freigabe():
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe")})
+    with pytest.raises(SchemaVeraltet, match="braucht im echten Bestand eine Freigabe"):
+        SparkSpeicher(spark, "kolophon_test").anlegen("probe")
+
+
 def test_anpassen_ergaenzt_nur_fehlende_freiwillige_spalten():
     spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe", "angenommen"),
                          "pakete": _spalten("pakete")})
-    ergaenzt = SparkSpeicher(spark, "kolophon_test").anpassen("probe")
+    ergaenzt = SparkSpeicher(spark, "kolophon_test").anpassen("probe", ausfuehren=True)
     assert ergaenzt == {"verkauf": ["gruppe", "angenommen"]}
     assert spark.aenderungen() == [
         "ALTER TABLE `kolophon_test`.`probe`.`verkauf` ADD COLUMNS (`gruppe` STRING, "
@@ -163,5 +176,5 @@ def test_anpassen_ergaenzt_nie_eine_pflichtspalte():
     spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe"),
                          "pakete": _spalten("pakete", "ereignis")})
     with pytest.raises(SchemaVeraltet, match="ereignis"):
-        SparkSpeicher(spark, "kolophon_test").anpassen("probe")
+        SparkSpeicher(spark, "kolophon_test").anpassen("probe", ausfuehren=True)
     assert not spark.aenderungen()

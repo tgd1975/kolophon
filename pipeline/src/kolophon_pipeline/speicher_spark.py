@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 import kolophon_contracts as vertrag
 from pyspark.logger import PySparkLogger
 
+from .tabellen import SchemaVeraltet
+
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _EPOCHE = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -19,19 +21,6 @@ _PROTOKOLLE_MIT_WERTEN = (
 def ohne_werte_im_protokoll() -> None:
     for name in _PROTOKOLLE_MIT_WERTEN:
         PySparkLogger.getLogger(name).disabled = True
-
-
-class SchemaVeraltet(Exception):
-    """Vorhandenen Tabellen fehlen Spalten des Vertrags. Die Meldung nennt nur Namen."""
-
-    def __init__(self, fehlende: dict[str, list[dict]]):
-        je_tabelle = "; ".join(
-            f"{tabelle} ohne {', '.join(s['name'] for s in spalten)}"
-            for tabelle, spalten in fehlende.items())
-        pflicht = any(s["pflicht"] for spalten in fehlende.values() for s in spalten)
-        abhilfe = ("Pflichtspalten lassen sich nicht ergänzen" if pflicht
-                   else "Freiwillige Spalten ergänzt `kolophon-pipeline anpassen`")
-        super().__init__(f"Tabellen passen nicht zum Vertrag: {je_tabelle}. {abhilfe}.")
 
 
 def _sicher(name: str) -> str:
@@ -66,15 +55,15 @@ class SparkSpeicher:
                 f"CREATE TABLE IF NOT EXISTS {self._voll(schema, name)} ({spalten}) USING DELTA"
             ).collect()
 
-    def anpassen(self, schema: str) -> dict[str, list[str]]:
-        """Ergänzt fehlende freiwillige Spalten, nur auf ausdrücklichen Befehl (Migration).
+    def anpassen(self, schema: str, ausfuehren: bool = False) -> dict[str, list[str]]:
+        """Die fehlenden freiwilligen Spalten; erst `ausfuehren` ergänzt sie (Migration).
 
         Fehlt irgendwo eine Pflichtspalte, ändert sich nichts.
         """
         fehlende = self._fehlende(schema, self._vorhandene(schema))
         if pflicht := {t: s for t, s in fehlende.items() if any(x["pflicht"] for x in s)}:
             raise SchemaVeraltet(pflicht)
-        for tabelle, spalten in fehlende.items():
+        for tabelle, spalten in fehlende.items() if ausfuehren else ():
             neu = ", ".join(f"{_sicher(s['name'])} {s['typ']}" for s in spalten)
             self.spark.sql(f"ALTER TABLE {self._voll(schema, tabelle)} ADD COLUMNS ({neu})").collect()
         return {tabelle: [s["name"] for s in spalten] for tabelle, spalten in fehlende.items()}

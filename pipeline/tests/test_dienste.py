@@ -150,7 +150,10 @@ def test_anpassen_ergaenzt_eine_alte_tabelle_und_der_lauf_geht_weiter(
     assert "verkauf" in caplog.text and "gruppe" in caplog.text
     assert [z.tableName for z in spark.sql(f"SHOW TABLES IN {ziel}").collect()] == ["verkauf"]
 
-    assert cli.main(["anpassen", "--sammlung", sammlung, "--wurzel", str(tmp_path / "ablage")]) == 0
+    anpassen = ["anpassen", "--sammlung", sammlung, "--wurzel", str(tmp_path / "ablage")]
+    assert cli.main(anpassen) == 0
+    assert "gruppe" not in spark.table(f"{ziel}.verkauf").columns
+    assert cli.main([*anpassen, "--ausfuehren"]) == 0
     assert "gruppe" in spark.table(f"{ziel}.verkauf").columns
     welt.lauf()
     assert welt.zeilen("verkauf")

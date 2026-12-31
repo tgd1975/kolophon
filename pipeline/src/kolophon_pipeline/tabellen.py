@@ -10,6 +10,20 @@ from typing import Protocol
 import kolophon_contracts as vertrag
 
 
+class SchemaVeraltet(Exception):
+    """Vorhandenen Tabellen fehlen Spalten des Vertrags. Die Meldung nennt nur Namen."""
+
+    def __init__(self, fehlende: dict[str, list[dict]]):
+        je_tabelle = "; ".join(
+            f"{tabelle} ohne {', '.join(s['name'] for s in spalten)}"
+            for tabelle, spalten in fehlende.items())
+        pflicht = any(s["pflicht"] for spalten in fehlende.values() for s in spalten)
+        abhilfe = ("Pflichtspalten lassen sich nicht ergänzen" if pflicht
+                   else "Freiwillige Spalten ergänzt `kolophon-pipeline anpassen --ausfuehren`; "
+                        "das braucht im echten Bestand eine Freigabe")
+        super().__init__(f"Tabellen passen nicht zum Vertrag: {je_tabelle}. {abhilfe}.")
+
+
 class Speicher(Protocol):
     """Anschluss an die Tabellen. Zeilen sind Wörterbücher mit allen Spalten."""
 

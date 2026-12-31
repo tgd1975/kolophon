@@ -2,9 +2,10 @@
 
     kolophon-pipeline lauf --sammlung <kennung> --zweck <aufloesen|bibliothek>
                            [--schema <schema>] [--wurzel <ordner>] [--neu-lesen]
-    kolophon-pipeline anpassen --sammlung <kennung> [--schema <schema>] [--wurzel <ordner>]
+    kolophon-pipeline anpassen --sammlung <kennung> [--schema <schema>] [--wurzel <ordner>] [--ausfuehren]
 
-`anpassen` ergänzt in vorhandenen Tabellen fehlende freiwillige Spalten. Ein Lauf tut das nie selbst.
+`anpassen` nennt die fehlenden freiwilligen Spalten vorhandener Tabellen; erst `--ausfuehren` ergänzt
+sie. Ein Lauf tut das nie selbst.
 
 Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg. Protokolliert werden
 Kennungen, Codes und Stellen im Programm, nie Werte: keine Titel, ISBNs oder Schlüssel.
@@ -22,6 +23,7 @@ from .kataloge import netz
 from .lauf import kontext, lauf
 from .mistral import Mistral
 from .schritte.silber import Datenfehler
+from .tabellen import SchemaVeraltet
 
 protokoll = logging.getLogger("kolophon_pipeline")
 
@@ -37,11 +39,13 @@ def _argumente(argumente):
     parser = _Parser(prog="kolophon-pipeline")
     befehle = parser.add_subparsers(dest="befehl", required=True, parser_class=_Parser)
     start = befehle.add_parser("lauf", help="Eingang und Ereignisse einer Sammlung verarbeiten")
-    anpassen = befehle.add_parser("anpassen", help="fehlende freiwillige Spalten ergänzen")
+    anpassen = befehle.add_parser("anpassen", help="fehlende freiwillige Spalten nennen oder ergänzen")
     for befehl in (start, anpassen):
         befehl.add_argument("--sammlung", required=True)
         befehl.add_argument("--schema", help="Vorgabe: die Sammlungskennung mit _ statt -")
         befehl.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
+    anpassen.add_argument("--ausfuehren", action="store_true",
+                          help="die Spalten ergänzen; im echten Bestand eine Migration")
     start.add_argument("--zweck", required=True, choices=["aufloesen", "bibliothek"])
     start.add_argument("--neu-lesen", action="store_true",
                        help="mit aktuellem Prompt und Modell neu fragen, auch Gelesenes (kostet)")
@@ -88,13 +92,20 @@ def _ausfuehren(args) -> int:
     ablage = OrdnerAblage(umgebung.bilder)
     if args.befehl == "anpassen":
         with ablage.lauf_sperre(args.sammlung):  # kein Lauf daneben
-            ergaenzt = _speicher(umgebung.katalog).anpassen(ordner)
-        for tabelle, spalten in ergaenzt.items():
-            protokoll.info("%s: %s ergänzt", tabelle, ", ".join(spalten))
-        if not ergaenzt:
-            protokoll.info("Nichts zu tun")
+            fehlende = _speicher(umgebung.katalog).anpassen(ordner, args.ausfuehren)
+        for tabelle, spalten in fehlende.items():
+            protokoll.info("Katalog %s, Tabelle %s: %s %s", umgebung.katalog, tabelle, ", ".join(spalten),
+                           "ergänzt" if args.ausfuehren else "fehlt")
+        if not fehlende:
+            protokoll.info("Katalog %s: nichts zu tun", umgebung.katalog)
+        elif not args.ausfuehren:
+            protokoll.info("Nichts geändert. --ausfuehren ergänzt die Spalten")
         return 0
     konfig = konfiguration.laden(umgebung.config, umgebung.prompts, umgebung.eigene_listen)
+    if umgebung.eigene_listen.is_file():
+        protokoll.info("Eigene Listen: %d Einträge", konfig.eigene_eintraege)
+    else:
+        protokoll.warning("Keine Datei mit eigenen Listen für besondere Bücher gefunden")
     modell, abruf = _anschluesse(konfig)
     lauf(kontext(args.sammlung, zweck=args.zweck, speicher=_speicher(umgebung.katalog),
                  ablage=ablage, konfig=konfig, modell=modell, abruf=abruf, neu=args.neu_lesen))
@@ -114,7 +125,7 @@ def main(argumente=None) -> int:
         # Nur die eigenen Prüfungen nennen ausschließlich Kennungen und Namen
         if isinstance(fehler, Datenfehler):
             art = f"Datenfehler: {fehler}"
-        elif type(fehler).__name__ == "SchemaVeraltet":  # der Anschluss wird erst bei Bedarf geladen
+        elif isinstance(fehler, SchemaVeraltet):
             art = str(fehler)
         else:
             art = type(fehler).__name__
