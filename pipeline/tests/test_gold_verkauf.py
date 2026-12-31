@@ -6,11 +6,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
 import pytest
+from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND
 from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 
 import nachgestellt
 from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import bestand, konfiguration, lauf
+from kolophon_pipeline import bestand, ids, konfiguration, lauf
 
 GOLD = ("verkauf", "isbn_listen", "pakete", "besondere", "kennzahlen")
 HINWEIS = {"art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken sichtbar",
@@ -160,7 +161,8 @@ def test_gesperrt_oder_ungeprueft_steht_in_keiner_liste_und_keinem_paket(welt, s
     assert (zeile["paket"], zeile["weg"]) == (None, None)
     assert _fuer_app(welt, exemplar)["paket"] is None
     if sperre in ("katalog_offen", "ki_unbrauchbar"):
-        assert (zeile["hinweis"], zeile["zurueckgehalten"]) == (PRUEFUNG_AUSSTEHT, False)
+        erwartet = VON_HAND if sperre == "ki_unbrauchbar" else PRUEFUNG_AUSSTEHT
+        assert (zeile["hinweis"], zeile["zurueckgehalten"]) == (erwartet, False)
         assert not _besondere(welt, exemplar)
     else:
         assert (zeile["zurueckgehalten"], zeile["status"]) == (True, "zurueckgehalten")
@@ -603,3 +605,84 @@ def test_die_frage_zur_einordnung_bleibt_auch_kyrillisch_unter_der_grenze(welt):
     davor = len(_fragen(welt))
     welt.lauf()
     assert len(_fragen(welt)) > davor and all(len(f.text) <= 300 for f in _fragen(welt)[davor:])
+
+
+# --- Noch nicht geprüft ---
+
+@pytest.mark.parametrize("warum", ["tageslimit", "bild_fehlt"])
+def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, warum):
+    """GR1: Auf den neuen Fotos kann stehen, was es besonders macht."""
+    buecher = _regal(welt)
+    titel = sorted(buecher)[0]
+    x = buecher[titel]
+    _scannen(welt, buecher)
+    for nummer, y in enumerate(sorted(buecher.values())):
+        _ereignis(welt, "paket_zugeordnet", {"exemplar": y, "paket": "P1"}, 1 + nummer)
+    welt.lauf()
+    alle = set(buecher.values())
+    assert _gelistet(welt) == alle == _verpackt(welt)
+
+    konfig, gefragt = welt.konfig, len(_fragen(welt))
+    if warum == "tageslimit":
+        welt.konfig = _zu_teuer(konfig, "seite_lesen")
+    bild = seitenbild("Nachfoto")
+    lege_buch_ab(welt, [("vorderseite", bild, seite(titel=titel))], exemplar=x, zeit="2026-11-02T12:00:00Z")
+    datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
+    if warum == "bild_fehlt":
+        datei.unlink()
+    welt.lauf()
+    assert _gelistet(welt) == alle - {x} == _verpackt(welt)
+    zeile = _verkauf(welt)[x]
+    assert (zeile["hinweis"], zeile["paket"], zeile["weg"], zeile["zurueckgehalten"]) == (
+        PRUEFUNG_AUSSTEHT, None, None, False)
+    assert _fuer_app(welt, x)["paket"] is None
+    assert len(_fragen(welt)) == gefragt  # erst wenn alles gelesen ist
+
+    welt.konfig = konfig
+    datei.write_bytes(bild)
+    welt.lauf()
+    assert _gelistet(welt) == alle == _verpackt(welt)
+
+
+def _ohne_titel(welt) -> str:
+    """Nur ein Barcode, den kein Katalog kennt."""
+    lege_buch_ab(welt, [("rueckseite", seitenbild("Rueckseite ohne alles"), seite())],
+                 barcode=nachgestellt.isbn_zu("Gibt es nirgends"))
+    welt.lauf()
+    exemplar, = (e["exemplar"] for e in welt.zeilen("exemplare") if not e["buchruecken"])
+    return exemplar
+
+
+@pytest.mark.parametrize("ausweg", ["titel", "entscheidung"])
+def test_ohne_titel_wartet_ein_buch_auf_einen_menschen(welt, ausweg):
+    """B1: Listen, Reihen und Alter lassen sich nicht prüfen, und gesucht wurde nie nach Titel."""
+    x = _ohne_titel(welt)
+    zeile = _verkauf(welt)[x]
+    assert (zeile["hinweis"], zeile["zurueckgehalten"], zeile["weg"]) == (TITEL_FEHLT, False, None)
+    assert x not in _gelistet(welt) and not _besondere(welt, x)  # auch nicht „selten“
+    welt.lauf()
+    assert x not in _gelistet(welt)
+
+    if ausweg == "titel":
+        _korrigieren(welt, x, "titel", "Von Hand nachgetragen", 1)
+    else:
+        _ereignis(welt, "entscheidung_besonders",
+                  {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] != TITEL_FEHLT
+
+
+def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    welt.lauf()
+    x = _titel(welt)[titel]
+    _scannen(welt, _titel(welt), [titel])
+    welt.lauf()
+    assert _verkauf(welt)[x]["hinweis"] == VON_HAND and x not in _gelistet(welt)
+
+    _ereignis(welt, "entscheidung_besonders",
+              {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"

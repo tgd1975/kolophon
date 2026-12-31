@@ -17,7 +17,8 @@ protokoll = logging.getLogger("kolophon_pipeline")
 
 def _faellig(k: Kontext, b) -> list[tuple[str, str, Exemplar]]:
     """`(eingabe, text, exemplar)`; was zuletzt ohne Antwort blieb, kommt zuletzt."""
-    offen = b.katalog_offen()  # Erst fragen, wenn feststeht, was über das Buch bekannt ist
+    # Erst fragen, wenn feststeht, was über das Buch bekannt ist
+    offen = b.katalog_offen() | b.nachfotos_offen
     faellig = []
     for kennung, e in b.exemplare.items():
         eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])

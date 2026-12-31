@@ -64,9 +64,12 @@ def bewerten(k: Kontext, b) -> None:
     if k.zweck == "bibliothek":
         return
     eingaben = k.ki.eingaben(AUFGABE, _KOPF)
-    angaben, einordnungen = {}, {}
+    angaben, einordnungen, ungueltig = {}, {}, set()
     for n, e in b.exemplare.items():
-        aktuell = k.ki.gespeichert(AUFGABE, anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])[0])
+        eingabe = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])[0]
+        aktuell = k.ki.gespeichert(AUFGABE, eingabe)
+        if aktuell is None and k.ki.aufgegeben(AUFGABE, eingabe):
+            ungueltig.add(n)
         gilt = aktuell.zeile["ki_antwort"] if aktuell else None
         antworten = [a for eingabe in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, eingabe)]
         einordnungen[n] = [
@@ -82,7 +85,7 @@ def bewerten(k: Kontext, b) -> None:
         [e.buch for e in b.exemplare.values()], einordnungen,
         {n: e.ereignisse for n, e in b.exemplare.items()}, k.konfig.besondere, k.konfig.schwellen,
         zeitpunkte={n: e.zeit for n, e in b.exemplare.items()}, bisher=_bisher(k),
-        katalog_offen=b.katalog_offen())
+        katalog_offen=b.katalog_offen(), nachfotos_offen=b.nachfotos_offen, ungueltig=ungueltig)
 
     for n, e in b.exemplare.items():
         e.bewertung = bewerte_exemplar(

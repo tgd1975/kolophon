@@ -37,6 +37,7 @@ class Bestand:
     ereignisse: list[AppEreignis] = field(default_factory=list)  # die hier gerechnet sind
     ziele: dict[str, set[str]] = field(default_factory=dict)  # je Ereignis die Exemplare
     abgelehnt: frozenset[str] = frozenset()  # fehlerhafte Ereignisse
+    nachfotos_offen: set[str] = field(default_factory=set)  # Exemplare, deren Fotos noch warten
 
     def katalog_offen(self) -> set[str]:
         """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
@@ -111,6 +112,7 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     ereignisse = b.ereignisse = app_ereignisse(k)
     regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
+    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar

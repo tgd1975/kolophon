@@ -40,12 +40,45 @@ class Einordnung:
     gilt: bool = True  # False: Ihre Gründe bleiben, über die Prüfung sagt sie nichts mehr
 
 
+# Hindernisse, die sich nicht durch Warten lösen: Bis ein Mensch handelt, gilt das Buch als ungeprüft.
+# Die Texte stehen so in `verkauf.hinweis`.
+TITEL_FEHLT = "Titel eintragen"
+VON_HAND = "Von Hand prüfen"
+
+
+@dataclass(frozen=True)
+class Pruefstand:
+    geprueft: bool
+    hindernis: str | None = None  # TITEL_FEHLT oder VON_HAND
+
+
+def pruefstand(
+    *, bekannt: bool, katalog_offen: bool, nachfotos_offen: bool, titel_bekannt: bool,
+    antwort_brauchbar: bool | None,
+) -> Pruefstand:
+    """Was als „noch nicht geprüft“ gilt, an dieser einen Stelle.
+
+    `bekannt`: Die Regeln haben das Buch gesehen. `katalog_offen`: Abfrage oder Wahl der
+    Ausgabe stehen aus. `nachfotos_offen`: Hochgeladene Fotos zu diesem Buch sind noch nicht
+    verarbeitet. `antwort_brauchbar`: None, solange die Antwort zu den jetzigen Angaben
+    aussteht; False, wenn sie nicht brauchbar ist oder das Fragen aufgegeben wurde.
+    """
+    if not bekannt or katalog_offen or nachfotos_offen:
+        return Pruefstand(False)  # Es kommt noch etwas
+    if not titel_bekannt:  # Ohne ihn greifen Listen, Reihen und Alter ins Leere
+        return Pruefstand(False, TITEL_FEHLT)
+    if antwort_brauchbar is False:
+        return Pruefstand(False, VON_HAND)
+    return Pruefstand(antwort_brauchbar is True)
+
+
 @dataclass(frozen=True)
 class Pruefung:
     """Was die Prüfung auf besondere Bücher zu einem Exemplar ergab."""
 
     gruende: tuple[Grund, ...]  # die bisherigen und die neuen
-    geprueft: bool  # die jüngste geltende Antwort von `buch_einordnen` war brauchbar
+    geprueft: bool  # nach `pruefstand`
+    hindernis: str | None = None
 
 
 def ki_hinweis(roh) -> Hinweis | None:
@@ -98,16 +131,19 @@ def alle_gruende(
     zeitpunkte: Mapping[str, datetime],
     bisher: Mapping[str, Sequence[Grund]],
     katalog_offen: Collection[str],
+    nachfotos_offen: Collection[str],
+    ungueltig: Collection[str],
 ) -> dict[str, Pruefung]:
     """Je Exemplar die Zeilen für `besondere`. Keine bisherige geht verloren.
 
     `buecher`: der ganze Bestand wegen der Reihen. `ki`: je Exemplar die Antworten.
     `ereignisse`: `ereignisse.je_exemplar`. `zeitpunkte`: je Buch die Zeit der jüngsten
     Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
-    `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht.
+    `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht. `nachfotos_offen`: mit
+    hochgeladenen, noch nicht verarbeiteten Fotos. `ungueltig`: Zu den jetzigen Angaben kam
+    nie eine Antwort, die passt, und es wird nicht mehr gefragt.
 
-    Geprüft ist ein Buch erst, wenn die Regeln es gesehen haben, die Kataloge geantwortet
-    haben und die jüngste geltende KI-Antwort brauchbar ist.
+    Wann ein Buch geprüft ist, sagt `pruefstand`.
     """
     buecher = {buch.exemplar: buch for buch in buecher}
     reihen = reihen_hinweise(buecher.values(), regeln)
@@ -123,18 +159,23 @@ def alle_gruende(
                       h.grund, h.beleg, h.sicherheit)
                 for h in aus_regeln
             ]
-        geprueft = False
+        brauchbar = False if exemplar in ungueltig else None
         for antwort in einmalig(ki.get(exemplar, ())):
             rohe = antwort.hinweise if isinstance(antwort.hinweise, (list, tuple)) else None
             gelesen = [ki_hinweis(roh) for roh in rohe or ()]
             if antwort.gilt:
-                geprueft = rohe is not None and None not in gelesen
+                brauchbar = rohe is not None and None not in gelesen
             neu += [
                 Grund(h.art, antwort.zeitpunkt, "ki", f"{antwort.kennung}/{platz}",
                       h.grund, h.beleg, h.sicherheit)
                 for platz, h in enumerate(gelesen) if h is not None
             ]
-        geprueft = geprueft and exemplar in buecher and exemplar not in katalog_offen
+        stand = pruefstand(
+            bekannt=exemplar in buecher, katalog_offen=exemplar in katalog_offen,
+            nachfotos_offen=exemplar in nachfotos_offen,
+            titel_bekannt=exemplar in buecher and bool(buecher[exemplar].titel),
+            antwort_brauchbar=brauchbar)
         neu += gruende_von_hand(ereignisse.get(exemplar, ()))
-        ergebnis[exemplar] = Pruefung(vereinigt(bisher.get(exemplar, ()), neu), geprueft)
+        ergebnis[exemplar] = Pruefung(
+            vereinigt(bisher.get(exemplar, ()), neu), stand.geprueft, stand.hindernis)
     return ergebnis

@@ -75,14 +75,17 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
 (`bewertung.bewerte_exemplar`), die Listen (`isbn_listen`). `bewerten.py` ruft sie mit dem Gespeicherten auf,
 `config/verkaufsregeln.toml` und `config/besondere.toml` geben die Werte.
 
-- **Geprüft** ist ein Buch erst, wenn die Kataloge geantwortet haben, keine Wahl der Ausgabe aussteht und die Antwort
-  von `buch_einordnen` zu den jetzigen Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket.
+- **Geprüft** ist ein Buch erst, wenn die Kataloge geantwortet haben, keine Wahl der Ausgabe aussteht, keine
+  hochgeladenen Fotos zu ihm noch warten, sein Titel bekannt ist und die Antwort von `buch_einordnen` zu den jetzigen
+  Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket (`core`, `hinweise.pruefstand`).
+- **Löst sich das nicht durch Warten,** nennt `verkauf.hinweis`, was zu tun ist: „Titel eintragen“, oder „Von Hand
+  prüfen“, wenn nie eine brauchbare Antwort kam. Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung.
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
   dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.
 - **Gründe** verschwinden nie: `besondere` wird nur ergänzt und aktualisiert.
-- **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor. Ein Treffer zur ISBN nennt immer nur diese eine
-  Ausgabe und macht ein Buch nicht „selten“.
+- **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
+  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
   `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
   auch nach einem Abbruch kein gesperrtes Buch in einer Liste.
@@ -119,7 +122,8 @@ anderen. Weiterleitungen folgt der Aufruf nie.
 
 ## Kataloge
 
-DNB, BnF und Open Library (`config/kataloge.toml`). SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
+DNB, BnF und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
+Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
 
 ## Tests

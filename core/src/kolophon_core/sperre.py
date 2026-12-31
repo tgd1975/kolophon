@@ -162,6 +162,15 @@ def pruefe_ereignis(
     return ablehnungsgrund(neu.art, neu.daten, angaben)
 
 
+def will_doch_verkaufen(stand: Mapping[str, Angabe]) -> bool:
+    """Ein Mensch hat zu diesem Exemplar `doch_verkaufen` entschieden, zuletzt."""
+    urteil = stand.get("entscheidung")
+    if urteil is None or not urteil.bestaetigt:
+        return False
+    entscheidung = entscheidung_aus(urteil.wert, urteil.zeitpunkt)
+    return entscheidung is not None and entscheidung.art == Entscheidungsart.DOCH_VERKAUFEN
+
+
 def _unentschieden(angaben: Sperrangaben) -> bool:
     return unentschieden(
         {g.art for g in angaben.gruende},

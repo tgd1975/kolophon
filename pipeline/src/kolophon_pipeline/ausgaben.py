@@ -73,21 +73,23 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     """
     if not (isbn or titel):
         return Wahl()
-    if not kataloge.quellen(sprache):
+    ordnung = kataloge.sprache_fuer(sprache, isbn)
+    if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
-    treffer, vollstaendig, nach_isbn = None, True, False
+    treffer, vollstaendig, nach_isbn, nach_titel = None, True, False, False
     if isbn:
-        treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), sprache, hole)
+        treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
-        treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), sprache, hole)
-        vollstaendig = vollstaendig and auch
+        treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
+        vollstaendig, nach_titel = vollstaendig and auch, True
     abfrage = "beantwortet" if vollstaendig else "offen"
     if treffer is None or not (treffer.saetze or vollstaendig):
         return Wahl(abfrage=abfrage)
     kandidaten = tuple({z["ausgabe"]: z for z in map(zeile, treffer.saetze)}.values())
-    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, treffer=None if nach_isbn else len(kandidaten),
-                abfrage=abfrage)
+    # Nur eine vollständige Suche nach dem Titel sagt, wie verbreitet ein Buch ist
+    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort,
+                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
