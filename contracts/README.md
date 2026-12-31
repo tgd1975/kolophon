@@ -17,6 +17,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 - Kennungen sind UUIDs in Kleinschreibung, Zeiten ISO 8601 in UTC mit `Z`, ISBNs 13-stellig.
 - Unbekanntes und Unlesbares ist `null`, Listen sind leer. Nur die KI darf statt `null` auch `""` liefern; die Pipeline macht daraus `null`.
 - Texte haben höchstens 500 Zeichen, Widmung und Notiz 2000. Längeres aus Katalogen kürzt die Pipeline, eine längere KI-Antwort ist ungültig.
+- Die Muster kommen ohne Lookahead aus, weil auch Go sie liest. Ein Zeilenumbruch am Ende ist trotzdem ungültig; `kolophon_contracts` lehnt ihn ab.
 - Anfragen sind geschlossen, Antworten dürfen wachsen. Innerhalb von `v1` wird nur ergänzt; die App ignoriert unbekannte Felder und Werte.
 
 ## Sicherheit
@@ -28,6 +29,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 - **Bilder:** Typ aus den ersten Bytes (sonst 415), keine Ortsdaten (422 `ortsdaten_enthalten`), Auslieferung mit `X-Content-Type-Options: nosniff`.
 - **Zeit:** Liegt ein Zeitpunkt aus der App mehr als 5 Minuten in der Zukunft, lehnt der Server ab (`zeit_falsch`).
 - **Fehler:** immer `{"fehler": {"code", "meldung", "details"}}`, auch wenn das Framework eine andere Form liefert. `meldung` ist ein fester Text ohne Werte aus der Anfrage.
+- **Eingaben:** Werte aus Anfragen, Büchern, Katalogen und KI gehen nur als gebundene Parameter in SQL und nie als Text in einen Pfad; in Dateinamen stehen nur geprüfte Kennungen und Prüfsummen. Ein ungültiges `ab` ergibt 422.
 - **Protokoll:** nie Werte oder Köpfe. Ein `ValidationError` enthält die geprüften Daten und gehört deshalb nicht hinein.
 
 ## Aufnahme
@@ -36,7 +38,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 2. `PUT /v1/captures/{aufnahme}/bilder/{bild}` je Bild, mit `X-Kolophon-SHA256`.
 3. `POST /v1/captures/{aufnahme}/abschluss` mit Reihenfolge und Anzahl. Erst dann wird verarbeitet.
 
-Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
+Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
 
 ## Übergabe zwischen Server und Pipeline
 
@@ -54,16 +56,16 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 
 - **Vollständig:** Eine sichtbare Datei ist vollständig. Wie, entscheidet der Anschluss an den Speicher.
 - **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
-- **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts.
+- **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen`. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
 - **Zurück:** Der Server liest nur die Schichten `technik` und `gold_verkauf` und `stand.json`. `daten` in `rueckmeldungen` und `aenderungen` ist das `daten` der Antwort.
-- **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung und nach jedem Lauf mit Änderungen, immer zuletzt. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
+- **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung und am Ende jedes Laufs, wenn es nicht zu den Tabellen passt, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
 
 ## Pipeline: wiederholbar
 
 - **Nummern** vergibt nur die Pipeline, und nur, wenn sich `daten` oder `geloescht` vom letzten Eintrag gleicher `art` und `kennung` unterscheiden.
 - **Zeiten** in Silber und Gold stammen aus den Eingaben (Abschluss oder Ereignis), nie aus der Uhr.
 - **Funde und Lesungen:** `buchruecken` hält nur den Fund. Lesungen stehen allein in `ki_antworten`, gefunden über Prüfsumme, Modell, Prompt-Version und Versuch. Nur eine gültige zählt; ein Fehlschlag sperrt keinen neuen Versuch.
-- **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Lauf höchstens ein Fund je Exemplar. Erst sonst wird zwischen Bildern zusammengeführt oder neu angelegt. Die Kennung folgt aus dem ältesten Fund (`gefunden`). Ein neuer Prompt entfernt kein Exemplar.
+- **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Finde-Antwort (`ki_antwort_finden`) höchstens ein Fund je Exemplar. Die Antworten werden in der Reihenfolge von `gefunden` zugeordnet, bei Gleichstand nach Kennung. Erst sonst wird zwischen Bildern zusammengeführt oder neu angelegt. Die Kennung folgt aus dem ältesten Fund, ohne Fund (Buchaufnahme, ISBN-Scan mit Standort) aus Aufnahme oder Ereignis. Ein neuer Prompt entfernt kein Exemplar.
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
 
 ## Ereignisse
@@ -85,16 +87,16 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 
 - **Jüngste gewinnt:** je Angabe die jüngste eines Menschen nach `zeitpunkt`, bei Gleichstand die größere Kennung. `ausgabe_bestaetigt` setzt alle Angaben der Ausgabe zu seinem Zeitpunkt; eine jüngere Korrektur gilt darüber.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. `isbn` auf `null` heißt: Das Buch hat keine.
-- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` ist das Buch gesehen und das Gelesene bestätigt, ohne eine Ausgabe zu behaupten: je nicht leerem Wert eine Zeile für `titel`, `autoren`, `verlag`, `sprache`.
+- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“ und erzeugt keine Korrektur.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
-- **Ablehnung:** `schema`, `sammlung_falsch`, `geraet_falsch`, `zeit_falsch`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`.
+- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut.
 
 ## Besondere Bücher und Sperre
 
 Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus der er folgt. Er verschwindet nie von selbst. Ein Exemplar ist **gesperrt**, solange einer seiner Gründe nicht `doch_verkaufen` trägt: in keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg. **Unentschieden** ist es, solange einer gar keine Entscheidung trägt.
 
 - `behalten`, `familie`, `archiv_bibliothek` und `antiquariat` gelten für das ganze Buch.
-- `doch_verkaufen` gilt mit `arten` für Gründe dieser Arten, auch spätere; die App schickt die Arten aller angezeigten Gründe. Ohne `arten` gilt es für die Gründe mit `zeitpunkt` bis zur Entscheidung.
+- `doch_verkaufen` nennt in `arten` (Pflicht) die Arten aller angezeigten Gründe und gilt für Gründe dieser Arten, auch spätere.
 - Ein Grund, den `doch_verkaufen` nicht deckt, und jedes jüngere `vorgemerkt` sperren wieder.
 
 | Stand | Status | gesperrt |
@@ -115,14 +117,17 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
 `entnommen` und `zurueckgehalten` sind immer erlaubt. Die Pipeline setzt die Sperre in jedem Fall durch.
 
-**Noch nicht verarbeitet:** Der Server zählt zusätzlich angenommene `vorgemerkt`-Ereignisse, deren Kennung in `besondere` (`quelle: hand`, `ausloeser`) noch fehlt: In Listen und Paketen lässt er das Exemplar weg, in den Vorschlägen meldet er es zurückgehalten. Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt.
+**Noch nicht verarbeitet:** Solange zu einem Exemplar ein angenommenes, unverarbeitetes `vorgemerkt`, `entscheidung_besonders` außer `doch_verkaufen`, `status_geaendert` auf anderes als `verkaufen` oder `ankauf_gemeldet` offen ist, lässt der Server es aus Listen, Paketen und Vorschlägen weg. Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch.
 
-`vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes.
+Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es abbilden; der Server liest `verarbeitet` vor diesen Tabellen.
+
+`vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes. Ist auf einem verarbeiteten Bild gar kein Buch gefunden, meldet `results` eine offene `vormerkung`; findet sich später eines, sperrt sie es und die Meldung entfällt.
 
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
 - **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis.
+- Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 
 ## Was das Programm zusätzlich prüft
