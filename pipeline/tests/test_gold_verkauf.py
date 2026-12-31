@@ -10,7 +10,7 @@ from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 
 import nachgestellt
 from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import bestand, konfiguration
+from kolophon_pipeline import bestand, konfiguration, lauf
 
 GOLD = ("verkauf", "isbn_listen", "pakete", "besondere", "kennzahlen")
 HINWEIS = {"art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken sichtbar",
@@ -544,3 +544,31 @@ def test_abbruch_bei_jedem_schreiben_laesst_kein_gesperrtes_buch_in_einer_liste(
 def _tabellen(welt) -> dict:
     """Ohne die Zeiten, die vom Lauf selbst stammen."""
     return {t: sorted(repr(z) for z in welt.zeilen(t)) for t in (*GOLD, "verarbeitet", "exemplare")}
+
+
+# --- Ohne Bild wird nicht gefragt ---
+
+@pytest.mark.parametrize("schaden", [b"kein Bild", None])
+def test_ohne_lesbares_rueckenbild_wird_nicht_gefragt(welt, caplog, schaden):
+    """S1: Nur mit dem Text gefragt, gälte das Buch als geprüft, ohne dass jemand den Rücken sah."""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    k = welt.kontext()
+    betroffen = []
+
+    def beschaedigen(schritt):
+        if schritt != "bestimmen":
+            return
+        e, = (e for e in k.bestand.exemplare.values() if e.gelesen.get("titel") == titel)
+        betroffen.append(e.kennung)
+        datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{e.ruecken_sha256}.jpg"
+        datei.unlink() if schaden is None else datei.write_bytes(schaden)
+
+    with caplog.at_level("INFO", logger="kolophon_pipeline"):
+        lauf.lauf(k, beschaedigen)
+    exemplar, = betroffen
+    assert titel not in {json.loads(f.text).get("titel") for f in _fragen(welt)}
+    assert _verkauf(welt)[exemplar]["hinweis"] == PRUEFUNG_AUSSTEHT
+    meldungen = [r.getMessage() for r in caplog.records if exemplar in r.getMessage()]
+    assert meldungen and all(titel not in r.getMessage() for r in caplog.records)
+    assert len(_fragen(welt)) == len(welt.zeilen("exemplare")) - 1

@@ -3,6 +3,7 @@
 Die Antwort steht in Bronze (`ki_antworten`). Tageslimit, Wiederholung und Warten gelten wie
 bei den anderen Aufgaben. Die Bibliothek verkauft nichts und fragt nicht.
 """
+import logging
 from itertools import groupby
 
 from .. import bestand
@@ -10,6 +11,8 @@ from ..bewerten import AUFGABE, anfrage, bewerten
 from ..exemplar import Exemplar
 from ..kontext import Kontext
 from ..vorbereiten import bilddatei, foto_fuer_modell
+
+protokoll = logging.getLogger("kolophon_pipeline")
 
 
 def _faellig(k: Kontext, b) -> list[tuple[str, str, Exemplar]]:
@@ -37,6 +40,10 @@ def lauf(k: Kontext) -> None:
                 bild = None
                 if sha := e.ruecken_sha256:
                     bild = foto_fuer_modell(k, fotos.get(sha) or bilddatei(sha))
+                    if bild is None:
+                        # Nur mit dem Text gefragt, gälte es als geprüft, ohne dass der Rücken zu sehen war
+                        protokoll.warning("Exemplar %s: Bild des Rückens fehlt oder ist unlesbar", e.kennung)
+                        continue
                 k.ki.frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text)
         finally:
             k.ki.spuelen()
