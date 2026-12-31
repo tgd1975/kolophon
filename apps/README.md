@@ -1,0 +1,46 @@
+# Android-Apps
+
+Bisher gibt es die Erfassungs-App. Sie hält sich an den Vertrag in `contracts/` und kennt den Server nur darüber.
+
+| Ordner | Inhalt |
+|---|---|
+| `erfassung/` | die App: Warteschlange, Abgleich, Oberfläche |
+| `gemeinsam/api/` | Zugriff auf die API nach Vertrag, reines Kotlin |
+| `gemeinsam/kamera/` | Kamera, Barcode, Bildaufbereitung ohne Ortsdaten |
+| `gemeinsam/gestaltung/` | Farben und das Band mit der Sammlung |
+
+## Voraussetzungen
+
+Java 17 und das Android-SDK mit Plattform 36. `ANDROID_HOME` zeigt darauf, oder `local.properties` enthält `sdk.dir`.
+
+Alle Befehle laufen in `apps/`.
+
+## Testen
+
+```bash
+./gradlew :gemeinsam:api:test :gemeinsam:kamera:testDebugUnitTest :erfassung:testDebugUnitTest
+```
+
+Die Tests brauchen kein Gerät und kein Netz außer beim ersten Laden der Bibliotheken. Sie prüfen auch, dass die Beispiele aus `contracts/` lesbar sind und die erzeugten Körper die Schemas bestehen.
+
+## Bauen und installieren
+
+```bash
+./gradlew :erfassung:assembleDebug
+adb install -r erfassung/build/outputs/apk/debug/erfassung-debug.apk
+```
+
+## Verbinden
+
+Die App braucht beim ersten Mal eine Verbindung zum Server, sie holt dort die Sammlung. Adresse und Geräteschlüssel kommen vom Server.
+
+- **Über USB:** `adb reverse tcp:8000 tcp:8000`, in der App `http://127.0.0.1:8000`. Unverschlüsselt geht nur dieser Weg.
+- **Im WLAN:** nur `https://` mit einem Zertifikat, dem Android vertraut. Selbst installierten Zertifikaten vertraut die App nicht.
+
+Der Schlüssel liegt verschlüsselt am Handy und gilt nur für die eingestellte Adresse. Eine andere Adresse löscht ihn.
+
+## Was am Handy bleibt
+
+Jede Aufnahme liegt in einer Warteschlange, bis der Server sie bestätigt hat. Sie übersteht Netzausfall und Neustart. Deinstallieren löscht auch das noch nicht Gesendete.
+
+Die Schwellen für die Hinweise „unscharf“ und „dunkel“ und der Takt des Abgleichs stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.
