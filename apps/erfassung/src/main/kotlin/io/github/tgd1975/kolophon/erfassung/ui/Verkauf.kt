@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.tgd1975.kolophon.api.IsbnListe
+import io.github.tgd1975.kolophon.api.Werte
 
 private val REITER = listOf("Besondere", "ISBN-Listen", "Pakete", "Vorschläge")
 
@@ -139,6 +140,9 @@ fun Verkauf(modell: AppModell, stand: Stand) {
                             else -> Text("Kein Weg")
                         }
                         v.hinweis?.let { Text(it) }
+                        if (v.hinweis in Werte.HINDERNISSE) {
+                            stand.offeneFreigabe(v.exemplar)?.let { FreigabeUnterwegs(it) }
+                        }
                         v.begruendung?.let { Hinweis(it) }
                     }
                 }

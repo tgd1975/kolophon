@@ -105,6 +105,7 @@ class BeispieleLesenTest {
             lies("api/schema.json").unter("\$defs", "EreignisGrundEndgueltig", "enum").werte().toSet(),
             Werte.GRUENDE_ENDGUELTIG,
         )
+        assertEquals(lies("api/schema.json").unter("\$defs", "Hindernis", "enum").werte(), Werte.HINDERNISSE)
         fun muster(name: String) = gemeinsam.unter(name, "pattern").jsonPrimitive.content
         fun Regex.verankert() = "^$pattern\$"
         assertEquals(muster("Code"), Werte.CODE.verankert())

@@ -83,12 +83,22 @@ private fun SyncZeile(modell: AppModell, stand: Stand, lauf: Lauf?) {
     val aufnahmen = stand.wartendeAufnahmen.size - haengen
     val eingaben = stand.wartendeEingaben.size
     val unlesbar = stand.unlesbareRohbilder.size
+    fun offene(art: String) = stand.aufnahmen.count { it.art == art && it.abgeschlossen == null }
+    val buecher = offene("buch")
+    val kaesten = offene("kasten")
+    val fotos = stand.rohbilder.count { it.lesbar }
+    val offen = listOfNotNull(
+        anzahl(buecher, "Buch", "Bücher").takeIf { buecher > 0 },
+        anzahl(kaesten, "Kasten", "Kästen").takeIf { kaesten > 0 },
+        anzahl(fotos, "Foto", "Fotos").takeIf { fotos > 0 },
+    )
     Karte(beiKlick = { modell.oeffne(Seite.Warteschlange) }) {
         if (aufnahmen > 0 || eingaben > 0) {
             Text("Wartet: ${anzahl(aufnahmen, "Aufnahme", "Aufnahmen")}, ${anzahl(eingaben, "Eingabe", "Eingaben")}")
-        } else if (haengen == 0 && unlesbar == 0) {
+        } else if (haengen == 0 && unlesbar == 0 && offen.isEmpty()) {
             Text("Alles gesendet")
         }
+        if (offen.isNotEmpty()) Text("Noch offen: ${offen.joinToString(", ")}")
         if (haengen > 0) Warnung(anzahl(haengen, "Aufnahme wartet auf dich", "Aufnahmen warten auf dich"))
         if (unlesbar > 0) Warnung(anzahl(unlesbar, "Foto lässt sich nicht lesen", "Fotos lassen sich nicht lesen"))
         lauf?.ursache?.let { Warnung(ursacheText(it)) }
@@ -278,6 +288,9 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
                 }
             }
         }
+        // Sie stehen auf der Startseite unter „Noch offen“ und sind noch in keiner Aufnahme zu sehen.
+        val fotos = stand.rohbilder.count { it.lesbar }
+        if (fotos > 0) Text("Fotos, die noch eingetragen werden: $fotos")
         val aufnahmen = stand.wartendeAufnahmen
         Ueberschrift("Aufnahmen (${aufnahmen.size})")
         for (a in aufnahmen) {

@@ -2,6 +2,7 @@ package io.github.tgd1975.kolophon.erfassung
 
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Punkt
+import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.ui.Stand
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
@@ -168,5 +169,178 @@ class PaketTest {
         u.laufe()
         val daten = server.ereignisse.values.single().getValue("daten").jsonObject
         assertEquals(bild, daten.getValue("bild").jsonPrimitive.content)
+    }
+
+    /** Zwei Bücher im Paket und zu Buch 1 ein Nachfoto mit so vielen Bildern. */
+    private fun nachfoto(bilder: Int = 1, abschliessen: Boolean = true): String {
+        server.rueckmeldungen += listOf(buch(1), buch(2))
+        u.laufe()
+        inPaket(1, 2)
+        return runBlocking {
+            val aufnahme = u.speicher.beginne("buch", Standort("K03"), exemplar = id(1))
+            repeat(bilder) { u.speicher.fuegeHinzu(aufnahme, u.bild(), "vorderseite".takeIf { _ -> it == 0 }) }
+            if (abschliessen) u.speicher.schliesse(aufnahme)
+            aufnahme
+        }
+    }
+
+    private fun meldet(nummer: Int, aufnahme: String, bild: Int, stand: String) {
+        val kennung = stand().bilderVon(aufnahme)[bild].id
+        server.rueckmeldungen += JsonObject(
+            mapOf(
+                "nummer" to JsonPrimitive(nummer), "zeitpunkt" to JsonPrimitive(Zeit.text(1_700_000_000_000)),
+                "art" to JsonPrimitive("foto"), "kennung" to JsonPrimitive(kennung),
+                "geloescht" to JsonPrimitive(false),
+                "daten" to Json.parseToJsonElement(
+                    """{"aufnahme":"$aufnahme","bild":"$kennung","stand":"$stand","buecher":null,"meldung":null}""",
+                ),
+            ),
+        )
+        u.laufe()
+    }
+
+    /** Am Handy liegen beide Bücher in einer ISBN-Liste und bei den Vorschlägen. */
+    private fun verkaufsstandVomServer() {
+        val liste = (1..2).joinToString(",") {
+            """{"exemplar":"${id(it)}","isbn":"9783000000010","titel":null,"standort":{"kasten":"K03"},"paket":null}"""
+        }
+        server.listen = """{"stand":null,"listen":[{"liste":1,"weg":"verkaufen","eintraege":[$liste]}]}"""
+        val vorschlaege = (1..2).joinToString(",") {
+            """{"exemplar":"${id(it)}","standort":{"kasten":"K03"},"titel":null,"autoren":[],"ruecken_bild":null,
+            "weg":"verkaufen","hinweis":null,"begruendung":"Erfunden","zurueckgehalten":false,"isbn":null,
+            "isbn_aus_scan":false,"status":"verkaufen"}"""
+        }
+        server.vorschlaege = """{"stand":null,"eintraege":[$vorschlaege],"weiter":null}"""
+    }
+
+    private fun inListen() = stand().listen.flatMap { l -> l.eintraege.map { it.exemplar } }
+
+    private fun vorgeschlagen() = stand().vorschlaege.map { it.exemplar }
+
+    private fun inListenUndVorschlaegen(vararg n: Int) {
+        assertEquals(n.map(::id), inListen())
+        assertEquals(n.map(::id), vorgeschlagen())
+    }
+
+    /** G12: Dieselbe Regel für die am Handy gespeicherten ISBN-Listen und Vorschläge. */
+    @Test
+    fun nachfotoNimmtDasBuchAuchAusListenUndVorschlaegenBisEsVerarbeitetIst() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        inListenUndVorschlaegen(2)
+        u.laufe()
+        inListenUndVorschlaegen(2)
+        meldet(3, aufnahme, 0, "verarbeitet")
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    @Test
+    fun einGescheitertesNachfotoVerstecktNichtsAusListenUndVorschlaegen() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        u.laufe()
+        meldet(3, aufnahme, 0, "fehlgeschlagen")
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    private val beide = mapOf("P1" to listOf(id(1), id(2)))
+    private val ohneEins = mapOf("P1" to listOf(id(2)))
+
+    /** G12: Ein Nachfoto nimmt das Buch sofort aus den Paketen, bis der Server es verarbeitet hat. */
+    @Test
+    fun nachfotoNimmtDasBuchAusDemPaketBisEsVerarbeitetIst() {
+        val aufnahme = nachfoto()
+        assertEquals(ohneEins, inhalt())
+        u.laufe()
+        assertTrue(stand().aufnahmen.single().fertig)
+        assertEquals(ohneEins, inhalt())
+        meldet(3, aufnahme, 0, "wartet")
+        assertEquals(ohneEins, inhalt())
+        meldet(4, aufnahme, 0, "verarbeitet")
+        assertEquals(beide, inhalt())
+        // Es ist nicht vorgemerkt und steht nicht zum Herausnehmen.
+        assertEquals(emptyList<String>(), gesperrt())
+    }
+
+    @Test
+    fun erstWennAlleBilderDesNachfotosGemeldetSindIstEsVerarbeitet() {
+        val aufnahme = nachfoto(bilder = 2)
+        u.laufe()
+        meldet(3, aufnahme, 0, "verarbeitet")
+        assertEquals(ohneEins, inhalt())
+        meldet(4, aufnahme, 1, "verarbeitet")
+        assertEquals(beide, inhalt())
+    }
+
+    @Test
+    fun einGescheitertesNachfotoVerstecktDasBuchNicht() {
+        val aufnahme = nachfoto()
+        u.laufe()
+        meldet(3, aufnahme, 0, "fehlgeschlagen")
+        assertEquals(beide, inhalt())
+    }
+
+    /** Was der Server nie nimmt, wartet auf den Menschen und versteckt nichts. */
+    @Test
+    fun einVomServerAbgelehntesNachfotoVerstecktDasBuchNicht() {
+        val aufnahme = nachfoto()
+        runBlocking {
+            val zeile = u.zugriff.aufnahme(aufnahme)!!
+            u.zugriff.aendere(zeile.copy(endgueltig = true, grund = "zu_gross"))
+        }
+        assertEquals(beide, inhalt())
+    }
+
+    @Test
+    fun einOffenesNachfotoVerstecktDasBuchNochNicht() {
+        nachfoto(abschliessen = false)
+        assertEquals(beide, inhalt())
+    }
+
+    private fun markiere(aufnahme: String, bild: Int = 0) =
+        gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme)[bild].id, punkt = Punkt(0.5, 0.5)))
+
+    /** contracts/README.md: Ein im eigenen Nachfoto vorgemerktes Buch fehlt ab dem Vormerken. */
+    @Test
+    fun imOffenenNachfotoVorgemerktesFehltSofortUndKommtNachDemVerwerfenWieder() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto(abschliessen = false)
+        markiere(aufnahme)
+        assertEquals(ohneEins, inhalt())
+        inListenUndVorschlaegen(2)
+        runBlocking { u.speicher.verwerfe(aufnahme) }
+        assertEquals(beide, inhalt())
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    @Test
+    fun imAbgelehntenNachfotoVorgemerktesBleibtAusgeblendetBisDasFotoVerworfenIst() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        markiere(aufnahme)
+        runBlocking {
+            val zeile = u.zugriff.aufnahme(aufnahme)!!
+            u.zugriff.aendere(zeile.copy(endgueltig = true, grund = "zu_gross"))
+        }
+        assertEquals(ohneEins, inhalt())
+        inListenUndVorschlaegen(2)
+        runBlocking { u.speicher.verwerfe(aufnahme) }
+        assertEquals(beide, inhalt())
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    /** Nach einem Nachfoto sind die Listen am Handy alt: Der nächste Lauf holt sie neu. */
+    @Test
+    fun nachEinemGesendetenNachfotoWirdDieVerkaufslisteNeuGeholt() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto(abschliessen = false)
+        u.laufe()
+        inListenUndVorschlaegen(1, 2)
+        server.listen = """{"stand":null,"listen":[]}"""
+        server.vorschlaege = """{"stand":null,"eintraege":[],"weiter":null}"""
+        runBlocking { u.speicher.schliesse(aufnahme) }
+        u.laufe()
+        meldet(3, aufnahme, 0, "verarbeitet")
+        inListenUndVorschlaegen()
     }
 }

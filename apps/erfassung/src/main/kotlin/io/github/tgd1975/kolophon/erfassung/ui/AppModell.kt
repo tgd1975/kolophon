@@ -117,6 +117,11 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         ziele.remove(hier)
     }
 
+    /** Keine Seite fotografiert mehr in diese Aufnahme. */
+    private fun vergissAufnahme(aufnahme: String) {
+        ziele.filterValues { it == aufnahme }.keys.toList().forEach(ziele::remove)
+    }
+
     /**
      * Beim Öffnen einer Kamera-Seite. Liefert das offene Buch, nach dem der Mensch gefragt werden
      * muss; sonst ist die Aufnahme damit gewählt.
@@ -398,10 +403,16 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
 
     fun verwerfeRohbild(bild: String) {
         val kennung = sammlung.value ?: return
-        speichern.launch {
+        nacheinander {
+            val rohbilder = behaelter.rohbilder(kennung)
+            val aufnahme = rohbilder.offene().firstOrNull { it.bild == bild }?.aufnahme
             behaelter.verwerfeRohbild(kennung, bild)
+            // Ohne ein einziges Foto fotografiert keine Seite mehr in diese Aufnahme; ihr Barcode geht mit.
+            if (aufnahme != null && speicher().hatKeinFoto(rohbilder, aufnahme)) {
+                withContext(Dispatchers.Main) { vergissAufnahme(aufnahme) }
+            }
             // Was dahinter gewartet hat, ist jetzt dran.
-            if (behaelter.verarbeiteRohbilder()) gleicheAb()
+            speichern.launch { if (behaelter.verarbeiteRohbilder()) gleicheAb() }
         }
     }
 
@@ -428,8 +439,7 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         if (loestAus) return false
         val kennung = sammlung.value ?: return false
         nacheinander { behaelter.verwerfe(kennung, aufnahme) }
-        // Keine Seite fotografiert mehr in diese Aufnahme.
-        ziele.filterValues { it == aufnahme }.keys.toList().forEach(ziele::remove)
+        vergissAufnahme(aufnahme)
         zuletzt = null
         return true
     }

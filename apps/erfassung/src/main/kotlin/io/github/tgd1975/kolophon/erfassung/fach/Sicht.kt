@@ -12,9 +12,11 @@ import io.github.tgd1975.kolophon.api.Exemplar
 import io.github.tgd1975.kolophon.api.IsbnListe
 import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.VerkaufsVorschlag
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.daten.ABGEWIESEN
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
@@ -23,6 +25,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -97,6 +100,12 @@ private fun <T> lies(leser: DeserializationStrategy<T>, daten: String): T? =
 
 /** quelle der Ausgabe, die die Pipeline aus Korrekturen ableitet. */
 private const val VON_HAND = "hand"
+
+private const val SCAN = "isbn_gescannt"
+private const val AUSGABE = "ausgabe"
+
+/** Stände, bei denen noch niemand anders entschieden hat; ein ungeprüftes Buch ist „offen“. */
+private val IM_VERKAUF = setOf("offen", "verkaufen")
 
 object Sicht {
     fun buecher(
@@ -349,11 +358,121 @@ object Sicht {
         return ohne
     }
 
+    /**
+     * Bücher mit einem abgeschlossenen Nachfoto, das der Server noch nicht verarbeitet hat; so lange
+     * fehlen sie in ISBN-Listen, Vorschlägen und Paketen. Verarbeitet ist es, wenn er zu jedem Bild
+     * „verarbeitet“ oder „fehlgeschlagen“ meldet. Dass sein Stand jünger ist, genügt nicht: Ein Foto
+     * kann über Läufe warten. Ein Nachfoto, das er gar nicht nimmt, wartet auf den Menschen und
+     * versteckt nichts.
+     * Ausnahme ist ein Buch, das in seinem eigenen Nachfoto vorgemerkt wurde (markiert): Es fehlt ab
+     * dem Vormerken, auch bei offener oder abgelehnter Aufnahme.
+     */
+    fun mitNachfotoUnterwegs(
+        aufnahmen: List<AufnahmeZeile>,
+        bilder: List<BildZeile>,
+        eintraege: List<EintragZeile>,
+        markiert: Set<String>,
+    ): Set<String> {
+        val gemeldet = eintraege.filter { it.quelle == Quelle.RUECKMELDUNG && it.art == "foto" }
+            .mapNotNull { lies(FotoMeldung.serializer(), it.daten) }
+            .filter { it.stand != "wartet" }
+            .mapTo(mutableSetOf()) { it.bild }
+        val offen = bilder.filter { it.id !in gemeldet }
+        val unterwegs = offen.mapTo(mutableSetOf()) { it.aufnahme }
+        val vorgemerkt = offen.filter { it.id in markiert }.mapTo(mutableSetOf()) { it.aufnahme }
+        return aufnahmen
+            .filter { it.id in if (it.abgeschlossen != null && !it.endgueltig) unterwegs else vorgemerkt }
+            .mapNotNullTo(mutableSetOf()) { it.exemplar }
+    }
+
+    /**
+     * Die Hindernisse, bei denen die App die Freigabe von sich aus anbietet. Nur genau die Texte des
+     * Vertrags sind eines; jeder andere `hinweis` wird bloß angezeigt. Zurückgehaltene Bücher laufen
+     * über ihre Gründe bei den besonderen.
+     */
+    fun hindernisse(vorschlaege: List<VerkaufsVorschlag>): List<VerkaufsVorschlag> = vorschlaege.filter {
+        it.hinweis in Werte.HINDERNISSE && it.status in IM_VERKAUF && !it.zurueckgehalten
+    }
+
     /** Eine eigene, nicht abgelehnte Freigabe genau dieses Bodens oder, ohne Boden, des ganzen Kastens. */
     fun freigegeben(ereignisse: List<EreignisZeile>, kasten: String, boden: String?): Boolean =
         geltende(ereignisse).any { (zeile, daten) ->
             zeile.art == "freigegeben" && daten.text("kasten") == kasten && daten.text("boden") == boden
         }
+
+    /**
+     * Die eigene Freigabe, die noch nicht verarbeitet ist (Verarbeitetes wird gelöscht), sofern sie
+     * nicht verfallen ist, wie contracts/ unter „Verfall der Freigabe“ beschreibt. scanVorher: der Scan,
+     * den der Server schon kennt. Ein neues Regalfoto, auf dem das Buch steht, erkennt erst der Server.
+     * Das ist eine Näherung für die Anzeige: Ob die Freigabe gilt, entscheidet core/sperre.py.
+     */
+    fun offeneFreigabe(
+        ereignisse: List<EreignisZeile>,
+        aufnahmen: List<AufnahmeZeile>,
+        exemplar: String,
+        scanVorher: String?,
+    ): EreignisZeile? {
+        val eigene = geltende(ereignisse)
+        val (zeile, daten) = eigene.lastOrNull {
+            it.first.art == "entscheidung_besonders" && it.second.text("exemplar") == exemplar
+        } ?: return null
+        val seit = zeile.zeit.wand
+        // Was der Server nie nimmt, ist keine Aufnahme des Buchs.
+        val aufgenommen = aufnahmen.any { a ->
+            a.exemplar == exemplar && !a.endgueltig && a.abgeschlossen?.let { it.wand >= seit } == true
+        }
+        return zeile.takeIf {
+            daten.text("entscheidung") == "doch_verkaufen" && !aufgenommen &&
+                !geaendert(eigene, exemplar, seit, scanVorher)
+        }
+    }
+
+    /**
+     * Nennt eine Eingabe ab `seit` etwas anderes als davor? Der erste Scan und die erste Ausgabe heben
+     * nichts auf, eine erste Korrektur schon. Verglichen wird nur mit dem, was ein Mensch gesagt hat.
+     */
+    private fun geaendert(
+        eigene: List<Pair<EreignisZeile, JsonObject>>,
+        exemplar: String,
+        seit: Long,
+        scanVorher: String?,
+    ): Boolean {
+        val bisher = HashMap<String, JsonElement?>()
+        if (scanVorher != null) bisher[SCAN] = JsonPrimitive(scanVorher)
+        var geaendert = false
+        for ((zeile, daten) in eigene) {
+            for ((feld, wert) in angaben(zeile.art, daten, exemplar)) {
+                val anders = if (feld in bisher) bisher[feld] != wert else feld != SCAN && feld != AUSGABE
+                if (anders && zeile.zeit.wand >= seit) geaendert = true
+                bisher[feld] = wert
+            }
+        }
+        return geaendert
+    }
+
+    /** Was eine Eingabe über das Buch sagt, je Feld und Wert. */
+    private fun angaben(art: String, daten: JsonObject, exemplar: String): List<Pair<String, JsonElement?>> {
+        if (art == "freigegeben") {
+            // Mit Ausgabe wirkt die Kastenfreigabe wie eine Bestätigung.
+            return daten["exemplare"]?.jsonArray.orEmpty().map { it.jsonObject }
+                .filter { it.text("exemplar") == exemplar && it.text("ausgabe") != null }
+                .map { AUSGABE to it["ausgabe"] }
+        }
+        if (daten.text("exemplar") != exemplar) return emptyList()
+        return when (art) {
+            "angabe_korrigiert" -> listOf(daten.text("feld").orEmpty() to daten["wert"])
+            "isbn_gescannt" -> listOf(SCAN to daten["isbn"])
+            "ausgabe_bestaetigt" -> listOf(AUSGABE to daten["ausgabe"])
+            else -> emptyList()
+        }
+    }
+
+    /** Der jüngste eigene Titel zum Buch, der noch nicht verarbeitet ist. */
+    fun offenerTitel(ereignisse: List<EreignisZeile>, exemplar: String): String? = geltende(ereignisse)
+        .lastOrNull { (zeile, daten) ->
+            zeile.art == "angabe_korrigiert" && daten.text("exemplar") == exemplar && daten.text("feld") == "titel"
+        }
+        ?.second?.text("wert")
 
     fun nichtInListen(ereignisse: List<EreignisZeile>): Set<String> = geltende(ereignisse)
         .filter { (zeile, daten) -> zeile.art == "angabe_korrigiert" && daten.text("feld") == "isbn" }
