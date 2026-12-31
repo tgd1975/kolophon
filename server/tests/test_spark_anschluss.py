@@ -1,7 +1,8 @@
 """Werte gehen als Daten an Spark, nie in den SQL-Text, und pyspark protokolliert sie nicht."""
 import pytest
 
-from kolophon_server.tabellen.spark import binde
+from kolophon_server.fehler import Fehler
+from kolophon_server.tabellen.spark import TabellenInSpark, binde
 
 
 def test_parameter_werden_zu_einer_wertetabelle():
@@ -47,3 +48,80 @@ def test_jede_abfrage_des_servers_laesst_sich_binden():
                 lesen.kennzahlen):
         ruf(t, "probe-a")
     lesen.eintraege(t, "probe-a", "aenderungen", 0, 1, 2)
+
+
+# --- Spark fällt aus und kommt wieder ---
+
+class Sitzung:
+    """Antwortet, bis Spark neu startet; danach kennt der Server sie nicht mehr."""
+
+    def __init__(self, spark):
+        self.spark, self.neustart, self.beendet = spark, spark.neustarts, False
+
+    def sql(self, text):
+        return self
+
+    def collect(self):
+        if self.spark.aus:
+            raise ConnectionError("nicht erreichbar")
+        if self.neustart != self.spark.neustarts:
+            raise RuntimeError(self.spark.meldung)
+        return []
+
+    def stop(self):
+        self.beendet = True
+        raise ConnectionError("die Sitzung gibt es dort nicht mehr")
+
+
+@pytest.fixture
+def spark(monkeypatch):
+    class Spark:
+        aus, neustarts, sitzungen = False, 0, []
+        meldung = None  # was eine Sitzung von vor dem Neustart sagt
+
+        def neu(self):
+            self.sitzungen.append(Sitzung(self))
+            return self.sitzungen[-1]
+
+    ersatz = Spark()
+    ersatz.sitzungen = []
+    monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: ersatz.neu())
+    return ersatz
+
+
+@pytest.mark.parametrize("meldung", [
+    "[INVALID_HANDLE.SESSION_CHANGED] The existing Spark server driver instance has restarted.",
+    # So meldet es pyspark-client 4.1.0 nach einem Neustart des lokalen Spark
+    "[NO_ACTIVE_SESSION] No active Spark session found.",
+], ids=["gewechselt", "keine"])
+def test_nach_einem_neustart_von_spark_geht_es_weiter(spark, meldung):
+    spark.meldung = meldung
+    tabellen = TabellenInSpark("k")
+    assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []
+    spark.aus = True
+    with pytest.raises(Fehler, match="nicht_bereit"):
+        tabellen.lies("probe-a", "SELECT * FROM {verkauf}")
+    assert len(spark.sitzungen) == 1, "solange Spark fehlt, bleibt die Sitzung"
+    spark.aus, spark.neustarts = False, 1
+    assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []
+    assert len(spark.sitzungen) == 2 and spark.sitzungen[0].beendet
+
+
+def test_andere_fehler_verwerfen_die_sitzung_nicht(spark, monkeypatch):
+    def falsch(_):
+        raise ValueError("Tabelle fehlt")
+
+    monkeypatch.setattr(Sitzung, "collect", falsch)
+    with pytest.raises(Fehler, match="nicht_bereit"):
+        TabellenInSpark("k").lies("probe-a", "SELECT * FROM {verkauf}")
+    assert len(spark.sitzungen) == 1
+
+
+def test_bleibt_die_neue_sitzung_auch_fremd_ist_nach_einem_versuch_schluss(spark, monkeypatch):
+    def verloren(_):
+        raise RuntimeError("[INVALID_HANDLE.SESSION_CHANGED]")
+
+    monkeypatch.setattr(Sitzung, "collect", verloren)
+    with pytest.raises(Fehler, match="nicht_bereit"):
+        TabellenInSpark("k").lies("probe-a", "SELECT * FROM {verkauf}")
+    assert len(spark.sitzungen) == 2
