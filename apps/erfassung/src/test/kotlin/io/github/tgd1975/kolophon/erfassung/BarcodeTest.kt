@@ -261,6 +261,28 @@ class BarcodeTest {
         assertEquals(a, modell.ziel(hier))
     }
 
+    /** G11: Wartet noch ein zweites Foto, bleiben mit dem Verwerfen des ersten Ziel und Barcode. */
+    @Test
+    fun solangeEinZweitesFotoWartetBleibtDerBarcode() {
+        starte()
+        imUi { oeffne(hier) }
+        zeige("Vorderseite aufnehmen")
+        lies(BARCODE)
+        val vorher = modell.ziel(hier)
+        for ((n, seite) in listOf("vorderseite", "rueckseite").withIndex()) {
+            imUi { nimmAuf({ Kamerabild("kein Bild".toByteArray(), 0) }, "buch", seite) {} }
+            warteBis { rohbilder().liste().size == n + 1 }
+            warte()
+        }
+        val auftraege = rohbilder().offene()
+        assertEquals(setOf(vorher), auftraege.map { it.aufnahme }.toSet())
+        imUi { verwerfeRohbild(auftraege.first().bild) }
+        warteBis { rohbilder().liste().size == 1 }
+        warte()
+        assertEquals(vorher, modell.ziel(hier))
+        zeige("Barcode: $BARCODE")
+    }
+
     /** D2 */
     @Test
     fun einCodeVorDerWahlGehoertKeinemBuch() {

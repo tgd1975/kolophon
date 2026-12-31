@@ -396,4 +396,27 @@ class HindernisTest {
         zeige(VON_HAND)
         fehlt("Weitere Bücher mit offenen Fragen")
     }
+
+    @Test
+    fun dieBuchseiteMitRueckmeldungFuehrtVomHindernisZumTitelfeld() {
+        modell(Seite.Buch(id(1))) {
+            buch(1, vorgemerkt = false)
+            vorschlaege(vorschlag(1, TITEL_FEHLT, titel = null))
+        }
+        zeige("Ohne Titel lässt sich nicht prüfen")
+        regel.onNodeWithText("Entscheiden").assertExists()
+        vonHand { regel.onNode(titelKnopf).performScrollTo().performClick() }
+        regel.onNode(hasSetTextAction()).assertExists()
+    }
+
+    /** Die Karte „vorgemerkt“ hat den Knopf schon, die Hindernis-Karte zeigt keinen zweiten. */
+    @Test
+    fun einVorgemerktesBuchHatNurEinenKnopfZumEntscheiden() {
+        modell(Seite.Buch(id(1))) {
+            buch(1, vorgemerkt = true)
+            vorschlaege(vorschlag(1, VON_HAND))
+        }
+        zeige(VON_HAND)
+        regel.onNodeWithText("Entscheiden").assertExists()
+    }
 }

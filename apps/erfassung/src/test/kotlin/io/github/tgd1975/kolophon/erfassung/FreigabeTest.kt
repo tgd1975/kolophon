@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val BUCH = "00000000-0000-4000-8000-000000000001"
+private const val ANDERES = "00000000-0000-4000-8000-000000000002"
 private const val ISBN_A = "9783000000010"
 private const val ISBN_B = "9783000000027"
 private const val AUSGABE_A = "00000000-0000-4000-8000-00000000000a"
@@ -115,5 +116,24 @@ class FreigabeTest {
     fun nurEineFreigabeIstEine() {
         assertFalse(gilt())
         assertFalse(gilt(freigabe, Eingabe.EntscheidungBesonders(BUCH, "behalten", emptyList(), null)))
+    }
+
+    @Test
+    fun dieFreigabeEinesAnderenBuchsGiltNichtFuerDieses() {
+        assertFalse(gilt(Eingabe.EntscheidungBesonders(ANDERES, "doch_verkaufen", emptyList(), null)))
+    }
+
+    @Test
+    fun wasEinAnderesBuchBetrifftHebtNichtsAuf() {
+        assertTrue(gilt(freigabe, Eingabe.AngabeKorrigiert(ANDERES, "verlag", JsonPrimitive("Erfunden"))))
+        assertTrue(gilt(freigabe, aufnahmen = listOf(aufnahme(500, 1_500).copy(exemplar = ANDERES))))
+        val fremd = Eingabe.Freigegeben("K03", null, listOf(Eingabe.Gesehen(ANDERES, AUSGABE_B)))
+        assertTrue(gilt(ausgabe(AUSGABE_A), freigabe, fremd))
+    }
+
+    /** Ohne Ausgabe sagt die Kastenfreigabe über das Buch nichts Neues. */
+    @Test
+    fun eineKastenfreigabeOhneAusgabeHebtNichtsAuf() {
+        assertTrue(gilt(ausgabe(AUSGABE_A), freigabe, kasten(null)))
     }
 }
