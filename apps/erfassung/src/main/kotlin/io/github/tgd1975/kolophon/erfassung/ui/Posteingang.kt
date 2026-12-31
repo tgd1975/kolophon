@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.KastenMeldung
 import io.github.tgd1975.kolophon.api.Standort
-import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
+import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 import io.github.tgd1975.kolophon.erfassung.fach.ausgabeZurFreigabe
 import io.github.tgd1975.kolophon.erfassung.fach.nachStandort
 
@@ -158,11 +158,7 @@ fun BodenSeite(modell: AppModell, stand: Stand, seite: Seite.Boden) {
         .filter { it.standort.kasten == seite.kasten && (seite.boden == null || it.standort.boden == seite.boden) }
         .filter { it.status != "abgegeben" }
         .sortedWith(nachStandort)
-    val freigegeben = stand.ereignisse.any {
-        it.art == "freigegeben" && it.zustand != Zustand.ABGELEHNT &&
-            it.daten.contains("\"kasten\":\"${seite.kasten}\"") &&
-            it.daten.contains(seite.boden?.let { b -> "\"boden\":\"$b\"" } ?: "\"boden\":null")
-    }
+    val freigegeben = Sicht.freigegeben(stand.ereignisse, seite.kasten, seite.boden)
     val fotos = seite.aufnahme?.let(stand::bilderVon).orEmpty()
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -197,7 +193,7 @@ fun BodenSeite(modell: AppModell, stand: Stand, seite: Seite.Boden) {
     }
 }
 
-private enum class BuchDialog { KORRIGIEREN, VORMERKEN, STATUS, PAKET, ENTSCHEIDEN }
+private enum class BuchDialog { KORRIGIEREN, VORMERKEN, STATUS, STANDORT, PAKET, ENTSCHEIDEN }
 
 @Composable
 fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
@@ -277,6 +273,7 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
                 OutlinedButton({ modell.oeffne(Seite.Isbn(exemplar)) }) { Text("ISBN scannen") }
                 OutlinedButton({ dialog = BuchDialog.VORMERKEN }) { Text("Vormerken") }
                 OutlinedButton({ dialog = BuchDialog.STATUS }) { Text("Status") }
+                OutlinedButton({ dialog = BuchDialog.STANDORT }) { Text("Standort ändern") }
                 if (zumAufloesen) {
                     OutlinedButton(
                         { dialog = BuchDialog.PAKET },
@@ -294,6 +291,12 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
         BuchDialog.KORRIGIEREN -> buch?.let { Korrigieren(modell, it, schliessen) }
         BuchDialog.VORMERKEN -> Vormerken(modell, exemplar, schliessen)
         BuchDialog.STATUS -> buch?.let { Status(modell, it, zumAufloesen, schliessen) }
+        BuchDialog.STANDORT -> buch?.let {
+            StandortVonHand(it.standort, schliessen, "Standort ändern") { neu ->
+                modell.gib(Eingabe.StandortGeaendert(exemplar, neu))
+                schliessen()
+            }
+        }
         BuchDialog.PAKET -> buch?.let { Paket(modell, stand, it, schliessen) }
         BuchDialog.ENTSCHEIDEN -> Entscheiden(modell, stand, exemplar, schliessen)
         null -> {}

@@ -147,8 +147,9 @@ fun Kasten(modell: AppModell, stand: Stand) {
     val offen = stand.offene("kasten")
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val kasten = offen?.let { modell.standortVon(it.standort).kasten } ?: modell.verbindung.standort?.kasten ?: return
-    val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme ?: 2000
-    val voll = bilder.size + modell.inArbeit >= hoechstens
+    // Die Grenze kommt vom Server und liegt seit dem Verbinden am Handy.
+    val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme
+    val voll = hoechstens != null && bilder.size + modell.inArbeit >= hoechstens
     Kameraseite(ausloeser) {
         Text("Kasten $kasten · ${anzahl(bilder.size, "Foto", "Fotos")}", style = MaterialTheme.typography.titleLarge)
         if (offen != null && kasten != modell.verbindung.standort?.kasten) {

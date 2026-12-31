@@ -39,11 +39,22 @@ class VerbindenTest {
         "00000000-0000-4000-8000-0000000000d1", 0, 0, Grenzen(5_000_000, 16_000_000, 200, 1_000_000),
     )
 
+    private val gemerkt = mutableListOf<Info>()
+
     private fun verbinde(adresse: String, schluessel: String, kennung: String = "probe-a") = runBlocking {
-        verbinde(e, adresse, schluessel) { a, s ->
+        verbinde(e, adresse, schluessel, merke = { gemerkt += it }) { a, s ->
             gefragt += a.text to s
             Antwort.Erfolg(info(kennung), null)
         }
+    }
+
+    /** A11: Die Grenzen liegen schon am Handy, bevor das erste Foto verarbeitet wird. */
+    @Test
+    fun beimVerbindenWirdDieAuskunftGemerkt() {
+        verbinde(usb, "nur-im-test", "../x")
+        assertEquals(emptyList<Info>(), gemerkt)
+        verbinde(usb, "nur-im-test")
+        assertEquals(listOf(info("probe-a")), gemerkt)
     }
 
     @Test

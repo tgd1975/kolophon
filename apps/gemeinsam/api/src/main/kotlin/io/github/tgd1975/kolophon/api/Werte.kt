@@ -2,7 +2,6 @@ package io.github.tgd1975.kolophon.api
 
 /** Feste Werte aus gemeinsam.schema.json, in der Reihenfolge des Vertrags. */
 object Werte {
-    val AUFNAHMEARTEN = listOf("kasten", "regalfoto", "buch")
     val SEITEN = listOf("vorderseite", "ruecken", "rueckseite", "impressum")
     val STATUS = listOf(
         "offen", "zurueckgehalten", "verkaufen", "antiquariat", "spenden", "entnommen", "abgegeben", "vorhanden",

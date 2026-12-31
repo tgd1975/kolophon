@@ -348,6 +348,12 @@ object Sicht {
         return ohne
     }
 
+    /** Eine eigene, nicht abgelehnte Freigabe genau dieses Bodens oder, ohne Boden, des ganzen Kastens. */
+    fun freigegeben(ereignisse: List<EreignisZeile>, kasten: String, boden: String?): Boolean =
+        geltende(ereignisse).any { (zeile, daten) ->
+            zeile.art == "freigegeben" && daten.text("kasten") == kasten && daten.text("boden") == boden
+        }
+
     fun nichtInListen(ereignisse: List<EreignisZeile>): Set<String> = geltende(ereignisse)
         .filter { (zeile, daten) -> zeile.art == "angabe_korrigiert" && daten.text("feld") == "isbn" }
         .mapNotNull { it.second.text("exemplar") }

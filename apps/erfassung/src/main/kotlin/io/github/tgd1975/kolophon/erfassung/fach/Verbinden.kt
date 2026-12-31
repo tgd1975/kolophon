@@ -24,6 +24,8 @@ suspend fun verbinde(
     einstellungen: Einstellungen,
     eingabeAdresse: String,
     eingabeSchluessel: String,
+    /** Legt die Auskunft ab: Die Grenzen für Fotos gelten schon vor dem ersten Abgleich. */
+    merke: suspend (Info) -> Unit = {},
     frage: suspend (Serveradresse, String) -> Antwort<Info> = { adresse, schluessel ->
         withContext(Dispatchers.IO) { ApiKlient(adresse, schluessel).info() }
     },
@@ -38,6 +40,8 @@ suspend fun verbinde(
     return when (val antwort = frage(adresse, schluessel)) {
         // Die Kennung wird Teil von Dateinamen: nur übernehmen, was der Vertrag zulässt.
         is Antwort.Erfolg -> if (Werte.SAMMLUNG.matches(antwort.wert.sammlung.kennung)) {
+            // Zuerst die Auskunft: Wer verbunden ist, hat sie.
+            merke(antwort.wert)
             einstellungen.verbinde(adresse, schluessel, antwort.wert.sammlung)
             Verbunden.Ja(antwort.wert)
         } else {

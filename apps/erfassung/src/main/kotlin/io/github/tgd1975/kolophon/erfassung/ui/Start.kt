@@ -105,7 +105,12 @@ private fun SyncZeile(modell: AppModell, stand: Stand, lauf: Lauf?) {
 }
 
 @Composable
-fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Standort) -> Unit) {
+fun StandortVonHand(
+    bisher: Standort?,
+    beiAbbruch: () -> Unit,
+    titel: String = "Standort von Hand",
+    beiStandort: (Standort) -> Unit,
+) {
     var kasten by remember { mutableStateOf(bisher?.kasten.orEmpty()) }
     var boden by remember { mutableStateOf(bisher?.boden.orEmpty()) }
     var reihe by remember { mutableStateOf(bisher?.reihe?.toString().orEmpty()) }
@@ -114,7 +119,7 @@ fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Sta
         (reihe.isBlank() || reihe.trim().toIntOrNull() in 1..10)
     val gross = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
     Frage(
-        "Standort von Hand", "Übernehmen", beiAbbruch,
+        titel, "Übernehmen", beiAbbruch,
         {
             beiStandort(
                 Standort(kasten.trim(), boden.trim().ifEmpty { null }, reihe = reihe.trim().toIntOrNull()),

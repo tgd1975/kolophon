@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tgd1975.kolophon.erfassung.daten.schreibeLang
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
+import io.github.tgd1975.kolophon.api.Info
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Sammlung
 import io.github.tgd1975.kolophon.api.Serveradresse
@@ -147,11 +150,16 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         verbindung = liesVerbindung()
     }
 
+    private suspend fun merkeAuskunft(info: Info) {
+        behaelter.datenbank(info.sammlung.kennung)
+            .schreibeLang(Ablage.INFO, VertragJson.encodeToString(Info.serializer(), info))
+    }
+
     fun verbinde(eingabeAdresse: String, eingabeSchluessel: String) {
         verbindet = true
         verbindungsFehler = null
         viewModelScope.launch {
-            val ergebnis = verbinde(einstellungen, eingabeAdresse, eingabeSchluessel)
+            val ergebnis = verbinde(einstellungen, eingabeAdresse, eingabeSchluessel, merke = ::merkeAuskunft)
             // Auch ohne Erfolg: Eine andere Adresse hat den Schlüssel gelöscht.
             verbindung = liesVerbindung()
             when (ergebnis) {

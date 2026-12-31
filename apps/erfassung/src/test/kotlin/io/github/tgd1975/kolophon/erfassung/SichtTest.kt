@@ -71,6 +71,15 @@ class SichtTest {
     }
 
     @Test
+    fun freigegebenIstDerBodenNurMitGeltenderFreigabe() {
+        val frei = eingabe(1, Eingabe.Freigegeben("K03", "B2", listOf(Eingabe.Gesehen(id(1), null))), 2_000)
+        assertTrue(Sicht.freigegeben(listOf(frei), "K03", "B2"))
+        assertFalse(Sicht.freigegeben(listOf(frei), "K03", null))
+        assertFalse(Sicht.freigegeben(listOf(frei), "K03", "B3"))
+        assertFalse(Sicht.freigegeben(listOf(frei.copy(zustand = Zustand.ABGELEHNT)), "K03", "B2"))
+    }
+
+    @Test
     fun abgelehnteEingabenWirkenNicht() {
         val abgelehnt = eingabe(1, Eingabe.StatusGeaendert(id(1), "entnommen"), 2_000, Zustand.ABGELEHNT)
         val buch = Sicht.buecher(listOf(buchEintrag(1)), listOf(abgelehnt)).getValue(id(1))

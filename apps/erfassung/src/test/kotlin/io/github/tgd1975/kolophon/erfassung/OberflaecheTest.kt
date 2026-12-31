@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Sammlung
@@ -211,6 +212,21 @@ class OberflaecheTest {
         oeffneEntscheiden(modell)
         regel.onNodeWithText("Selten: eigene Vormerkung").assertExists()
         regel.onNodeWithText("Doch verkaufen").assertIsEnabled()
+    }
+
+    /** A13: Ein Buch an einen anderen Platz stellen. */
+    @Test
+    fun standortEinesBuchsLaesstSichAendern() {
+        val modell = modell { buch(1) }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Erfundenes Buch 1")
+        vonHand { regel.onNodeWithText("Standort ändern").performScrollTo().performClick() }
+        vonHand { regel.onNodeWithText("Kasten, etwa K03").performTextReplacement("K09") }
+        vonHand { regel.onNodeWithText("Übernehmen").performClick() }
+        regel.mainClock.autoAdvance = true
+        regel.waitUntil(5_000) {
+            runBlocking { db.zugriff().ereignisse() }.any { it.art == "standort_geaendert" && "K09" in it.daten }
+        }
     }
 
     /** T8: Der Status-Dialog graut aus, was der Server ablehnen würde. */
