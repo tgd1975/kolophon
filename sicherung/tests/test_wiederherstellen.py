@@ -3,6 +3,7 @@ import io
 import subprocess
 import tarfile
 
+import kolophon_contracts as vertrag
 import pytest
 
 from conftest import PASSWORT, fuelle, schreibe
@@ -150,6 +151,22 @@ def test_spalten_passen_nicht_zum_vertrag(quelle, neu, spalten):
     with pytest.raises(Abgelehnt, match="passen nicht zum Vertrag[^\n]*\n  fotos:"):
         zurueck(neu, datei)
     assert unberuehrt(neu)
+
+
+def test_fehlende_freiwillige_spalten_bleiben_leer(quelle, neu):
+    """Ein Altstand vor `kolophon-pipeline anpassen`: Davor wird gesichert, also muss er zurück."""
+    echt = quelle.tabellen.vorhandene("probe_a")["fotos"]
+    frei = [s["name"] for s in vertrag.tabelle("fotos")["spalten"] if not s["pflicht"]]
+    quelle.tabellen.spalten[("probe_a", "fotos")] = [[n, t] for n, t in echt if n != frei[0]]
+    alte = [{n: w for n, w in z.items() if n != frei[0]} for z in quelle.tabellen.schemas["probe_a"]["fotos"]]
+    quelle.tabellen.schemas["probe_a"]["fotos"] = alte
+    meldungen = []
+    datei = quelle.sichere(melde=meldungen.append)
+    assert not any("passt nicht zum Vertrag" in m for m in meldungen)
+
+    zurueck(neu, datei, melde=meldungen.append)
+    assert neu.tabellen.schemas["probe_a"]["fotos"] == [{**z, frei[0]: None} for z in alte]
+    assert any("fotos" in m and frei[0] in m and "leer" in m for m in meldungen)
 
 
 def test_tabelle_die_der_vertrag_nicht_kennt(quelle, neu):

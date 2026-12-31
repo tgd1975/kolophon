@@ -64,6 +64,8 @@ uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...
 - Zuerst wird jede Datei vollständig geprüft. Falsches Passwort, beschädigte oder gekürzte Datei und Spalten, die
   nicht zum Vertrag passen, brechen ab, **bevor etwas geschrieben ist**. Bei abweichenden Spalten nennt die Meldung
   den Commit, mit dem gesichert wurde; mit diesem Stand geht es.
+- Fehlen der Sicherung nur freiwillige Spalten (gesichert vor `kolophon-pipeline anpassen`), passt sie: Die Spalten
+  werden angelegt und bleiben leer, das Werkzeug nennt sie.
 - Die Datenbank kommt zuletzt, in einer Transaktion. Bricht es vorher ab, kennt der Server die Sammlung nicht, und
   die Pipeline verweigert jeden Lauf (Marke `.wiederherstellung-laeuft` im Ordner der Sammlung). Dann eine neue,
   leere Umgebung nehmen; das Werkzeug löscht nichts.

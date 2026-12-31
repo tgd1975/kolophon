@@ -9,14 +9,14 @@ import contextlib
 import os
 from pathlib import Path
 
-import kolophon_contracts as vertrag
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, schema_name
 
 from . import archiv, orte as wo
 from .datenbank import TABELLEN, programm_migrationen
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import Sicherung, pruefe, tabellenname, zeilen_aus_parquet
+from .sicherung import (Sicherung, fehlende_spalten, pruefe, tabellenname, unpassend,
+                        zeilen_aus_parquet)
 
 HALB = ("Die Wiederherstellung ist unvollständig abgebrochen. Nichts davon verwenden: in einer "
         "neuen, leeren Umgebung noch einmal wiederherstellen (sicherung/README.md).")
@@ -67,18 +67,8 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
 
 
 def _pruefe_spalten(s: Sicherung) -> None:
-    abweichungen = []
-    for name, angaben in s.verzeichnis["tabellen"].items():
-        if name not in vertrag.tabellen():
-            abweichungen.append(f"{name}: kennt der Vertrag nicht")
-            continue
-        soll = {(x["name"], x["typ"]) for x in vertrag.tabelle(name)["spalten"]}
-        ist = {tuple(x) for x in angaben["spalten"]}
-        if ist != soll:
-            fehlen = sorted(n for n, _ in soll - ist)
-            zu_viel = sorted(n for n, _ in ist - soll)
-            abweichungen.append(f"{name}: fehlt {', '.join(fehlen) or '-'}; "
-                                f"unbekannt oder anderer Typ {', '.join(zu_viel) or '-'}")
+    abweichungen = [f"{name}: {grund}" for name, angaben in s.verzeichnis["tabellen"].items()
+                    if (grund := unpassend(name, angaben["spalten"]))]
     if abweichungen:
         stand = s.verzeichnis.get("programm") or "unbekannt"
         raise Abgelehnt(
@@ -156,11 +146,16 @@ def _schreibe(s: Sicherung, passwort: str, orte: wo.Orte, ablage: OrdnerAblage, 
             _lege_ab(orte.pilot(sammlung) / rest, inhalt)
         elif bereich == "tabellen":
             tabelle = tabellenname(name)
-            if zeilen := zeilen_aus_parquet(inhalt):
-                tabellen.einfuegen(schema, tabelle, zeilen)
-            jetzt = tabellen.lesen(schema, tabelle).to_pylist()
             soll = angaben[tabelle]
-            if (len(jetzt), pruefsumme(jetzt)) != (soll["zeilen"], soll["inhalt"]):
+            leer = fehlende_spalten(tabelle, soll["spalten"])
+            if leer:
+                melde(f"Hinweis: {tabelle}: In der Sicherung fehlen {', '.join(leer)}; sie bleiben leer.")
+            if zeilen := zeilen_aus_parquet(inhalt):
+                tabellen.einfuegen(schema, tabelle, [dict.fromkeys(leer) | z for z in zeilen])
+            jetzt = tabellen.lesen(schema, tabelle).to_pylist()
+            gesichert = [{n: w for n, w in z.items() if n not in leer} for z in jetzt]
+            if ((len(jetzt), pruefsumme(gesichert)) != (soll["zeilen"], soll["inhalt"])
+                    or any(z[n] is not None for z in jetzt for n in leer)):
                 raise Abgelehnt(f"Die Tabelle {tabelle} stimmt nach dem Einspielen nicht mit der "
                                 "Sicherung überein.")
 

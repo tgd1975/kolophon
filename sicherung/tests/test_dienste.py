@@ -45,6 +45,11 @@ def basis():
     shutil.rmtree(ordner, ignore_errors=True)
 
 
+def _vergleichbar(zeilen: list[dict]) -> list[str]:
+    """Unabhängig von der Reihenfolge der Zeilen und Spalten."""
+    return sorted(repr(dict(sorted(z.items()))) for z in zeilen)
+
+
 class Umgebung:
     """Eine laufende Umgebung mit eigenem Datenordner und den Anschlüssen des Werkzeugs."""
 
@@ -70,7 +75,7 @@ class Umgebung:
 
     def inhalt_tabellen(self, sammlung) -> dict:
         schema = sammlung.replace("-", "_")
-        return {name: sorted(repr(z) for z in self.tabellen.lesen(schema, name).to_pylist())
+        return {name: _vergleichbar(self.tabellen.lesen(schema, name).to_pylist())
                 for name in self.tabellen.vorhandene(schema)}
 
     def inhalt_datenbank(self) -> dict:
@@ -212,6 +217,7 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
 
         lauf = b.werkzeug("wiederherstellen", *dateien)
         assert lauf.returncode == 0, lauf.stdout + lauf.stderr
+        assert "fotos: In der Sicherung fehlen boden" in lauf.stdout
 
         # Anzahl und Inhalt jeder Tabelle, die Datenbank und jede Datei
         for sammlung in (probe, voll):
@@ -264,11 +270,26 @@ def _baue_bestand(a: Umgebung, probe: str, voll: str, kasten) -> dict:
     (a.orte.pilot(voll) / "vorlage").mkdir(parents=True)
     (a.orte.pilot(voll) / "vorlage" / "K01.B1.csv").write_text("richtig\n")
 
+    ohne_boden = _altstand_wie_vor_anpassen(a, schema)
+
     tabellen = {s: a.inhalt_tabellen(s) for s in (probe, voll)}
+    tabellen[voll]["fotos"] = _vergleichbar([z | {"boden": None} for z in ohne_boden])
     assert set(tabellen[probe]) == set(vertrag.tabellen())
     assert all(len(z) == 3 for z in tabellen[voll].values()) and weg not in tabellen[voll]
     return {"tabellen": tabellen, "datenbank": a.inhalt_datenbank(), "dateien": a.dateien(),
             "antworten": gesehen, "stand": welt.stand(), "schluessel": schluessel}
+
+
+def _altstand_wie_vor_anpassen(a: Umgebung, schema: str) -> list[dict]:
+    """Die Tabelle fotos ohne die freiwillige Spalte boden. Liefert ihre Zeilen."""
+    voll = f"{a.e.katalog}.{schema}.fotos"
+    spalten = [s for s in vertrag.tabelle("fotos")["spalten"] if s["name"] != "boden"]
+    alt = a.spark.table(voll).select(*[s["name"] for s in spalten]).toArrow()
+    a.spark.sql(f"DROP TABLE {voll}").collect()
+    felder = ", ".join(f"{s['name']} {s['typ']}{' NOT NULL' if s['pflicht'] else ''}" for s in spalten)
+    a.spark.sql(f"CREATE TABLE {voll} ({felder}) USING DELTA").collect()
+    a.spark.createDataFrame(alt).writeTo(voll).append()
+    return alt.to_pylist()
 
 
 def _server_schreibt_waehrend_der_sicherung_nicht(a: Umgebung, sammlung: str) -> None:

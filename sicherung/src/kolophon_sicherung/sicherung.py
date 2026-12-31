@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import kolophon_contracts as vertrag
 import pyarrow.parquet
 from kolophon_pipeline.ablage import schema_name
 
@@ -25,6 +26,30 @@ class Sicherung:
     @property
     def sammlung(self) -> str:
         return self.verzeichnis["sammlung"]
+
+
+def unpassend(tabelle: str, spalten) -> str | None:
+    """Warum sich eine Tabelle mit diesen Spalten nicht einspielen lässt; None: Sie passt.
+
+    Fehlen dürfen nur freiwillige Spalten: Das ist der Stand vor `kolophon-pipeline anpassen`,
+    und davor wird gesichert.
+    """
+    if tabelle not in vertrag.tabellen():
+        return "kennt der Vertrag nicht"
+    soll = {(x["name"], x["typ"]) for x in vertrag.tabelle(tabelle)["spalten"]}
+    ist = {tuple(x) for x in spalten}
+    pflicht = {x["name"] for x in vertrag.tabelle(tabelle)["spalten"] if x["pflicht"]}
+    fehlen = sorted(pflicht - {n for n, _ in ist})
+    unbekannt = sorted(n for n, _ in ist - soll)
+    if not fehlen and not unbekannt:
+        return None
+    return f"fehlt {', '.join(fehlen) or '-'}; unbekannt oder anderer Typ {', '.join(unbekannt) or '-'}"
+
+
+def fehlende_spalten(tabelle: str, spalten) -> list[str]:
+    """Spalten des Vertrags, die die Sicherung nicht hat."""
+    da = {name for name, _ in spalten}
+    return [x["name"] for x in vertrag.tabelle(tabelle)["spalten"] if x["name"] not in da]
 
 
 def zeilen_aus_parquet(inhalt: bytes) -> list[dict]:

@@ -21,7 +21,7 @@ from . import gpg, orte as wo
 from .archiv import Schreiber
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import EIGENE, pruefe
+from .sicherung import EIGENE, pruefe, unpassend
 
 ENDUNG = ".sicherung.gpg"
 _REPOSITORY = Path(__file__).resolve().parents[3]
@@ -103,7 +103,7 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
         schreiber.eintrag(f"tabellen/{name}.parquet", puffer.getvalue())
         angaben[name] = {"zeilen": daten.num_rows, "inhalt": pruefsumme(daten.to_pylist()),
                          "spalten": spalten}
-        if name not in vertrag.tabellen() or sorted(map(list, spalten)) != _spalten_laut_vertrag(name):
+        if unpassend(name, spalten):
             melde(f"Hinweis: Die Tabelle {name} passt nicht zum Vertrag dieses Programmstands. Sie ist "
                   "gesichert, lässt sich aber nur mit passendem Stand wiederherstellen.")
     fehlende = sorted(set(vertrag.tabellen()) - set(vorhanden))
@@ -123,10 +123,6 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
             "zeilen": {tabelle: len(eigene) for tabelle, eigene in zeilen.items()},
         },
     })
-
-
-def _spalten_laut_vertrag(tabelle: str) -> list[list[str]]:
-    return sorted([s["name"], s["typ"]] for s in vertrag.tabelle(tabelle)["spalten"])
 
 
 def _fehlende_dateien(zeilen: dict, namen: set[str]) -> int:
