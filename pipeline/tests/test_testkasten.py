@@ -187,3 +187,15 @@ def test_abbruch_beim_schreiben_wird_nachgeholt(welt, ohne_abbruch):
     speicher.aendern = echt
     welt.lauf()
     assert _ohne_datenbestand(welt) == ohne_abbruch
+
+
+def test_ohne_bewegung_trennt_das_zeichen_die_boeden(tmp_path, kasten_vorlage):
+    """Wie die Erfassungs-App heute: von Hand ausgelöst, ohne Bewegung."""
+    welt = Welt(tmp_path / "ablage", kasten_vorlage)
+    welt.lege_ab(zeichen=True)
+    welt.lauf()
+    fotos = sorted(welt.zeilen("fotos"), key=lambda f: f["reihenfolge"])
+    assert {(f["bewegung_x"], f["bewegung_y"]) for f in fotos} == {(None, None)}
+    assert [f["naechster_boden"] for f in fotos] == [False, False, False, True, False, False]
+    assert _gefunden(welt) == _titel_je_boden(kasten_vorlage)
+    assert {boden for boden, _ in _gefunden(welt)} == {1, 2}

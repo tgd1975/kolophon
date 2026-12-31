@@ -2,7 +2,8 @@
 
 Beim Abfahren eines Kastens zeigt jedes Foto nur einen Ausschnitt. Die Bewegungsdaten,
 aufaddiert, geben jeder Reihe eines Fotos eine Höhe im Kasten; Reihen auf gleicher Höhe sind
-derselbe Boden, B1 ist der oberste. Ohne Bewegungsdaten zählt, was das Modell meldet.
+derselbe Boden, B1 ist der oberste. Ohne Bewegungsdaten zählt, was das Modell meldet, und das
+Zeichen des Menschen „nächster Boden“: Reihe z ist dann Reihe z+1 des Fotos davor (contracts/).
 """
 from collections import Counter
 from collections.abc import Sequence
@@ -28,6 +29,7 @@ class Bodenbild:
     bild: str
     bewegung_y: float | None  # seit dem Bild davor, Anteil der Bildhöhe, nach unten positiv
     funde: tuple[Bodenfund, ...]
+    naechster_boden: bool = False  # zählt nur ohne Bewegung
 
 
 @dataclass(frozen=True)
@@ -62,11 +64,14 @@ def boeden(
 
     hoch: list[float] = []  # je Boden seine Höhe im Kasten
     stehen: list[tuple[_Reihe, int]] = []  # Reihe und ihr Boden
-    davor: dict[int, int] = {}  # Zählung im vorigen Bild -> Boden
+    davor: dict[int, int] = {}  # Zählung am jetzigen Platz -> Boden
     lage = 0.0  # Höhe der Oberkante des Bilds
     for bild, je_bild in zip(bilder, reihen):
         ohne_bewegung = bild.bewegung_y is None
         lage += bild.bewegung_y or 0.0
+        if ohne_bewegung and bild.naechster_boden:
+            lage += 1.0  # Eine Bildhöhe: Was neu ist, liegt unter allem davor
+            davor = {z - 1: boden for z, boden in davor.items() if z > 1}
         if ohne_bewegung:
             treffer = {i: davor[r.zaehlung] for i, r in enumerate(je_bild) if r.zaehlung in davor}
         else:
@@ -82,7 +87,8 @@ def boeden(
                 hoch.append(lage + reihe.mitte)
             jetzt[reihe.zaehlung] = boden
             stehen.append((reihe, boden))
-        davor = jetzt or davor
+        # Ohne Bewegung steht das Handy noch am selben Platz: Früher Gesehenes gilt weiter
+        davor = davor | jetzt if ohne_bewegung else jetzt or davor
 
     von_oben = {t: nummer for nummer, t in enumerate(sorted(range(len(hoch)), key=hoch.__getitem__), 1)}
     nummern = {f.fund.kennung: von_oben[t] for reihe, t in stehen for f in reihe.funde}

@@ -100,6 +100,9 @@ def abschliessen(dienste: Dienste, wer: Zugang, aufnahme: str, koerper: dict) ->
     koerper = _ohne_leeres(koerper)
     zeitpunkte = [_zeitpunkt(koerper["abgeschlossen"], "abgeschlossen")]
     liste = koerper["bilder"]
+    for b in liste:
+        if b.get("naechster_boden") is False:
+            del b["naechster_boden"]  # die Vorgabe: Weglassen ist dasselbe
     zeitpunkte += [_zeitpunkt(b["aufgenommen"], "aufgenommen") for b in liste]
     nummern = [b["bild"] for b in liste]
     if koerper["anzahl"] != len(liste):

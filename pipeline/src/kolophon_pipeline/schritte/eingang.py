@@ -32,6 +32,7 @@ def lauf(k: Kontext) -> None:
                 "boden": standort.get("boden"), "aufgenommen": zeit.lesen(bild["aufgenommen"]),
                 "breite": breite, "hoehe": hoehe,
                 "bewegung_x": bewegung.get("x"), "bewegung_y": bewegung.get("y"),
+                "naechster_boden": bool(bild.get("naechster_boden")),
             })
             if datei["art"] == "buch":
                 seiten.append({

@@ -296,3 +296,19 @@ def test_unendliche_zahl(api, zahl):
                        headers={"Content-Type": "application/json"})
     assert antwort.status_code == 422
     assert antwort.json()["fehler"]["details"] is None  # schon beim Lesen, nicht erst am Feld
+
+
+def test_abschluss_reicht_naechster_boden_weiter(welt, api):
+    angelegt(api)
+    lege_bild_hoch(api, 1)
+    lege_bild_hoch(api, 2)
+    erste = daten.angabe("bild1", daten.bild(1), naechster_boden=False)
+    zweite = daten.angabe("bild2", daten.bild(2), naechster_boden=True)
+    assert schliesse_ab(api, erste, zweite).status_code == 200
+    [datei] = eingang(welt)
+    inhalt = json.loads(datei.read_text())
+    vertrag.pruefe("ablage/abschluss", inhalt)
+    assert [b.get("naechster_boden", False) for b in inhalt["bilder"]] == [False, True]
+    # Weglassen heißt false: Die Wiederholung ohne das Feld ist derselbe Abschluss
+    del erste["naechster_boden"]
+    assert schliesse_ab(api, erste, zweite).status_code == 200

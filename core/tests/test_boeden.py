@@ -20,8 +20,8 @@ def reihe(bild, mitte, boden_im_bild=1, *, hoehe=0.4, antwort="a", zahl=3, minut
     ]
 
 
-def bild(name, bewegung, *reihen):
-    return Bodenbild(name, bewegung, tuple(f for r in reihen for f in r))
+def bild(name, bewegung, *reihen, zeichen=False):
+    return Bodenbild(name, bewegung, tuple(f for r in reihen for f in r), zeichen)
 
 
 def codes(bilder, schwellen, etikett=None):
@@ -104,3 +104,49 @@ def test_etikett_gilt_und_die_nachbarreihe_bleibt_getrennt(schwellen):
 @pytest.mark.parametrize("bilder", [[], [Bodenbild("a", None, ())]])
 def test_ohne_funde(schwellen, bilder):
     assert boeden(bilder, None, schwellen) == {}
+
+
+# --- Ohne Bewegung, mit dem Zeichen „nächster Boden“ ---
+
+def test_drei_boeden_je_zwei_fotos_nur_mit_dem_zeichen(schwellen):
+    bilder = [bild(name, None, reihe(name, 0.5), zeichen=name in ("c", "e")) for name in "abcdef"]
+    assert codes(bilder, schwellen) == {
+        ("a", 1): "B1", ("b", 1): "B1", ("c", 1): "B2", ("d", 1): "B2", ("e", 1): "B3", ("f", 1): "B3"}
+
+
+def test_angeschnittener_boden_darunter_ist_nach_dem_zeichen_derselbe(schwellen):
+    def foto(name, **zeichen):
+        return bild(name, None, reihe(name, 0.45), reihe(name, 0.96, 2, hoehe=0.08), **zeichen)
+
+    assert codes([foto("a"), foto("b"), foto("c", zeichen=True)], schwellen) == {
+        ("a", 1): "B1", ("a", 2): "B2", ("b", 1): "B1", ("b", 2): "B2",
+        ("c", 1): "B2", ("c", 2): "B3"}
+
+
+def test_einmal_gesehener_anschnitt_zaehlt_auch_nach_einem_foto_ohne_ihn(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.45), reihe("a", 0.96, 2, hoehe=0.08)),
+              bild("b", None, reihe("b", 0.45)),
+              bild("c", None, reihe("c", 0.45), zeichen=True)]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("a", 2): "B2", ("b", 1): "B1", ("c", 1): "B2"}
+
+
+def test_der_boden_nach_dem_zeichen_liegt_darunter_auch_weiter_oben_im_bild(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.7)), bild("b", None, reihe("b", 0.3), zeichen=True)]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B2"}
+
+
+def test_zeichen_am_ersten_bild_wirkt_nicht(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.5), zeichen=True), bild("b", None, reihe("b", 0.5))]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B1"}
+
+
+def test_zeichen_an_einem_bild_ohne_funde_gilt_fuer_die_folgenden(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.5)), bild("leer", None, zeichen=True),
+              bild("b", None, reihe("b", 0.5)), bild("c", None, reihe("c", 0.5))]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B2", ("c", 1): "B2"}
+
+
+def test_mit_bewegung_gilt_die_bewegung(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.5)), bild("b", 0.02, reihe("b", 0.52), zeichen=True),
+              bild("c", 1.0, reihe("c", 0.5))]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B1", ("c", 1): "B2"}

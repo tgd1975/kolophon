@@ -55,7 +55,7 @@ def _bodenbild(k: Kontext, bild: str, foto: dict, antworten, zeilen: dict[str, d
             funde.setdefault(kennung, Bodenfund(
                 _rahmenfund(zeilen[kennung]), antwort.zeile["ki_antwort"],
                 antwort.zeile["zeitpunkt"], int(r["boden"])))
-    return Bodenbild(bild, foto["bewegung_y"], tuple(funde.values()))
+    return Bodenbild(bild, foto["bewegung_y"], tuple(funde.values()), bool(foto.get("naechster_boden")))
 
 
 def _rahmenfund(zeile: dict) -> Fund:

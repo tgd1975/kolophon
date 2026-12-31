@@ -115,8 +115,11 @@ def bewegung(kasten: list[dict], platz: int) -> dict | None:
 
 def lege_ab(ablage: OrdnerAblage, sammlung: str, kasten: list[dict], *, aufnahme: str | None = None,
             art: str = "kasten", standort: dict | None = None, zeit: str = "2026-11-01T10:00:00Z",
-            angaben: list[dict] | None = None) -> str:
-    """Schreibt Bilder und Abschlussdatei wie der Server. `angaben`: je Bild zusätzliche Felder."""
+            angaben: list[dict] | None = None, zeichen: bool = False) -> str:
+    """Schreibt Bilder und Abschlussdatei wie der Server. `angaben`: je Bild zusätzliche Felder.
+
+    `zeichen`: ohne Bewegung, nur mit `naechster_boden`, wie beim Auslösen von Hand.
+    """
     ablage.anlegen(sammlung)
     aufnahme = aufnahme or str(uuid.uuid5(uuid.NAMESPACE_OID, f"{sammlung}:{zeit}:{art}"))
     eintraege = []
@@ -125,7 +128,9 @@ def lege_ab(ablage: OrdnerAblage, sammlung: str, kasten: list[dict], *, aufnahme
         ablage.speichern(sammlung, f"bilder/{sha}.jpg", b["inhalt"])
         eintrag = {"bild": str(uuid.uuid5(uuid.NAMESPACE_OID, f"{aufnahme}:{platz}")), "sha256": sha,
                    "datei": f"bilder/{sha}.jpg", "aufgenommen": zeit}
-        if art == "kasten" and (verschoben := bewegung(kasten, platz)):
+        if art == "kasten" and zeichen:
+            eintrag["naechster_boden"] = platz > 0 and b["boden"] != kasten[platz - 1]["boden"]
+        elif art == "kasten" and (verschoben := bewegung(kasten, platz)):
             eintrag["bewegung"] = verschoben
         eintraege.append(eintrag | (angaben[platz] if angaben else {}))
     datei = {
