@@ -1,4 +1,8 @@
-"""Die ausgefüllten Vorlagen je Sprache, gegen die Schwellen in config/schwellen.toml."""
+"""Die ausgefüllten Vorlagen je Sprache, gegen die Schwellen in config/schwellen.toml.
+
+Gelesen wird je Boden genau seine CSV. Fehlt ein Boden, wartet ein Kasten oder hat ein Lauf seit
+der Vorlage etwas geändert, gibt es kein Urteil.
+"""
 import json
 import re
 from dataclasses import dataclass, field, fields
@@ -68,20 +72,21 @@ def urteil(z: Zahlen, je_buecher: int, falsche: int, erfundene: int) -> str:
     """Je `je_buecher` Bücher höchstens so viele nicht richtige und erfundene Titel.
 
     Falsch, erfunden und übersehen sind alle nicht richtig: Das Konzept verlangt 90 % richtige.
+    Bei weniger Büchern gibt es kein Urteil, außer es sind schon mehr Titel erfunden als erlaubt.
     """
     if z.buecher < je_buecher:
-        return "zu wenige Bücher"
+        return "nicht bestanden" if z.erfunden > erfundene else "zu wenige Bücher"
     passt = (z.buecher - z.richtig <= z.buecher * falsche // je_buecher
              and z.erfunden <= z.buecher * erfundene // je_buecher)
     return "bestanden" if passt else "nicht bestanden"
 
 
-def _tabelle(e: Ergebnis, s: Schwellen) -> tuple[list[str], str]:
+def _tabelle(e: Ergebnis, s: Schwellen, hindernisse: list[str]) -> list[str]:
     zeilen = ["| Sprache | Bücher | richtig | falsch | erfunden | übersehen | bestimmt | Urteil |",
               "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     gesamt, urteile = Zahlen(), {}
     for sprache, z in sorted(e.je_sprache.items()):
-        urteile[sprache] = "offen" if e.offen else urteil(
+        urteile[sprache] = "offen" if e.offen or hindernisse else urteil(
             z, s.titel_je_sprache, s.falsche_titel_hoechstens, s.erfundene_titel_hoechstens)
         for f in fields(Zahlen):
             setattr(gesamt, f.name, getattr(gesamt, f.name) + getattr(z, f.name))
@@ -90,8 +95,9 @@ def _tabelle(e: Ergebnis, s: Schwellen) -> tuple[list[str], str]:
                       f"{z.uebersehen} | {z.bestimmt} | {urteile.get(name, '')} |")
 
     zu_wenige = [n for n, u in urteile.items() if u == "zu wenige Bücher"]
-    if e.offen:
-        ergebnis = f"kein Urteil, {e.offen} {'Zeile' if e.offen == 1 else 'Zeilen'} noch ohne Kreuz"
+    offen = [f"{e.offen} {'Zeile' if e.offen == 1 else 'Zeilen'} noch ohne Kreuz"] if e.offen else []
+    if hindernisse or offen:
+        ergebnis = f"kein Urteil, {'; '.join([*hindernisse, *offen])}"
     elif "nicht bestanden" in urteile.values():
         ergebnis = "nicht bestanden"
     elif "bestanden" in urteile.values():
@@ -100,15 +106,10 @@ def _tabelle(e: Ergebnis, s: Schwellen) -> tuple[list[str], str]:
         ergebnis = f"kein Urteil, keine Sprache hat {s.titel_je_sprache} Bücher"
     if zu_wenige:
         ergebnis += f" (zu wenige Bücher für ein Urteil: {', '.join(zu_wenige)})"
-    zeilen += ["", f"Ergebnis: {ergebnis}"]
-    return zeilen, ergebnis
+    return [*zeilen, "", f"Ergebnis: {ergebnis}"]
 
 
-def _kosten(ordner: Path) -> str:
-    try:
-        werte = json.loads((ordner / "vorlage.json").read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return "KI-Kosten: unbekannt, `vorlage` hält sie fest."
+def _kosten(werte: dict) -> str:
     je = zahl(werte["kosten_usd"] / werte["buecher"], 3) if werte["buecher"] else "–"
     return (f"KI-Kosten: {zahl(werte['kosten_usd'])} US-Dollar für {werte['buecher']} erfasste Bücher, "
             f"{je} US-Dollar je Buch.")
@@ -127,33 +128,58 @@ def _lies_alle(dateien: list[Path]) -> Ergebnis:
     return e
 
 
-def bericht(ordner: Path, schwellen: Schwellen, *, endgueltig: bool) -> tuple[str, bool]:
-    """Der Bericht und ob jede Zeile geprüft ist.
+def _anzahl_boeden(anzahl: int) -> str:
+    return f"{anzahl} {'Boden' if anzahl == 1 else 'Böden'}"
 
-    Ohne `endgueltig` werden die zurückgehaltenen Böden nicht einmal gelesen.
+
+def bericht(ordner: Path, schwellen: Schwellen, *, endgueltig: bool,
+            lauf_stand: str | None) -> tuple[str, bool]:
+    """Der Bericht und ob er vollständig ist: jeder Boden da und jede Zeile geprüft.
+
+    `lauf_stand` ist der Stand des letzten Laufs. Ohne `endgueltig` werden die zurückgehaltenen
+    Böden nicht einmal gelesen.
     """
-    offene = sorted((ordner / "vorlage").glob("*.csv"))
-    zurueck = sorted((ordner / "vorlage" / csvdatei.ZURUECKGEHALTEN).glob("*.csv"))
-    dateien = offene + zurueck if endgueltig else offene
-    if not dateien:
-        raise Abgelehnt("Noch keine Vorlage zum Auswerten: zuerst `kolophon-pilot vorlage` und ausfüllen.")
-    e = _lies_alle(dateien)
-    anzahl = f"{len(zurueck)} {'Boden' if len(zurueck) == 1 else 'Böden'}"
-    tabelle, _ = _tabelle(e, schwellen)
+    try:
+        zuteilung = json.loads((ordner / "zurueckgehalten.json").read_text(encoding="utf-8"))
+        stand = json.loads((ordner / "vorlage.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise Abgelehnt("Noch keine Vorlage zum Auswerten: zuerst `kolophon-pilot vorlage` "
+                        "und ausfüllen.") from None
+    vorlagen = {csvdatei.datei(ordner, n, zuteilung[n]): zuteilung[n]
+                for n in sorted(stand["boeden"])}
+    gewertet = [d for d, zurueck in vorlagen.items() if endgueltig or not zurueck]
+    zurueck = [d for d, z in vorlagen.items() if z]
+    fremde = sorted(set((ordner / "vorlage").rglob("*.csv")) - set(vorlagen))
+
+    hindernisse = [f"{d.relative_to(ordner)} fehlt" for d in gewertet if not d.exists()]
+    if stand["wartet"]:
+        hindernisse.append(f"von {', '.join(stand['wartet'])} warten noch Fotos (zuerst `einlesen`, "
+                           "dann `vorlage`)")
+    if stand["lauf"] != lauf_stand:
+        hindernisse.append("seit der letzten Vorlage hat ein Lauf etwas geändert (zuerst "
+                           "`kolophon-pilot vorlage`)")
+    e = _lies_alle([d for d in gewertet if d.exists()])
+
     zeilen = [f"# Auswertung des Pilots{' (endgültig)' if endgueltig else ''}", ""]
     zeilen += [
         "Gewertet sind alle Böden." if endgueltig else
-        f"{anzahl} zurückgehalten und nicht gewertet; dafür `auswerten --endgueltig`.",
-        "", *tabelle, "",
+        f"{_anzahl_boeden(len(zurueck))} zurückgehalten und nicht gewertet; dafür "
+        "`auswerten --endgueltig`.",
+        "", *_tabelle(e, schwellen, hindernisse), "",
         f"Schwelle (config/schwellen.toml): je {schwellen.titel_je_sprache} Bücher einer Sprache höchstens "
         f"{schwellen.falsche_titel_hoechstens} nicht richtig (falsch, erfunden oder übersehen) und "
-        f"höchstens {schwellen.erfundene_titel_hoechstens} erfunden.",
+        f"höchstens {schwellen.erfundene_titel_hoechstens} erfunden. Mehr erfundene fallen auch bei "
+        "weniger Büchern durch.",
         "",
         f"Nicht gewertete Zeilen: {e.nicht_gewertet}.",
         "",
-        _kosten(ordner),
+        _kosten(stand),
     ]
+    if fremde:
+        namen = ", ".join(str(d.relative_to(ordner)) for d in fremde)
+        zeilen += ["", f"Gehört zu keinem Boden und ist nicht gezählt: {namen}."]
     if endgueltig and zurueck:
-        eigene = _lies_alle(zurueck)
-        zeilen += ["", f"## Nur die zurückgehaltenen Böden ({anzahl})", "", *_tabelle(eigene, schwellen)[0]]
-    return "\n".join(zeilen) + "\n", not e.offen
+        eigene = _lies_alle([d for d in zurueck if d.exists()])
+        zeilen += ["", f"## Nur die zurückgehaltenen Böden ({_anzahl_boeden(len(zurueck))})", "",
+                   *_tabelle(eigene, schwellen, hindernisse)]
+    return "\n".join(zeilen) + "\n", not e.offen and not hindernisse

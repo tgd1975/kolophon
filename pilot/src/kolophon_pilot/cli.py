@@ -226,8 +226,10 @@ def _vorlage(args, anschluss) -> int:
 def _auswerten(args, anschluss) -> int:
     konfig, _ = _konfiguration()
     anschluss = anschluss or Lokal(args.wurzel, konfig.ki["schluessel_variable"])
-    _, ziel = _orte(anschluss, args.sammlung)
-    text, vollstaendig = auswerten.bericht(ziel, konfig.schwellen, endgueltig=args.endgueltig)
+    ablage, ziel = _orte(anschluss, args.sammlung)
+    stand = ablage.stand_lesen(args.sammlung) or {}
+    text, vollstaendig = auswerten.bericht(ziel, konfig.schwellen, endgueltig=args.endgueltig,
+                                           lauf_stand=stand.get("stand"))
     name = "auswertung-endgueltig.md" if args.endgueltig else "auswertung.md"
     (ziel / name).write_text(text, encoding="utf-8")
     print(text, end="")
