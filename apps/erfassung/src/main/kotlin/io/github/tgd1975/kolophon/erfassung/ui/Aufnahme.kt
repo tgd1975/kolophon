@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -159,10 +160,15 @@ fun Kasten(modell: AppModell, stand: Stand) {
         if (bilder.isEmpty()) Hinweis("Boden für Boden abfahren, die Fotos sollen sich überlappen.")
         Hinweis("Von oben nach unten, je Foto ein Boden.")
         val stelle = offen?.let { stand.bodenstand(it.id) } ?: Bodenstand(1, 0)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Bei großer Schrift rutscht der Knopf unter die Anzeige.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 "Boden ${stelle.boden} · ${anzahl(stelle.fotos, "Foto", "Fotos")}",
-                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium,
             )
             OutlinedButton(
                 { offen?.let { modell.naechsterBoden(it.id) } },
