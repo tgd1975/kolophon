@@ -10,8 +10,8 @@ prüfen, auswerten. Gelesen und bestimmt wird in `pipeline/`; hier entsteht nich
 
   ```sh
   mkdir -p ~/.config/kolophon
-  touch ~/.config/kolophon/secrets.env
-  chmod 600 ~/.config/kolophon/secrets.env
+  touch ~/.config/kolophon/mistral.env
+  chmod 600 ~/.config/kolophon/mistral.env
   ```
 
   Die Datei dann in einem Editor öffnen und eine Zeile `MISTRAL_API_KEY=…` eintragen. Den Schlüssel nie in der
@@ -59,7 +59,7 @@ eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
 
 ```sh
 uv run --project pilot kolophon-pilot einlesen data/pilot-fotos --nur-schaetzen
-( set -a; . ~/.config/kolophon/secrets.env; set +a
+( set -a; . ~/.config/kolophon/mistral.env; set +a
   uv run --project pilot kolophon-pilot einlesen data/pilot-fotos )
 ```
 
@@ -155,7 +155,7 @@ Für den Bulk-Modus den Kasten Boden für Boden seitlich abfahren, ohne die Kame
 Fotos, sodass jedes Buch auf zwei bis drei davon ist. Dann beide Sammlungen gleich durchlaufen, zuerst die normale:
 
 ```sh
-( set -a; . ~/.config/kolophon/secrets.env; set +a
+( set -a; . ~/.config/kolophon/mistral.env; set +a
   uv run --project pilot kolophon-pilot einlesen data/pilot-kasten-normal --sammlung pilot-kasten-normal )
 uv run --project pilot kolophon-pilot vorlage --sammlung pilot-kasten-normal
 ```
@@ -169,7 +169,7 @@ uv run --project pilot kolophon-pilot auswerten --sammlung pilot-kasten-normal -
 Dieselben Schritte für den Bulk-Modus, mit `data/pilot-kasten` und `--sammlung pilot-kasten`:
 
 ```sh
-( set -a; . ~/.config/kolophon/secrets.env; set +a
+( set -a; . ~/.config/kolophon/mistral.env; set +a
   uv run --project pilot kolophon-pilot einlesen data/pilot-kasten --sammlung pilot-kasten )
 uv run --project pilot kolophon-pilot vorlage --sammlung pilot-kasten
 ```

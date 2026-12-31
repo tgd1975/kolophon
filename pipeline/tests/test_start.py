@@ -1,4 +1,5 @@
 """Das Startprogramm, wie der Server es aufruft, und was im Protokoll landet. Ohne Spark."""
+import fcntl
 import json
 import os
 import subprocess
@@ -69,6 +70,83 @@ def test_ohne_umgebung_startet_nichts(monkeypatch, capsys):
         monkeypatch.delenv(name, raising=False)
     assert cli.main(["lauf", "--sammlung", "probe", "--zweck", "aufloesen"]) == 2
     assert "SPARK_REMOTE" in capsys.readouterr().err
+
+
+def test_genannte_eigene_listen_muessen_vorhanden_sein(start, monkeypatch, capsys, tmp_path):
+    """S2: Sonst liefe die Pipeline still ohne sie und gäbe vorgemerkte Themen frei."""
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(tmp_path / "geheimer-ordner" / "besondere.toml"))
+    assert start() == 2
+    fehler = capsys.readouterr().err
+    assert "KOLOPHON_BESONDERE" in fehler and "geheimer" not in fehler
+    assert not start.speicher.daten
+
+
+def test_ohne_eigene_listen_warnt_der_lauf(start, monkeypatch, tmp_path, caplog):
+    """Nur die Vorgabedatei fehlt: eine Warnung ohne Pfad und Werte."""
+    monkeypatch.delenv("KOLOPHON_BESONDERE")
+    monkeypatch.setattr(einstellungen, "_REPOSITORY", tmp_path / "geheimer-ordner")
+    monkeypatch.setenv("KOLOPHON_REGELN", str(WURZEL / "config"))
+    monkeypatch.setenv("KOLOPHON_PROMPTS", str(WURZEL / "prompts"))
+    assert start() == 0
+    warnung, = (r.getMessage() for r in caplog.records
+                if r.levelname == "WARNING" and "eigenen Listen" in r.getMessage())
+    assert "geheimer" not in warnung and "/" not in warnung
+
+
+def test_das_protokoll_nennt_nur_die_anzahl_der_eigenen_eintraege(start, monkeypatch, tmp_path, caplog):
+    datei = tmp_path / "besondere.toml"
+    datei.write_text('[listen]\nthemen = ["Geheimes Thema", "Noch eines"]\norte = ["Geheimort"]\n',
+                     encoding="utf-8")
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
+    with caplog.at_level("INFO", logger="kolophon_pipeline"):
+        assert start() == 0
+    assert "Eigene Listen: 3 Einträge" in caplog.text
+    assert "Geheim" not in caplog.text and "eines" not in caplog.text
+
+
+class _Anpassbar:
+    """Merkt sich den Aufruf und ob dabei die Laufsperre gehalten wurde."""
+
+    def __init__(self, wurzel):
+        self.wurzel, self.aufrufe = wurzel, []
+
+    def anpassen(self, schema, ausfuehren=False):
+        with (self.wurzel / schema / ".lauf.lock").open("a") as datei:
+            try:
+                fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                gesperrt = False
+            except BlockingIOError:
+                gesperrt = True
+        self.aufrufe.append((schema, ausfuehren, gesperrt))
+        return {"verkauf": ["gruppe"]}
+
+
+@pytest.mark.parametrize("schalter", [[], ["--ausfuehren"]])
+def test_anpassen_aendert_nur_mit_ausfuehren_und_unter_der_laufsperre(
+        start, monkeypatch, caplog, schalter):
+    speicher = _Anpassbar(start.wurzel)
+    monkeypatch.setattr(cli, "_speicher", lambda katalog: speicher)
+    with caplog.at_level("INFO", logger="kolophon_pipeline"):
+        assert cli.main(["anpassen", "--sammlung", "probe-a", "--wurzel", str(start.wurzel),
+                         *schalter]) == 0
+    assert speicher.aufrufe == [("probe_a", bool(schalter), True)]
+    assert all(wort in caplog.text for wort in ("kolophon_test", "verkauf", "gruppe"))
+    assert ("--ausfuehren" in caplog.text) is not bool(schalter)
+
+
+def test_eigene_listen_ergeben_gruende(start, monkeypatch, tmp_path, kleiner_kasten):
+    """T2: von der Datei bis zur Zeile in `besondere`."""
+    welt = Welt(start.wurzel, kleiner_kasten, sammlung="probe-a")
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in kleiner_kasten for r in b["ruecken"] if r["titel"]})[0]
+    datei = tmp_path / "besondere.toml"
+    datei.write_text(f"[listen]\nthemen = [{json.dumps(titel)}]\n", encoding="utf-8")
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
+    monkeypatch.setattr(cli, "_anschluesse", lambda konfig: (welt.modell, welt.kataloge))
+    assert start() == 0
+    gruende = [z for z in start.speicher.lesen("probe_a", "besondere")
+               if z["art_des_werts"] == "regional_thematisch"]
+    assert gruende and {(z["quelle"], z["titel"]) for z in gruende} == {("regel", titel)}
 
 
 def test_einstellungen_nehmen_regeln_und_prompts_aus_dem_repository():

@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 import kolophon_contracts as vertrag
 from pyspark.logger import PySparkLogger
 
+from .tabellen import SchemaVeraltet
+
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _EPOCHE = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -36,9 +38,12 @@ class SparkSpeicher:
         return ".".join(map(_sicher, (self.katalog, schema, tabelle)))
 
     def anlegen(self, schema: str) -> None:
+        """Legt fehlende Tabellen an. Fehlt einer vorhandenen eine Spalte, wird nichts geschrieben."""
         ziel = f"{_sicher(self.katalog)}.{_sicher(schema)}"
         self.spark.sql(f"CREATE SCHEMA IF NOT EXISTS {ziel}").collect()
-        da = {z.tableName for z in self.spark.sql(f"SHOW TABLES IN {ziel}").collect()}
+        da = self._vorhandene(schema)
+        if fehlende := self._fehlende(schema, da):
+            raise SchemaVeraltet(fehlende)
         for name in vertrag.tabellen():
             if name in da:
                 continue
@@ -49,6 +54,33 @@ class SparkSpeicher:
             self.spark.sql(
                 f"CREATE TABLE IF NOT EXISTS {self._voll(schema, name)} ({spalten}) USING DELTA"
             ).collect()
+
+    def anpassen(self, schema: str, ausfuehren: bool = False) -> dict[str, list[str]]:
+        """Die fehlenden freiwilligen Spalten; erst `ausfuehren` ergänzt sie (Migration).
+
+        Fehlt irgendwo eine Pflichtspalte, ändert sich nichts.
+        """
+        fehlende = self._fehlende(schema, self._vorhandene(schema))
+        if pflicht := {t: s for t, s in fehlende.items() if any(x["pflicht"] for x in s)}:
+            raise SchemaVeraltet(pflicht)
+        for tabelle, spalten in fehlende.items() if ausfuehren else ():
+            neu = ", ".join(f"{_sicher(s['name'])} {s['typ']}" for s in spalten)
+            self.spark.sql(f"ALTER TABLE {self._voll(schema, tabelle)} ADD COLUMNS ({neu})").collect()
+        return {tabelle: [s["name"] for s in spalten] for tabelle, spalten in fehlende.items()}
+
+    def _vorhandene(self, schema: str) -> set[str]:
+        ziel = f"{_sicher(self.katalog)}.{_sicher(schema)}"
+        return {z.tableName for z in self.spark.sql(f"SHOW TABLES IN {ziel}").collect()}
+
+    def _fehlende(self, schema: str, da: set[str]) -> dict[str, list[dict]]:
+        ergebnis = {}
+        for name in vertrag.tabellen():
+            if name not in da:
+                continue
+            spalten = {s.lower() for s in self.spark.table(self._voll(schema, name)).columns}
+            if fehlt := [s for s in vertrag.tabelle(name)["spalten"] if s["name"] not in spalten]:
+                ergebnis[name] = fehlt
+        return ergebnis
 
     def lesen(self, schema: str, tabelle: str) -> list[dict]:
         spalten = vertrag.tabelle(tabelle)["spalten"]
@@ -67,6 +99,10 @@ class SparkSpeicher:
                     werte[name] = _EPOCHE + timedelta(microseconds=werte[name])
             zeilen.append(werte)
         return zeilen
+
+    def abfragen(self, schema: str, sql: str) -> list[dict]:
+        namen = {name: self._voll(schema, name) for name in vertrag.tabellen()}
+        return [z.asDict() for z in self.spark.sql(sql.format(**namen)).collect()]
 
     def einfuegen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None:
         self._merge(schema, tabelle, zeilen, "WHEN NOT MATCHED THEN INSERT *")

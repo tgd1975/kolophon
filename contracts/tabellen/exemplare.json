@@ -29,6 +29,6 @@
     {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"},
     {"name": "gattung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Gattung"},
     {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal und weitere Namen aus config/"},
-    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "leer: noch nicht abgefragt"}
+    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "Ausgaben bei der Suche nach Titel und Autor; leer: nicht nach Titel gesucht oder die Abfrage war unvollständig"}
   ]
 }

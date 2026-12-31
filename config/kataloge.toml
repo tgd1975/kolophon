@@ -15,6 +15,12 @@ en = ["openlibrary"]
 fr = ["bnf", "openlibrary"]
 standard = ["openlibrary"]
 
+# Ist keine Sprache erkannt, ordnet die Ländergruppe am Anfang der ISBN die Kataloge: 978-3 ist der
+# deutsche, 978-2 der französische Sprachraum.
+[sprache_je_isbn_gruppe]
+"9783" = "de"
+"9782" = "fr"
+
 # Mindestabstand zweier Abfragen in Sekunden.
 # DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru).
 [dnb]

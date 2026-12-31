@@ -79,6 +79,7 @@ eval "$(uv run --project lokal kolophon-lokal status --env)"
 | `KOLOPHON_KATALOG` | Katalog für die dreiteiligen Tabellennamen |
 | `KOLOPHON_BILDER` | Wurzel der Bilder |
 | `KOLOPHON_UC_URL` | Unity Catalog |
+| `KOLOPHON_BESONDERE` | eigene Listen für besondere Bücher: `besondere.toml` im Datenordner, falls vorhanden, sonst nicht gesetzt. Wer die Datei neu anlegt, holt die Zeilen mit `status --env` noch einmal. Selbst gesetzt geht vor |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGPASSFILE` | PostgreSQL; `psycopg` und `psql` lesen sie ohne weitere Angaben |
 
 Pipeline und Server verwenden als Client `pyspark-client`, nicht `pyspark` (beide liefern dasselbe Modul).

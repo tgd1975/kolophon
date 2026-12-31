@@ -1,11 +1,17 @@
 """ISBN prüfen und auf die 13-stellige Form vereinheitlichen. Geraten wird nie."""
 import re
+from collections.abc import Mapping
 
 # Ohne Rückschritte, damit auch eine unsinnige Eingabe sofort abgewiesen wird
 _EINGABE = re.compile(
     r"(?:ISBN(?:-1[03])?(?:\s*:)?\s*)?([0-9X](?:[ \-\u2010-\u2015]*+[0-9X])*+)", re.IGNORECASE
 )
 _HOECHSTENS_ZEICHEN = 40  # den ISBN-Teil längerer Texte sucht der Aufrufer nicht
+
+
+def sprache_der_gruppe(isbn: str | None, gruppen: Mapping[str, str]) -> str | None:
+    """Die Sprache zur Ländergruppe einer ISBN-13; `gruppen`: Anfang der ISBN -> Sprache."""
+    return next((s for anfang, s in gruppen.items() if isbn and isbn.startswith(anfang)), None)
 
 
 def isbn13(text: str | None) -> str | None:

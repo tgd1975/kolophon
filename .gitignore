@@ -37,6 +37,10 @@
 !/apps/**/src/main/res/**/*.png
 !/apps/**/src/main/res/**/*.webp
 
+# Eigene Listen für besondere Bücher sind persönlich, auch als Kopie außerhalb von data/
+besondere*.toml
+!/config/besondere.toml
+
 # Zugangsdaten
 .env
 .env.*

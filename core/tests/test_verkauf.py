@@ -2,7 +2,7 @@ import pytest
 
 from kolophon_core.buch import Buch
 from kolophon_core.status import Status
-from kolophon_core.verkauf import verkaufsweg
+from kolophon_core.verkauf import ankaufsgruppe, verkaufsweg
 from kolophon_core.verkaufsregeln import verkaufsregeln_lesen
 
 ISBN = "9783000000010"
@@ -111,3 +111,8 @@ def test_blockgroesse_hoechstens_hundert(groesse):
     daten = {"hauptsprache": "de", "isbn_liste": {"blockgroesse": groesse}, "merkmale": {}, "regel": []}
     with pytest.raises(ValueError):
         verkaufsregeln_lesen(daten)
+
+
+def test_der_ankauf_wird_je_gattung_ausgewertet():
+    assert ankaufsgruppe(Buch("e1", gattung="fachbuch")) == "fachbuch"
+    assert ankaufsgruppe(Buch("e1")) == "unbekannt"

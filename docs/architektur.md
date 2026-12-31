@@ -109,6 +109,7 @@ Die Pipeline ist ein fester Workflow. Anthropic [empfiehlt](https://www.anthropi
 | Buchrücken finden und lesen | einzelner Modellaufruf | klare Aufgabe, festes Antwortschema |
 | Katalog abfragen | normaler Code | keine KI nötig |
 | Ausgabe wählen | Modellaufruf mit geschlossener Liste | Modell kann nichts erfinden |
+| Buch einordnen | einzelner Modellaufruf | Gattung, Merkmale und Hinweise in festem Schema; kein Geldwert |
 | Schwierige Fälle | Agent mit Katalogsuche als Werkzeug | Suchweg ist je Buch anders |
 | Verkaufsweg | Regeln aus der Konfiguration | nachvollziehbar und leicht änderbar |
 
@@ -210,7 +211,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 - **Databricks:** Jobs, Tabellen und Dashboards stehen als Code im Repository und werden über [Declarative Automation Bundles](https://docs.databricks.com/aws/en/developers/best-practices) ausgeliefert. Notebooks dienen nur zum Ausprobieren.
 - **Umgebungen:** Entwickelt wird lokal. Der Echtbetrieb läuft in Phase 1 ebenfalls lokal, ab Phase 2 in Databricks, immer mit getrennten Datenbeständen. Vor jeder Auslieferung läuft in Databricks ein Testkasten in einer eigenen Testsammlung. Eine dritte Umgebung lohnt sich für eine Person nicht.
 - **Versionen:** Innerhalb von `v1` darf die API nur ergänzt werden. Das Backend meldet, welche App-Version es mindestens braucht.
-- **Datenbank:** Jede Schemaänderung ist eine nummerierte Migration, vorher läuft automatisch eine Sicherung: Sind Daten da, migriert nur [`kolophon-sicherung migrieren`](../sicherung/README.md#migration-der-datenbank).
+- **Datenbank:** Jede Schemaänderung an der Datenbank des Servers ist eine nummerierte Migration, vorher läuft automatisch eine Sicherung: Sind Daten da, migriert nur [`kolophon-sicherung migrieren`](../sicherung/README.md#migration-der-datenbank). Fehlende freiwillige Spalten der Delta-Tabellen ergänzt nur `kolophon-pipeline anpassen --ausfuehren`; davor wird mit [`kolophon-sicherung sichern`](../sicherung/README.md) gesichert.
 
 ### Betrieb
 

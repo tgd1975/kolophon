@@ -1,9 +1,11 @@
 """Was der Anschluss an Spark in SQL schreibt: geprüfte Namen, nie Werte. Ohne Spark."""
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
+import kolophon_contracts as vertrag
 import pytest
 
-from kolophon_pipeline.speicher_spark import SparkSpeicher
+from kolophon_pipeline.speicher_spark import SchemaVeraltet, SparkSpeicher
 
 
 class Spark:
@@ -100,3 +102,79 @@ def test_je_art_des_schreibens_die_passende_klausel(art, erwartet):
     getattr(SparkSpeicher(spark, "kolophon_test"), art)("probe", "ereignisse", [ZEILE])
     (merge,) = [t for t in spark.sql_texte if t.startswith("MERGE INTO")]
     assert merge.endswith("ON ziel.`ereignis` = neu.`ereignis` " + erwartet)
+
+
+class MitTabellen(Spark):
+    """Die vorhandenen Tabellen mit ihren Spalten; `SHOW TABLES` und `table().columns`."""
+
+    def __init__(self, tabellen: dict[str, list[str]]):
+        super().__init__()
+        self.tabellen, self._ergebnis = tabellen, []
+
+    def sql(self, text):
+        self.sql_texte.append(text)
+        self._ergebnis = [SimpleNamespace(tableName=n) for n in self.tabellen] \
+            if text.startswith("SHOW TABLES") else []
+        return self
+
+    def table(self, name):
+        return SimpleNamespace(columns=self.tabellen[name.rsplit(".", 1)[1].strip("`")])
+
+    def collect(self):
+        return self._ergebnis
+
+    def aenderungen(self) -> list[str]:
+        return [t for t in self.sql_texte if t.startswith(("CREATE TABLE", "ALTER"))]
+
+
+def _spalten(tabelle, *ohne) -> list[str]:
+    return [s["name"] for s in vertrag.tabelle(tabelle)["spalten"] if s["name"] not in ohne]
+
+
+def test_fehlt_eine_spalte_bricht_der_lauf_vor_dem_ersten_schreiben_ab():
+    # `aufnahmen` steht im Vertrag vorn und fehlt ganz: Auch sie wird dann nicht angelegt
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe", "angenommen")})
+    with pytest.raises(SchemaVeraltet) as fehler:
+        SparkSpeicher(spark, "kolophon_test").anlegen("probe")
+    assert not spark.aenderungen()
+    meldung = str(fehler.value)
+    assert all(w in meldung for w in ("verkauf", "gruppe", "angenommen", "anpassen"))
+
+
+def test_vollstaendige_und_zusaetzliche_spalten_stoeren_nicht():
+    spark = MitTabellen({"verkauf": [*_spalten("verkauf"), "eigene"]})
+    SparkSpeicher(spark, "kolophon_test").anlegen("probe")
+    angelegt = [t for t in spark.sql_texte if t.startswith("CREATE TABLE")]
+    assert len(angelegt) == len(vertrag.tabellen()) - 1
+    assert not any(t.startswith("ALTER") for t in spark.sql_texte)
+
+
+def test_anpassen_nennt_ohne_schalter_nur_was_fehlt():
+    """S3: Eine Migration geschieht nie nebenbei."""
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe")})
+    assert SparkSpeicher(spark, "kolophon_test").anpassen("probe") == {"verkauf": ["gruppe"]}
+    assert not spark.aenderungen()
+
+
+def test_die_meldung_nennt_die_freigabe():
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe")})
+    with pytest.raises(SchemaVeraltet, match="braucht im echten Bestand eine Freigabe"):
+        SparkSpeicher(spark, "kolophon_test").anlegen("probe")
+
+
+def test_anpassen_ergaenzt_nur_fehlende_freiwillige_spalten():
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe", "angenommen"),
+                         "pakete": _spalten("pakete")})
+    ergaenzt = SparkSpeicher(spark, "kolophon_test").anpassen("probe", ausfuehren=True)
+    assert ergaenzt == {"verkauf": ["gruppe", "angenommen"]}
+    assert spark.aenderungen() == [
+        "ALTER TABLE `kolophon_test`.`probe`.`verkauf` ADD COLUMNS (`gruppe` STRING, "
+        "`angenommen` BOOLEAN)"]
+
+
+def test_anpassen_ergaenzt_nie_eine_pflichtspalte():
+    spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe"),
+                         "pakete": _spalten("pakete", "ereignis")})
+    with pytest.raises(SchemaVeraltet, match="ereignis"):
+        SparkSpeicher(spark, "kolophon_test").anpassen("probe", ausfuehren=True)
+    assert not spark.aenderungen()
