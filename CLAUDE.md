@@ -2,7 +2,9 @@
 
 Pipeline und zwei Android-Apps, die aus Regalfotos eine Bibliothek machen. Details: `docs/konzept.md` und `docs/architektur.md`.
 
-Stand: Konzept, noch kein Code. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
+Stand: Konzept, noch kein Programmcode. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
+
+- Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
 
 ## Regeln
 
@@ -23,6 +25,8 @@ Stand: Konzept, noch kein Code. Build- und Testbefehle hier eintragen, sobald es
 ## Öffentliches Repository
 
 Nie einchecken: Fotos, Bestandsdaten, Namen, Zugangsdaten, Adressen, Angaben zum Heimnetz. Testdaten sind künstlich.
+
+Die Hooks in `.githooks/` blockieren Commit und Push bei Dateien, die `.gitignore` ausschließt, bei Bildern mit Metadaten und bei erkennbaren Zugangsdaten. Nie umgehen: Ursache beheben oder fragen. Namen, Adressen und das Heimnetz erkennen sie nicht, darauf achten Mensch und `sicherheitspruefer`.
 
 ## Nur mit ausdrücklicher Freigabe
 

@@ -50,6 +50,12 @@ docs/         Konzept, Architektur, Entscheidungen
 
 Fotos, Bestandsdaten, Zugangsdaten und Angaben zum eigenen Netzwerk.
 
+Git-Hooks blockieren Fotos, Bestandsdaten und erkennbare Zugangsdaten vor Commit und Push. Nach dem Klonen einmal einschalten (Python 3 nötig):
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Lizenz
 
 Noch nicht festgelegt.

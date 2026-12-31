@@ -66,6 +66,7 @@ kolophon/
   evals/        Auswertung der KI, ohne Fotos
   docs/         Konzept, Entscheidungen, Betrieb
   .claude/      Regeln, Skills, Agents
+  .githooks/    Schutz vor Fotos und Zugangsdaten
 ```
 
 Fotos, Testbilder und Bestandsdaten liegen nie im Repository. Sie zeigen private Räume und Besitz.
@@ -130,7 +131,7 @@ Annahme: Entwickelt wird mit Claude Code. Jede Art von Anweisung hat [ihren Plat
 | Regeln | Vorgaben für bestimmte Dateien | `core` importiert kein Databricks, `app` spricht nur `contracts` |
 | Skills | wiederkehrende Abläufe | siehe unten |
 | Subagents | abgegrenzte Nebenaufgaben mit eigenem Kontext | siehe unten |
-| Hooks | was ausnahmslos passieren muss | formatieren und prüfen nach jeder Änderung, Commit mit Zugangsdaten oder Fotos blockieren |
+| Hooks | was ausnahmslos passieren muss | Commit und Push mit Zugangsdaten oder Fotos blockieren (`.githooks/`); mit dem ersten Code auch formatieren und prüfen nach jeder Änderung |
 
 ### Skills
 

@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -f .githooks/pruefen.py ]; then python3 .githooks/pruefen.py aktivieren; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -f .githooks/pruefen.py ]; then python3 .githooks/pruefen.py claude; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
