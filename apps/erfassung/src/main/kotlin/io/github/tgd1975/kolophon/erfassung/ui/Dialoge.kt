@@ -46,19 +46,12 @@ fun feldwert(feld: String, text: String): JsonElement? {
     }
 }
 
-private fun vorher(buch: Buch, feld: String): String = when (feld) {
-    "titel" -> buch.titel
-    "autoren" -> buch.autor?.replace(", ", "\n")
-    "verlag" -> buch.verlag
-    "auflage" -> buch.ausgabe?.auflage
-    "erscheinungsjahr" -> buch.ausgabe?.erscheinungsjahr?.toString()
-    "isbn" -> buch.isbn
-    "sprache" -> buch.sprache
-    "zustand" -> buch.zustand
-    "widmung" -> buch.widmung
-    "signiert" -> buch.signiert?.let { if (it) "ja" else "nein" }
-    else -> buch.korrekturen[feld]
-}.orEmpty()
+/** Der Wert, wenn die Eingabe zum Feld passt und sich etwas geändert hat. */
+fun speicherbar(buch: Buch, feld: String, text: String): JsonElement? =
+    feldwert(feld, text).takeIf { text.trim() != vorher(buch, feld).trim() }
+
+/** Womit die Korrektur eines Felds beginnt. */
+fun vorher(buch: Buch, feld: String): String = buch.vorgaben[feld].orEmpty()
 
 @Composable
 fun Korrigieren(modell: AppModell, buch: Buch, beiEnde: () -> Unit) {
@@ -79,7 +72,7 @@ fun Korrigieren(modell: AppModell, buch: Buch, beiEnde: () -> Unit) {
         }
         return
     }
-    val wert = feldwert(gewaehlt, text)
+    val wert = speicherbar(buch, gewaehlt, text)
     Frage(feldText(gewaehlt), "Speichern", beiEnde, {
         wert?.let { modell.gib(Eingabe.AngabeKorrigiert(buch.exemplar, gewaehlt, it)) }
         beiEnde()
@@ -96,7 +89,7 @@ fun Korrigieren(modell: AppModell, buch: Buch, beiEnde: () -> Unit) {
                 singleLine = gewaehlt !in LISTEN && gewaehlt != "widmung",
             )
             Hinweis("Leer heißt: Das Buch hat diese Angabe nicht.")
-            if (wert == null) {
+            if (feldwert(gewaehlt, text) == null) {
                 Warnung(
                     when (gewaehlt) {
                         "isbn" -> "Das ist keine gültige ISBN."

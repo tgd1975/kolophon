@@ -125,3 +125,16 @@ fun ursacheText(ursache: String) = when (ursache) {
     "nicht_verfuegbar" -> "Der Server bietet das nicht an."
     else -> "Unbekannte Ursache ($ursache)."
 }
+
+/** "de" wird "Deutsch"; was niemand kennt, bleibt wie es ist. */
+fun spracheText(kuerzel: String): String =
+    Locale.forLanguageTag(kuerzel).getDisplayLanguage(OESTERREICH).ifEmpty { kuerzel }
+
+fun quelleText(quelle: String) = mapOf(
+    "dnb" to "Deutsche Nationalbibliothek",
+    "openlibrary" to "Open Library",
+    "lesung" to "aus dem Foto gelesen",
+    "ki" to "KI",
+    "regel" to "Regel",
+    "hand" to "von Hand",
+)[quelle] ?: quelle

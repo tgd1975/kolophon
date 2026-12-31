@@ -72,6 +72,14 @@ fun Posteingang(modell: AppModell, stand: Stand) {
         item {
             Hinweis(stand.erreicht?.let { "Stand vom ${datumText(it)}" } ?: "Noch nie abgeglichen")
         }
+        if (stand.unlesbar > 0) {
+            item {
+                Warnung(
+                    anzahl(stand.unlesbar, "Eintrag vom Server lässt", "Einträge vom Server lassen") +
+                        " sich nicht lesen. Vielleicht ist die App zu alt.",
+                )
+            }
+        }
         if (p.leer) item { Text("Noch keine Rückmeldungen.") }
         if (p.fehlgeschlagen.isNotEmpty() || p.luecken.isNotEmpty()) item { Ueberschrift("Nachfotografieren") }
         items(p.fehlgeschlagen) { foto ->
@@ -205,7 +213,8 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             Text(buch.titel ?: "Titel unlesbar", style = MaterialTheme.typography.headlineSmall)
             buch.autor?.let { Text(it) }
             val zeilen = listOfNotNull(
-                buch.verlag, buch.ausgabe?.auflage, buch.ausgabe?.erscheinungsjahr?.toString(), buch.sprache,
+                buch.verlag, buch.vorgaben["auflage"], buch.vorgaben["erscheinungsjahr"],
+                buch.sprache?.let(::spracheText),
             )
             if (zeilen.isNotEmpty()) Hinweis(zeilen.joinToString(" · "))
             buch.isbn?.let { Text("ISBN $it") }
@@ -247,8 +256,10 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
                         Text(k.titel ?: "Ohne Titel", style = MaterialTheme.typography.titleMedium)
                         if (k.autoren.isNotEmpty()) Text(k.autoren.joinToString(", "))
                         Hinweis(
-                            listOfNotNull(k.verlag, k.auflage, k.erscheinungsjahr?.toString(), k.isbn, k.quelle)
-                                .joinToString(" · "),
+                            listOfNotNull(
+                                k.verlag, k.auflage, k.erscheinungsjahr?.toString(), k.isbn,
+                                k.sprache?.let(::spracheText), quelleText(k.quelle),
+                            ).joinToString(" · "),
                         )
                         k.begruendung?.let { Hinweis(it) }
                         Button({ modell.gib(Eingabe.AusgabeBestaetigt(exemplar, k.ausgabe)) }) { Text("Bestätigen") }

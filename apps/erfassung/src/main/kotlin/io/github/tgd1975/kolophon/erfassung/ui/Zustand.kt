@@ -44,6 +44,8 @@ data class Stand(
     /** Je Aufnahme das Bild, das der Server nicht nimmt. */
     val abgelehnteBilder: Map<String, String> = emptyMap(),
     val vorschlaegeGekuerzt: Boolean = false,
+    /** Was vom Server kam, sich aber nicht lesen lässt. */
+    val unlesbar: Int = 0,
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
@@ -67,11 +69,15 @@ private fun baue(
     ablage: List<AblageZeile>,
 ): Stand {
     val werte = ablage.associate { it.name to it.inhalt }
-    val buecher = Sicht.buecher(eintraege, ereignisse, bilder)
-    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher)
     val listen = lies(werte, Ablage.LISTEN, IsbnListen.serializer())
     val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
     val besondere = lies(werte, Ablage.BESONDERE, Besondere.serializer())
+    val buecher = Sicht.buecher(eintraege, ereignisse, bilder, besondere?.buecher.orEmpty())
+    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher)
+    // Antworten, die da sind, sich aber nicht lesen lassen, zählen wie einzelne Einträge.
+    val verloren = listOf(
+        Ablage.LISTEN to listen, Ablage.VORSCHLAEGE to vorschlaege, Ablage.BESONDERE to besondere,
+    ).count { (name, gelesen) -> gelesen == null && name in werte }
     return Stand(
         aufnahmen = aufnahmen,
         bilder = bilder,
@@ -80,7 +86,8 @@ private fun baue(
         posteingang = Posteingang.aus(eintraege, buecher),
         neu = eintraege.count { it.neu },
         info = lies(werte, Ablage.INFO, Info.serializer()),
-        listen = Sicht.listen(listen?.listen.orEmpty(), ohne, buecher),
+        listen = Sicht.listen(listen?.listen.orEmpty(), ohne + Sicht.nichtInListen(ereignisse), buecher),
+        unlesbar = Sicht.unlesbare(eintraege) + verloren,
         besondere = Sicht.besondere(besondere?.buecher.orEmpty().distinctBy { it.exemplar }, ereignisse),
         vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
         abgelehnteBilder = aufnahmen.filter { it.endgueltig }

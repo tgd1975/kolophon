@@ -81,7 +81,16 @@ class SichtTest {
     @Test
     fun entscheidungUndJuengeresVormerken() {
         val entschieden = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", listOf("geld")), 2_000)
-        val frei = Sicht.buecher(listOf(buchEintrag(1, vorgemerkt = true)), listOf(entschieden)).getValue(id(1))
+        // Die geladenen Gründe: Nur wenn die Entscheidung alle nennt, gibt sie das Buch frei.
+        val gruende = listOf(
+            BesonderesBuch(
+                id(1), Standort("K03"), emptyList(), null, null,
+                listOf(Wertgrund("geld", "Erfunden", "Erfunden", "regel", null)), null, null, null,
+            ),
+        )
+        val frei = Sicht.buecher(
+            listOf(buchEintrag(1, vorgemerkt = true)), listOf(entschieden), besondere = gruende,
+        ).getValue(id(1))
         assertFalse(frei.vorgemerkt)
         val wieder = eingabe(2, Eingabe.Vorgemerkt(exemplar = id(1)), 3_000)
         val gesperrt = Sicht.buecher(listOf(buchEintrag(1)), listOf(entschieden, wieder)).getValue(id(1))
