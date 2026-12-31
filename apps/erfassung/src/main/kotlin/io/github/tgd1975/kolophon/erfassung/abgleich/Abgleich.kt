@@ -96,7 +96,7 @@ object Ablage {
     internal const val SEIT_RUECKMELDUNG = "seit_rueckmeldung"
     internal const val SEIT_AENDERUNG = "seit_aenderung"
     internal const val UHRFEHLER = "uhrfehler"
-    /** Alle falschen Uhren, die je berichtigt wurden, je Zeile eine: für Aufnahmen, die noch offen waren. */
+    /** Alle je erkannten falschen Uhren, je Zeile eine: für Aufnahmen, die erst später abgeschlossen werden. */
     internal const val FALSCHE_UHREN = "falsche_uhren"
 }
 
@@ -438,7 +438,10 @@ class Abgleich(
     private suspend fun merkeUhrfehler(serverZeit: Long) {
         val jetzt = uhr.jetzt()
         if (jetzt.wand - serverZeit <= Uhrkorrektur.RICHTIG) return
-        schreibe(Ablage.UHRFEHLER, Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start).alsText())
+        val fehler = Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start)
+        schreibe(Ablage.UHRFEHLER, fehler.alsText())
+        // Gleich auch für später: Eine zweite falsche Uhr überschreibt die erste.
+        merkeFalscheUhren(listOf(fehler))
         fun betroffen(zeit: Zeitstempel) = Uhrkorrektur.betroffen(zeit, jetzt, serverZeit)
         for (e in z.ereignisse().filter { it.zustand == Zustand.WARTET && it.abweichung == null }) {
             betroffen(e.zeit)?.let { z.aendere(e.copy(abweichung = it)) }
@@ -448,6 +451,11 @@ class Abgleich(
             val zeiten = listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
             zeiten.firstNotNullOfOrNull(::betroffen)?.let { z.aendere(a.copy(abweichung = it)) }
         }
+    }
+
+    private suspend fun merkeFalscheUhren(neue: List<Uhrfehler>) {
+        val uhren = Uhrkorrektur.dazu(Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), neue)
+        schreibe(Ablage.FALSCHE_UHREN, uhren.joinToString("\n") { it.alsText() })
     }
 
     private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.let(Uhrfehler::lies)
@@ -467,10 +475,7 @@ class Abgleich(
         val zeiten = ereignisse.map { it.zeit } + aufnahmen.flatMap { a ->
             listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
         }
-        val uhren = Uhrkorrektur.dazu(
-            Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), Uhrkorrektur.falsche(zeiten, jetzt, fehler),
-        )
-        schreibe(Ablage.FALSCHE_UHREN, uhren.joinToString("\n") { it.alsText() })
+        merkeFalscheUhren(Uhrkorrektur.falsche(zeiten, jetzt, fehler))
 
         fun neu(zeit: Zeitstempel, abweichung: Long?) =
             Zeitstempel(Uhrkorrektur.berichtige(zeit, abweichung, jetzt, fehler), jetzt.basis, jetzt.start)

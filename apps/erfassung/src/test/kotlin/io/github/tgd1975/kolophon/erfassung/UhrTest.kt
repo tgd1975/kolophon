@@ -241,6 +241,28 @@ class FalscheUhrTest {
         pruefeZeiten(buch, wahr, wahr, wahrZu)
     }
 
+    /** G9: Eine zweite falsche Uhr lässt die erste nicht vergessen, solange noch etwas offen ist. */
+    @Test
+    fun zweiFalscheUhrenNacheinanderBleibenBeideBekannt() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        gib("entnommen")
+        u.laufe()
+        u.uhr.vorlauf = 2 * STUNDE
+        vergehe(60_000)
+        gib("zurueckgehalten")
+        u.laufe()
+        u.uhr.neustart()
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        u.laufe()
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
     /** G9: Ein Regalfoto, das erst nach der Berichtigung eingetragen wird, hat trotzdem die richtige Zeit. */
     @Test
     fun einSpaeterEingetragenesRegalfotoBekommtDieRichtigeZeit() {
