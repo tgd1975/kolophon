@@ -126,6 +126,13 @@ def test_ungueltiger_ki_hinweis_sperrt_trotzdem(roh):
     assert hinweis.art in (Art.UNBESTIMMT, Art.SELTEN)
 
 
+@pytest.mark.parametrize("art", ["geld", "unbestimmt"])
+def test_einen_geldwert_nennt_die_ki_auch_nicht_als_art(art):
+    """contracts/ki/buch_einordnen kennt diese Arten nicht; gesperrt wird trotzdem."""
+    hinweis = ki_hinweis({"art": art, "grund": "g", "beleg": "b", "sicherheit": 0.5})
+    assert hinweis.art == Art.UNBESTIMMT
+
+
 def test_alle_hinweise_eines_bestands(schwellen):
     regeln = besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"orte": ["Musterdorf"]}})
     buecher = [

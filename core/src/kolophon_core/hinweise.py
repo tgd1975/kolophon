@@ -23,6 +23,8 @@ _NACHGESTELLT = (r"(?i:Euros|Dollars?|Franken|Schilling|Mark|Pfund|Rubel|Rappen|
 _BETRAG = re.compile(rf"{_KUERZEL}\s*+{_MENGE}|{_MENGE}\s*+(?:{_KUERZEL}|{_NACHGESTELLT})")
 _HOECHSTENS_ZEICHEN = 500  # Länge eines Textes laut contracts/
 _UNBRAUCHBAR = "Angabe der KI unbrauchbar"
+# Was `buch_einordnen` laut contracts/ nennen darf; einen Geldwert schätzt die KI nicht
+_ARTEN_DER_KI = frozenset(Art) - {Art.GELD, Art.UNBESTIMMT}
 
 
 def ki_hinweis(roh) -> Hinweis:
@@ -31,7 +33,7 @@ def ki_hinweis(roh) -> Hinweis:
     art, sicherheit = roh.get("art"), roh.get("sicherheit")
     gueltig = isinstance(sicherheit, (int, float)) and math.isfinite(sicherheit)
     return Hinweis(
-        Art(art) if art in tuple(Art) else Art.UNBESTIMMT,
+        Art(art) if art in tuple(_ARTEN_DER_KI) else Art.UNBESTIMMT,
         _ohne_betraege(roh.get("grund")),
         _ohne_betraege(roh.get("beleg")),
         sicherheit if gueltig and 0 <= sicherheit <= 1 else 0.0,
