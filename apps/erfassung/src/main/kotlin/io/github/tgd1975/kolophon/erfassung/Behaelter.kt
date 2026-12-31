@@ -91,6 +91,16 @@ class Behaelter(private val context: Context) {
         alle
     }
 
+    /** Beim Start: wegräumen, was ein Abbruch liegen ließ. */
+    suspend fun raeumeAuf() = verarbeitung.withLock {
+        val sammlung = einstellungen.sammlung?.kennung ?: return@withLock
+        withContext(Dispatchers.IO) {
+            val bekannt = datenbank(sammlung).zugriff().alleBilder().flatMap { listOfNotNull(it.datei, it.vorschau) }
+            // Eine Stunde Abstand: Was gerade entsteht, hat noch keine Zeile.
+            dateien(sammlung).raeume(bekannt.toSet(), System.currentTimeMillis() - 3_600_000)
+        }
+    }
+
     fun klient(): ApiKlient? = einstellungen.zugang()?.let { (adresse, schluessel) -> ApiKlient(adresse, schluessel) }
 
     /** null, solange die App nicht eingerichtet ist. Nie zwei Läufe zugleich. */

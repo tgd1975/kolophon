@@ -143,6 +143,9 @@ interface Zugriff {
     @Query("SELECT * FROM bild WHERE id = :id")
     suspend fun bild(id: String): BildZeile?
 
+    @Query("SELECT * FROM bild")
+    suspend fun alleBilder(): List<BildZeile>
+
     @Insert suspend fun neu(bild: BildZeile)
 
     @Update suspend fun aendere(bild: BildZeile)

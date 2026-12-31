@@ -28,4 +28,37 @@ class DateienTest {
         assertArrayEquals(inhalt, ziel.readBytes())
         assertEquals("Keine halben Dateien bleiben liegen", listOf(ziel.name), ziel.parentFile!!.list()!!.toList())
     }
+
+    @Test
+    fun verwaistesUndHalbesGehtAllesAndereBleibt() {
+        val dateien = Dateien(ordner.root)
+        fun datei(pfad: String, alt: Boolean = true) = ordner.root.resolve(pfad).apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+            if (alt) setLastModified(1_000)
+        }
+        val bleibt = listOf(
+            datei("aufnahmen/bekannt.jpg"),
+            datei("vorschau/bekannt.jpg"),
+            datei("aufnahmen/eben-erst.jpg", alt = false),
+            datei("roh/mit-auftrag.jpg"),
+            datei("roh/mit-auftrag.json"),
+            datei("server/abc-klein"),
+            datei("server/halb1.tmp", alt = false),
+        )
+        val weg = listOf(
+            datei("aufnahmen/verwaist.jpg"),
+            datei("vorschau/verwaist.jpg"),
+            datei("roh/ohne-auftrag.jpg"),
+            datei("aufnahmen/halb2.tmp"),
+            datei("server/halb3.tmp"),
+            datei("roh/halb4.tmp"),
+        )
+        dateien.raeume(
+            setOf(dateien.original("bekannt").path, dateien.vorschau("bekannt").path),
+            vor = System.currentTimeMillis() - 3_600_000,
+        )
+        assertEquals(emptyList<String>(), weg.filter { it.exists() }.map { it.name })
+        assertEquals(emptyList<String>(), bleibt.filterNot { it.exists() }.map { it.name })
+    }
 }

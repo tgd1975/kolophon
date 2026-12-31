@@ -242,6 +242,7 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
 
     init {
         holeNach()
+        speichern.launch { behaelter.raeumeAuf() }
     }
 
     fun schliesse(aufnahme: String, barcode: String? = null, danach: () -> Unit) {

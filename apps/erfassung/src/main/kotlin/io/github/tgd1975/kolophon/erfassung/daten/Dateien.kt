@@ -20,6 +20,23 @@ class Dateien(private val wurzel: File) {
     /** Vom Server geholte Bilder, benannt nach Prüfsumme und Größe. */
     fun vomServer(sha256: String, groesse: String) = File(wurzel, "server/$sha256-$groesse")
 
+    /**
+     * Räumt weg, was ein Abbruch liegen ließ: Bilder ohne Zeile in der Datenbank und halbe Dateien.
+     * Nur was vor [vor] entstanden ist, damit kein laufender Vorgang etwas verliert. Vom Server
+     * Geholtes und Rohbilder mit Auftrag bleiben.
+     */
+    fun raeume(bekannt: Set<String>, vor: Long) {
+        for (datei in wurzel.walkBottomUp().filter { it.isFile && it.lastModified() < vor }) {
+            val weg = when {
+                datei.name.startsWith("halb") && datei.name.endsWith(".tmp") -> true
+                datei.parentFile?.name in setOf("aufnahmen", "vorschau") -> datei.path !in bekannt
+                datei.parentFile?.name == "roh" && datei.extension == "jpg" -> !auftrag(datei.nameWithoutExtension).exists()
+                else -> false
+            }
+            if (weg) datei.delete()
+        }
+    }
+
     fun schreibe(ziel: File, inhalt: ByteArray) {
         ziel.parentFile!!.mkdirs()
         // Ein eigener Name je Aufruf: Zwei dürfen dieselbe Datei gleichzeitig holen.
