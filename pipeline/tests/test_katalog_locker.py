@@ -259,8 +259,9 @@ def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
 class Dnb:
     """Die DNB findet die Bände nur unter dem Titel ohne Bandangabe. `baende`: (245 $n, 245 $p)."""
 
-    def __init__(self, *baende, titel=TITEL, satz_titel=None):
+    def __init__(self, *baende, titel=TITEL, satz_titel=None, untertitel=()):
         self.baende, self.titel, self.satz_titel = baende, titel, satz_titel or titel
+        self.untertitel = untertitel  # 245 $b je Satz
 
     def __call__(self, url):
         abfrage = parse_qs(urlsplit(url).query).get("query", [""])[0]
@@ -270,6 +271,7 @@ class Dnb:
             '<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{nummer}</controlfield>'
             f'<datafield tag="245" ind1="1" ind2="0"><subfield code="a">{self.satz_titel}</subfield>'
+            + (f'<subfield code="b">{self.untertitel[nummer - 1]}</subfield>' if self.untertitel else "")
             + (f'<subfield code="n">{n}</subfield>' if n else "")
             + (f'<subfield code="p">{p}</subfield>' if p else "")
             + '</datafield><datafield tag="490" ind1="0" ind2=" ">'
@@ -296,12 +298,24 @@ def test_nach_lockerer_suche_sieht_das_modell_die_baende():
 def test_der_text_der_genauen_suche_bleibt_zeichen_fuer_zeichen():
     """Sonst gälten gespeicherte Wahlen nicht mehr: Ihre Eingabe ist die Prüfsumme des Texts."""
     texte = []
-    _bestimmen(_dienst(Dnb(("Band 2", "Die Flut"), titel="Die Papierstadt")), "Die Papierstadt",
+    _bestimmen(_dienst(Dnb(("Band 2", "Die Flut"), titel="Die Papierstadt", untertitel=("Roman",))),
+               "Die Papierstadt",
                wahl=lambda eingabe, text, anzahl: texte.append(text), sprache="de")
     assert texte == [
         '{"ausgaben":[{"auflage":null,"autoren":[],"erscheinungsjahr":null,"isbn":null,"sprache":null,'
         '"titel":"Die Papierstadt","verlag":null}],"buch":{"autor":"Fantasius","isbn":null,"sprache":"de",'
         '"titel":"Die Papierstadt","verlag":null}}']
+
+
+def test_ein_anderer_untertitel_ist_ein_anderes_werk():
+    dnb = Dnb((None, None), (None, None), (None, None),
+              untertitel=("Ein Seestück", "Ein Kammerspiel", "Ein Seestück"))
+    wahl = Wahl()
+    ergebnis = _bestimmen(_dienst(dnb), f"{TITEL} 2. Band", wahl=wahl, sprache="de")
+    assert [a["untertitel"] for a in wahl.texte[0]["ausgaben"]] == [
+        "Ein Seestück", "Ein Kammerspiel", "Ein Seestück"]
+    assert ergebnis.treffer == 2
+    assert all("untertitel" not in z for z in ergebnis.kandidaten)
 
 
 def test_die_zeilen_der_ausgaben_bleiben_wie_im_vertrag():
@@ -376,7 +390,7 @@ def test_der_text_mit_baenden_bleibt_unter_der_token_grenze():
          "band": lang, "erscheinungsjahr": 1999, "isbn": "9783000000010", "sprache": "de"}
     text = ausgaben._auswahltext(
         {"titel": lang, "autor": lang, "verlag": lang, "sprache": "de", "isbn": None}, (z,) * anzahl,
-        _grenzen_der_wahl(), [{"bandzaehlung": [lang] * 3, "teiltitel": [lang] * 3}] * anzahl)
+        _grenzen_der_wahl(), [{"bandzaehlung": [lang] * 3, "teiltitel": [lang] * 3, "untertitel": [lang] * 3}] * anzahl)
     assert len(text) + len(konfig.prompts["ausgabe_waehlen"].text) < _grenzen_der_wahl()["eingabe_token_hoechstens"]
 
 

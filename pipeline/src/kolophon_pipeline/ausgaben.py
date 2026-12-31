@@ -43,11 +43,13 @@ def _kurz(wert, zeichen: int):
     return wert[:zeichen] if isinstance(wert, str) else wert
 
 
-def _baende(z: dict, zusatz: Mapping) -> dict:
-    """Die Bandangaben einer Ausgabe: die Zählung des Werks und die Nummer in der Reihe."""
+def _unterscheidendes(z: dict, zusatz: Mapping) -> dict:
+    """Was gleichnamige Ausgaben unterscheidet: Untertitel, die Zählung des Werks und die Nummer in
+    der Reihe."""
     band = ", ".join([*zusatz.get("bandzaehlung", ()), *zusatz.get("teiltitel", ())])
     reihe = " ; ".join(filter(None, (z["reihe"], z["band"])))
-    return {n: w for n, w in (("band", band), ("reihe", reihe)) if w}
+    untertitel = ", ".join(zusatz.get("untertitel", ()))
+    return {n: w for n, w in (("untertitel", untertitel), ("band", band), ("reihe", reihe)) if w}
 
 
 def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping,
@@ -65,8 +67,8 @@ def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping,
         eintrag["autoren"] = [
             _kurz(a, zeichen["autoren"]) for a in z["autoren"][:grenzen["autoren_je_ausgabe_hoechstens"]]]
         if zusaetze is not None:
-            baende = _baende(z, zusaetze[platz])
-            eintrag |= {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in baende.items()}
+            mehr = _unterscheidendes(z, zusaetze[platz])
+            eintrag |= {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in mehr.items()}
         ausgaben.append(eintrag)
     return ids.kanonisch(
         {"buch": {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in buch.items()},

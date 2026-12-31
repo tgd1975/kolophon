@@ -15,8 +15,8 @@ _JAHR = re.compile(r"(?<!\d)(1\d{3}|20\d{2}|2100)(?!\d)")
 TEXTE = ("titel", "originaltitel", "reihe", "band", "verlag", "auflage")
 LISTEN = ("autoren", "uebersetzer", "illustratoren", "themen", "orte")
 # Was ein Satz über die Spalten von `ausgaben` hinaus tragen darf: die Bandzählung eines
-# mehrbändigen Werks. `band` ist die Nummer in der Reihe, dort gehört sie nicht hinein
-NUR_FUER_DIE_WAHL = ("bandzaehlung", "teiltitel")
+# mehrbändigen Werks (`band` ist die Nummer in der Reihe, dort gehört sie nicht hinein) und Untertitel
+NUR_FUER_DIE_WAHL = ("bandzaehlung", "teiltitel", "untertitel")
 
 
 @dataclass(frozen=True)

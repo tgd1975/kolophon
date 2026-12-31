@@ -5,12 +5,16 @@ Zahl schützt das Buch.
 """
 from collections.abc import Mapping, Sequence
 
-from .bandvergleich import anderer_band, ausgabe_baende
+from .bandvergleich import anderer_band, gleicher_band
 from .vergleich import vergleichsform
 
 
 def _titel(ausgabe: Mapping) -> str:
     return vergleichsform(" ".join([ausgabe.get("titel") or "", *ausgabe.get("teiltitel", ())]))
+
+
+def _untertitel(ausgabe: Mapping) -> str:
+    return vergleichsform(" ".join(ausgabe.get("untertitel", ())))
 
 
 def _autoren(ausgabe: Mapping) -> frozenset[frozenset[str]]:
@@ -20,15 +24,16 @@ def _autoren(ausgabe: Mapping) -> frozenset[frozenset[str]]:
 
 
 def gleiche_ausgaben(gelesen: str | None, ausgaben: Sequence[Mapping], gewaehlt: int) -> int:
-    """Die gewählte Ausgabe und alle, die nach Titel samt Teiltitel, Autoren und Band dasselbe
-    Buch sind. Nennt eine andere keinen Autor, widerspricht das nicht. `gelesen`: der gelesene Titel."""
+    """Die gewählte Ausgabe und alle, die nach Titel samt Teiltitel, Untertitel, Autoren und Band
+    dasselbe Buch sind. Nennt eine andere keinen Autor, widerspricht das nicht; ein Untertitel muss
+    auf beiden Seiten stehen oder auf keiner. `gelesen`: der gelesene Titel."""
     eine = ausgaben[gewaehlt]
-    titel, autoren, baende = _titel(eine), _autoren(eine), ausgabe_baende(eine, gelesen)
+    titel, untertitel, autoren = _titel(eine), _untertitel(eine), _autoren(eine)
 
     def gleich(andere: Mapping) -> bool:
         namen = _autoren(andere)
-        return (bool(titel) and _titel(andere) == titel
+        return (bool(titel) and _titel(andere) == titel and _untertitel(andere) == untertitel
                 and (not namen or namen == autoren)
-                and ausgabe_baende(andere, gelesen) == baende and not anderer_band(gelesen, andere))
+                and gleicher_band(eine, andere, gelesen) and not anderer_band(gelesen, andere))
 
     return 1 + sum(gleich(a) for platz, a in enumerate(ausgaben) if platz != gewaehlt)

@@ -11,10 +11,16 @@ ROEMISCH = f"[{''.join(ROEMISCHE_ZIFFERN)}]{{1,6}}"
 
 _BAND = r"(?:band|bände|bd|teil|tl|volume|vol|tome|tomo|том)"
 _ZAHL = rf"(?:\d{{1,3}}|{ROEMISCH})"
-_ZAHLEN = rf"{_ZAHL}\b(?: ?[-–/+&] ?{_ZAHL}\b| (?:und|and|et) {_ZAHL}\b)*"
-# „2. Band“, „II. Teil“, „Zweiter Band“ und „Band 2“, „Vol. II“. Römische Zahlen davor nur mit Punkt
+# „1-3“, „1 und 2“, „1 - 3“. Folgt dem freistehenden Strich nach der Zahl ein Wort, beginnt dort der
+# Untertitel: „Band 1 – 2 Novellen“
+_BIS = rf"(?:[-–] ?| [-–](?! )| ?[/+&] ?| (?:und|and|et) | [-–] (?={_ZAHL}\b(?! [^\W\d_])))"
+_ZAHLEN = rf"{_ZAHL}\b(?:{_BIS}{_ZAHL}\b)*"
+# „2. Band“, „II. Teil“, „Zweiter Band“ und „Band 2“, „Vol. II“. Römische Zahlen davor nur mit Punkt.
+# Eine Zahl ohne Punkt gehört nicht zum „Band“, wenn ihm noch eine folgt: „Area 51 Band 2“
 BANDANGABE = re.compile(
-    rf"\b(?:(?:\d{{1,3}}\.?|{ROEMISCH}\.|{ORDNUNG}) ?{_BAND}\b\.?|{_BAND}\b\.? ?{_ZAHLEN}\.?)",
+    rf"\b(?:(?:\d{{1,3}}\.|{ROEMISCH}\.|{ORDNUNG}) ?{_BAND}\b\.?"
+    rf"|\d{{1,3}} ?{_BAND}\b(?!\.? ?{_ZAHL}\b)\.?"
+    rf"|{_BAND}\b\.? ?{_ZAHLEN}\.?)",
     re.IGNORECASE)
 
 _KLAMMERN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")

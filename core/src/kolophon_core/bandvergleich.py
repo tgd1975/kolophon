@@ -2,9 +2,14 @@
 
 Eine Ausgabe ist, was ein Katalog liefert: `titel`, `reihe`, `band` (die Nummer in der Reihe) und,
 wenn er sie nennt, `bandzaehlung` und `teiltitel` eines mehrbändigen Werks.
+
+Ausdrücklich genannt ist ein Band mit Wort („2. Teil“), als Bandzählung, in der Form der BnF oder
+als Nummer der gleichnamigen Reihe. Nennen beide Seiten so einen, zählen nur diese. Sonst zählt jede
+Zahl, die ein Band sein kann.
 """
 import re
 from collections.abc import Mapping
+from typing import NamedTuple
 
 from .titelteile import (
     BANDANGABE, ORDNUNG, ORDNUNGSWOERTER, RAND, ROEMISCH, ROEMISCHE_ZIFFERN, geordnet, zerlegt,
@@ -16,7 +21,7 @@ _ARABISCH = rf"(?P<von>{_ZIFFERN}) ?[-–] ?(?P<bis>{_ZIFFERN})|(?P<zahl>{_ZIFFE
 # In einer Bandangabe oder Bandzählung zählt jede Art von Zahl, sonst nur Ziffern
 _IN_ANGABE = re.compile(rf"{_ARABISCH}|\b(?P<wort>{ROEMISCH}|{ORDNUNG})\b", re.IGNORECASE)
 _IN_ZIFFERN = re.compile(_ARABISCH)
-_JAHRE = re.compile(r"\d{4}(?: ?[-–/] ?\d{2,4})?")
+_JAHRE = re.compile(r"(?<!\d)\d{4}(?: ?[-–/] ?\d{2,4})?(?!\d)")
 # Eine römische Zahl ohne „Band“ nur groß und nur, wo sie allein oder vorne mit Punkt steht
 _ROEMISCH_VORNE = re.compile(rf"(?P<wort>{ROEMISCH.upper()})(?:\.|$)")
 _NACHGESTELLT = re.compile(rf" (?:(?P<zahl>\d{{1,3}})|(?P<wort>{ROEMISCH.upper()}))$")
@@ -58,27 +63,46 @@ def _beilaeufig(teil: str) -> set[int]:
     return zahlen | (_aus(vorne) if vorne else set())
 
 
+class _Baende(NamedTuple):
+    ausdruecklich: set[int]
+    alle: set[int]
+
+
+def _im_titel(titel: str | None) -> _Baende:
+    ganz = geordnet(titel)
+    ausdruecklich = _zahlen(ganz, _MITTEN).union(*(_zahlen(t[0]) for t in BANDANGABE.finditer(ganz)))
+    teile = zerlegt(titel)
+    alle = ausdruecklich.union(*(_zahlen(a) for a in teile.bandangaben), *map(_beilaeufig, teile.weg))
+    if teile.kurz and (ende := _NACHGESTELLT.search(teile.kurz)):
+        alle |= _aus(ende)
+    return _Baende(ausdruecklich, alle)
+
+
 def bandnummern(titel: str | None) -> set[int]:
     """Jede Nummer, die ein Titel als Band meinen kann."""
-    teile = zerlegt(titel)
-    zahlen = set().union(*(_zahlen(a) for a in teile.bandangaben), *map(_beilaeufig, teile.weg))
-    if teile.kurz and (ende := _NACHGESTELLT.search(teile.kurz)):
-        zahlen |= _aus(ende)
-    return zahlen | _zahlen(geordnet(titel), _MITTEN)
+    return _im_titel(titel).alle
 
 
-def werkform(titel: str | None) -> str:
+def _werkform(titel: str | None) -> str:
     return vergleichsform(zerlegt(titel).kurz or "")
 
 
-def ausgabe_baende(ausgabe: Mapping, gelesen: str | None) -> set[int]:
-    """Die Bandnummern einer Ausgabe. Die Nummer in der Reihe zählt nur, wenn die Reihe wie das
-    gelesene Werk heißt: Sonst ist es die einer Verlagsreihe."""
+def _der_ausgabe(ausgabe: Mapping, gelesen: str | None) -> _Baende:
+    """Die Nummer in der Reihe zählt nur, wenn die Reihe wie das gelesene Werk heißt: Sonst ist es
+    die einer Verlagsreihe."""
     zaehlung = list(ausgabe.get("bandzaehlung", ()))
     reihe, nummer = ausgabe.get("reihe"), ausgabe.get("band")
-    if reihe and nummer and vergleichsform(reihe) == werkform(gelesen):
+    if reihe and nummer and vergleichsform(reihe) == _werkform(gelesen):
         zaehlung.append(nummer)
-    return bandnummern(ausgabe.get("titel")).union(*map(_zahlen, zaehlung))
+    gezaehlt = set().union(*map(_zahlen, zaehlung))
+    titel = _im_titel(ausgabe.get("titel"))
+    return _Baende(titel.ausdruecklich | gezaehlt, titel.alle | gezaehlt)
+
+
+def _verglichen(eine: _Baende, andere: _Baende) -> tuple[set[int], set[int]]:
+    if eine.ausdruecklich and andere.ausdruecklich:
+        return eine.ausdruecklich, andere.ausdruecklich
+    return eine.alle, andere.alle
 
 
 def anderer_band(gelesen: str | None, ausgabe: Mapping) -> bool:
@@ -86,5 +110,11 @@ def anderer_band(gelesen: str | None, ausgabe: Mapping) -> bool:
 
     Nennt eine Seite keine, ist es kein Widerspruch.
     """
-    eine, andere = bandnummern(gelesen), ausgabe_baende(ausgabe, gelesen)
+    eine, andere = _verglichen(_im_titel(gelesen), _der_ausgabe(ausgabe, gelesen))
     return bool(eine and andere and not eine & andere)
+
+
+def gleicher_band(eine: Mapping, andere: Mapping, gelesen: str | None) -> bool:
+    """Nennen zwei Ausgaben dieselben Nummern, auch beide keine?"""
+    x, y = _verglichen(_der_ausgabe(eine, gelesen), _der_ausgabe(andere, gelesen))
+    return x == y

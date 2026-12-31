@@ -65,7 +65,7 @@ class Dnb:
             originalsprache=erster("041", "h"),
             themen=werte("650", "a"), orte=werte("651", "a"),
         )
-        for name, code in (("bandzaehlung", "n"), ("teiltitel", "p")):
+        for name, code in (("bandzaehlung", "n"), ("teiltitel", "p"), ("untertitel", "b")):
             if da := [t for w in werte("245", code)[:5] if (t := text(w))]:
                 ergebnis[name] = da
         return ergebnis

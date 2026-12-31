@@ -25,6 +25,8 @@ def _ausgabe(titel="Die Flut", zaehlung=(), reihe=None, band=None):
     ("Die Flut – What I saw", set()), ("Die Flut – erzählt von V. Niemand", set()),
     ("1984", set()), ("Catch-22", set()), ("Die 13 Monate", set()), ("Die zweite Haut", set()),
     (None, set()),
+    ("Die Flut (12345)", set()), ("Die Flut – 1914-20145", set()),  # nur ganze Jahreszahlen fallen weg
+    ("Area 51 Band 2", {2, 51}),
 ])
 def test_welche_nummern_ein_titel_nennt(titel, nummern):
     assert bandnummern(titel) == nummern
@@ -53,6 +55,27 @@ def test_welche_nummern_ein_titel_nennt(titel, nummern):
     ("Die Flut Band 2", _ausgabe(zaehlung=["ıv"]), False),  # kein römisches i, kein Absturz
 ])
 def test_widerspruch_zwischen_gelesenem_und_genanntem_band(gelesen, ausgabe, anderer):
+    assert anderer_band(gelesen, ausgabe) == anderer
+
+
+@pytest.mark.parametrize("gelesen, ausgabe, anderer", [
+    # Nennen beide eine Bandangabe, zählen die übrigen Zahlen nicht: VI ist hier kein Band
+    ("Heinrich VI, 2. Teil", _ausgabe("Heinrich VI", ["1. Teil"]), True),
+    ("Heinrich VI, 2. Teil", _ausgabe("Heinrich VI", ["2. Teil"]), False),
+    ("Heinrich VI, 2. Teil", _ausgabe("Heinrich VI"), False),
+    ("Heinrich VI, 2. Teil", _ausgabe("Heinrich VI Teil 1"), True),
+    ("Die Flut Band 1 (2. Auflage)", _ausgabe(zaehlung=["Band 2"]), True),
+    ("Die Flut Band 1 – 2 Novellen", _ausgabe(zaehlung=["2"]), True),
+    ("Die Flut Band 1 (Reihe 2)", _ausgabe(zaehlung=["2"]), True),
+    ("Die Flut Band 1", _ausgabe("Die Flut (2. Auflage)", ["Band 2"]), True),
+    ("Die Flut Band 1 (2. Auflage)", _ausgabe("La marée. 2, Le reflux"), True),
+    ("Die Flut Band 1 (2. Auflage)", _ausgabe("Die Ebbe", reihe="Die Flut", band="Band 2"), True),
+    # Nennt nur eine Seite eine, zählen alle Zahlen
+    ("Die Flut (2)", _ausgabe(zaehlung=["Band 2"]), False),
+    ("Area 51 Band 2", _ausgabe("Area 51", ["Band 2"]), False),
+    ("Area 51 Band 2", _ausgabe("Area 51", ["Band 1"]), True),
+])
+def test_ausdrueckliche_bandangaben_gehen_vor(gelesen, ausgabe, anderer):
     assert anderer_band(gelesen, ausgabe) == anderer
 
 

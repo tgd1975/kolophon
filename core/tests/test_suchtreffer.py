@@ -18,6 +18,7 @@ def _ausgabe(titel="Die Flut", autoren=("Fantasius, Aurelia",), **mehr):
     (_ausgabe(autoren=["Fantasius, A."]), False),  # lieber zu wenig
     (_ausgabe("Die Flut und die Ebbe"), False),
     (_ausgabe(teiltitel=["Die Ebbe"]), False),
+    (_ausgabe(untertitel=["Ein Seestück"]), False),  # nur eine Seite nennt einen
     (_ausgabe(bandzaehlung=["Band 1"]), False),
     (_ausgabe(reihe="Erfundene Reihe", band="17"), True),  # die Nummer einer Verlagsreihe
 ])
@@ -45,3 +46,11 @@ def test_nur_derselbe_band_wie_beim_gewaehlten():
 def test_kein_anderer_band_als_gelesen():
     # Die gewählte nennt keinen Band; was einen anderen als den gelesenen nennt, zählt nie
     assert gleiche_ausgaben("Die Flut 2. Band", [_ausgabe(), _ausgabe("Die Flut (1)"), _ausgabe()], 0) == 2
+
+
+@pytest.mark.parametrize("andere, zaehlt", [
+    (["Ein  Seestück."], True), (["Ein Kammerspiel"], False), ([], False),
+])
+def test_gleiche_titel_mit_anderem_untertitel_sind_zwei_werke(andere, zaehlt):
+    ausgaben = [_ausgabe(untertitel=["Ein Seestück"]), _ausgabe(untertitel=andere)]
+    assert gleiche_ausgaben("Die Flut", ausgaben, 0) == 1 + zaehlt

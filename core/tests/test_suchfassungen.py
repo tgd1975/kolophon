@@ -23,6 +23,8 @@ NICHTSSAGEND = ("der", "die", "das", "und", "gesammelte", "werke", "gedichte", "
     ("Die Papierstadt Vol. 2", "Die Papierstadt"),
     ("Die Papierstadt (tome 2)", "Die Papierstadt"),
     ("Die Papierstadt [Roman]", "Die Papierstadt"),
+    ("Area 51 Band 2", "Area 51"),
+    ("Die Papierstadt Bd. 1 - 3", "Die Papierstadt"),
     ("Die Papierstadt / The Paper City", "Die Papierstadt"),
     ("Die Papierstadt = The Paper City", "Die Papierstadt"),
     ("Die Papierstadt – Eine Reise", "Die Papierstadt"),
