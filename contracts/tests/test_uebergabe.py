@@ -102,10 +102,26 @@ def test_isbn_herkunft_hat_einen_eigenen_namen():
     assert spalten("verkauf")["isbn_aus_scan"]["typ"] == "BOOLEAN"
 
 
-@pytest.mark.parametrize("name", ["verkauf", "isbn_listen", "besondere"])
+PLATZ = {"raum", "kasten", "boden", "reihe", "position"}
+ANZEIGE = {
+    "verkauf": PLATZ | {"titel", "autoren", "ruecken_sha256", "weg", "hinweis", "begruendung", "isbn", "isbn_aus_scan"},
+    "isbn_listen": PLATZ | {"liste", "weg", "exemplar", "isbn", "titel", "paket"},
+    "besondere": PLATZ | {"exemplar", "titel", "autoren", "ruecken_sha256"},
+}
+
+
+@pytest.mark.parametrize("name", ANZEIGE)
 def test_server_braucht_nur_gold(name):
-    noetig = {"titel", "autoren", "kasten", "boden", "reihe", "position", "paket", "ruecken_sha256"}
-    assert noetig <= set(spalten(name))
+    assert ANZEIGE[name] <= set(spalten(name))
+
+
+def test_keine_ungenutzten_spalten():
+    assert not {"autoren", "ruecken_sha256"} & set(spalten("isbn_listen"))
+    assert "paket" not in spalten("besondere")
+
+
+def test_vorschlag_sagt_ob_die_isbn_vom_barcode_stammt():
+    assert "isbn_aus_scan" in datei("api/schema.json")["$defs"]["VerkaufsVorschlag"]["required"]
 
 
 def test_server_kann_vormerkungen_zu_bildern_filtern():
@@ -136,6 +152,7 @@ def test_ki_nennt_keinen_geldwert():
     leer = {"gattung": None, "merkmale": []}
     assert vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis]})
     assert not vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis | {"wert_eur": 50}]})
+    assert not vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis | {"art": "geld"}]})
 
 
 def test_einordnung_hat_einen_platz_in_silber():
@@ -252,13 +269,26 @@ def test_kein_zeilenumbruch_am_ende(typ, wert):
     assert not vertrag.ist_gueltig(f"gemeinsam/{typ}", wert + "\n")
 
 
-def test_jedes_muster_endet_wirklich():
-    for pfad in vertrag.WURZEL.rglob("*.schema.json"):
-        if ".venv" in pfad.parts:
-            continue
-        for zeile in pfad.read_text(encoding="utf-8").splitlines():
-            if '"pattern":' in zeile:
-                assert r'$(?![\\s\\S])"' in zeile, f"{pfad.name}: {zeile.strip()}"
+def test_jedes_muster_laeuft_auch_ohne_lookahead():
+    """Go kennt kein Lookahead, und das Synology-Plugin liest dieselben Dateien."""
+
+    def muster(knoten):
+        if isinstance(knoten, dict):
+            if isinstance(knoten.get("pattern"), str):
+                yield knoten["pattern"]
+            knoten = list(knoten.values())
+        if isinstance(knoten, list):
+            for wert in knoten:
+                yield from muster(wert)
+
+    ordner = ["api", "ki", "ablage", "ereignisse"]
+    pfade = [vertrag.WURZEL / "gemeinsam.schema.json", *(p for o in ordner for p in (vertrag.WURZEL / o).glob("*.json"))]
+    alle = [m for p in pfade for m in muster(json.loads(p.read_text(encoding="utf-8")))]
+    spec = yaml.safe_load((vertrag.WURZEL / "api/openapi.yaml").read_text(encoding="utf-8"))
+    alle += muster(spec)
+    assert alle
+    for eines in alle:
+        assert eines.startswith("^") and eines.endswith("$") and "(?" not in eines, eines
 
 
 def aufrufe():
@@ -285,13 +315,19 @@ def test_fremdes_ist_unbekannt_statt_verboten():
 # Entscheidung je Art, Höchstlängen
 
 
-@pytest.mark.parametrize("arten", [None, ["unbestimmt"], ["bibliophil", "unbestimmt"]])
-def test_entscheidung_nennt_die_gesehenen_arten(arten):
-    daten = {"exemplar": UUID, "entscheidung": "doch_verkaufen"} | ({} if arten is None else {"arten": arten})
+@pytest.mark.parametrize("arten", [[], ["unbestimmt"], ["bibliophil", "unbestimmt"]])
+def test_doch_verkaufen_nennt_die_gesehenen_arten(arten):
+    daten = {"exemplar": UUID, "entscheidung": "doch_verkaufen", "arten": arten}
     vertrag.pruefe("ereignisse/ereignis", ereignis("entscheidung_besonders", daten))
-    for falsch in (["teuer"], []):
-        anders = daten | {"arten": falsch}
-        assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis("entscheidung_besonders", anders))
+    falsch = daten | {"arten": ["teuer"]}
+    assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis("entscheidung_besonders", falsch))
+
+
+def test_doch_verkaufen_ohne_arten_ist_ungueltig():
+    daten = {"exemplar": UUID, "entscheidung": "doch_verkaufen"}
+    assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis("entscheidung_besonders", daten))
+    daten["entscheidung"] = "behalten"
+    vertrag.pruefe("ereignisse/ereignis", ereignis("entscheidung_besonders", daten))
 
 
 def test_ki_werte_passen_zu_den_gemeinsamen():
@@ -299,7 +335,7 @@ def test_ki_werte_passen_zu_den_gemeinsamen():
     assert einordnen["gattung"]["enum"] == [*gemeinsam("Gattung")["enum"], None]
     assert einordnen["merkmale"]["items"]["enum"] == gemeinsam("Merkmal")["enum"]
     arten = einordnen["hinweise"]["items"]["properties"]["art"]["enum"]
-    assert arten == [a for a in gemeinsam("WertArt")["enum"] if a != "unbestimmt"]
+    assert arten == [a for a in gemeinsam("WertArt")["enum"] if a not in {"unbestimmt", "geld"}]
 
 
 def test_jeder_grund_hat_eine_zeit():
@@ -348,3 +384,71 @@ def test_notiz_darf_lang_sein():
     assert vertrag.ist_gueltig("ereignisse/ereignis", ereignis("entscheidung_besonders", daten))
     daten["notiz"] += "x"
     assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis("entscheidung_besonders", daten))
+
+
+# Verarbeitet, Stand, Warteschlange, offene Vormerkung
+
+
+def test_verarbeitete_ereignisse_haben_eine_tabelle():
+    definition = vertrag.tabelle("verarbeitet")
+    assert definition["schicht"] == "technik" and definition["schluessel"] == ["ereignis"]
+
+
+def test_leere_isbn_liste_entfaellt():
+    daten = {"stand": None, "listen": [{"liste": 1, "weg": "verkaufen", "eintraege": []}]}
+    assert not vertrag.ist_gueltig("api/IsbnListen", daten)
+
+
+def test_stand_ist_leer_vor_dem_ersten_lauf():
+    daten = {"datenbestand": UUID, "stand": None, "letzte_aenderung": 0, "letzte_rueckmeldung": 0}
+    vertrag.pruefe("ablage/stand", daten)
+
+
+def test_vorlaeufige_und_endgueltige_ablehnung():
+    defs = datei("api/schema.json")["$defs"]
+    spaeter = set(defs["EreignisGrundSpaeter"]["enum"])
+    endgueltig = set(defs["EreignisGrundEndgueltig"]["enum"])
+    assert spaeter == {"zeit_falsch", "geraet_falsch", "sammlung_falsch"}
+    assert endgueltig == {"schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig"}
+    for grund in spaeter | endgueltig:
+        assert antwort(grund=grund)
+
+
+def test_offene_vormerkung_kommt_in_results():
+    daten = {"aufnahme": UUID, "bild": UUID, "punkt": None, "art_des_werts": "unbestimmt", "grund": None}
+
+    def gueltig(inhalt):
+        eintrag = {"nummer": 1, "zeitpunkt": ZEIT, "art": "vormerkung", "kennung": UUID, "geloescht": False}
+        seite = {"eintraege": [eintrag | {"daten": inhalt}], "naechste": 1, "weitere": False}
+        return vertrag.ist_gueltig("api/Rueckmeldungen", seite)
+
+    assert gueltig(daten)
+    assert not gueltig({k: v for k, v in daten.items() if k != "bild"})
+
+
+# Pfade, Abfragen, Muster
+
+
+@pytest.mark.parametrize("ab", ["a b", "'; --", "../x", ""])
+def test_ab_nimmt_keinen_freien_text(ab):
+    seite = {"stand": None, "eintraege": [], "weiter": ab}
+    assert not vertrag.ist_gueltig("api/VerkaufsVorschlaege", seite)
+    spec = yaml.safe_load((vertrag.WURZEL / "api/openapi.yaml").read_text(encoding="utf-8"))
+    muster = spec["paths"]["/v1/verkauf/vorschlaege"]["get"]["parameters"][0]["schema"]["pattern"]
+    assert muster == datei("api/schema.json")["$defs"]["VerkaufsVorschlaege"]["properties"]["weiter"]["pattern"]
+
+
+@pytest.mark.parametrize("pfad", ["ereignisse/ereignis", "ablage/ereignis", "api/EreignisAntwort"])
+def test_zeilenumbruch_faellt_auch_ueber_verweise_auf(pfad):
+    def daten(kennung):
+        eins = ereignis("standort_geaendert", {"exemplar": UUID, "standort": {"kasten": "K01"}}) | {"kennung": kennung}
+        return {
+            "ereignisse/ereignis": eins,
+            "ablage/ereignis": {"empfangen": ZEIT, "ereignis": eins},
+            "api/EreignisAntwort": {
+                "ergebnisse": [{"stelle": 0, "kennung": kennung, "ergebnis": "angenommen", "grund": None, "meldung": None}]
+            },
+        }[pfad]
+
+    assert vertrag.ist_gueltig(pfad, daten(UUID))
+    assert not vertrag.ist_gueltig(pfad, daten(UUID + "\n"))

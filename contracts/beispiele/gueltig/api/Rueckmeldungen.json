@@ -129,8 +129,25 @@
         "vorgemerkt": false,
         "ruecken_bild": null
       }
+    },
+    {
+      "nummer": 7,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "vormerkung",
+      "kennung": "00000000-0000-4000-8000-000000000052",
+      "geloescht": false,
+      "daten": {
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "bild": "00000000-0000-4000-8000-000000000012",
+        "punkt": {
+          "x": 0.4,
+          "y": 0.5
+        },
+        "art_des_werts": "persoenlich",
+        "grund": "Widmung"
+      }
     }
   ],
-  "naechste": 6,
+  "naechste": 7,
   "weitere": false
 }

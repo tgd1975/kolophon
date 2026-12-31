@@ -29,7 +29,7 @@ TABELLEN = {
     },
     "silber": {"ausgaben", "exemplare", "vorschlaege", "standorte", "korrekturen", "statusverlauf"},
     "gold_verkauf": {"verkauf", "besondere", "isbn_listen", "pakete", "kennzahlen"},
-    "technik": {"auftraege", "rueckmeldungen", "aenderungen"},
+    "technik": {"auftraege", "rueckmeldungen", "aenderungen", "verarbeitet"},
 }
 
 

@@ -17,6 +17,7 @@
       "begruendung": "ISBN wahrscheinlich, Belletristik",
       "zurueckgehalten": false,
       "isbn": "9780000000002",
+      "isbn_aus_scan": false,
       "status": "verkaufen"
     },
     {
@@ -35,6 +36,7 @@
       "begruendung": "ISBN wahrscheinlich, Belletristik",
       "zurueckgehalten": true,
       "isbn": "9780000000002",
+      "isbn_aus_scan": false,
       "status": "zurueckgehalten"
     }
   ],

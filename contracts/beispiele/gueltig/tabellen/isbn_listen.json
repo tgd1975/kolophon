@@ -5,14 +5,10 @@
   "exemplar": "00000000-0000-4000-8000-000000000021",
   "isbn": "9780000000002",
   "titel": "Die Gezeiten der Papierstadt",
-  "autoren": [
-    "Aurelia Fantasius"
-  ],
   "raum": null,
   "kasten": "K03",
   "boden": "B2",
   "reihe": 1,
   "position": 3,
-  "paket": null,
-  "ruecken_sha256": "7de080b2000430abd071d640c5737cda8dfd6bcdc2c367d3aa9c0d02107ecaec"
+  "paket": null
 }
