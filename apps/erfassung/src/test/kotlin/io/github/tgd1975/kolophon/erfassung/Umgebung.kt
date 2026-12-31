@@ -55,7 +55,9 @@ class Umgebung(private val name: String = "test-${System.nanoTime()}") {
     val speicher get() = Speicher(db, dateien, uhr, "probe-a", geraet)
 
     fun klient(schluessel: String = server.schluessel) =
-        ApiKlient(Serveradresse.lese(server.adresse)!!, schluessel, zeitlimitMs = 1_000)
+        // Reichlich: Unter Last braucht die erste Anfrage samt Schemaprüfung länger als eine Sekunde.
+        // Abbrüche stellt der Server nach, kein Test wartet auf das Zeitlimit.
+        ApiKlient(Serveradresse.lese(server.adresse)!!, schluessel, zeitlimitMs = 20_000)
 
     fun abgleich(schluessel: String = server.schluessel) = Abgleich(db, dateien, klient(schluessel), uhr, "probe-a")
 
