@@ -1,4 +1,5 @@
 """Ein Scan am Regal legt ein vorgemerktes Buch ein zweites Mal an (contracts/, „Zweites Exemplar“)."""
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -19,16 +20,22 @@ VORGEMERKT = Grund(Art.PERSOENLICH, T, "hand", "ereignis-1")
 
 def _buch(kennung, *, titel="Der Prozess", autoren=("Franz Kafka",), isbn=ISBN, gruende=(),
           entscheidung=None, kasten="K01", boden="B2", minuten=0, sprache="de", band=None,
-          offen=False):
+          offen=False, hindernis=False, reihe=None):
     return Regalbuch(
-        Buch(kennung, titel=titel, autoren=autoren, sprache=sprache, band=band),
+        Buch(kennung, titel=titel, autoren=autoren, sprache=sprache, reihe=reihe, band=band),
         frozenset({isbn} if isbn else ()),
-        Sperrangaben(Status.OFFEN, tuple(gruende), entscheidung=entscheidung, geprueft=not offen),
+        Sperrangaben(Status.OFFEN, tuple(gruende), entscheidung=entscheidung,
+                     geprueft=not (offen or hindernis)),
         kasten, boden, T + timedelta(minutes=minuten), pruefung_offen=offen)
 
 
+def _bestand(buecher, vom_scan) -> dict:
+    """`vom_scan`: die mit eigener gescannter ISBN oder vom Scan am Regal angelegten."""
+    return {b.buch.exemplar: replace(b, vom_scan=b.buch.exemplar in vom_scan) for b in buecher}
+
+
 def _gruende(*buecher, vom_scan=("neu",)) -> dict:
-    return zweitexemplar_gruende({b.buch.exemplar: b for b in buecher}, vom_scan)
+    return zweitexemplar_gruende(_bestand(buecher, vom_scan))
 
 
 def _neu(**anders):
@@ -79,10 +86,16 @@ def test_freigegebenes_und_freies_buch_sind_kein_gegenstueck():
     assert not _gruende(frei, freigegeben, _neu())
 
 
-def test_nur_was_der_scan_angelegt_hat_bekommt_den_grund():
-    alt, zweites = _buch("alt", gruende=[VORGEMERKT]), _buch("neu")
-    assert not _gruende(alt, zweites, vom_scan=())
+def test_gleiche_isbn_gilt_auch_ohne_scan():
+    alt, doppel = _buch("alt", gruende=[VORGEMERKT]), _buch("neu")
+    assert [g.beleg for g in _gruende(alt, doppel, vom_scan=())["neu"]] == [f"Gleiche ISBN: {ISBN}"]
     assert not _gruende(alt, vom_scan=("alt",))  # nicht an sich selbst
+
+
+def test_titel_und_autor_gelten_nur_mit_eigenem_scan():
+    alt = _buch("alt", gruende=[VORGEMERKT], isbn=None)
+    assert not _gruende(alt, _buch("neu"), vom_scan=())  # sonst sperrte ein Band die ganze Ausgabe
+    assert _gruende(alt, _buch("neu"), vom_scan=("neu",))
 
 
 @pytest.mark.parametrize("alt, neu", [
@@ -92,6 +105,21 @@ def test_nur_was_der_scan_angelegt_hat_bekommt_den_grund():
     ({"autoren": ()}, {}),  # unbekannt widerspricht nicht
     ({}, {"autoren": ()}),
     ({"autoren": ("Max Brod", "Franz Kafka")}, {}),
+    ({"autoren": ("Kafka",)}, {}),
+    ({"autoren": ("F. Kafka",)}, {}),
+    ({"autoren": ("Franz Kafka",)}, {"autoren": ("Kafka, Franz",)}),
+    ({"autoren": ("Valdecasas",)}, {"autoren": ("M. Valdecasas",)}),
+    ({"autoren": ("Thomas Mann",)}, {"autoren": ("Mann, Paul Thomas",)}),
+    ({"autoren": ("F. K.",)}, {}),  # ohne ein ganzes Wort lässt sich nicht widersprechen
+    ({}, {"titel": "Der Prozess : Roman"}),
+    ({"titel": "Der Prozess: Roman"}, {}),
+    ({"band": "I"}, {"band": "1"}),
+    ({"sprache": None}, {"titel": "Prozess"}),
+    ({"titel": "Prozess"}, {"sprache": None}),
+    ({"reihe": "Reclam", "band": "01"}, {"reihe": "reclam", "band": "1"}),
+    ({"reihe": "Reclam", "band": "1"}, {"reihe": "Fischer", "band": "2"}),  # Nummern zweier Reihen
+    ({"reihe": "Reclam", "band": "1"}, {"band": "2"}),
+    ({"band": "1"}, {"band": "2"}),
     ({"titel": "Мастер и Маргарита", "autoren": ("Булгаков",), "sprache": "ru"},
      {"titel": "Master i Margarita", "autoren": ("Bulgakov",), "sprache": "ru"}),
     ({"band": "1"}, {}),
@@ -107,7 +135,9 @@ def test_ohne_gleiche_isbn_zaehlen_titel_und_autor(alt, neu):
     ({"titel": None}, {}),
     ({}, {"titel": None}),
     ({"titel": None}, {"titel": None}),
-    ({"band": "1"}, {"band": "2"}),
+    ({"reihe": "Werke", "band": "1"}, {"reihe": "Werke", "band": "2"}),
+    ({"reihe": "Werke", "band": "1."}, {"reihe": "Werke", "band": "2."}),
+    ({"titel": "Der Prozess: Erster Teil"}, {"titel": "Der Prozess: Zweiter Teil"}),
 ])
 def test_kein_buch_wird_geraten(alt, neu):
     anders = _buch("alt", gruende=[VORGEMERKT], isbn="9783000000027", **alt)
@@ -144,7 +174,7 @@ def test_ein_selbst_vorgemerktes_zweites_exemplar_sperrt_auch_sein_vorbild():
 
 
 def _wartet(*buecher, vom_scan=("neu",)) -> set:
-    return wartende_zweitexemplare({b.buch.exemplar: b for b in buecher}, vom_scan)
+    return wartende_zweitexemplare(_bestand(buecher, vom_scan))
 
 
 @pytest.mark.parametrize("alt", [{}, {"isbn": None}])
@@ -152,24 +182,43 @@ def test_wartet_solange_ein_gleiches_buch_nicht_geprueft_ist(alt):
     assert _wartet(_buch("alt", offen=True, **alt), _neu()) == {"neu"}
 
 
+FREI = {"gruende": [VORGEMERKT], "entscheidung": Entscheidung(
+    Entscheidungsart.DOCH_VERKAUFEN, T + timedelta(hours=1), frozenset({Art.PERSOENLICH}))}
+
+
+def test_wartet_auch_auf_ein_freigegebenes_dessen_antwort_aussteht():
+    assert _wartet(_buch("alt", offen=True, **FREI), _neu()) == {"neu"}
+
+
 @pytest.mark.parametrize("alt", [
-    {},  # geprüft, oder mit Hindernis: Darauf folgt nichts mehr
+    {},  # geprüft
+    {"hindernis": True},  # darauf folgt nichts mehr
     {"offen": True, "titel": "Das Schloss", "isbn": "9783000000027"},
     {"offen": True, "titel": None, "isbn": None},  # noch nicht gelesen: nichts zu vergleichen
-    {"offen": True, "gruende": [VORGEMERKT], "entscheidung": Entscheidung(
-        Entscheidungsart.DOCH_VERKAUFEN, T + timedelta(hours=1), frozenset({Art.PERSOENLICH}))},
 ])
 def test_wartet_nicht(alt):
     assert not _wartet(_buch("alt", **alt), _neu())
 
 
-def test_nur_was_der_scan_angelegt_hat_wartet():
-    assert not _wartet(_buch("alt", offen=True), _buch("neu"), vom_scan=())
+def test_auch_ein_zweites_mit_hindernis_wartet():
+    assert _wartet(_buch("alt", offen=True), _neu(hindernis=True)) == {"neu"}
+
+
+def test_gleiche_isbn_wartet_ohne_scan_titel_und_autor_nur_mit():
+    assert _wartet(_buch("alt", offen=True), _buch("neu"), vom_scan=()) == {"neu"}
+    alt = _buch("alt", offen=True, isbn=None)
+    assert not _wartet(alt, _buch("neu"), vom_scan=())
+    assert _wartet(alt, _buch("neu")) == {"neu"}
     assert not _wartet(_buch("neu", offen=True))  # nicht auf sich selbst
 
 
-def test_zwei_scans_warten_nicht_aufeinander():
-    eins, zwei = _buch("eins", offen=True), _buch("zwei", offen=True)
-    assert not _wartet(eins, zwei, vom_scan=("eins", "zwei"))  # jedes wartet nur auf sich
-    fertig = _buch("eins")
-    assert _wartet(fertig, zwei, vom_scan=("eins", "zwei")) == {"eins"}
+def test_gewartet_wird_auf_den_pruefstand_nie_auf_ein_warten():
+    offen = _buch("drei", offen=True, titel="Anders")
+    mitte = _buch("zwei")  # wartet auf „drei“ über die ISBN
+    ende = _buch("eins", isbn=None)  # gleicht nur „zwei“, und das ist selbst geprüft
+    assert _wartet(ende, mitte, offen, vom_scan=("eins", "zwei")) == {"zwei"}
+
+
+def test_der_zeitpunkt_ist_der_juengere():
+    (grund,) = _gruende(_buch("alt", gruende=[VORGEMERKT], minuten=9), _neu())["neu"]
+    assert grund.zeitpunkt == T + timedelta(minutes=9)

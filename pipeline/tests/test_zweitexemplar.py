@@ -2,15 +2,15 @@
 import json
 
 import pytest
-from kolophon_core.hinweise import TITEL_FEHLT
+from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND
 from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 
 import nachgestellt
-from hilfen import Welt
+from hilfen import Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from test_gold_verkauf import (
     Beobachtet, _antwort, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
-    _korrigieren, _regal, _tabellen, _verkauf, _verpackt,
+    _korrigieren, _regal, _tabellen, _verkauf, _verpackt, _zu_teuer,
 )
 
 FALSCH = {"raum": None, "kasten": "K09", "boden": None}
@@ -184,14 +184,313 @@ def test_auf_ein_erstes_mit_hindernis_wartet_niemand(welt):
     assert neu in _gelistet(welt)
 
 
-def test_auf_ein_nach_entscheidung_freies_erstes_wartet_niemand(welt):
+def test_auch_ein_freigegebenes_erstes_laesst_warten_solange_die_antwort_aussteht(welt):
     titel = _titel(welt)
+    echt = welt.modell
     alt = _erstes_ungeprueft(welt, titel)
     _vormerken(welt, alt, 0)
     _ereignis(welt, "entscheidung_besonders", {
         "exemplar": alt, "entscheidung": "doch_verkaufen", "arten": ["persoenlich"], "notiz": None}, 1)
     neu = _scan_am_regal(welt, titel, 2)
+    assert neu not in _gelistet(welt) and _verkauf(welt)[neu]["hinweis"] == PRUEFUNG_AUSSTEHT
+    welt.modell = echt
+    welt.lauf()
     assert neu in _gelistet(welt) and not _besondere(welt, neu)
+
+
+def test_ein_nachfoto_am_ersten_laesst_das_zweite_warten_auch_nach_der_freigabe(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    neu = _scan_am_regal(welt, titel, 1)
+    _verpacken(welt, neu, 2)
+    _vormerken(welt, alt, 3)
+    welt.lauf()
+    for exemplar, minute in ((alt, 4), (neu, 5)):
+        _doch_verkaufen(welt, exemplar, minute)
+    welt.lauf()
+    assert neu in _gelistet(welt) and neu in _verpackt(welt)
+
+    konfig = welt.konfig
+    welt.konfig = _zu_teuer(konfig, "seite_lesen")
+    lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite(titel=titel))],
+                 exemplar=alt, zeit="2026-11-02T12:00:00Z")
+    welt.lauf()
+    assert neu not in _gelistet(welt) | _verpackt(welt)
+    assert _verkauf(welt)[neu]["hinweis"] == PRUEFUNG_AUSSTEHT
+    welt.konfig = konfig
+    welt.lauf()
+    assert neu in _gelistet(welt) and neu in _verpackt(welt)
+
+
+def test_auch_ein_zweites_mit_hindernis_zeigt_dass_noch_etwas_aussteht(welt):
+    titel = _titel(welt)
+    echt = welt.modell
+    _erstes_ungeprueft(welt, titel)
+    neu = _scan_am_regal(welt, titel, 1)
+    _korrigieren(welt, neu, "titel", None, 2)
+    welt.lauf()
+    assert _verkauf(welt)[neu]["hinweis"] == PRUEFUNG_AUSSTEHT
+    welt.modell = echt
+    welt.lauf()
+    assert _verkauf(welt)[neu]["hinweis"] == TITEL_FEHLT
+
+
+def test_die_spaete_antwort_bringt_einen_grund_und_das_zweite_war_nie_in_der_liste(welt):
+    titel = _titel(welt)
+    echt = welt.modell
+    alt = _erstes_ungeprueft(welt, titel)
+    neu = _scan_am_regal(welt, titel, 1)
+    _verpacken(welt, neu, 2)
+    welt.lauf()
+    assert neu not in _gelistet(welt) | _verpackt(welt)
+    echt.einordnungen[titel] = _antwort(merkmale=["erstausgabe_moeglich"])
+    welt.modell = echt
+    welt.lauf()
+    _nirgends(welt, neu)
+    _nirgends(welt, alt)
+    _unveraendert(welt)
+
+
+def test_auf_ein_erstes_mit_unbrauchbarer_antwort_wartet_niemand(welt):
+    titel = _titel(welt)
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    alt = _regal(welt)[titel]
+    welt.lauf()
+    welt.lauf()
+    assert _verkauf(welt)[alt]["hinweis"] == VON_HAND
+    welt.modell.einordnungen.clear()
+    neu = _scan_am_regal(welt, titel, 1)
+    assert neu in _gelistet(welt)
+
+
+# --- Jede Richtung, jeder Weg zur gescannten ISBN ---
+
+def _scannen_am(welt, titel, minute, standort=FALSCH):
+    _ereignis(welt, "isbn_gescannt",
+              {"isbn": nachgestellt.isbn_zu(titel), "standort": standort}, minute)
+
+
+def test_vorgemerkt_am_gescannten_eintrag_sperrt_auch_das_buch_vom_regal(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    neu = _scan_am_regal(welt, titel, 1)
+    _vormerken(welt, neu, 2)
+    _scannen_am(welt, titel, 3, {"raum": None, "kasten": "K01", "boden": None})
+    welt.lauf()
+    assert _verkauf(welt)[alt]["isbn_aus_scan"]
+    _nirgends(welt, neu)
+    _nirgends(welt, alt)
+    _unveraendert(welt)
+
+
+def test_ein_foto_nach_scan_und_vormerkung_ist_ueber_die_isbn_gesperrt(welt):
+    titel = _titel(welt)
+    _scannen_am(welt, titel, 0)
+    welt.lauf()
+    (scan,) = {e["exemplar"] for e in welt.zeilen("exemplare")}
+    _vormerken(welt, scan, 1)
+    foto = _regal(welt)[titel]
+    assert foto != scan
+    _nirgends(welt, foto)
+    _unveraendert(welt)
+
+
+def test_eine_einzelaufnahme_mit_barcode_zaehlt_auch_nach_titel_und_autor(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    autoren = _verkauf(welt)[alt]["autoren"]
+    _korrigieren(welt, alt, "isbn", None, 0)
+    _vormerken(welt, alt, 1)
+    vorher = set(_verkauf(welt))
+    lege_buch_ab(welt, [("rueckseite", seitenbild("Rueckseite"), seite(titel=titel, autoren=autoren))],
+                 barcode=nachgestellt.isbn_zu(titel), zeit="2026-11-02T11:00:00Z")
+    welt.lauf()
+    (neu,) = set(_verkauf(welt)) - vorher
+    _nirgends(welt, neu)
+
+
+def _doppel(welt) -> tuple[str, str, str]:
+    """Ein Titel, den der Testkasten zweimal hat, und seine beiden Exemplare."""
+    _regal(welt)
+    je = {}
+    for e in welt.zeilen("exemplare"):
+        je.setdefault(e["gelesen_titel"], []).append(e["exemplar"])
+    titel, (eins, zwei) = next((t, x) for t, x in sorted(je.items(), key=str) if t and len(x) == 2)
+    return titel, eins, zwei
+
+
+def test_bei_einem_echten_doppel_fragt_die_app_auch_beim_zweiten(welt):
+    _, eins, zwei = _doppel(welt)
+    _vormerken(welt, eins)
+    welt.lauf()
+    (grund,) = _besondere(welt, zwei)
+    assert grund["ausloeser"] == f"persoenlich/zweitexemplar/{eins}"
+    assert _verkauf(welt)[zwei]["zurueckgehalten"]
+    _unveraendert(welt)
+    _doch_verkaufen(welt, zwei, 1)
+    welt.lauf()
+    assert not _verkauf(welt)[zwei]["zurueckgehalten"] and _verkauf(welt)[eins]["zurueckgehalten"]
+
+
+def test_gleicher_titel_ohne_scan_und_mit_anderer_isbn_bleibt_frei(welt):
+    _, eins, zwei = _doppel(welt)
+    _korrigieren(welt, zwei, "isbn", "9783161484100", 0)
+    _vormerken(welt, eins, 1)
+    welt.lauf()
+    assert not _verkauf(welt)[zwei]["zurueckgehalten"] and not _besondere(welt, zwei)
+
+
+# --- Was bleibt und was noch einmal gefragt wird ---
+
+def test_die_eigene_vormerkung_bleibt_neben_dem_grund_vom_anderen(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    _ereignis(welt, "vorgemerkt",
+              {"exemplar": neu, "art_des_werts": "historisch", "grund": "Zettel"}, 2)
+    welt.lauf()
+    assert {(z["quelle"], z["art_des_werts"]) for z in _besondere(welt, neu)} >= {
+        ("hand", "historisch"), ("regel", "persoenlich")}
+    _ereignis(welt, "entscheidung_besonders", {
+        "exemplar": neu, "entscheidung": "doch_verkaufen", "arten": ["persoenlich"], "notiz": None}, 3)
+    welt.lauf()
+    _nirgends(welt, neu)
+
+
+def test_zweimal_falsch_gescannt_wird_jedes_einzeln_entschieden(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    vorher = set(_verkauf(welt))
+    _scannen_am(welt, titel, 1)
+    _scannen_am(welt, titel, 2)
+    welt.lauf()
+    eins, zwei = sorted(set(_verkauf(welt)) - vorher)
+    _nirgends(welt, eins)
+    _nirgends(welt, zwei)
+    _unveraendert(welt)
+    _doch_verkaufen(welt, eins, 3)
+    welt.lauf()
+    assert eins in _gelistet(welt)
+    _nirgends(welt, zwei)
+    _nirgends(welt, alt)
+
+    # Wer danach das andere behält, wird beim freigegebenen noch einmal gefragt
+    _ereignis(welt, "entscheidung_besonders", {
+        "exemplar": zwei, "entscheidung": "behalten", "arten": ["persoenlich"], "notiz": None}, 4)
+    welt.lauf()
+    assert eins not in _gelistet(welt)
+    assert "unbestimmt" in {z["art_des_werts"] for z in _besondere(welt, eins)}
+    _doch_verkaufen(welt, eins, 5)
+    welt.lauf()
+    assert eins in _gelistet(welt)
+    _unveraendert(welt)
+
+
+def test_behalten_am_ersten_nach_der_freigabe_des_zweiten_aendert_nichts(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    _doch_verkaufen(welt, neu, 2)
+    welt.lauf()
+    _ereignis(welt, "entscheidung_besonders", {
+        "exemplar": alt, "entscheidung": "behalten", "arten": ["persoenlich"], "notiz": None}, 3)
+    welt.lauf()
+    assert neu in _gelistet(welt)
+
+
+def test_die_freigabe_des_ersten_gibt_das_zweite_nicht_frei(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    _doch_verkaufen(welt, alt, 2)
+    welt.lauf()
+    _nirgends(welt, neu)
+    _unveraendert(welt)
+    _doch_verkaufen(welt, neu, 3)
+    welt.lauf()
+    assert neu in _gelistet(welt) and alt not in {
+        z["exemplar"] for z in welt.zeilen("verkauf") if z["zurueckgehalten"]}
+
+
+def test_der_grund_folgt_dem_standort_des_ersten(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    (vorher,) = _besondere(welt, neu)
+    _ereignis(welt, "standort_geaendert", {
+        "exemplar": alt, "standort": {"raum": None, "kasten": "K07", "boden": "B3"}}, 2)
+    welt.lauf()
+    (grund,) = _besondere(welt, neu)
+    assert "Kasten K07, Boden B3" in grund["grund"] and grund["zeitpunkt"] == vorher["zeitpunkt"]
+    _unveraendert(welt)
+
+
+def test_nur_eine_neue_art_am_ersten_sperrt_das_freigegebene_zweite_wieder(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    _doch_verkaufen(welt, neu, 2)
+    welt.lauf()
+    _vormerken(welt, alt, 3)  # dieselbe Art
+    welt.lauf()
+    assert neu in _gelistet(welt)
+    _ereignis(welt, "vorgemerkt",
+              {"exemplar": alt, "art_des_werts": "historisch", "grund": None}, 4)
+    welt.lauf()
+    _nirgends(welt, neu)
+
+
+def test_korrekturen_am_ersten_nehmen_den_grund_nicht_zurueck(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _vormerken(welt, alt)
+    neu = _scan_am_regal(welt, titel, 1)
+    _korrigieren(welt, alt, "isbn", "9783161484100", 2)
+    _korrigieren(welt, alt, "titel", "Ganz anders", 3)
+    welt.lauf()
+    _nirgends(welt, neu)
+    _unveraendert(welt)
+
+
+def test_die_gleiche_isbn_genuegt_auch_bei_anderem_titel(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _korrigieren(welt, alt, "titel", "Ganz etwas anderes", 0)
+    _vormerken(welt, alt, 1)
+    _nirgends(welt, _scan_am_regal(welt, titel, 2))
+
+
+def test_nach_bestaetigter_anderer_ausgabe_zaehlt_die_gescannte_isbn_weiter(welt):
+    buecher = _regal(welt)
+    titel = _titel(welt)
+    alt = buecher[titel]
+    fremd = next(z for z in welt.zeilen("ausgaben")
+                 if z["isbn"] and z["isbn"] != nachgestellt.isbn_zu(titel))
+    _ereignis(welt, "isbn_gescannt", {"exemplar": alt, "isbn": nachgestellt.isbn_zu(titel)}, 1)
+    _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": alt, "ausgabe": fremd["ausgabe"]}, 2)
+    _vormerken(welt, alt, 3)
+    _nirgends(welt, _scan_am_regal(welt, titel, 4))
+
+
+def test_ohne_katalog_bleibt_das_zweite_draussen_bis_beides_feststeht(welt):
+    titel = _titel(welt)
+    welt.lege_ab()
+    welt.lauf(abruf=None)
+    alt = {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare")}[titel]
+    _vormerken(welt, alt)
+    vorher = set(_verkauf(welt))
+    _scannen_am(welt, titel, 1)
+    welt.lauf(abruf=None)
+    (neu,) = set(_verkauf(welt)) - vorher
+    assert neu not in _gelistet(welt)
+    welt.lauf()
+    _nirgends(welt, neu)
 
 
 def _vor_der_vormerkung(ordner, kasten):
