@@ -26,8 +26,7 @@ def arbeitsordner(umgebung: Mapping[str, str]) -> Path | None:
         raise Verweigert("das ist kein Arbeitsordner eines Funktionstests")
     if umgebung.get("KOLOPHON_KATALOG") != KATALOG:
         raise Verweigert("das ist nicht der Testkatalog")
-    port = umgebung.get("KOLOPHON_TEST_SPARK_PORT") or SPARK_PORT
-    if umgebung.get("SPARK_REMOTE") != f"sc://localhost:{port}":
+    if umgebung.get("SPARK_REMOTE") != f"sc://localhost:{SPARK_PORT}":
         raise Verweigert("das ist nicht das Spark der Testumgebung")
     return ordner.resolve()
 

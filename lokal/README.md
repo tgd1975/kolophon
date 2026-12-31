@@ -165,7 +165,8 @@ uv run --project server --frozen python -m kolophon_lokal.funktionstest   # Test
 
 Der Gesamtlauf für Phase 1: künstlicher Kasten, echter Server, echtes Spark, Unity Catalog und PostgreSQL in der
 Testumgebung, Modell und Kataloge nachgestellt. Er läuft in der Umgebung des Servers, weil er dessen Pakete braucht.
-Die Nachstellung hängt nur er an (`funktionstest/haken/`), und sie greift nur im Testkatalog. Anleitung samt Test mit
+Die Nachstellung hängt nur er an (`funktionstest/haken/`), und sie greift nur im Testkatalog und auf den
+Vorgabe-Ports der Testumgebung; eigene Ports gelten für ihn nicht. Anleitung samt Test mit
 Handy und Regal: [docs/funktionstest.md](../docs/funktionstest.md).
 
 ## Versionen ändern

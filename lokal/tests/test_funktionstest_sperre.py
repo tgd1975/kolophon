@@ -48,3 +48,10 @@ def test_ein_ordner_ohne_marke_wird_verweigert(test_umgebung, tmp_path):
 def test_bilder_ausserhalb_des_arbeitsordners_werden_verweigert(tmp_path, wurzel):
     with pytest.raises(sperre.Verweigert):
         sperre.pruefe_wurzel(tmp_path.resolve(), wurzel)
+
+
+def test_ein_anderer_port_laesst_sich_nicht_dazuerklaeren(test_umgebung):
+    """Sonst zeigte die Variable auf einen beliebigen Spark, auch auf den des echten Bestands."""
+    env = test_umgebung | {"KOLOPHON_TEST_SPARK_PORT": "15002", "SPARK_REMOTE": "sc://localhost:15002"}
+    with pytest.raises(sperre.Verweigert):
+        sperre.arbeitsordner(env)
