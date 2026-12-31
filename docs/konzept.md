@@ -118,7 +118,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 
 **Einzelaufnahmen, Rückstau und Fehler**
 
-- **Ein Weg für alles:** Auch Regalfotos und einzelne Bücher laufen über die Pipeline. Der Server stößt sie nach dem Abschluss selbst an, denn neue Dateien erkennt Databricks laut [Dokumentation](https://docs.databricks.com/jobs/file-arrival-triggers) nur etwa im Minutentakt. Ein schneller Weg am Server vorbei ist zurückgestellt ([Entscheidung 0015](entscheidungen/0015-uebergabe-ueber-dateien.md)).
+- **Ein Weg für alles:** Auch Regalfotos und einzelne Bücher laufen über die Pipeline. Der Server stößt sie nach dem Abschluss selbst an, denn neue Dateien erkennt Databricks laut [Dokumentation](https://docs.databricks.com/jobs/file-arrival-triggers) nur etwa im Minutentakt. Ein schneller Weg an der Pipeline vorbei ist zurückgestellt ([Entscheidung 0015](entscheidungen/0015-uebergabe-ueber-dateien.md)).
 - **Rückstau:** Fotografierst du schneller, als verarbeitet wird, wächst nur die Warteschlange. Jedes Foto hat eine feste Kennung, daher erzeugt ein wiederholter Upload keine Dubletten.
 - **Fehler:** Fehlgeschlagene Schritte wiederholen sich automatisch. Erst nach mehreren Versuchen erscheint das Foto im Posteingang.
 
@@ -164,6 +164,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler |
 | Technik | `rueckmeldungen`, `aenderungen` | nummerierte Einträge für Posteingang und Abgleich |
+| Technik | `verarbeitet` | Ereignisse, die in den Gold-Tabellen schon wirken |
 | Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge; erst, wenn vollständig |
 | Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild und Barcode |
 | Bronze | `katalogantworten` | Anfrage, Quelle, Zeitpunkt und Rohantwort; Grundlage für eine Neuberechnung ohne neue Abfragen |
@@ -412,7 +413,7 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 3. **Änderungen als Ereignisse:** Jede Änderung hat eine eigene Kennung. Sie darf doppelt oder über beide Backends ankommen und zählt trotzdem nur einmal.
 4. **Eine Nummerierung:** Änderungsnummern für den Katalog vergibt nur die Pipeline, je Sammlung getrennt; sie passen daher auf beiden Seiten. Notizen und Lesestatus nummeriert das Synology selbst. Die App behält eigene Änderungen, bis die zuständige Seite sie bestätigt. Ein Wechsel des Backends verliert so nichts.
 5. **Konflikte:** Bei Notizen und Angaben gilt die jüngste Änderung je Feld. Bestätigte Angaben schlagen immer die KI.
-6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, zeigt der Zugriffstest vorab. Laut derselben Anleitung gilt die Anmeldung per Token für Adressen unter `/api/`. Deshalb ist der Pfad vor `/v1` einstellbar, und der Schlüssel der Sammlung steht in einem eigenen Kopf, `X-Kolophon-Geraet`.
+6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, zeigt der Zugriffstest vorab. Laut derselben Anleitung gilt die Anmeldung per Token für Adressen unter `/api/`. Deshalb ist der Pfad vor `/v1` einstellbar, und der Geräteschlüssel steht in einem eigenen Kopf, `X-Kolophon-Geraet`.
 7. **Ein Zugang, eine Sammlung:** Jeder Schlüssel gilt für genau eine Sammlung. Das Synology und die Bibliotheks-App können andere Sammlungen gar nicht lesen.
 
 ## Databricks und Mistral

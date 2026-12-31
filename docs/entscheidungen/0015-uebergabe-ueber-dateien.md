@@ -24,5 +24,5 @@ Die Einzelheiten stehen in `contracts/README.md`.
 
 - Server und Pipeline kennen einander nur über `contracts/`.
 - Die Rückmeldung je Boden dauert so lange wie ein Lauf. Ob das Ziel von ein bis zwei Minuten hält, zeigt der Pilot; in Databricks kommt die Startzeit eines Jobs dazu.
-- Ein Ereignis wirkt in Listen und Ansichten erst nach dem nächsten Lauf. Vormerkungen berücksichtigt der Server deshalb schon vorher.
+- Ein Ereignis wirkt in Listen und Ansichten erst nach dem nächsten Lauf. Was ein Buch sperrt oder aus dem Verkauf nimmt, berücksichtigt der Server deshalb schon vorher; die Tabelle `verarbeitet` sagt ihm, wann die Pipeline nachgezogen hat.
 - Ein schneller Weg bleibt möglich, braucht dann aber eine neue Entscheidung.
