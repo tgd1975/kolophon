@@ -22,7 +22,8 @@ SCHRIFT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BILD_BREITE, BILD_HOEHE = 1200, 800
 SCHRITT = 800  # Abstand zweier Aufnahmen; 400 Pixel überlappen
 BODENKANTE = 760
-MINDESTENS_SICHTBAR = 20
+RESTBREITE = 20  # schmälere Anschnitte erkennt niemand; sie stehen als Rest in der Wahrheit
+HINTERGRUND = (188, 178, 164)
 FARBEN = [(122, 46, 46), (36, 74, 112), (45, 96, 66), (196, 164, 92), (94, 60, 110), (210, 205, 190),
           (40, 40, 44), (168, 92, 48), (70, 110, 120), (225, 214, 170)]
 
@@ -33,7 +34,11 @@ class SchriftFehlt(Exception):
 
 @dataclass(frozen=True)
 class Ruecken:
-    """Ein sichtbarer Buchrücken in einem Bild. `exemplar` zählt das Buch im Regal, nicht den Titel."""
+    """Ein sichtbarer Buchrücken in einem Bild. `exemplar` zählt das Buch im Regal, nicht den Titel.
+
+    `rest` kennzeichnet Streifen unter RESTBREITE am Bildrand: Die Auswertung zählt sie weder als gefunden
+    noch als übersehen.
+    """
 
     exemplar: int
     titel: str | None
@@ -41,7 +46,8 @@ class Ruecken:
     sprache: str | None
     lesbar: bool
     angeschnitten: bool
-    rahmen: tuple  # (links, oben, rechts, unten) in Pixeln des Bildes
+    rahmen: tuple  # (links, oben, rechts, unten) in Pixeln des Bildes, rechts und unten ausschließlich
+    rest: bool = False
 
 
 @dataclass
@@ -160,9 +166,10 @@ def _male_ruecken(streifen, stand):
 
 def _sichtbar(stand, von):
     links, rechts = max(stand.links - von, 0), min(stand.links + stand.breite - von, BILD_BREITE)
-    if rechts - links < MINDESTENS_SICHTBAR:
+    if rechts <= links:
         return None
-    lesbar = stand.lesbar
+    rest = rechts - links < RESTBREITE
+    lesbar = stand.lesbar and not rest
     return Ruecken(
         exemplar=stand.exemplar,
         titel=stand.titel if lesbar else None,
@@ -171,6 +178,7 @@ def _sichtbar(stand, von):
         lesbar=lesbar,
         angeschnitten=stand.links <= von or stand.links + stand.breite >= von + BILD_BREITE,
         rahmen=(links, BODENKANTE - stand.hoehe, rechts, BODENKANTE),
+        rest=rest,
     )
 
 
@@ -180,7 +188,7 @@ def erzeuge_kasten(startwert, boeden=2, bilder_je_boden=3):
     breite = BILD_BREITE + (bilder_je_boden - 1) * SCHRITT
     bilder, exemplar = [], 1
     for boden in range(1, boeden + 1):
-        streifen = Image.new("RGB", (breite, BILD_HOEHE), (188, 178, 164))
+        streifen = Image.new("RGB", (breite, BILD_HOEHE), HINTERGRUND)
         ImageDraw.Draw(streifen).rectangle((0, BODENKANTE, breite, BILD_HOEHE), fill=(104, 74, 50))
         staende = _boden(zufall, buecher, boden, exemplar, breite)
         for stand in staende:
