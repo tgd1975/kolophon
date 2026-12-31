@@ -102,7 +102,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 
 ## Besondere Bücher und Sperre
 
-Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus der er folgt. Er verschwindet nie von selbst. Ein Exemplar ist **gesperrt**, solange einer seiner Gründe nicht `doch_verkaufen` trägt: in keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg. **Unentschieden** ist es, solange einer gar keine Entscheidung trägt.
+Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus der er folgt. Er verschwindet nie von selbst. Nennt die KI beim erneuten Fragen denselben Grund (Art und Text) noch einmal, kommt keine Zeile dazu. Ein Exemplar ist **gesperrt**, solange einer seiner Gründe nicht `doch_verkaufen` trägt: in keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg. **Unentschieden** ist es, solange einer gar keine Entscheidung trägt.
 
 - `behalten`, `familie`, `archiv_bibliothek` und `antiquariat` gelten für das ganze Buch.
 - `doch_verkaufen` nennt in `arten` (Pflicht) die Arten aller angezeigten Gründe und gilt für Gründe dieser Arten, auch spätere.
@@ -146,7 +146,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
-- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist.
+- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist. Nicht gelaufen ist sie auch, solange hochgeladene Fotos zu dem Buch nicht verarbeitet sind. Löst sich das durch Warten nicht (kein Titel bekannt, oder nie eine brauchbare Antwort), sagt `hinweis`, was zu tun ist; `entscheidung_besonders` mit `doch_verkaufen` ersetzt dann die Prüfung, `arten` darf dabei leer sein.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 
