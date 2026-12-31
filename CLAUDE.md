@@ -24,6 +24,7 @@ Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/RE
 - `uv run --directory lokal pytest` – schnelle Tests ohne Dienste
 - `uv run --directory lokal pytest -m dienste` – Tests mit Diensten, einige Minuten; die Testumgebung muss gestoppt sein
 - `uv run --project lokal python -m kolophon_lokal.serverless pipeline/` – findet Aufrufe, die Databricks Serverless nicht kann
+- Funktionstest für Phase 1, vom Server bis zur ISBN-Liste: `uv run --project server --frozen python -m kolophon_lokal.funktionstest` – die Testumgebung muss gestoppt sein
 
 ## Regeln
 

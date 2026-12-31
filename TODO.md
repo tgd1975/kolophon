@@ -1,21 +1,22 @@
 # TODO
 
-Nächste Kennung: TD-19
+Nächste Kennung: TD-20
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
-- [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der Regalböden sind da. Es fehlt noch ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
-- [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
+- [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der ersten Regalböden sind da. Es fehlen noch Böden mit fremdsprachigen Büchern, je Hauptsprache (Englisch, Französisch, Italienisch, Russisch, Spanisch) mindestens 20 Bücher – sonst gibt es für die Sprache kein Urteil. Und ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
+- [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 
 ## Phase 1 (lokal)
 
-- [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
+- [ ] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander** – [#31](https://github.com/tgd1975/kolophon/issues/31), nicht nötig für den Funktionstest, sinnvoll vor dem ersten großen Bestand
 
 ## Erledigt
 
+- [x] TD-14 - **Gesamtlauf als Funktionstest:** ein Befehl in `lokal/`, vom künstlichen Kasten bis zur ISBN-Liste, mit Anleitung für Handy und Regal – [#13](https://github.com/tgd1975/kolophon/issues/13). [2026-12-31]
 - [x] TD-16 - **Randfälle Erfassungs-App:** Freigaben im Posteingang, Nachfotos, Uhr, Vorschauen – [#25](https://github.com/tgd1975/kolophon/issues/25). [2026-12-31]
 - [x] TD-18 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
 - [x] TD-15 - **Ausgabenlimit bei Mistral:** als monatliches Limit der Organisation gesetzt, es deckelt alles, was über das Kontingent des Tarifs hinaus Geld kostet; ein eigenes Limit je Schlüssel entfällt. [2026-12-31]
