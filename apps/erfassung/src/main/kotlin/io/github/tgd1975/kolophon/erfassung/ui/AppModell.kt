@@ -183,6 +183,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                     sammlung.value = antwort.wert.sammlung.kennung
                     verbindung = liesVerbindung()
                     gleicheAb()
+                    // Bei der ersten Einrichtung gibt es noch nichts, wohin man zurück könnte.
+                    if (seite == Seite.Einrichtung) oeffne(Seite.Aufnehmen)
                 }
                 Antwort.KeinNetz -> verbindungsFehler = ursacheText("kein_netz")
                 is Antwort.Abgelehnt -> verbindungsFehler = ursacheText(

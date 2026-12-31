@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -19,7 +22,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KolophonTheme { Rahmen(modell) } }
+        setContent {
+            KolophonTheme {
+                // Unter der Statusleiste liegt das Band in der Hauptfarbe: hell im dunklen Design und umgekehrt.
+                val dunkel = isSystemInDarkTheme()
+                SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dunkel }
+                Rahmen(modell)
+            }
+        }
         // Plant auch die Arbeit im Hintergrund und setzt nach einem Neustart fort.
         modell.gleicheAb()
         lifecycleScope.launch {

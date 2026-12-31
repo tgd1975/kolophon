@@ -122,7 +122,8 @@ fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Sta
         jaMoeglich = gueltig,
     ) {
         OutlinedTextField(kasten, { kasten = it }, label = { Text("Kasten, etwa K03") }, keyboardOptions = gross)
-        OutlinedTextField(boden, { boden = it }, label = { Text("Boden, etwa B2 (frei lassen: ganzer Kasten)") }, keyboardOptions = gross)
+        OutlinedTextField(boden, { boden = it }, label = { Text("Boden, etwa B2") }, keyboardOptions = gross)
+        Hinweis("Boden frei lassen heißt: der ganze Kasten.")
         OutlinedTextField(
             reihe, { reihe = it }, label = { Text("Reihe, 1 ist vorne (freiwillig)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
