@@ -9,6 +9,7 @@ from kolophon_core.ereignisse import barcode_ereignis
 from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Einordnung, Pruefung, alle_gruende
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.korrekturen import Ereignis, KiAngabe
+from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import buch_aus_angaben
 
@@ -75,10 +76,10 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
         return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
-                                verkaufsregeln, schwellen)
+                                verkaufsregeln, schwellen, aufgenommen=aufgenommen)
 
     return bewerte
 
@@ -209,7 +210,7 @@ def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, ver
         pruefung = alle_gruende(
             [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
             zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), ungueltig=(),
+            nachfotos_offen=(), foto_gescheitert=(), ungueltig=(),
         )["e1"]
         ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
         assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN
@@ -238,9 +239,109 @@ def test_was_sich_nicht_pruefen_laesst_entscheidet_ein_mensch(bewerte, hindernis
     assert not gesperrt.freigabe.darf and liste(gesperrt) == ()
 
 
+def _frei(bewerte, *ereignisse, ki_angaben=()):
+    """Ob `doch_verkaufen` die Prüfung noch ersetzt."""
+    angaben = [ki("gattung", "sachbuch"), *ki_angaben]
+    return bewerte(angaben, list(ereignisse), geprueft=False, hindernis=VON_HAND).freigabe.darf
+
+
+def _doch(minute):
+    return von_hand("entscheidung", ("doch_verkaufen", ()), minute)
+
+
+def _scan(minute, isbn=ISBN):
+    return von_hand("isbn_gescannt", isbn, minute)
+
+
+def _ausgabe(minute, ausgabe, **felder):
+    """Eine bestätigte Ausgabe kommt als mehrere Angaben mit einer Kennung."""
+    return [Ereignis(f"a-{minute}", "g", T + timedelta(minutes=minute), feld, wert)
+            for feld, wert in {"ausgabe": ausgabe, **felder}.items()]
+
+
+def test_der_erste_scan_hebt_keine_freigabe_auf(bewerte):
+    """N5: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand."""
+    assert _frei(bewerte, _doch(2), _scan(3))
+    # Auch nicht, wenn die KI oder der Katalog eine andere ISBN nannten: Das zählt nicht als „davor“
+    assert _frei(bewerte, _doch(2), _scan(3), ki_angaben=[ki("isbn", "9783000000027")])
+    assert not _frei(bewerte, _doch(2), _scan(3), _scan(4, "9783000000027"))
+    assert _frei(bewerte, _doch(2), _scan(3), _scan(4))
+
+
+def test_die_erste_bestaetigte_ausgabe_hebt_keine_freigabe_auf(bewerte):
+    """N5"""
+    erste = _ausgabe(3, "a1", titel="Nebelsee", verlag="Kellerpresse")
+    assert _frei(bewerte, _doch(2), *erste)
+    assert _frei(bewerte, _doch(2), *erste, *_ausgabe(4, "a1", titel="Nebelsee", verlag="Kellerpresse"))
+    assert not _frei(bewerte, _doch(2), *erste, *_ausgabe(4, "a2", titel="Nebelsee"))
+    assert not _frei(bewerte, *_ausgabe(1, "a1"), _doch(2), *_ausgabe(3, "a2"))
+    # Was sie nennt, kennt man: Dieselbe Angabe als Korrektur ist nichts Neues, eine andere schon
+    assert _frei(bewerte, _doch(2), *erste, von_hand("verlag", "Kellerpresse", 4))
+    assert not _frei(bewerte, _doch(2), *erste, von_hand("verlag", "Ein anderer Verlag", 4))
+
+
+def test_es_zaehlt_der_zeitpunkt_nicht_das_eintreffen(bewerte):
+    """T3"""
+    andere = _scan(1, "9783000000027")
+    for folge in ([_scan(3), _doch(2), andere], [andere, _doch(2), _scan(3)]):
+        assert not _frei(bewerte, *folge)
+    spaet = replace(von_hand("verlag", "Neu", 1), empfangen=T + timedelta(minutes=9))
+    assert _frei(bewerte, _doch(2), spaet)
+
+
+def test_zurueck_zum_alten_wert_ist_auch_eine_aenderung(bewerte):
+    verlag = [von_hand("verlag", "A", 1), von_hand("verlag", "B", 2), von_hand("verlag", "A", 4)]
+    assert not _frei(bewerte, *verlag, _doch(3))
+
+
+@pytest.mark.parametrize("urteil", ["behalten", "familie", "antiquariat", "archiv_bibliothek"])
+def test_zu_entschiedenen_buechern_steht_kein_hinweis(bewerte, urteil):
+    """P3: Sonst böte die App zu ihnen die Freigabe an."""
+    entschieden = von_hand("entscheidung", (urteil, None), 2)
+    for anders in ({"hindernis": VON_HAND}, {}):
+        assert bewerte(ereignisse=[entschieden], geprueft=False, **anders).hinweis is None
+    # Eine jüngere Vormerkung macht das Buch wieder unentschieden
+    wieder = bewerte(ereignisse=[entschieden, von_hand("vorgemerkt", ("geld", None), 3)],
+                     geprueft=False, hindernis=VON_HAND)
+    assert wieder.hinweis == VON_HAND
+
+
 def test_eine_entscheidung_ersetzt_keine_pruefung_die_noch_kommt(bewerte):
     doch = von_hand("entscheidung", ("doch_verkaufen", ("selten",)))
     assert not bewerte(ereignisse=[doch], geprueft=False).freigabe.darf
+
+
+def test_nach_einer_aenderung_der_angaben_braucht_es_eine_neue_entscheidung(bewerte):
+    """G1: Die Entscheidung galt dem, was damals über das Buch bekannt war."""
+    def frei(*ereignisse, **anders):
+        return bewerte([ki("gattung", "sachbuch")], list(ereignisse), geprueft=False,
+                       hindernis=VON_HAND, **anders).freigabe.darf
+
+    def doch(minute):
+        return von_hand("entscheidung", ("doch_verkaufen", ()), minute)
+
+    scan = von_hand("isbn_gescannt", ISBN, 1)
+    assert frei(scan, doch(2))
+    verlag = von_hand("verlag", "Ein anderer Verlag", 3)
+    assert not frei(scan, doch(2), verlag)
+    assert not frei(scan, doch(3), verlag)  # gleich alt ist nicht jünger
+    assert frei(scan, doch(2), verlag, doch(4))
+    # Dasselbe noch einmal zu nennen ändert nichts
+    assert frei(scan, doch(2), von_hand("isbn_gescannt", ISBN, 3))
+    assert not frei(scan, doch(2), von_hand("isbn_gescannt", "9783000000027", 3))
+    # Was am Buch nichts ändert, auch nicht
+    assert frei(doch(2), von_hand("status", "verkaufen", 3), von_hand("paket", "P1", 4),
+                von_hand("standort", (("kasten", "K02"),), 5))
+    # Eine neue Aufnahme ist eine Änderung
+    assert not frei(doch(2), aufgenommen=T + timedelta(minutes=3))
+    assert frei(doch(2), aufgenommen=T + timedelta(minutes=1))
+
+
+def test_ohne_hindernis_ersetzt_keine_entscheidung_die_pruefung(bewerte):
+    """G1: Solange etwas aussteht, auch die Antwort der KI, kann noch ein Grund dazukommen."""
+    doch = von_hand("entscheidung", ("doch_verkaufen", ()))
+    ergebnis = bewerte(ereignisse=[doch], geprueft=False)
+    assert (ergebnis.freigabe.darf, ergebnis.hinweis) == (False, PRUEFUNG_AUSSTEHT)
 
 
 def liste(ergebnis):
@@ -293,3 +394,7 @@ def test_unhashbare_merkmale_brechen_nichts_ab():
 def test_ereignisse_duerfen_ein_generator_sein():
     scan = von_hand("isbn_gescannt", ISBN)
     assert buch_aus_angaben("e1", iter([ki("titel", "Nebelsee")]), iter([scan])).isbn == ISBN
+
+
+def test_freigegeben_ohne_ausgabe_hebt_nichts_auf(bewerte):
+    assert _frei(bewerte, _doch(2), von_hand("freigegeben", True, 3))

@@ -7,7 +7,7 @@ import logging
 from itertools import groupby
 
 from .. import bestand
-from ..bewerten import AUFGABE, anfrage, bewerten
+from ..bewerten import AUFGABE, anfrage, bewerten, nichts_zu_fragen
 from ..exemplar import Exemplar
 from ..ki import Offen
 from ..kontext import Kontext
@@ -23,7 +23,7 @@ def _faellig(k: Kontext, b) -> list[tuple[str, str, Exemplar]]:
     faellig = []
     for kennung, e in b.exemplare.items():
         eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
-        if kennung in offen or (text == "{}" and not e.ruecken_sha256):
+        if kennung in offen or nichts_zu_fragen(text, e):
             continue
         if k.ki.gespeichert(AUFGABE, eingabe) is None or k.ki.neu:
             faellig.append((eingabe, text, e))
@@ -41,8 +41,12 @@ def lauf(k: Kontext) -> None:
             for eingabe, text, e in gruppe:
                 bild = None
                 if sha := e.ruecken_sha256:
-                    bild = foto_fuer_modell(k, fotos.get(sha) or bilddatei(sha))
+                    datei = fotos.get(sha) or bilddatei(sha)
+                    bild = foto_fuer_modell(k, datei)
                     if bild is None:
+                        # Eine fehlende Datei kann noch kommen, eine kaputte bleibt kaputt
+                        if k.lies(datei) is not None:
+                            k.ruecken_unlesbar.add(sha)
                         # Nur mit dem Text gefragt, gälte es als geprüft, ohne dass der Rücken zu sehen war
                         protokoll.warning("Exemplar %s: Bild des Rückens fehlt oder ist unlesbar", e.kennung)
                         continue

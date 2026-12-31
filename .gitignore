@@ -46,8 +46,9 @@ besondere*.toml
 !/config/besondere.toml
 
 # Zugangsdaten
-.env
-.env.*
+# Auch Kopien wie prod.env.bak, .env~ oder „.env (Kopie)“, in jeder Schreibweise
+.[Ee][Nn][Vv]*
+*.[Ee][Nn][Vv][-_ .~(]*
 !.env.example
 *.pem
 *.key
@@ -59,7 +60,7 @@ besondere*.toml
 *.cer
 *.csr
 keystore.properties
-*.env
+*.[Ee][Nn][Vv]
 *.pgpass
 *.passwort
 *.token

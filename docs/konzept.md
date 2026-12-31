@@ -166,7 +166,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler |
 | Technik | `rueckmeldungen`, `aenderungen` | nummerierte Einträge für Posteingang und Abgleich |
-| Technik | `verarbeitet` | Ereignisse, die in den Gold-Tabellen schon wirken |
+| Technik | `verarbeitet` | Ereignisse und Nachfotos, die in den Gold-Tabellen schon wirken |
 | Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge; erst, wenn vollständig |
 | Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild und Barcode |
 | Bronze | `katalogantworten` | Anfrage, Quelle, Zeitpunkt und Rohantwort; Grundlage für eine Neuberechnung ohne neue Abfragen |

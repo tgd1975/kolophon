@@ -1,4 +1,4 @@
-"""Erst nach Gold: Welche Ereignisse in den Verkaufstabellen wirken (contracts/)."""
+"""Erst nach Gold: Welche Ereignisse und Nachfotos in den Verkaufstabellen wirken (contracts/)."""
 from ..kontext import Kontext
 
 

@@ -24,9 +24,10 @@ braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
 nötig, `KOLOPHON_REGELN`, `KOLOPHON_PROMPTS` und `KOLOPHON_BESONDERE` (Vorgabe `data/besondere.toml`: eigene Themen,
-Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Fehlt die Vorgabedatei, warnt
-der Lauf; fehlt eine in `KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der
-Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
+Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Erlaubt ist nur
+`[listen]` mit den Listen von dort, jede aus nicht leeren Texten; sonst bricht der Lauf mit Exit 2 ab und nennt nur den
+Abschnitt. Fehlt die Vorgabedatei oder ergibt die Datei keinen Eintrag, warnt der Lauf; fehlt eine in
+`KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
 das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
@@ -83,7 +84,19 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   hochgeladenen Fotos zu ihm noch warten, sein Titel bekannt ist und die Antwort von `buch_einordnen` zu den jetzigen
   Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket (`core`, `hinweise.pruefstand`).
 - **Löst sich das nicht durch Warten,** nennt `verkauf.hinweis`, was zu tun ist: „Titel eintragen“, oder „Von Hand
-  prüfen“, wenn nie eine brauchbare Antwort kam. Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung.
+  prüfen“, wenn nie eine brauchbare Antwort kam, das Rückenbild da ist, sich aber nicht öffnen lässt, oder ein Foto
+  des Buchs endgültig gescheitert ist, ein Nachfoto oder eine Seite der ersten Einzelaufnahme. Solange etwas
+  aussteht, auch die Antwort der KI, steht dort keines von beiden; ist zum Buch `behalten` oder Ähnliches
+  entschieden, bleibt die Spalte leer. Fehlt das Rückenbild ganz, wartet das Buch: Die Datei kann noch kommen.
+- **Freigabe:** Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung, wenn es jünger ist als die letzte
+  Änderung am Buch (contracts/, „Verfall der Freigabe“; `core`, `sperre.angaben_geaendert`).
+- **Nachfotos** stehen in `verarbeitet`, sobald alle ihre Bilder fertig und eingerechnet sind oder die Aufnahme
+  abgelegt ist, auch wenn die abgelegte Datei kein Exemplar mehr nennt. Bis dahin lässt der Server das Buch weg.
+  Nach einem Update dieser Regeln einmal einen Lauf anstoßen (`kolophon-pipeline lauf`): Erst er trägt ein, was
+  frühere Läufe nicht eingetragen haben.
+- **Abgelegte Aufnahmen** mit unbrauchbarer Abschlussdatei vermerkt die Pipeline in `abgelegt/aufnahme-<aufnahme>.json` mit der Zeit des Ablegens.
+  Sie zählt nur, wenn die Datei selbst keine lesbare Zeit mehr nennt; fehlt der Vermerk dann, holt ein Lauf ihn nach
+  (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
   dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.

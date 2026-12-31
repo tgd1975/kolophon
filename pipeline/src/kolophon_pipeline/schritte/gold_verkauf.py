@@ -113,7 +113,7 @@ def _beruecksichtigt(b: Bestand) -> set[str]:
 
 
 def lauf(k: Kontext) -> set[str]:
-    """Die Ereignisse, die Gold berücksichtigt. Erst sie gelten als verarbeitet."""
+    """Die Ereignisse und Nachfotos, die Gold berücksichtigt. Erst sie gelten als verarbeitet."""
     if k.zweck == "bibliothek":
         return set()
     b = bestand.holen(k)
@@ -133,4 +133,4 @@ def lauf(k: Kontext) -> set[str]:
     k.tabellen.abgleichen("isbn_listen", listen)
     k.tabellen.abgleichen("pakete", pakete)
     k.tabellen.abgleichen("kennzahlen", kennzahlen.rechnen(k.tabellen))
-    return _beruecksichtigt(b)
+    return _beruecksichtigt(b) | b.nachfotos_verarbeitet

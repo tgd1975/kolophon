@@ -2,7 +2,7 @@
 import pytest
 
 import daten
-from conftest import sende
+from conftest import lege_bild_hoch, schliesse_ab, sende
 from tabellendaten import grund, listeneintrag, verkauf
 
 B = daten.kennung("foto")
@@ -179,6 +179,42 @@ def test_lauf_zwischen_zwei_abfragen(welt, zwei, e, weg, vor_abfrage):
     assert E1 not in gezeigt
 
 
+def nachfoto(welt, exemplar, abschliessen=True):
+    api = welt.api()
+    angelegt = api.post("/v1/captures", json=daten.aufnahme("nachfoto", art="buch", exemplar=exemplar))
+    assert angelegt.status_code == 201, angelegt.text
+    assert lege_bild_hoch(api, aufnahme="nachfoto").status_code == 201
+    if abschliessen:
+        assert schliesse_ab(api, aufnahme="nachfoto").status_code == 200
+    return daten.kennung("nachfoto")
+
+
+def test_ein_unverarbeitetes_nachfoto_haelt_sein_buch_zurueck(welt, zwei):
+    """G5: Auf ihm kann stehen, was das Buch besonders macht."""
+    aufnahme = nachfoto(welt, E1)
+    assert in_listen(zwei) == [E2] == [e["exemplar"] for e in vorschlaege(zwei)["eintraege"]]
+    # Verarbeitet, auch wenn es endgültig gescheitert ist: Dann gilt, was in den Tabellen steht
+    welt.tabellen.schreibe("probe-a", "verarbeitet", {"ereignis": aufnahme})
+    assert in_listen(zwei) == [E1, E2] == vorgeschlagen(zwei)
+
+
+def test_ein_nachfoto_ohne_abschluss_haelt_nichts_zurueck(welt, zwei):
+    """Die App schließt es vielleicht nie ab; verarbeitet wird erst danach."""
+    nachfoto(welt, E1, abschliessen=False)
+    assert in_listen(zwei) == [E1, E2]
+
+
+def test_ein_nachfoto_ohne_abschlussdatei_haelt_nichts_zurueck(welt, zwei, monkeypatch):
+    """Die Pipeline sieht es nie: Kommt die App nicht wieder, bliebe das Buch für immer verschwunden."""
+    def kein_platz(*a, **k):
+        raise OSError("Platte voll")
+
+    nachfoto(welt, E1, abschliessen=False)
+    monkeypatch.setattr(welt.ablage, "schreibe_abschluss", kein_platz)
+    assert schliesse_ab(welt.api(), aufnahme="nachfoto").status_code >= 500
+    assert in_listen(zwei) == [E1, E2]
+
+
 def test_lesereihenfolge(welt, zwei):
     listen(zwei)
     assert welt.tabellen.gelesen == ["verarbeitet", "isbn_listen", "verkauf"]
@@ -308,3 +344,10 @@ def test_kennzahlen(welt):
         "ki_kosten_usd": 0.25,
         "trefferquote": [{"sprache": "de", "quote": 0.9}, {"sprache": "ru", "quote": None}],
     }
+
+
+def test_mit_zwei_nachfotos_zaehlt_erst_das_letzte_verarbeitete(welt, zwei, monkeypatch):
+    monkeypatch.setattr(welt.speicher, "nachfotos", lambda s: [("n1", E1), ("n2", E1)])
+    for fertig in ("n1", "n2"):
+        welt.tabellen.ersetze("probe-a", "verarbeitet", {"ereignis": fertig})
+        assert in_listen(zwei) == [E2], fertig

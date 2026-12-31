@@ -24,6 +24,7 @@ class Kontext:
     gruende: dict[str, str] = field(default_factory=dict)  # je Bild: warum es in diesem Lauf wartet
     unlesbar: set[str] = field(default_factory=set)  # Bilder, die sich nicht öffnen lassen
     gedreht: dict[str, bytes | None] = field(default_factory=dict)  # je Ausschnitt, um 180 Grad
+    ruecken_unlesbar: set[str] = field(default_factory=set)  # Rückenbilder, die da, aber kaputt sind
     abschluesse: list[dict] | None = None  # je Lauf einmal gelesen
     bestand: Any = None  # `bestand.Bestand`, je Lauf einmal
     beginn: datetime | None = None  # des Laufs, gemessen bevor er Ereignisse liest

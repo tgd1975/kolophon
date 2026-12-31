@@ -69,9 +69,12 @@ def test_ereignisse_vor_der_tabelle(welt, monkeypatch):
     echt = welt.speicher.ereignisse
     monkeypatch.setattr(welt.speicher, "ereignisse",
                         lambda *a: reihenfolge.append("speicher") or echt(*a))
+    nachfotos = welt.speicher.nachfotos
+    monkeypatch.setattr(welt.speicher, "nachfotos",
+                        lambda *a: reihenfolge.append("nachfotos") or nachfotos(*a))
     welt.tabellen.vor_jedem_lesen = reihenfolge.append
     ausstehend.lies(welt.dienste, "probe-a")
-    assert reihenfolge == ["speicher", "verarbeitet"]
+    assert reihenfolge == ["speicher", "nachfotos", "verarbeitet"]
 
 
 def test_je_sammlung(welt):
