@@ -1,0 +1,404 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "832534b77846dfd2717bd91b9fbeabc3",
+    "entities": [
+      {
+        "tableName": "aufnahme",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `art` TEXT NOT NULL, `standort` TEXT NOT NULL, `exemplar` TEXT, `geraet` TEXT NOT NULL, `reihenfolge` INTEGER NOT NULL, `angelegt` INTEGER NOT NULL, `fertig` INTEGER NOT NULL, `grund` TEXT, `endgueltig` INTEGER NOT NULL, `versuche` INTEGER NOT NULL, `abweichung` INTEGER, `begonnen_wand` INTEGER NOT NULL, `begonnen_basis` INTEGER NOT NULL, `begonnen_start` INTEGER NOT NULL, `abgeschlossen_wand` INTEGER, `abgeschlossen_basis` INTEGER, `abgeschlossen_start` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "art",
+            "columnName": "art",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "standort",
+            "columnName": "standort",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exemplar",
+            "columnName": "exemplar",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "geraet",
+            "columnName": "geraet",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reihenfolge",
+            "columnName": "reihenfolge",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "angelegt",
+            "columnName": "angelegt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fertig",
+            "columnName": "fertig",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "grund",
+            "columnName": "grund",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "endgueltig",
+            "columnName": "endgueltig",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "versuche",
+            "columnName": "versuche",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "abweichung",
+            "columnName": "abweichung",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "begonnen.wand",
+            "columnName": "begonnen_wand",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "begonnen.basis",
+            "columnName": "begonnen_basis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "begonnen.start",
+            "columnName": "begonnen_start",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "abgeschlossen.wand",
+            "columnName": "abgeschlossen_wand",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "abgeschlossen.basis",
+            "columnName": "abgeschlossen_basis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "abgeschlossen.start",
+            "columnName": "abgeschlossen_start",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "bild",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `aufnahme` TEXT NOT NULL, `stelle` INTEGER NOT NULL, `datei` TEXT, `vorschau` TEXT NOT NULL, `sha256` TEXT NOT NULL, `seite` TEXT, `barcode` TEXT, `hochgeladen` INTEGER NOT NULL, `aufgenommen_wand` INTEGER NOT NULL, `aufgenommen_basis` INTEGER NOT NULL, `aufgenommen_start` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`aufnahme`) REFERENCES `aufnahme`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aufnahme",
+            "columnName": "aufnahme",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stelle",
+            "columnName": "stelle",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "datei",
+            "columnName": "datei",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vorschau",
+            "columnName": "vorschau",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sha256",
+            "columnName": "sha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seite",
+            "columnName": "seite",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "barcode",
+            "columnName": "barcode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hochgeladen",
+            "columnName": "hochgeladen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aufgenommen.wand",
+            "columnName": "aufgenommen_wand",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aufgenommen.basis",
+            "columnName": "aufgenommen_basis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aufgenommen.start",
+            "columnName": "aufgenommen_start",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_bild_aufnahme",
+            "unique": false,
+            "columnNames": [
+              "aufnahme"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_bild_aufnahme` ON `${TABLE_NAME}` (`aufnahme`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "aufnahme",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "aufnahme"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ereignis",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kennung` TEXT NOT NULL, `reihenfolge` INTEGER NOT NULL, `geraet` TEXT NOT NULL, `sammlung` TEXT NOT NULL, `art` TEXT NOT NULL, `daten` TEXT NOT NULL, `zustand` TEXT NOT NULL, `grund` TEXT, `meldung` TEXT, `angenommenAm` INTEGER, `abweichung` INTEGER, `zeit_wand` INTEGER NOT NULL, `zeit_basis` INTEGER NOT NULL, `zeit_start` INTEGER NOT NULL, PRIMARY KEY(`kennung`))",
+        "fields": [
+          {
+            "fieldPath": "kennung",
+            "columnName": "kennung",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reihenfolge",
+            "columnName": "reihenfolge",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "geraet",
+            "columnName": "geraet",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sammlung",
+            "columnName": "sammlung",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "art",
+            "columnName": "art",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "daten",
+            "columnName": "daten",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zustand",
+            "columnName": "zustand",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "grund",
+            "columnName": "grund",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "meldung",
+            "columnName": "meldung",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "angenommenAm",
+            "columnName": "angenommenAm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "abweichung",
+            "columnName": "abweichung",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zeit.wand",
+            "columnName": "zeit_wand",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zeit.basis",
+            "columnName": "zeit_basis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zeit.start",
+            "columnName": "zeit_start",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "kennung"
+          ]
+        }
+      },
+      {
+        "tableName": "eintrag",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`quelle` TEXT NOT NULL, `art` TEXT NOT NULL, `kennung` TEXT NOT NULL, `nummer` INTEGER NOT NULL, `zeitpunkt` TEXT NOT NULL, `daten` TEXT NOT NULL, `neu` INTEGER NOT NULL, PRIMARY KEY(`quelle`, `art`, `kennung`))",
+        "fields": [
+          {
+            "fieldPath": "quelle",
+            "columnName": "quelle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "art",
+            "columnName": "art",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kennung",
+            "columnName": "kennung",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nummer",
+            "columnName": "nummer",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zeitpunkt",
+            "columnName": "zeitpunkt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "daten",
+            "columnName": "daten",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "neu",
+            "columnName": "neu",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "quelle",
+            "art",
+            "kennung"
+          ]
+        }
+      },
+      {
+        "tableName": "ablage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `inhalt` TEXT NOT NULL, PRIMARY KEY(`name`))",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inhalt",
+            "columnName": "inhalt",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "name"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '832534b77846dfd2717bd91b9fbeabc3')"
+    ]
+  }
+}
