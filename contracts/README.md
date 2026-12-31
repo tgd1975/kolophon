@@ -40,7 +40,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 
 Der Abschluss muss nicht jedes gespeicherte Bild nennen. Nicht genannte bleiben gespeichert, stehen aber nicht in der Abschlussdatei und werden nicht verarbeitet; zu `bilder_je_aufnahme` zählen sie mit. Nach dem Abschluss nimmt die Aufnahme kein neues Bild mehr an (409 `konflikt`).
 
-`naechster_boden` (je Bild, freiwillig, sonst `false`): Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen. Ohne `bewegung` gilt dann die Reihe z dieses Bilds als Reihe z+1 des vorigen, soweit es sie gab, sonst als neuer Boden darunter. Mit `bewegung` gilt die Bewegung.
+`naechster_boden` (je Bild, freiwillig, sonst `false`): Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen. Ohne `bewegung` ist dann die Hauptreihe dieses Bilds der Boden unmittelbar unter der Hauptreihe des vorigen Bilds, die übrigen Reihen richten sich danach aus; ohne das Zeichen zeigt ein Bild denselben Boden wie das vorige. Hauptreihe ist die mit den meisten nicht angeschnittenen Rücken (der Rahmen berührt weder oben noch unten den Bildrand), bei Gleichstand die höhere. Mit `bewegung` gilt die Bewegung.
 
 Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Zeitpunkte, die der Server noch nicht gespeichert hat, darf sie berichtigen wie bei Ereignissen. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
 

@@ -2,8 +2,11 @@
 
 Beim Abfahren eines Kastens zeigt jedes Foto nur einen Ausschnitt. Die Bewegungsdaten,
 aufaddiert, geben jeder Reihe eines Fotos eine Höhe im Kasten; Reihen auf gleicher Höhe sind
-derselbe Boden, B1 ist der oberste. Ohne Bewegungsdaten zählt, was das Modell meldet, und das
-Zeichen des Menschen „nächster Boden“: Reihe z ist dann Reihe z+1 des Fotos davor (contracts/).
+derselbe Boden, B1 ist der oberste.
+
+Ohne Bewegungsdaten richtet sich jedes Foto an der Hauptreihe des vorigen aus: Nach dem Zeichen
+„nächster Boden“ liegt seine Hauptreihe unmittelbar darunter (contracts/), sonst zeigt es
+denselben Boden. Seine übrigen Reihen folgen darüber und darunter.
 """
 from collections import Counter
 from collections.abc import Sequence
@@ -64,31 +67,33 @@ def boeden(
 
     hoch: list[float] = []  # je Boden seine Höhe im Kasten
     stehen: list[tuple[_Reihe, int]] = []  # Reihe und ihr Boden
-    davor: dict[int, int] = {}  # Zählung am jetzigen Platz -> Boden
+    vorige: tuple[int, float] | None = None  # Hauptreihe davor: ihr Boden und ihre Höhe im Bild
+    zeichen = 0  # „nächster Boden“, seit zuletzt eine Reihe zu sehen war
     lage = 0.0  # Höhe der Oberkante des Bilds
     for bild, je_bild in zip(bilder, reihen):
         ohne_bewegung = bild.bewegung_y is None
         lage += bild.bewegung_y or 0.0
-        if ohne_bewegung and bild.naechster_boden:
-            lage += 1.0  # Eine Bildhöhe: Was neu ist, liegt unter allem davor
-            davor = {z - 1: boden for z, boden in davor.items() if z > 1}
-        if ohne_bewegung:
-            treffer = {i: davor[r.zaehlung] for i, r in enumerate(je_bild) if r.zaehlung in davor}
+        zeichen = zeichen + bild.naechster_boden if ohne_bewegung else 0
+        if not je_bild:
+            continue
+        haupt = _hauptreihe(je_bild, schwellen)
+        if ohne_bewegung and vorige:
+            zugeordnet = _ausgerichtet(je_bild, haupt, vorige, zeichen, hoch, naehe)
+            lage = hoch[zugeordnet[haupt]] - je_bild[haupt].mitte  # für Bilder mit Bewegung danach
         else:
             treffer = _treffer([lage + r.mitte for r in je_bild], hoch, naehe)
             if treffer:
                 # Dieselben Böden wie zuvor: Was abweicht, ist Messfehler der Bewegung
                 lage += median(hoch[t] - (lage + je_bild[i].mitte) for i, t in treffer.items())
-        jetzt = {}
-        for i, reihe in enumerate(je_bild):
-            boden = treffer.get(i)
-            if boden is None:
-                boden = len(hoch)
-                hoch.append(lage + reihe.mitte)
-            jetzt[reihe.zaehlung] = boden
-            stehen.append((reihe, boden))
-        # Ohne Bewegung steht das Handy noch am selben Platz: Früher Gesehenes gilt weiter
-        davor = davor | jetzt if ohne_bewegung else jetzt or davor
+            zugeordnet = []
+            for i, reihe in enumerate(je_bild):
+                if (boden := treffer.get(i)) is None:
+                    boden = len(hoch)
+                    hoch.append(lage + reihe.mitte)
+                zugeordnet.append(boden)
+        zeichen = 0
+        vorige = zugeordnet[haupt], je_bild[haupt].mitte
+        stehen += zip(je_bild, zugeordnet)
 
     von_oben = {t: nummer for nummer, t in enumerate(sorted(range(len(hoch)), key=hoch.__getitem__), 1)}
     nummern = {f.fund.kennung: von_oben[t] for reihe, t in stehen for f in reihe.funde}
@@ -147,3 +152,42 @@ def _treffer(hoehen: list[float], boeden: list[float], naehe: float) -> dict[int
         if i not in treffer and t not in treffer.values():
             treffer[i] = t
     return treffer
+
+
+def _hauptreihe(reihen: list[_Reihe], schwellen: Schwellen) -> int:
+    """Die mit den meisten ganz sichtbaren Rücken; bei Gleichstand die höhere."""
+    rand = schwellen.bildrand_hoechstens
+    ganze = [sum(f.fund.oben > rand and f.fund.unten < 1 - rand for f in r.funde) for r in reihen]
+    return ganze.index(max(ganze))  # `reihen` sind von oben geordnet
+
+
+def _ausgerichtet(
+    reihen: list[_Reihe], haupt: int, vorige: tuple[int, float], zeichen: int,
+    hoch: list[float], naehe: float,
+) -> list[int]:
+    """Ohne Bewegung: je Reihe ihr Boden, von einer Ankerreihe aus nach oben und unten."""
+    boden, mitte = vorige
+    if zeichen:
+        anker = haupt
+        for _ in range(zeichen):
+            boden = _nachbar(hoch, boden, 1)
+    else:
+        # Derselbe Platz: Die Reihe auf der Höhe der vorigen Hauptreihe ist ihr Boden
+        anker = min(range(len(reihen)), key=lambda i: abs(reihen[i].mitte - mitte))
+        if abs(reihen[anker].mitte - mitte) > naehe:
+            anker = haupt
+    zugeordnet = [boden] * len(reihen)
+    for i in range(anker + 1, len(reihen)):
+        zugeordnet[i] = _nachbar(hoch, zugeordnet[i - 1], 1)
+    for i in reversed(range(anker)):
+        zugeordnet[i] = _nachbar(hoch, zugeordnet[i + 1], -1)
+    return zugeordnet
+
+
+def _nachbar(hoch: list[float], boden: int, richtung: int) -> int:
+    """Der Boden unmittelbar darunter (1) oder darüber (-1); gibt es keinen, entsteht er."""
+    weiter = [t for t, h in enumerate(hoch) if (h - hoch[boden]) * richtung > 0]
+    if weiter:
+        return min(weiter, key=lambda t: abs(hoch[t] - hoch[boden]))
+    hoch.append(hoch[boden] + richtung)
+    return len(hoch) - 1

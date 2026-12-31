@@ -150,3 +150,51 @@ def test_mit_bewegung_gilt_die_bewegung(schwellen):
     bilder = [bild("a", None, reihe("a", 0.5)), bild("b", 0.02, reihe("b", 0.52), zeichen=True),
               bild("c", 1.0, reihe("c", 0.5))]
     assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B1", ("c", 1): "B2"}
+
+
+def regal(name, sicht, *, zeichen=False, zahl_angeschnitten=3):
+    """Ein Foto: „h“ die ganze Reihe davor, „o“ und „u“ angeschnitten darüber und darunter."""
+    lagen = {"o": (0.04, 0.08), "h": (0.5, 0.6), "u": (0.96, 0.08)}
+    reihen = [
+        reihe(name, lagen[s][0], i, hoehe=lagen[s][1], zahl=3 if s == "h" else zahl_angeschnitten)
+        for i, s in enumerate(sicht, 1)
+    ]
+    return bild(name, None, *reihen, zeichen=zeichen)
+
+
+# Je Foto: was es zeigt, ob davor das Zeichen kam, und die Böden seiner Reihen von oben
+FAELLE = {
+    "nur das vorige zeigt den darueber": [
+        ("h", False, (1,)), ("oh", True, (1, 2)), ("h", True, (3,))],
+    "beide zeigen den darueber": [
+        ("h", False, (1,)), ("oh", True, (1, 2)), ("oh", True, (2, 3))],
+    "das markierte zeigt noch den vorigen": [
+        ("h", False, (1,)), ("oh", True, (1, 2)), ("h", False, (2,)), ("oh", True, (2, 3))],
+    "das vorige zeigt schon den naechsten": [
+        ("hu", False, (1, 2)), ("hu", True, (2, 3)), ("h", True, (3,))],
+    "ohne Zeichen wechselt die Sicht": [
+        ("hu", False, (1, 2)), ("h", False, (1,)), ("oh", True, (1, 2)), ("h", False, (2,)),
+        ("ohu", False, (1, 2, 3)), ("h", True, (3,)), ("oh", False, (2, 3))],
+}
+
+
+@pytest.mark.parametrize("zahl_angeschnitten", [3, 5], ids=["gleich-viele", "angeschnitten-mehr"])
+@pytest.mark.parametrize("fall", FAELLE)
+def test_die_hauptreihe_nach_dem_zeichen_liegt_unter_der_vorigen(schwellen, fall, zahl_angeschnitten):
+    bilder = [regal(f"f{i}", sicht, zeichen=zeichen, zahl_angeschnitten=zahl_angeschnitten)
+              for i, (sicht, zeichen, _) in enumerate(FAELLE[fall])]
+    soll = {(f"f{i}", z): f"B{n}" for i, (_, _, boeden_) in enumerate(FAELLE[fall])
+            for z, n in enumerate(boeden_, 1)}
+    assert codes(bilder, schwellen) == soll
+    assert set(soll.values()) == {"B1", "B2", "B3"}
+
+
+def test_bei_gleich_vielen_ganzen_ruecken_ist_die_hoehere_reihe_die_hauptreihe(schwellen):
+    zwei = bild("a", None, reihe("a", 0.25), reihe("a", 0.75, 2))
+    assert codes([zwei, regal("b", "h", zeichen=True)], schwellen) == {
+        ("a", 1): "B1", ("a", 2): "B2", ("b", 1): "B2"}
+
+
+def test_ein_leerer_boden_zaehlt_mit(schwellen):
+    bilder = [regal("a", "h"), bild("leer", None, zeichen=True), regal("b", "h", zeichen=True)]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B3"}
