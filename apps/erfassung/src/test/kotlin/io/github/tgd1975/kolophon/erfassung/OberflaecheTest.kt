@@ -221,6 +221,28 @@ class OberflaecheTest {
         assertEquals("9783000000027", senden.getStringExtra(Intent.EXTRA_TEXT))
     }
 
+    private val nachfotoOffen =
+        "Nachfoto noch nicht verarbeitet: Bis dahin steht das Buch in keiner Liste und keinem Paket."
+
+    /** Die Buchseite sagt, warum das Buch gerade fehlt. */
+    @Test
+    fun dieBuchseiteNenntEinNachfotoDasNochNichtVerarbeitetIst() {
+        val modell = modell {
+            buch(1)
+            buch(2)
+            val speicher = app.behaelter.speicher(sammlung)
+            val aufnahme = speicher.beginne("buch", Standort("K03"), exemplar = id(1))
+            speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer(), "vorderseite")
+            speicher.schliesse(aufnahme)
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Erfundenes Buch 1")
+        zeige(nachfotoOffen)
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(2))) }
+        zeige("Erfundenes Buch 2")
+        regel.onNodeWithText(nachfotoOffen).assertDoesNotExist()
+    }
+
     private fun besonders(n: Int) = runBlocking {
         db.schreibeLang(
             Ablage.BESONDERE,
@@ -417,6 +439,15 @@ class OberflaecheTest {
         regel.onNodeWithText("Foto verwerfen?").assertExists()
         regel.onAllNodes(hasText("Verwerfen"))[1].performClick()
         regel.waitUntil(5_000) { !dateien.rohbild("kaputt").exists() }
+    }
+
+    /** „Noch offen: 1 Foto“ führt nicht ins Leere. */
+    @Test
+    fun dieWarteschlangeNenntFotosDieNochEingetragenWerden() {
+        val modell = modell { rohbildLiegt() }
+        zeige("Noch offen: 1 Foto")
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        zeige("Fotos, die noch eingetragen werden: 1")
     }
 
     /** TN6: Ein Etikett einer anderen Sammlung setzt den Standort erst mit Zustimmung. */

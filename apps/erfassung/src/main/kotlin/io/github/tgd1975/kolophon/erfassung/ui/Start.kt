@@ -288,6 +288,9 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
                 }
             }
         }
+        // Sie stehen auf der Startseite unter „Noch offen“ und sind noch in keiner Aufnahme zu sehen.
+        val fotos = stand.rohbilder.count { it.lesbar }
+        if (fotos > 0) Text("Fotos, die noch eingetragen werden: $fotos")
         val aufnahmen = stand.wartendeAufnahmen
         Ueberschrift("Aufnahmen (${aufnahmen.size})")
         for (a in aufnahmen) {
