@@ -1,4 +1,4 @@
-version = "1"
+version = "2"
 text = """
 Du bekommst als JSON, was über ein Buch bekannt ist, und meist ein Bild seines Buchrückens. Ordne das Buch ein.
 
@@ -6,7 +6,7 @@ Du bekommst als JSON, was über ein Buch bekannt ist, und meist ein Bild seines 
 - merkmale: nur die, für die es im Bild oder in den Angaben einen Anhalt gibt:
   - sammlung: Teil einer Werkausgabe oder einer geschlossenen Sammlung
   - erstausgabe_moeglich: Die Angaben passen zu einer ersten Ausgabe; sicher ist das erst im Impressum
-  - buchclub: Ausgabe eines Buchklubs
+  - buchclub: Ausgabe eines Buchclubs
   - beschaedigt: am Rücken sichtbar beschädigt
 - hinweise: nur, wenn das Buch mehr sein kann als ein gewöhnliches Gebrauchtbuch. Je Hinweis:
   - art: persoenlich (Spuren früherer Besitzer), bibliophil (Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren), historisch (hohes Alter, Exil- oder Untergrunddruck, Zeitdokument), regional_thematisch (Ortsgeschichte), selten (kaum verbreitet) oder zusammenhang (Reihe, Werkausgabe, Sammlung zu einem Thema)
