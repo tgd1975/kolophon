@@ -3,8 +3,10 @@ package io.github.tgd1975.kolophon.erfassung
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.erfassung.NachgestellterServer.Stoerung
 import io.github.tgd1975.kolophon.erfassung.abgleich.Abgleich
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ergebnis
 import io.github.tgd1975.kolophon.erfassung.abgleich.Schwellen
+import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
@@ -245,5 +247,66 @@ class AbgleichRegelnTest {
         val abgleich = Abgleich(u.db, u.dateien, u.klient(), u.uhr, "probe-a", Schwellen(vorschlaegeHoechstens = 1))
         runBlocking { abgleich.laufe() }
         assertTrue(stand().vorschlaegeGekuerzt)
+    }
+
+    /** R1: Was der Server an Text schickt, darf keine Zeile der Datenbank sprengen. */
+    @Test
+    fun ueberlangeTexteDesServersWerdenGekuerztGespeichert() {
+        val lang = "x".repeat(600_000)
+        val aufnahme = u.aufnahme()
+        gib(Eingabe.Vorgemerkt(exemplar = id(1)))
+        gib(Eingabe.Vorgemerkt(exemplar = id(2)))
+        fun antwort(status: Int, koerper: String) =
+            MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json").setBody(koerper)
+        val ergebnisse = ereignisse().mapIndexed { i, e ->
+            val grund = if (i == 0) lang else "schema"
+            """{"stelle":$i,"kennung":"${e.kennung}","ergebnis":"abgelehnt","grund":"$grund","meldung":"$lang"}"""
+        }
+        val info = """{"backend":"lokal","version":"$lang","api":"v1","mindestversion_app":"0.1.0",
+            "faehigkeiten":["events","captures"],
+            "sammlung":{"kennung":"probe-a","name":"Probesammlung","zweck":"aufloesen"},"stand":null,
+            "datenbestand":"$lang","letzte_aenderung":0,"letzte_rueckmeldung":0,
+            "grenzen":{"bild_bytes":5000000,"bild_pixel":16000000,"bilder_je_aufnahme":200,"json_bytes":1000000}}"""
+        server.stoerung = {
+            when (it) {
+                "GET /v1/info" -> antwort(200, info)
+                "POST /v1/events" -> antwort(200, """{"ergebnisse":[${ergebnisse.joinToString(",")}]}""")
+                "POST /v1/captures" -> antwort(400, """{"fehler":{"code":"$lang","meldung":"$lang","details":null}}""")
+                else -> null
+            }
+        }
+        u.laufe()
+        ereignisse().forEach {
+            assertTrue("grund ${it.grund!!.length}", it.grund!!.length <= 200)
+            assertEquals(500, it.meldung!!.length)
+        }
+        assertTrue(aufnahmen().single { it.id == aufnahme }.grund!!.length <= 200)
+        assertTrue(runBlocking { u.zugriff.lies(Ablage.DATENBESTAND) }!!.length <= 200)
+        assertTrue("in Teilen gespeichert", runBlocking { u.zugriff.lies(Ablage.INFO) }!!.length <= 250_000)
+        assertEquals(600_000, stand().info!!.version.length)
+
+        // Derselbe Datenbestand gilt beim nächsten Lauf nicht als neuer.
+        runBlocking { u.zugriff.schreibe(AblageZeile(Ablage.LISTEN, "bleibt")) }
+        u.laufe()
+        assertEquals("bleibt", runBlocking { u.zugriff.lies(Ablage.LISTEN) })
+    }
+
+    /** R1: Auch wenn der Server den ganzen Stapel nicht nimmt. */
+    @Test
+    fun ueberlangeMeldungZuEinerAbgewiesenenEingabeWirdGekuerzt() {
+        val lang = "x".repeat(600_000)
+        gib(Eingabe.Vorgemerkt(exemplar = id(1)))
+        server.stoerung = {
+            if (it == "POST /v1/events") {
+                MockResponse().setResponseCode(422)
+                    .setBody("""{"fehler":{"code":"$lang","meldung":"$lang","details":null}}""")
+            } else {
+                null
+            }
+        }
+        u.laufe()
+        val e = ereignisse().single()
+        assertEquals(200, e.grund!!.length)
+        assertEquals(500, e.meldung!!.length)
     }
 }

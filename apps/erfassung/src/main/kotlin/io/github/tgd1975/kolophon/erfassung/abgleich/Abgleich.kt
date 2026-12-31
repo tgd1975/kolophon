@@ -180,13 +180,14 @@ class Abgleich(
 
     private suspend fun uebernimm(info: Info, serverZeit: Long?) {
         val bisher = z.lies(Ablage.DATENBESTAND)
-        if (bisher != null && bisher != info.datenbestand) {
+        val datenbestand = info.datenbestand.take(KURZ)
+        if (bisher != null && bisher != datenbestand) {
             leere(Quelle.RUECKMELDUNG, Ablage.SEIT_RUECKMELDUNG)
             leere(Quelle.AENDERUNG, Ablage.SEIT_AENDERUNG)
             listOf(Ablage.LISTEN, Ablage.VORSCHLAEGE, Ablage.BESONDERE).forEach { z.entferneMitTeilen(it) }
         }
-        schreibe(Ablage.DATENBESTAND, info.datenbestand)
-        schreibe(Ablage.INFO, VertragJson.encodeToString(Info.serializer(), info))
+        schreibe(Ablage.DATENBESTAND, datenbestand)
+        db.schreibeLang(Ablage.INFO, VertragJson.encodeToString(Info.serializer(), info))
         schreibe(Ablage.ERREICHT, uhr.jetzt().wand.toString())
         val abweichung = serverZeit?.let { uhr.jetzt().wand - it }
         if (abweichung != null && kotlin.math.abs(abweichung) > Uhrkorrektur.SPIELRAUM) {
@@ -240,7 +241,8 @@ class Abgleich(
                 // gestellt, kommt unter den Abgewiesenen jede wieder an die Reihe.
                 val zeile = stapel.single()
                 val ende = (z.letzteReihenfolge() ?: 0) + 1
-                z.aendere(zeile.copy(grund = antwort.code, meldung = antwort.meldung, reihenfolge = ende))
+                val grund = antwort.code?.take(KURZ)
+                z.aendere(zeile.copy(grund = grund, meldung = antwort.meldung?.take(MELDUNG), reihenfolge = ende))
                 abgewiesen = antwort.code
                 rest = rest.drop(1)
                 hoechstens = EREIGNISSE_JE_STAPEL
@@ -262,9 +264,11 @@ class Abgleich(
                         zeile.copy(zustand = Zustand.GESENDET, grund = null, meldung = null, angenommenAm = serverZeit)
                     }
                     ergebnis.ergebnis != "abgelehnt" -> zeile
-                    ergebnis.grund in Werte.GRUENDE_ENDGUELTIG ->
-                        zeile.copy(zustand = Zustand.ABGELEHNT, grund = ergebnis.grund, meldung = ergebnis.meldung)
-                    else -> zeile.copy(grund = ergebnis.grund, meldung = ergebnis.meldung)
+                    else -> zeile.copy(
+                        zustand = if (ergebnis.grund in Werte.GRUENDE_ENDGUELTIG) Zustand.ABGELEHNT else zeile.zustand,
+                        grund = ergebnis.grund?.take(KURZ),
+                        meldung = ergebnis.meldung?.take(MELDUNG),
+                    )
                 }
                 if (ergebnis.grund == ZEIT_FALSCH) zeitFalsch = true
                 z.aendere(neu)
@@ -287,7 +291,7 @@ class Abgleich(
     }
 
     private suspend fun endgueltig(aufnahme: AufnahmeZeile, grund: String?): Boolean {
-        z.aendere(aufnahme.copy(endgueltig = true, grund = grund ?: "antwort_unlesbar"))
+        z.aendere(aufnahme.copy(endgueltig = true, grund = grund?.take(KURZ) ?: "antwort_unlesbar"))
         return false
     }
 
@@ -552,7 +556,7 @@ class Abgleich(
 
     /** Nur, wenn sich etwas getan haben kann; Regeln des Servers wirken auch ohne neuen Stand. */
     private suspend fun holeVerkauf(info: Info) {
-        val marke = "${info.stand}|${info.datenbestand}"
+        val marke = "${info.stand}|${info.datenbestand}".take(KURZ)
         val geholt = z.lies(Ablage.VERKAUF_GEHOLT)?.toLongOrNull()
         val frisch = geholt != null && uhr.jetzt().wand - geholt in 0 until schwellen.verkaufMinuten * 60_000L
         if (frisch && marke == z.lies(Ablage.VERKAUF_MARKE)) return
@@ -633,8 +637,11 @@ class Abgleich(
         /** Grenze des Vertrags für einen Stapel. */
         const val EREIGNISSE_JE_STAPEL = 500
 
-        /** Höchstlänge der Spalten neben den Daten eines Eintrags. */
+        /** Höchstlänge kurzer Werte vom Server: Kennungen, Gründe, Zeiten. */
         const val KURZ = 200
+
+        /** Höchstlänge einer Meldung; so viel lässt der Vertrag zu. */
+        const val MELDUNG = 500
         val PRUEFSUMME = Regex("[0-9a-f]{64}")
     }
 }
