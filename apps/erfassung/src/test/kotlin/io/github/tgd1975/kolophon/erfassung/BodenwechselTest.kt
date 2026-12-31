@@ -4,6 +4,7 @@ import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.fach.Bodenstand
 import io.github.tgd1975.kolophon.erfassung.fach.Rohbilder
 import io.github.tgd1975.kolophon.erfassung.fach.bodenstand
+import io.github.tgd1975.kolophon.erfassung.fach.einzigesSeinesBodens
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,7 +41,7 @@ class BodenwechselTest {
 
     private fun foto(): String = loeseAus().also { trageEin() }
 
-    private fun kasten() = runBlocking { u.zugriff.aufnahmen() }.single().id
+    private fun kasten() = runBlocking { u.zugriff.aufnahmen() }.single { it.art == "kasten" }.id
 
     private fun naechsterBoden() = runBlocking { u.speicher.naechsterBoden(kasten()) }
 
@@ -137,6 +138,55 @@ class BodenwechselTest {
         schliesseUndSende()
         assertEquals(listOf(null), zeichen())
     }
+
+    /** TN2: Ein Regalfoto dazwischen nimmt das wartende Zeichen nicht mit. */
+    @Test
+    fun einRegalfotoDazwischenNimmtDasZeichenNicht() {
+        foto()
+        naechsterBoden()
+        runBlocking {
+            u.speicher.merkeRohbild(rohbilder, "regal".toByteArray(), 0, "regalfoto", Standort("K03", "B1"), null, null)
+        }
+        trageEin()
+        foto()
+        schliesseUndSendeKasten()
+        assertEquals(listOf(null, "true"), zeichenDesKastens())
+    }
+
+    /** A-42 */
+    @Test
+    fun einBodenOhneFotoLaesstSichZuruecknehmen() {
+        foto()
+        naechsterBoden()
+        runBlocking { u.speicher.nimmBodenwechselZurueck(kasten()) }
+        assertEquals(Bodenstand(1, 1), stand())
+        foto()
+        schliesseUndSende()
+        assertEquals(listOf(null, null), zeichen())
+    }
+
+    /** N2: Ohne dieses Foto hätte der Kasten einen Boden weniger. */
+    @Test
+    fun einzigesFotoEinesBodens() {
+        val bilder = listOf("a", "b", "c", "d")
+        fun einzige(wechsel: Set<String>, liste: List<String> = bilder) =
+            liste.filter { einzigesSeinesBodens(liste, wechsel, it) }
+        assertEquals("ohne Zeichen ein Boden", emptyList<String>(), einzige(emptySet()))
+        assertEquals("je Foto ein Boden", bilder, einzige(setOf("b", "c", "d")))
+        assertEquals("das erste Foto allein", listOf("a"), einzige(setOf("b")))
+        assertEquals("in der Mitte", listOf("b"), einzige(setOf("b", "c"), listOf("a1", "a", "b", "c", "d")))
+        assertEquals("am Ende", listOf("d"), einzige(setOf("c", "d"), listOf("a", "b", "c", "d")).filter { it == "d" })
+    }
+
+    private fun kastenAufnahme() = runBlocking { u.zugriff.aufnahmen() }.single { it.art == "kasten" }.id
+
+    private fun schliesseUndSendeKasten() {
+        runBlocking { u.speicher.schliesse(kastenAufnahme()) }
+        u.laufe()
+    }
+
+    private fun zeichenDesKastens() = server.aufnahmen.getValue(kastenAufnahme()).abschluss!!.getValue("bilder").jsonArray
+        .map { it.jsonObject["naechster_boden"]?.jsonPrimitive?.content }
 
     @Test
     fun einBildDasNichtDaIstZaehltAlsLeererBoden() {

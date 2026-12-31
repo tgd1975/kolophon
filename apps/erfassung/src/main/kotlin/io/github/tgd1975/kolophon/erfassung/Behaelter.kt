@@ -14,15 +14,19 @@ import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.Einstellungen
 import io.github.tgd1975.kolophon.erfassung.daten.Tresor
 import io.github.tgd1975.kolophon.erfassung.daten.liesLang
+import io.github.tgd1975.kolophon.erfassung.fach.Auftrag
+import io.github.tgd1975.kolophon.erfassung.fach.OffenesRohbild
 import io.github.tgd1975.kolophon.erfassung.fach.Rohbilder
 import io.github.tgd1975.kolophon.erfassung.fach.Speicher
 import io.github.tgd1975.kolophon.kamera.Bildaufbereitung
 import io.github.tgd1975.kolophon.kamera.Bildgrenzen
+import io.github.tgd1975.kolophon.kamera.FertigesBild
 import io.github.tgd1975.kolophon.kamera.Guetegrenzen
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,7 +34,11 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Die langlebigen Teile der App, einmal je Prozess. */
-class Behaelter(private val context: Context, tresor: Tresor = Tresor.imGeraet()) {
+class Behaelter(
+    private val context: Context,
+    tresor: Tresor = Tresor.imGeraet(),
+    private val bereiter: (ByteArray, Int, Bildgrenzen) -> FertigesBild = Bildaufbereitung::bereite,
+) {
     val einstellungen =
         Einstellungen(context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE), tresor)
     val uhr = Uhr.desGeraets(context)
@@ -49,7 +57,21 @@ class Behaelter(private val context: Context, tresor: Tresor = Tresor.imGeraet()
         return Dateien(File(context.filesDir, sammlung))
     }
 
-    fun rohbilder(sammlung: String) = Rohbilder(dateien(sammlung), uhr)
+    fun rohbilder(sammlung: String) = Rohbilder(dateien(sammlung), uhr, geaendert = { aktualisiere(sammlung) })
+
+    private val rohstaende = HashMap<String, MutableStateFlow<List<OffenesRohbild>>>()
+
+    private fun rohstand(sammlung: String) =
+        rohstaende.getOrPut(sammlung) { MutableStateFlow(Rohbilder(dateien(sammlung), uhr).liste()) }
+
+    /** Was noch nicht eingetragen ist, für die Oberfläche. */
+    @Synchronized
+    fun offeneRohbilder(sammlung: String): StateFlow<List<OffenesRohbild>> = rohstand(sammlung)
+
+    @Synchronized
+    private fun aktualisiere(sammlung: String) {
+        rohstand(sammlung).value = Rohbilder(dateien(sammlung), uhr).liste()
+    }
 
     fun speicher(sammlung: String) =
         Speicher(datenbank(sammlung), dateien(sammlung), uhr, sammlung, einstellungen.geraet)
@@ -61,34 +83,79 @@ class Behaelter(private val context: Context, tresor: Tresor = Tresor.imGeraet()
 
     /**
      * Trägt die Rohbilder ein, die noch liegen, eines nach dem anderen: Reihenfolge und
-     * Speicherbedarf bleiben im Rahmen. false, wenn eines nicht ging; es bleibt liegen.
+     * Speicherbedarf bleiben im Rahmen. false, wenn eines nicht ging und später wieder drankommt.
      */
     suspend fun verarbeiteRohbilder(): Boolean = verarbeitung.withLock {
         val sammlung = einstellungen.sammlung?.kennung ?: return@withLock true
         val rohbilder = rohbilder(sammlung)
-        val offene = withContext(Dispatchers.IO) { rohbilder.offene() }
-        if (offene.isEmpty()) return@withLock true
+        val offene = withContext(Dispatchers.IO) { rohbilder.liste() }
         var alle = true
-        for (auftrag in offene) {
-            try {
-                val grenzen = requireNotNull(datenbank(sammlung).liesLang(Ablage.INFO))
-                    .let { VertragJson.decodeFromString(Info.serializer(), it).grenzen }
-                rohbilder.verarbeite(speicher(sammlung), auftrag) { jpeg, drehung ->
-                    val fertig = Bildaufbereitung.bereite(
-                        jpeg, drehung, Bildgrenzen(grenzen.bild_bytes, grenzen.bild_pixel),
-                    )
-                    guete[auftrag.bild] = fertig.guete.probleme(
-                        Guetegrenzen(BuildConfig.ZU_DUNKEL_UNTER, BuildConfig.UNSCHARF_UNTER),
-                    )
-                    fertig
-                }
+        // Im Kasten sagt die Reihenfolge, was auf welchem Boden steht: Die Folgenden warten.
+        var kastenWartet = false
+        for (offen in offene) {
+            val auftrag = offen.auftrag
+            if (auftrag == null) {
+                // Unlesbar, aber schon eingetragen: Dann ist nur der Rest liegen geblieben.
+                if (datenbank(sammlung).zugriff().bild(offen.bild) != null) rohbilder.verwerfe(offen.bild)
+                continue
+            }
+            val kasten = auftrag.art == "kasten"
+            if (kasten && kastenWartet) continue
+            if (!offen.lesbar) {
+                if (kasten) kastenWartet = true
+                continue
+            }
+            val gelungen = try {
+                trageEin(sammlung, rohbilder, auftrag)
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                alle = false
+                false
+            } catch (e: OutOfMemoryError) {
+                // Zählt wie jeder Fehlschlag; das Foto bleibt liegen.
+                false
+            }
+            if (!gelungen) {
+                if (kasten) kastenWartet = true
+                if (rohbilder.liste().any { it.bild == offen.bild && it.lesbar }) alle = false
             }
         }
         alle
+    }
+
+    private suspend fun trageEin(sammlung: String, rohbilder: Rohbilder, auftrag: Auftrag) {
+        val grenzen = requireNotNull(datenbank(sammlung).liesLang(Ablage.INFO))
+            .let { VertragJson.decodeFromString(Info.serializer(), it).grenzen }
+        rohbilder.verarbeite(speicher(sammlung), auftrag) { jpeg, drehung ->
+            val fertig = bereiter(jpeg, drehung, Bildgrenzen(grenzen.bild_bytes, grenzen.bild_pixel))
+            guete[auftrag.bild] = fertig.guete.probleme(
+                Guetegrenzen(BuildConfig.ZU_DUNKEL_UNTER, BuildConfig.UNSCHARF_UNTER),
+            )
+            fertig
+        }
+    }
+
+    /** Auf Wunsch des Menschen: Aufnahme samt Fotos, auch den noch nicht eingetragenen. */
+    suspend fun verwerfe(sammlung: String, aufnahme: String) = verarbeitung.withLock {
+        val zeile = datenbank(sammlung).zugriff().aufnahme(aufnahme) ?: return@withLock
+        if (zeile.abgeschlossen == null) {
+            val rohbilder = rohbilder(sammlung)
+            rohbilder.offene().filter { it.art == zeile.art && it.exemplar == zeile.exemplar }
+                .forEach { rohbilder.verwerfe(it.bild) }
+        }
+        speicher(sammlung).verwerfe(aufnahme)
+    }
+
+    /** Auf Wunsch des Menschen: ein Foto, das noch nicht eingetragen ist. */
+    suspend fun verwerfeRohbild(sammlung: String, bild: String) = verarbeitung.withLock {
+        val rohbilder = rohbilder(sammlung)
+        val folgende = rohbilder.offene().dropWhile { it.bild != bild }
+        // Begann mit dem Bild ein Boden, beginnt er mit dem nächsten wartenden; sonst wartet das Zeichen weiter.
+        if (folgende.firstOrNull()?.naechsterBoden == true) {
+            folgende.drop(1).firstOrNull { it.art == "kasten" }?.let(rohbilder::beginntBoden)
+        }
+        rohbilder.verwerfe(bild)
     }
 
     /** Beim Start: wegräumen, was ein Abbruch liegen ließ. */

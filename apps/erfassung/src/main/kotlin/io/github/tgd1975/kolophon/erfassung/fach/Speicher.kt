@@ -63,20 +63,22 @@ class Speicher(
         seite: String?,
         exemplar: String?,
     ): String {
-        val bild = rohbilder.merke(jpeg, drehung, art, standort, seite, exemplar)
-        if (art == "kasten") uebergibBodenwechsel(bild)
-        return bild
+        // Das Zeichen geht im selben Schreibvorgang mit wie das Bild: Nichts dazwischen verliert es.
+        val wechsel = art == "kasten" && bodenwechselOffen(rohbilder)
+        return rohbilder.merke(jpeg, drehung, art, standort, seite, exemplar, wechsel)
     }
 
     /** Das nächste Foto dieses Kastens beginnt den Boden darunter. */
     suspend fun naechsterBoden(aufnahme: String) = z.schreibe(AblageZeile(Ablage.BODEN_WARTET + aufnahme, "1"))
 
-    private suspend fun uebergibBodenwechsel(bild: String) = db.withTransaction {
+    /** Solange der neue Boden noch kein Foto hat. */
+    suspend fun nimmBodenwechselZurueck(aufnahme: String) = z.entferne(Ablage.BODEN_WARTET + aufnahme)
+
+    private suspend fun bodenwechselOffen(rohbilder: Rohbilder): Boolean {
+        // Erst die Aufträge lesen: Wird einer inzwischen eingetragen, ist auch der Merker schon weg.
+        val vergeben = rohbilder.offene().any { it.art == "kasten" && it.naechsterBoden }
         val offen = z.aufnahmen().lastOrNull { it.art == "kasten" && it.abgeschlossen == null }
-            ?: return@withTransaction
-        if (z.lies(Ablage.BODEN_WARTET + offen.id) == null) return@withTransaction
-        z.entferne(Ablage.BODEN_WARTET + offen.id)
-        z.schreibe(AblageZeile(Ablage.BODEN + bild, offen.id))
+        return !vergeben && offen != null && z.lies(Ablage.BODEN_WARTET + offen.id) != null
     }
 
     suspend fun kennt(bild: String): Boolean = z.bild(bild) != null
@@ -95,6 +97,10 @@ class Speicher(
             }
             val aufnahme = offen?.id ?: auftrag.aufnahme.also {
                 lege(it, auftrag.art, auftrag.standort, auftrag.exemplar, zeit, zeit.takeIf { regalfoto })
+            }
+            if (auftrag.naechsterBoden) {
+                z.entferne(Ablage.BODEN_WARTET + aufnahme)
+                z.schreibe(AblageZeile(Ablage.BODEN + auftrag.bild, aufnahme))
             }
             haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit)
         }
