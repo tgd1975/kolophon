@@ -1,0 +1,41 @@
+# Schwellenwerte der Fachlogik. Das Konzept lässt sie offen, der Pilot legt sie fest.
+# Jeder Wert hier ist eine Annahme bis zum Pilot.
+
+# Zusammenführen: Ab dieser Überlappung (Schnitt durch Vereinigung, 0 bis 1) sind zwei
+# Funde aus verschiedenen Fotos derselbe Buchrücken. Annahme bis zum Pilot.
+ueberlappung_mindestens = 0.5
+
+# Lücke ohne Fund: freier Platz zwischen zwei Rücken ab diesem Vielfachen der mittleren
+# Rückenbreite. Annahme bis zum Pilot.
+luecke_ab_rueckenbreiten = 1.5
+
+# Ausrichten: So stark darf sich der Maßstab zweier Fotos unterscheiden (0.25 = 25 %).
+# Annahme bis zum Pilot.
+massstab_abweichung_hoechstens = 0.25
+
+# Verkauf: Vor diesem Jahr erschienen gilt als „älter als etwa 1970“. Annahme bis zum Pilot.
+antiquariat_vor_jahr = 1970
+
+# Verkauf: Ein Lexikon von vor diesem Jahr gilt als „alt“ und geht zum Spenden.
+# Annahme bis zum Pilot.
+lexikon_alt_vor_jahr = 1970
+
+# Verkauf: Ab diesem Jahr ist eine ISBN wahrscheinlich, auch wenn noch keine gelesen ist.
+# Annahme bis zum Pilot.
+isbn_wahrscheinlich_ab_jahr = 1970
+
+# Besondere Bücher: Vor diesem Jahr erschienen gilt als „hohes Alter“. Annahme bis zum Pilot.
+historisch_vor_jahr = 1946
+
+# Besondere Bücher: Höchstens so viele Katalogtreffer gelten als selten. Annahme bis zum Pilot.
+selten_hoechstens_treffer = 1
+
+# Ab dieser Sicherheit gilt ein Rücken ohne Widerspruch als sicher erkannt und braucht keine
+# Bestätigung. Annahme bis zum Pilot.
+sicher_ab_sicherheit = 0.9
+
+# Schwelle des Pilots, als Anzahl statt Prozent: je so viele Bücher einer Sprache höchstens
+# so viele falsche und erfundene Titel. Annahme bis zum Pilot.
+titel_je_sprache = 20
+falsche_titel_hoechstens = 2
+erfundene_titel_hoechstens = 0

@@ -12,7 +12,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
-- [ ] TD-6 - **Fachlogik ohne Plattform** – [#5](https://github.com/tgd1975/kolophon/issues/5)
 - [ ] TD-7 - **Lokale Umgebung und Testkasten** – [#6](https://github.com/tgd1975/kolophon/issues/6)
 - [ ] TD-8 - **Pipeline: Lesen und Bestimmen** – [#7](https://github.com/tgd1975/kolophon/issues/7)
 - [ ] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen** – [#8](https://github.com/tgd1975/kolophon/issues/8)
@@ -24,5 +23,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-6 - **Fachlogik ohne Plattform:** in `core/`, Regeln und Schwellen in `config/` – [#5](https://github.com/tgd1975/kolophon/issues/5). [2026-12-31]
 - [x] TD-4 - **Platz auf der Systemplatte schaffen:** erledigt, wieder reichlich frei. [2026-12-31]
 - [x] TD-5 - **Vertrag: API, Ereignisse, KI-Antworten:** in `contracts/`, mit Beispielen und Tests – [#4](https://github.com/tgd1975/kolophon/issues/4). [2026-12-31]

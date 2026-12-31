@@ -106,7 +106,7 @@ Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus 
 | `antiquariat` | `antiquariat` | ja |
 | `doch_verkaufen` für alle Gründe | aus dem Verkaufsweg | nein |
 
-`abgegeben` bleibt `abgegeben`, spätere Gründe wirken darauf nicht zurück. Ein jüngeres `status_geaendert` gilt über der Tabelle, hebt aber keine Sperre auf.
+`abgegeben` bleibt `abgegeben`, spätere Gründe wirken darauf nicht zurück. Nur ein Mensch nimmt es zurück, mit `status_geaendert` und nur auf `offen`. Ein jüngeres `status_geaendert` gilt über der Tabelle, hebt aber keine Sperre auf.
 
 Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
@@ -135,7 +135,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
-- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist.
+- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 

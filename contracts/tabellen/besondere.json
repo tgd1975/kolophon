@@ -11,7 +11,7 @@
   "spalten": [
     {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
     {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "regel, ki, hand"},
-    {"name": "ausloeser", "typ": "STRING", "pflicht": true, "beschreibung": "regel: Kennung oder Grund der Regel; ki: KI-Antwort und Platz darin; hand: Ereignis"},
+    {"name": "ausloeser", "typ": "STRING", "pflicht": true, "beschreibung": "regel: Art und feste Kennung der Regel; ki: KI-Antwort und Platz darin; hand: Ereignis"},
     {"name": "art_des_werts", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/WertArt"},
     {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Eingabe (Abschluss oder Ereignis), aus der der Grund zuerst folgte"},
     {"name": "grund", "typ": "STRING", "pflicht": false, "beschreibung": "Grund; bei regel und ki Pflicht"},
