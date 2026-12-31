@@ -1,9 +1,12 @@
 """Eine Welt mit drei Sammlungen, ohne Dienste."""
+import fcntl
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import kolophon_contracts as vertrag
 import pytest
+from kolophon_lokal.pytest_fixtures import kolophon_umgebung  # noqa: F401, für Tests mit Diensten
 
 import daten
 from nachgestellt import PipelineAttrappe, SpeicherImSpeicher, TabellenInSqlite
@@ -19,6 +22,16 @@ from kolophon_server.grenzen import Grenzen
 NUN = datetime(2030, 1, 1, 12, 0, tzinfo=UTC)
 GRENZEN = Grenzen(bild_bytes=20_000, bild_pixel=1_000_000, bilder_je_aufnahme=5, json_bytes=20_000)
 SAMMLUNGEN = {"probe-a": "aufloesen", "probe-b": "aufloesen", "regal": "bibliothek"}
+
+
+@pytest.fixture(scope="session")
+def dienste(kolophon_umgebung):
+    """Die lokale Umgebung `test`. Zwei Testläufe des Servers warten aufeinander."""
+    sperre = Path.home() / ".cache" / "kolophon" / "server-dienste-tests.lock"
+    sperre.parent.mkdir(parents=True, exist_ok=True)
+    with open(sperre, "w") as datei:
+        fcntl.flock(datei, fcntl.LOCK_EX)
+        yield kolophon_umgebung
 
 
 class Welt:

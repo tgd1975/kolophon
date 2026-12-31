@@ -20,6 +20,12 @@ class SpeicherImSpeicher:
         self._aufnahmen, self._bilder, self._ereignisse = {}, {}, {}
         self._sperre = threading.RLock()
 
+    def ausstehende(self):
+        return []
+
+    def migriere(self):
+        return []
+
     def sammlung_anlegen(self, sammlung: Sammlung) -> bool:
         with self._sperre:
             if sammlung.kennung in self._sammlungen:
