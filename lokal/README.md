@@ -44,7 +44,8 @@ Wo was liegt:
 - `~/.cache/kolophon/`: Java-Pakete, Zwischendateien, Protokoll von Spark (`logs/<umgebung>/spark.log`)
 
 Unity Catalog merkt sich die Tabellen mit vollem Pfad: Der Datenordner lässt sich nicht einfach verschieben, und eine
-Sicherung gehört an denselben Pfad zurück.
+von Hand kopierte Fassung gehört an denselben Pfad zurück. Für eine Datei von [`sicherung/`](../sicherung/README.md)
+gilt das nicht: Sie lässt sich in jede leere Umgebung einspielen.
 
 Die Protokolle der Container zeigt `docker logs kolophon-<umgebung>-unitycatalog` (bzw. `-postgres`).
 
