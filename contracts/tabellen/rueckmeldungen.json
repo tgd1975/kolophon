@@ -1,7 +1,7 @@
 {
   "name": "rueckmeldungen",
   "schicht": "technik",
-  "beschreibung": "Einträge für GET /v1/results. Nummern vergibt nur die Pipeline, je Sammlung streng steigend ab 1.",
+  "beschreibung": "Einträge für GET /v1/results. Nummern vergibt nur die Pipeline, je Sammlung streng steigend ab 1, und nur bei geändertem Inhalt.",
   "schluessel": [
     "nummer"
   ],

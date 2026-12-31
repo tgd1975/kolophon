@@ -1,21 +1,25 @@
 {
   "name": "ki_antworten",
   "schicht": "bronze",
-  "beschreibung": "Jeder KI-Aufruf samt Rohantwort, auch verworfene. Grundlage für Neuberechnung und Kostenlimit.",
+  "beschreibung": "Jeder KI-Aufruf samt Rohantwort, auch gescheiterte. Nur eine gültige Zeile gilt als Ergebnis.",
   "schluessel": [
-    "ki_antwort"
+    "aufgabe",
+    "eingabe",
+    "modell",
+    "prompt_version",
+    "versuch"
   ],
   "anhaengen": true,
   "spalten": [
     {"name": "ki_antwort", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Aufrufs"},
-    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "buchruecken_finden, ruecken_lesen, ausgabe_waehlen"},
-    {"name": "eingabe", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme der Eingabe (Bild oder Liste) zum Wiederfinden"},
+    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "buchruecken_finden, ruecken_lesen, ausgabe_waehlen, seite_lesen, buch_einordnen"},
+    {"name": "eingabe", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme der Eingabe: Bild, Ausschnitt oder Liste"},
     {"name": "aufnahme", "typ": "STRING", "pflicht": false, "beschreibung": "Aufnahme"},
     {"name": "modell", "typ": "STRING", "pflicht": true, "beschreibung": "Modell"},
     {"name": "prompt_version", "typ": "STRING", "pflicht": true, "beschreibung": "Prompt-Version"},
-    {"name": "versuch", "typ": "INT", "pflicht": true, "beschreibung": "ab 1"},
+    {"name": "versuch", "typ": "INT", "pflicht": true, "beschreibung": "ab 1, steigt mit jedem neuen Versuch"},
     {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Antwort"},
-    {"name": "rohantwort", "typ": "STRING", "pflicht": false, "beschreibung": "Antwort, unverändert"},
+    {"name": "rohantwort", "typ": "STRING", "pflicht": false, "beschreibung": "Antwort, unverändert; leer, wenn keine kam"},
     {"name": "gueltig", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "passt zum Schema in ki/"},
     {"name": "eingabe_token", "typ": "INT", "pflicht": false, "beschreibung": "Verbrauch"},
     {"name": "ausgabe_token", "typ": "INT", "pflicht": false, "beschreibung": "Verbrauch"},

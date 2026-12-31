@@ -10,7 +10,7 @@
     {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung, stabil über Neuberechnungen"},
     {"name": "ausgabe", "typ": "STRING", "pflicht": false, "beschreibung": "bestimmte Ausgabe"},
     {"name": "aufnahme", "typ": "STRING", "pflicht": false, "beschreibung": "Aufnahme; leer, wenn nur durch ISBN-Scan angelegt"},
-    {"name": "buchruecken", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "zusammengeführte Funde"},
+    {"name": "buchruecken", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "zusammengeführte Funde, auch frühere"},
     {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "bestes Rückenbild"},
     {"name": "erkennung", "typ": "STRING", "pflicht": true, "beschreibung": "sicher, unsicher, unlesbar"},
     {"name": "sicherheit", "typ": "DOUBLE", "pflicht": false, "beschreibung": "0 bis 1"},
@@ -26,6 +26,9 @@
     {"name": "breite_relativ", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Maß als Anteil der Fotobreite"},
     {"name": "hoehe_relativ", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Maß als Anteil der Fotohöhe"},
     {"name": "signiert", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "signiert"},
-    {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"}
+    {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"},
+    {"name": "gattung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Gattung"},
+    {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal und weitere Namen aus config/"},
+    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "leer: noch nicht abgefragt"}
   ]
 }

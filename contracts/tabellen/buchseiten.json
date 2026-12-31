@@ -1,11 +1,9 @@
 {
   "name": "buchseiten",
   "schicht": "bronze",
-  "beschreibung": "Seiten eines einzeln aufgenommenen Buchs. Eine neue Prompt-Version ergänzt eine Zeile.",
+  "beschreibung": "Seiten eines einzeln aufgenommenen Buchs. Die Lesung steht in ki_antworten unter der Prüfsumme.",
   "schluessel": [
-    "bild",
-    "prompt_version",
-    "modell"
+    "bild"
   ],
   "anhaengen": true,
   "spalten": [
@@ -13,9 +11,6 @@
     {"name": "aufnahme", "typ": "STRING", "pflicht": true, "beschreibung": "Aufnahme"},
     {"name": "seite", "typ": "STRING", "pflicht": true, "beschreibung": "vorderseite, ruecken, rueckseite, impressum"},
     {"name": "sha256", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme"},
-    {"name": "barcode", "typ": "STRING", "pflicht": false, "beschreibung": "am Handy gelesene Ziffern"},
-    {"name": "gelesener_text", "typ": "STRING", "pflicht": false, "beschreibung": "vom Modell gelesen, sonst leer"},
-    {"name": "modell", "typ": "STRING", "pflicht": true, "beschreibung": "Modell beim Lesen"},
-    {"name": "prompt_version", "typ": "STRING", "pflicht": true, "beschreibung": "Prompt-Version beim Lesen"}
+    {"name": "barcode", "typ": "STRING", "pflicht": false, "beschreibung": "am Handy gelesene Ziffern"}
   ]
 }

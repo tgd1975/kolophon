@@ -10,7 +10,6 @@
   "spalten": [
     {"name": "kennzahl", "typ": "STRING", "pflicht": true, "beschreibung": "Name"},
     {"name": "gruppe", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten, Schritt, Gruppe, Art des Werts oder Sprache; sonst gesamt"},
-    {"name": "wert", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Zahl"},
-    {"name": "stand", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "berechnet"}
+    {"name": "wert", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Zahl; leer: nicht gemessen"}
   ]
 }

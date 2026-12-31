@@ -1,7 +1,7 @@
 {
   "name": "ausgaben",
   "schicht": "silber",
-  "beschreibung": "Ausgaben, bestimmte und vorgeschlagene. Die Kennung ist aus Quelle und Katalognummer oder Inhalt abgeleitet.",
+  "beschreibung": "Ausgaben, bestimmte und vorgeschlagene. Die Kennung ist aus Quelle und Katalognummer oder Inhalt abgeleitet, bei quelle hand aus dem Exemplar.",
   "schluessel": [
     "ausgabe"
   ],
@@ -25,6 +25,9 @@
     {"name": "originalschreibweise", "typ": "STRING", "pflicht": false, "beschreibung": "Titel in Originalschrift"},
     {"name": "umschrift", "typ": "STRING", "pflicht": false, "beschreibung": "lateinische Umschrift"},
     {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "Katalog, lesung oder hand"},
-    {"name": "katalognummer", "typ": "STRING", "pflicht": false, "beschreibung": "Nummer im Katalog"}
+    {"name": "katalognummer", "typ": "STRING", "pflicht": false, "beschreibung": "Nummer im Katalog"},
+    {"name": "themen", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Schlagwörter aus dem Katalog"},
+    {"name": "orte", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Orte aus dem Katalog"},
+    {"name": "reihe_baende", "typ": "INT", "pflicht": false, "beschreibung": "Bände der Reihe insgesamt, laut Katalog"}
   ]
 }

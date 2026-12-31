@@ -4,7 +4,8 @@
   "beschreibung": "Bestätigte Angaben; sie schlagen immer die KI. Je Feld gilt die jüngste.",
   "schluessel": [
     "ereignis",
-    "exemplar"
+    "exemplar",
+    "feld"
   ],
   "anhaengen": false,
   "spalten": [
