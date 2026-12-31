@@ -36,9 +36,6 @@ def test_jedes_buch_des_kastens_steht_in_silber(durchlauf):
     assert {z["stand"] for z in durchlauf.zeilen("auftraege")} == {"verarbeitet"}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Lücke in core: Ein am Bildrand abgeschnittener Rücken mit weniger als halber Breite wird "
-    "nicht mit dem ganzen aus dem Nachbarfoto zusammengeführt und zählt doppelt"))
 def test_kein_buch_wird_doppelt_gezaehlt(durchlauf):
     assert _gefunden(durchlauf) == _titel_je_boden(durchlauf.kasten)
 

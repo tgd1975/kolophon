@@ -5,7 +5,8 @@ from dataclasses import replace
 import pytest
 
 from hilfen import lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import bestand, nachgestellt
+import nachgestellt
+from kolophon_pipeline import bestand
 from kolophon_pipeline.schritte import silber
 
 ISBN = "9783000000010"

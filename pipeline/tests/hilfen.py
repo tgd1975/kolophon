@@ -10,7 +10,8 @@ from pathlib import Path
 from kolophon_lokal.regalbilder import erzeuge_kasten
 from PIL import Image, ImageDraw
 
-from kolophon_pipeline import ids, konfiguration, lauf, nachgestellt
+import nachgestellt
+from kolophon_pipeline import ids, konfiguration, lauf
 from kolophon_pipeline.ablage import OrdnerAblage
 from kolophon_pipeline.tabellen import schluessel
 from kolophon_pipeline.vorbereiten import fuer_modell

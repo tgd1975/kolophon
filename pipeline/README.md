@@ -62,5 +62,5 @@ uv run --directory pipeline pytest            # ohne Netz und ohne Dienste
 uv run --directory pipeline pytest -m dienste # gegen die lokale Testumgebung
 ```
 
-Modell und Kataloge sind in den Tests nachgestellt (`kolophon_pipeline.nachgestellt`), die Fotos sind der künstliche
-Testkasten aus `lokal/`.
+Modell und Kataloge sind in den Tests nachgestellt (`tests/nachgestellt.py`), die Fotos sind der künstliche Testkasten
+aus `lokal/`.

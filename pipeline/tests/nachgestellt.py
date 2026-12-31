@@ -1,6 +1,6 @@
 """Nachgestellte Antworten zum künstlichen Testkasten aus `lokal/`: ohne Netz und ohne Kosten.
 
-Nur für Tests und Probeläufe. Die Antworten folgen aus `wahrheit.json`; die Kataloge kennen genau
+Nur für Tests. Die Antworten folgen aus `wahrheit.json`; die Kataloge kennen genau
 die erfundenen Titel des Testkastens.
 """
 import json
@@ -8,11 +8,11 @@ import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import bilder, ids
-from .ablage import OrdnerAblage
-from .konfiguration import Konfiguration
-from .modell import Anfrage, Antwort
-from .vorbereiten import fuer_modell
+from kolophon_pipeline import bilder, ids
+from kolophon_pipeline.ablage import OrdnerAblage
+from kolophon_pipeline.konfiguration import Konfiguration
+from kolophon_pipeline.modell import Anfrage, Antwort
+from kolophon_pipeline.vorbereiten import fuer_modell
 
 
 def lade(ordner: Path) -> list[dict]:
