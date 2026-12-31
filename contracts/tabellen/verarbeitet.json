@@ -1,0 +1,13 @@
+{
+  "name": "verarbeitet",
+  "schicht": "technik",
+  "beschreibung": "Ereignisse, die in den Gold-Tabellen wirken. Die Pipeline schreibt die Zeile erst danach.",
+  "schluessel": [
+    "ereignis"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Ereignisses"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Server, als es empfangen wurde"}
+  ]
+}

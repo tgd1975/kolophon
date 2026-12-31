@@ -27,7 +27,6 @@
     {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden"},
     {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "1 ist vorn"},
     {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
-    {"name": "paket", "typ": "STRING", "pflicht": false, "beschreibung": "Paket"},
     {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "Rückenbild"}
   ]
 }

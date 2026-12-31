@@ -14,13 +14,11 @@
     {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
     {"name": "isbn", "typ": "STRING", "pflicht": true, "beschreibung": "gescannte ISBN-13"},
     {"name": "titel", "typ": "STRING", "pflicht": false, "beschreibung": "Titel"},
-    {"name": "autoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Autoren, auch leer"},
     {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
     {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
     {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden"},
     {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "1 ist vorn"},
     {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
-    {"name": "paket", "typ": "STRING", "pflicht": false, "beschreibung": "Paket"},
-    {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "Rückenbild"}
+    {"name": "paket", "typ": "STRING", "pflicht": false, "beschreibung": "Paket"}
   ]
 }
