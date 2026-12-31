@@ -1,0 +1,273 @@
+"""Findet die genaue Suche nichts, folgen lockerere Fassungen (Issue 35). Alles ist erfunden."""
+import json
+from collections import Counter
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt, lege_buch_ab, seite, seitenbild
+from kolophon_pipeline import ausgaben, konfiguration
+from kolophon_pipeline.kataloge import KatalogDienst
+from kolophon_pipeline.tabellen import Tabellen
+
+LEERES_SRU = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"/>'
+TITEL, AUTOR = "Die Gezeiten der Papierstadt", "Fantasius"
+
+
+class Katalog:
+    """Kennt ein Buch in Open Library und findet es nur, wenn Titel und Autor genau passen."""
+
+    def __init__(self, titel=TITEL, autor=AUTOR, anzahl=1):
+        self.titel, self.autor, self.anzahl = titel, autor, anzahl
+        self.anfragen: list[tuple[str, str | None, str | None]] = []  # quelle, titel, autor
+        self.urls: list[str] = []
+        self.gestoert = lambda quelle, titel, autor: False
+
+    def __call__(self, url):
+        teile = urlsplit(url)
+        werte = {n: w[0] for n, w in parse_qs(teile.query).items()}
+        self.urls.append(url)
+        if teile.netloc != "openlibrary.org":
+            quelle = "dnb"
+            titel = werte["query"].split('"')[1]
+            autor = werte["query"].split('"')[3] if "per=" in werte["query"] else None
+        else:
+            quelle, titel, autor = "openlibrary", werte.get("title"), werte.get("author")
+        self.anfragen.append((quelle, titel, autor))
+        if self.gestoert(quelle, titel, autor):
+            return 503, ""
+        if quelle == "dnb":
+            return 200, LEERES_SRU
+        if titel != self.titel or (autor is not None and autor != self.autor):
+            return 200, '{"docs": []}'
+        return 200, json.dumps({"docs": [
+            {"title": titel, "editions": {"docs": [{"key": f"/books/OL{n}M", "title": titel}]}}
+            for n in range(1, self.anzahl + 1)]})
+
+
+def _konfig():
+    return konfiguration.laden(CONFIG, WURZEL / "prompts")
+
+
+def _dienst(abruf, speicher=None, **anders):
+    konfig = _konfig()
+    return KatalogDienst(Tabellen(speicher or Speicher(), "probe"), konfig.kataloge | anders, abruf,
+                         Uhr(), schlaf=lambda s: None)
+
+
+class Wahl:
+    """Statt des Modells: nimmt immer den Platz `index` und merkt sich, was es gesehen hat."""
+
+    def __init__(self, index=0, antwortet=True):
+        self.index, self.antwortet, self.texte = index, antwortet, []
+
+    def __call__(self, eingabe, text, anzahl):
+        self.texte.append(json.loads(text))
+        if not self.antwortet:
+            return None
+        return type("Antwort", (), {"daten": {"index": self.index, "begruendung": "erfunden"}})()
+
+
+def _bestimmen(dienst, titel=TITEL, autor=AUTOR, wahl=None, hole=None, sprache="en", isbn=None):
+    return ausgaben.bestimmen(
+        dienst, hole or dienst.frage, wahl or Wahl(), titel=titel, autor=autor, verlag=None,
+        sprache=sprache, isbn=isbn, grenzen=_konfig().ki["aufgaben"]["ausgabe_waehlen"])
+
+
+@pytest.mark.parametrize("titel, autor", [
+    (f"{TITEL} 2. Band", "Aurelia Fantasius"),
+    (f"2. Bd. {TITEL}", AUTOR),
+    (TITEL, "Aurelia Fantasius (Hg.)"),
+    (TITEL, "Fantasius/Erfunden"),
+    (TITEL, "Aurelia Fantasius · Bert Erfunden"),
+    (f"{TITEL} / The Tides of the Paper City", "Aurelia Fantasius"),
+    (f"{TITEL} – Eine Reise", AUTOR),
+    (TITEL, "Erfundener Verlag"),
+], ids=["band-hinten", "band-vorne", "herausgeber", "zwei-mit-strich", "zwei-mit-punkt",
+        "zweisprachig", "untertitel", "autor-ist-keiner"])
+def test_die_faelle_aus_dem_pilot_finden_jetzt_etwas(titel, autor):
+    abruf = Katalog()
+    ergebnis = _bestimmen(_dienst(abruf), titel, autor)
+    assert [k["titel"] for k in ergebnis.kandidaten] == [TITEL]
+    assert ergebnis.abfrage == "beantwortet" and ergebnis.locker
+    assert abruf.anfragen[0] == ("openlibrary", titel, autor), "die genaue Suche kommt zuerst"
+
+
+def test_eine_suche_mit_treffer_bleibt_wie_bisher():
+    abruf = Katalog(autor="Aurelia Fantasius")
+    ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius")
+    # Unveränderte Adresse: Schon gespeicherte Antworten gelten weiter
+    assert abruf.urls == [
+        "https://openlibrary.org/search.json?title=Die+Gezeiten+der+Papierstadt&author=Aurelia+Fantasius"
+        "&limit=5&fields=key%2Ctitle%2Cauthor_name%2Ceditions%2Ceditions.key%2Ceditions.title"
+        "%2Ceditions.publisher%2Ceditions.publish_date%2Ceditions.isbn%2Ceditions.language"]
+    assert (ergebnis.locker, ergebnis.treffer, ergebnis.gewaehlt) == (False, 1, 0)
+
+
+@pytest.mark.parametrize("hoechstens, je_katalog", [(0, 1), (1, 2), (2, 3), (9, 3)])
+def test_die_zahl_der_abfragen_steht_in_config(hoechstens, je_katalog):
+    abruf = Katalog(titel="nichts")
+    ergebnis = _bestimmen(_dienst(abruf, fassungen_hoechstens=hoechstens),
+                          f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
+    assert len(abruf.anfragen) == 2 * je_katalog
+    assert (ergebnis.abfrage, ergebnis.kandidaten, ergebnis.treffer) == ("beantwortet", (), 0)
+    assert _konfig().kataloge["fassungen_hoechstens"] == 2
+
+
+def test_vom_genauen_zum_lockeren_jede_durch_alle_kataloge():
+    abruf = Katalog(titel="nichts")
+    _bestimmen(_dienst(abruf), f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
+    stufen = [(f"{TITEL} 2. Band", "Aurelia Fantasius"), (TITEL, AUTOR), (TITEL, None)]
+    assert abruf.anfragen == [(q, t, a) for t, a in stufen for q in ("dnb", "openlibrary")]
+
+
+def test_tagesgrenze_gilt_auch_fuer_fassungen():
+    abruf, speicher = Katalog(), Speicher()
+    abruf.gestoert = lambda quelle, titel, autor: autor == AUTOR
+    for _ in range(5):
+        dienst = _dienst(abruf, speicher)
+        _bestimmen(dienst, autor="Aurelia Fantasius (Hg.)")
+        dienst.spuelen()
+    assert [a for *_, a in abruf.anfragen] == ["Aurelia Fantasius (Hg.)"] + [AUTOR] * 3
+
+
+def test_ausfall_mitten_in_den_fassungen_bleibt_offen_und_geht_spaeter_weiter():
+    abruf, speicher = Katalog(autor="keiner"), Speicher()
+    abruf.gestoert = lambda quelle, titel, autor: autor == AUTOR
+    dienst = _dienst(abruf, speicher)
+    ergebnis = _bestimmen(dienst, autor="Aurelia Fantasius (Hg.)")
+    dienst.spuelen()
+    assert (ergebnis.abfrage, ergebnis.kandidaten, ergebnis.treffer) == ("offen", (), None)
+    # Die Fassung mit Nachnamen samt Wiederholung, danach keine lockerere mehr
+    assert [a for *_, a in abruf.anfragen] == ["Aurelia Fantasius (Hg.)", AUTOR, AUTOR]
+
+    abruf.gestoert = lambda *a: False
+    dienst = _dienst(abruf, speicher)
+    ergebnis = _bestimmen(dienst, autor="Aurelia Fantasius (Hg.)")
+    dienst.spuelen()
+    # Die genaue Suche ist gespeichert; neu sind nur die beiden Fassungen
+    assert [a for *_, a in abruf.anfragen[3:]] == [AUTOR, None]
+    assert ergebnis.abfrage == "beantwortet" and ergebnis.kandidaten
+
+    wieder = _dienst(None, speicher)
+    assert _bestimmen(wieder, autor="Aurelia Fantasius (Hg.)", hole=wieder.gespeichert) == ergebnis
+
+
+def test_faellt_die_genaue_suche_teilweise_aus_wird_nicht_gelockert():
+    abruf = Katalog()
+    abruf.gestoert = lambda quelle, titel, autor: quelle == "dnb"
+    ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius (Hg.)", sprache="de")
+    assert ergebnis.abfrage == "offen"
+    assert {a for *_, a in abruf.anfragen} == {"Aurelia Fantasius (Hg.)"}
+
+
+def test_ein_lockerer_treffer_gilt_nie_ohne_wahl():
+    """Auch nicht der einzige, und auch nicht, wenn zuvor nach der ISBN gesucht wurde."""
+    wahl = Wahl(index=None)
+    ergebnis = _bestimmen(_dienst(Katalog()), autor="Aurelia Fantasius (Hg.)", wahl=wahl,
+                          isbn="9783000000010")
+    assert len(wahl.texte) == 1 and len(ergebnis.kandidaten) == 1 and ergebnis.gewaehlt is None
+
+
+def test_die_wahl_sieht_das_ganze_gelesene():
+    wahl = Wahl()
+    _bestimmen(_dienst(Katalog()), f"{TITEL} 2. Band", "Aurelia Fantasius (Hg.)", wahl=wahl)
+    buch = wahl.texte[0]["buch"]
+    assert (buch["titel"], buch["autor"]) == (f"{TITEL} 2. Band", "Aurelia Fantasius (Hg.)")
+
+
+@pytest.mark.parametrize("anzahl, autor, index, treffer", [
+    # Mit Autor gefunden und gewählt: so viele Ausgaben dieses Buchs
+    (1, "Aurelia Fantasius (Hg.)", 0, 1),
+    (3, "Aurelia Fantasius (Hg.)", 0, 3),
+    # Ohne Autor: Mehrere Treffer können verschiedene Bücher sein, die Zahl sagt nichts
+    (1, "Erfundener Verlag", 0, 1),
+    (3, "Erfundener Verlag", 0, None),
+    # Nichts davon ist dieses Buch: wie bisher nicht gefunden
+    (3, "Aurelia Fantasius (Hg.)", None, 0),
+    (3, "Erfundener Verlag", None, 0),
+])
+def test_treffer_nach_lockerer_suche(anzahl, autor, index, treffer):
+    ergebnis = _bestimmen(_dienst(Katalog(anzahl=anzahl)), autor=autor, wahl=Wahl(index))
+    assert len(ergebnis.kandidaten) == anzahl and ergebnis.treffer == treffer
+
+
+def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
+    """Sonst entstünde ein Grund „selten“, der nie mehr verschwindet."""
+    ergebnis = _bestimmen(_dienst(Katalog()), autor="Aurelia Fantasius (Hg.)",
+                          wahl=Wahl(antwortet=False))
+    assert ergebnis.kandidaten and ergebnis.treffer is None
+
+
+# --- im ganzen Lauf ---
+
+
+def _mit_band(welt):
+    """Ein Rücken nennt eine Bandangabe, der Katalog kennt nur den Titel ohne sie."""
+    lesungen = [x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de"]
+    je_titel = Counter(x["titel"] for x in lesungen)
+    # Nur auf einem Foto gelesen: Von sich aus ist er „unsicher“
+    lesung = next(x for x in lesungen if je_titel[x["titel"]] == 1)
+    lesung["titel"] = f"{lesung['titel']} 2. Band"
+    antworte = welt.modell.antworte
+
+    def waehlt_den_ersten(anfrage):
+        if anfrage.aufgabe == "ausgabe_waehlen" and lesung["titel"] in anfrage.text:
+            return {"index": 0, "begruendung": "erfunden"}
+        return antworte(anfrage)
+
+    welt.modell.antworte = waehlt_den_ersten
+    return lesung
+
+
+def _buch(welt, lesung):
+    (e,) = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == lesung["titel"]]
+    return e
+
+
+def test_zweiter_lauf_fragt_nichts_und_aendert_nichts(welt: Welt):
+    lesung = _mit_band(welt)
+    welt.lege_ab()
+    welt.lauf()
+    e = _buch(welt, lesung)  # der gelesene Titel bleibt, wie er ist
+    assert e["ausgabe"] and e["katalogtreffer"] == 1
+    abrufe, aufrufe, abzug = len(welt.kataloge.abrufe), len(welt.modell.aufrufe), welt.abzug()
+
+    welt.lauf()
+    assert (len(welt.kataloge.abrufe), len(welt.modell.aufrufe)) == (abrufe, aufrufe)
+    assert welt.abzug() == abzug
+
+
+def test_ein_lockerer_treffer_ersetzt_keine_zweite_lesung(welt: Welt):
+    lesung = _mit_band(welt)
+    welt.lege_ab()
+    welt.lauf()
+    e = _buch(welt, lesung)
+    assert e["ausgabe"] and e["erkennung"] == "unsicher"
+
+
+def test_auch_beim_gescannten_barcode_bestaetigt_ein_lockerer_treffer_nichts(welt: Welt):
+    """Der Katalog kennt den Barcode nicht: Die Ausgabe kommt dann nicht von ihm."""
+    welt.kataloge.buecher[TITEL] = {"titel": TITEL, "autor": "Erna Erfunden",
+                                    "sprache": "de"}
+    antworte = welt.modell.antworte
+    welt.modell.antworte = lambda a: ({"index": 0, "begruendung": "erfunden"}
+                                      if a.aufgabe == "ausgabe_waehlen" else antworte(a))
+    lege_buch_ab(welt, [("rueckseite", seitenbild("hinten"),
+                         seite(titel=f"{TITEL} 2. Band", sprache="de"))], barcode="9783000000010")
+    welt.lauf()
+    (e,) = welt.zeilen("exemplare")
+    assert e["ausgabe"] and e["erkennung"] == "unsicher"
+
+
+def test_scheitert_die_wahl_endgueltig_gilt_das_buch_als_nicht_gefunden(welt: Welt):
+    lesung = _mit_band(welt)
+    antworte = welt.modell.antworte
+    welt.modell.antworte = lambda a: ({"unbrauchbar": True} if a.aufgabe == "ausgabe_waehlen"
+                                      and lesung["titel"] in a.text else antworte(a))
+    welt.lege_ab()
+    for _ in range(4):  # bis der KI-Dienst aufgibt
+        welt.lauf()
+        welt.uhr.weiter(days=1)
+    e = _buch(welt, lesung)
+    assert not e["ausgabe"] and e["katalogtreffer"] == 0

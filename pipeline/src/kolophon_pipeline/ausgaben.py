@@ -15,6 +15,8 @@ class Wahl:
     # Ausgaben zu Titel und Autor, ein Maß für die Seltenheit. None: nicht oder nicht vollständig
     # gefragt, auch nach einem Treffer zur ISBN: Er nennt immer nur diese eine Ausgabe
     treffer: int | None = None
+    # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
+    locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
@@ -56,10 +58,25 @@ def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping) -> 
          "ausgaben": ausgaben})
 
 
+def _treffer_nach_lockerer(fassung: Suche, antwort, anzahl: int) -> int | None:
+    """Was die Zahl der Kandidaten einer lockeren Suche über dieses Buch sagt."""
+    # Solange die Wahl aussteht, nichts: Ein Grund „selten“ verschwände nie mehr
+    if antwort is None:
+        return None
+    # Keiner ist dieses Buch: nicht gefunden, wie nach der genauen Suche
+    if antwort.daten["index"] is None:
+        return 0
+    # Ohne Autor können mehrere Treffer verschiedene Bücher sein; ein einziger nicht
+    return anzahl if fassung.autor or anzahl == 1 else None
+
+
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
               grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
+
+    Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Das Modell
+    sieht dabei immer alles Gelesene.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
     für das Modell.
@@ -69,20 +86,28 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     ordnung = kataloge.sprache_fuer(sprache, isbn)
     if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
-    treffer, vollstaendig, nach_isbn, nach_titel = None, True, False, False
+    treffer, vollstaendig, nach_isbn, nach_titel, fassung = None, True, False, False, None
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
         treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
         vollstaendig, nach_titel = vollstaendig and auch, True
+        for lockerer in kataloge.fassungen(titel, autor):
+            # Nur wenn alle geantwortet haben und nichts da ist; sonst beim nächsten Lauf
+            if not vollstaendig or treffer.saetze:
+                break
+            treffer, vollstaendig = kataloge.suchen(lockerer, ordnung, hole)
+            if treffer and treffer.saetze:
+                fassung = lockerer
     abfrage = "beantwortet" if vollstaendig else "offen"
     if treffer is None or not (treffer.saetze or vollstaendig):
         return Wahl(abfrage=abfrage)
     kandidaten = tuple({z["ausgabe"]: z for z in map(zeile, treffer.saetze)}.values())
     # Nur eine vollständige Suche nach dem Titel sagt, wie verbreitet ein Buch ist
     wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort,
-                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage)
+                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage,
+                locker=fassung is not None)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
@@ -91,6 +116,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten,
         grenzen)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
+    if fassung and wahl["treffer"] is not None:
+        wahl["treffer"] = _treffer_nach_lockerer(fassung, antwort, len(kandidaten))
     if antwort is None or antwort.daten["index"] is None:
         return Wahl(**wahl, begruendung=antwort and antwort.daten["begruendung"])
     return Wahl(**wahl, gewaehlt=antwort.daten["index"], begruendung=antwort.daten["begruendung"])
