@@ -23,7 +23,7 @@
         "properties": {
           "art": {
             "type": "string",
-            "enum": ["persoenlich", "bibliophil", "historisch", "regional_thematisch", "selten", "zusammenhang", "geld"]
+            "enum": ["persoenlich", "bibliophil", "historisch", "regional_thematisch", "selten", "zusammenhang"]
           },
           "grund": { "type": "string", "minLength": 1, "maxLength": 500 },
           "beleg": { "description": "woran es zu sehen ist", "type": "string", "minLength": 1, "maxLength": 500 },

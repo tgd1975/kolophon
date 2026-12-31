@@ -47,7 +47,8 @@ paths:
       summary: Aufnahme anlegen
       description: |
         Die App vergibt die Kennung. Dieselbe Anfrage noch einmal ist unschädlich. Passt sammlung
-        nicht zum Schlüssel, antwortet der Server 404 nicht_gefunden.
+        nicht zum Schlüssel, antwortet der Server 404 nicht_gefunden. Bei zeit_falsch behält die
+        App die Aufnahme, zeigt die Ursache und sendet sie später erneut.
       requestBody:
         required: true
         content:
@@ -179,8 +180,8 @@ paths:
       summary: Rückmeldungen für den Posteingang
       description: |
         Liefert Einträge mit nummer größer als since, eigene Nummernfolge je Sammlung. Auch sicher
-        erkannte Bücher kommen als buch. Ist info.letzte_rueckmeldung kleiner als since, beginnt die
-        App bei 0.
+        erkannte Bücher kommen als buch. Es kommen nur Nummern bis letzte_rueckmeldung aus
+        stand.json. Ist info.letzte_rueckmeldung kleiner als since, beginnt die App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"
@@ -201,8 +202,9 @@ paths:
       operationId: aenderungen
       summary: Neue, geänderte und gelöschte Einträge
       description: |
-        Liefert Einträge mit nummer größer als since; die Nummern vergibt nur die Pipeline. Ist
-        info.letzte_aenderung kleiner als since, beginnt die App bei 0.
+        Liefert Einträge mit nummer größer als since und höchstens letzte_aenderung aus stand.json;
+        die Nummern vergibt nur die Pipeline. Ist info.letzte_aenderung kleiner als since, beginnt
+        die App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"
@@ -224,8 +226,10 @@ paths:
       summary: Änderungen aus der App
       description: |
         Antwortet 200 auch dann, wenn einzelne Ereignisse abgelehnt sind. bekannt heißt: Kennung
-        mit gleichem Inhalt schon angenommen. Die App darf angenommen, bekannt und abgelehnt aus
-        ihrer Warteschlange nehmen; abgelehnte zeigt sie an. stelle ordnet das Ergebnis zu.
+        mit gleichem Inhalt schon angenommen. Aus ihrer Warteschlange nimmt die App angenommen,
+        bekannt und endgültig abgelehnt (EreignisGrundEndgueltig). Bei zeit_falsch, geraet_falsch
+        und sammlung_falsch behält sie das Ereignis, zeigt die Ursache und sendet es später erneut.
+        stelle ordnet das Ergebnis zu.
       requestBody:
         required: true
         content:
@@ -282,8 +286,9 @@ paths:
       parameters:
         - name: ab
           in: query
-          description: weiter aus der vorigen Antwort; fehlt für die erste Seite
-          schema: { type: string, maxLength: 200 }
+          description: |
+            weiter aus der vorigen Antwort; fehlt für die erste Seite. Ein ungültiger Wert ergibt 422
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,200}$" }
         - $ref: "#/components/parameters/Limit"
       responses:
         "200":

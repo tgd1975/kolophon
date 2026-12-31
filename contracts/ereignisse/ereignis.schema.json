@@ -192,7 +192,7 @@
             "properties": {
               "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
               "ausgabe": {
-                "description": "die angezeigte Ausgabe; null: gesehen, keine Ausgabe behauptet",
+                "description": "die angezeigte Ausgabe; null: nur gesehen, keine Korrektur",
                 "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
               }
             }
@@ -219,13 +219,14 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["exemplar", "entscheidung"],
+      "if": { "properties": { "entscheidung": { "const": "doch_verkaufen" } } },
+      "then": { "required": ["arten"] },
       "properties": {
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "entscheidung": { "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" },
         "arten": {
-          "description": "die Arten der Gründe, die der Mensch beim Entscheiden gesehen hat",
+          "description": "die Arten der Gründe, die der Mensch beim Entscheiden gesehen hat; bei doch_verkaufen Pflicht",
           "type": "array",
-          "minItems": 1,
           "maxItems": 8,
           "uniqueItems": true,
           "items": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }

@@ -205,9 +205,9 @@
       "properties": {
         "nummer": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
         "zeitpunkt": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
-        "art": { "enum": ["foto", "boden", "kasten", "buch"] },
+        "art": { "enum": ["foto", "boden", "kasten", "buch", "vormerkung"] },
         "kennung": {
-          "description": "foto: bild; boden: eigene, je Aufnahme und Boden gleichbleibende Kennung; kasten: aufnahme; buch: exemplar",
+          "description": "foto: bild; boden: eigene, je Aufnahme und Boden gleichbleibende Kennung; kasten: aufnahme; buch: exemplar; vormerkung: das Ereignis",
           "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
         },
         "geloescht": { "type": "boolean" },
@@ -234,6 +234,10 @@
               {
                 "if": { "properties": { "art": { "const": "buch" } } },
                 "then": { "properties": { "daten": { "$ref": "#/$defs/BuchMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "vormerkung" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/VormerkungsMeldung" } } }
               }
             ]
           }
@@ -247,7 +251,7 @@
         "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "stand": {
-          "description": "fehlgeschlagen erst nach mehreren Versuchen; wartet auch beim erreichten Kostenlimit",
+          "description": "fehlgeschlagen erst nach mehreren Versuchen oder wenn die Aufnahme abgelegt wurde; wartet beim erreichten Kostenlimit und solange ein Bild fehlt",
           "enum": ["wartet", "verarbeitet", "fehlgeschlagen"]
         },
         "buecher": { "type": ["integer", "null"], "minimum": 0 },
@@ -332,6 +336,18 @@
         },
         "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
         "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+      }
+    },
+    "VormerkungsMeldung": {
+      "description": "Offene Vormerkung auf einem Bild, auf dem noch kein Buch gefunden ist. Entfällt, sobald sie ein Buch sperrt",
+      "type": "object",
+      "required": ["aufnahme", "bild", "punkt", "art_des_werts", "grund"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "punkt": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Punkt" }, { "type": "null" }] },
+        "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
+        "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
       }
     },
     "Kandidat": {
@@ -519,6 +535,14 @@
         }
       }
     },
+    "EreignisGrundEndgueltig": {
+      "description": "Erneutes Senden ändert nichts",
+      "enum": ["schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig"]
+    },
+    "EreignisGrundSpaeter": {
+      "description": "Die App behält das Ereignis, zeigt die Ursache und sendet es später erneut",
+      "enum": ["zeit_falsch", "geraet_falsch", "sammlung_falsch"]
+    },
     "EreignisAntwort": {
       "type": "object",
       "required": ["ergebnisse"],
@@ -537,16 +561,11 @@
               },
               "ergebnis": { "enum": ["angenommen", "bekannt", "abgelehnt"] },
               "grund": {
-                "enum": [
-                  "schema",
-                  "sammlung_falsch",
-                  "geraet_falsch",
-                  "zeit_falsch",
-                  "inhalt_abweichend",
-                  "zweck_falsch",
-                  "vorgemerkt",
-                  "isbn_ungueltig",
-                  null
+                "description": "nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App",
+                "anyOf": [
+                  { "$ref": "#/$defs/EreignisGrundEndgueltig" },
+                  { "$ref": "#/$defs/EreignisGrundSpaeter" },
+                  { "type": "null" }
                 ]
               },
               "meldung": { "description": "fester deutscher Text", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
@@ -577,9 +596,9 @@
           "items": { "$ref": "#/$defs/VerkaufsVorschlag" }
         },
         "weiter": {
-          "description": "das ab der nächsten Seite; null auf der letzten",
+          "description": "das ab der nächsten Seite, undurchsichtig; null auf der letzten",
           "type": ["string", "null"],
-          "maxLength": 200
+          "pattern": "^[A-Za-z0-9_-]{1,200}$"
         }
       }
     },
@@ -596,6 +615,7 @@
         "begruendung",
         "zurueckgehalten",
         "isbn",
+        "isbn_aus_scan",
         "status"
       ],
       "properties": {
@@ -612,6 +632,7 @@
         "begruendung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "zurueckgehalten": { "type": "boolean" },
         "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "isbn_aus_scan": { "description": "isbn stammt vom Barcode", "type": "boolean" },
         "status": { "$ref": "../gemeinsam.schema.json#/$defs/Status" }
       },
       "if": { "properties": { "zurueckgehalten": { "const": true } } },
