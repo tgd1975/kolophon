@@ -174,9 +174,12 @@ def test_gleichzeitige_anfragen_gegen_postgresql(postgres_schema, tmp_path):
                              einstellungen=Einstellungen(), uhr=lambda: NUN),
                      anmeldung="geraeteschluessel")
 
+    api = Api(app, schluessel)
+
     def zugleich(anfragen):
-        with ThreadPoolExecutor(len(anfragen)) as faeden:
-            return list(faeden.map(lambda a: a(Api(app, schluessel)), anfragen))
+        # Ein Client, eine Ereignisschleife für alle, wie im Webserver
+        with api.client, ThreadPoolExecutor(len(anfragen)) as faeden:
+            return list(faeden.map(lambda a: a(api), anfragen))
 
     def anlegen(art):
         return lambda api: api.post("/v1/captures", json=daten.aufnahme(art=art))

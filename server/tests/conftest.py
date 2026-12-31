@@ -6,7 +6,8 @@ from pathlib import Path
 
 import kolophon_contracts as vertrag
 import pytest
-from kolophon_lokal.pytest_fixtures import kolophon_umgebung  # noqa: F401, für Tests mit Diensten
+from kolophon_lokal import einstellungen as lokal
+from kolophon_lokal.pytest_fixtures import umgebung_fuer_tests
 
 import daten
 from nachgestellt import PipelineAttrappe, SpeicherImSpeicher, TabellenInSqlite
@@ -25,13 +26,18 @@ SAMMLUNGEN = {"probe-a": "aufloesen", "probe-b": "aufloesen", "regal": "biblioth
 
 
 @pytest.fixture(scope="session")
-def dienste(kolophon_umgebung):
-    """Die lokale Umgebung `test`. Zwei Testläufe des Servers warten aufeinander."""
+def dienste():
+    """Die lokale Umgebung `test`. Zwei Testläufe des Servers warten aufeinander.
+
+    Die Sperre umschließt Start und Stopp: Sonst beendet ein Lauf die Umgebung, die ein
+    wartender schon für seine hält.
+    """
     sperre = Path.home() / ".cache" / "kolophon" / "server-dienste-tests.lock"
     sperre.parent.mkdir(parents=True, exist_ok=True)
     with open(sperre, "w") as datei:
         fcntl.flock(datei, fcntl.LOCK_EX)
-        yield kolophon_umgebung
+        with umgebung_fuer_tests(lokal.lade("test")) as umgebung:
+            yield umgebung
 
 
 class Welt:
