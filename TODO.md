@@ -8,7 +8,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 - [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der Regalböden sind da. Es fehlt noch ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
-- [ ] TD-22 - **Wie streng Bücher als besonders gelten:** Vorschlag in [#36](https://github.com/tgd1975/kolophon/issues/36) lesen und dort oder im Chat antworten – im Pilot war mehr als die Hälfte zurückgehalten.
+- [ ] TD-22 - **Wie streng Bücher als besonders gelten:** Vorschlag in [#36](https://github.com/tgd1975/kolophon/issues/36) lesen und dort oder im Chat antworten – im Pilot wurde zu viel zurückgehalten.
 
 ## Phase 1 (lokal)
 
