@@ -1,0 +1,33 @@
+# Werkzeug für den Pilot (pilot/). Jeder Wert ist eine Annahme und darf sich ändern.
+
+# Erwartete Buchrücken je Foto, für die Schätzung vor dem Start. Annahme: laut Konzept rund
+# 250 Bücher auf zehn Böden.
+ruecken_je_foto = 25
+
+# Dieser Anteil der Böden bleibt zurückgehalten und wird erst mit `auswerten --endgueltig`
+# gewertet, damit Prompts nicht darauf optimiert werden.
+zurueckgehalten_anteil = 0.3
+
+# Schätzung der Kosten: übliche Token je Aufruf, die Preise stehen in ki.toml. `je` nennt, wie
+# oft eine Aufgabe anfällt: je Foto, je Buchrücken oder im Pilot nie. `hoechstens_mal`: so oft
+# im teuersten Fall (ein unlesbarer Rücken wird gedreht noch einmal gelesen). Eine Aufgabe aus
+# ki.toml, die hier fehlt, zählt je Buchrücken mit ihren Obergrenzen.
+# Grundlage: Konzept, rund 1500 Eingabe- und bis 1500 Ausgabe-Token je Buch.
+[schaetzung.buchruecken_finden]
+je = "foto"
+eingabe_token = 5000
+ausgabe_token = 2500
+
+[schaetzung.ruecken_lesen]
+je = "ruecken"
+eingabe_token = 1000
+ausgabe_token = 1200
+hoechstens_mal = 2
+
+[schaetzung.ausgabe_waehlen]
+je = "ruecken"
+eingabe_token = 500
+ausgabe_token = 300
+
+[schaetzung.seite_lesen]
+je = "nie"
