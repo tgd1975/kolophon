@@ -1,9 +1,12 @@
 """Die Befehlszeile: Passwort nie als Argument, Fehler ohne Werte."""
 import io
+import socket
 
+import psycopg
 import pytest
 
 from conftest import MARKE, PASSWORT
+from kolophon_pipeline.ablage import Unvollstaendig
 from kolophon_sicherung import cli
 from kolophon_sicherung.fehler import Abgelehnt
 
@@ -58,3 +61,27 @@ def test_genannte_listendatei_darf_nur_beim_einspielen_fehlen(tmp_path, monkeypa
     else:
         with pytest.raises(Abgelehnt, match="KOLOPHON_BESONDERE"):
             cli._einstellungen(befehl)
+
+
+@pytest.mark.parametrize("fehler, meldung", [
+    (RuntimeError("Titel: ein-geheimer-Wert"), "Abgebrochen: RuntimeError"),
+    (psycopg.OperationalError("password=ein-geheimer-Wert"), "PostgreSQL ist nicht erreichbar"),
+    (Unvollstaendig("probe-a"), "Die Sammlung probe-a trägt noch die Marke"),
+], ids=["unbekannt", "postgres", "marke"])
+def test_eine_ausnahme_verraet_keine_werte(monkeypatch, capsys, fehler, meldung):
+    def kaputt(args):
+        raise fehler
+
+    monkeypatch.setattr(cli, "_ausfuehren", kaputt)
+    assert cli.main(["pruefen", "x"]) == 1
+    aus = capsys.readouterr()
+    assert meldung in aus.err and "ein-geheimer-Wert" not in aus.err + aus.out
+
+
+def test_spark_nicht_erreichbar(monkeypatch):
+    with socket.socket() as frei:
+        frei.bind(("127.0.0.1", 0))
+        port = frei.getsockname()[1]
+    monkeypatch.setenv("SPARK_REMOTE", f"sc://127.0.0.1:{port}")
+    with pytest.raises(Abgelehnt, match="Spark antwortet nicht"):
+        cli._pruefe_spark()
