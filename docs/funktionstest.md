@@ -88,13 +88,14 @@ nach Menge einige Minuten. Dann meldet die App „neue Rückmeldungen“.
 | --- | --- |
 | **Ein Boden:** „Regalfoto“, ein Foto | „Alles gesendet“. Danach unter „Verkauf“ → „Vorschläge“ je Buch Titel und Weg, beim Antippen das Rückenbild. Unlesbare Rücken bleiben ohne Titel, kein Titel ist erfunden |
 | **Ein Kasten:** Standort `K02` ohne Boden, „Ganzer Kasten“, Boden für Boden von oben, „Nächster Boden“, „Kasten abschließen“ | Unter „Posteingang“ → „Gelesen“, Karte „Kasten K02“: alle Bücher in der Reihenfolge im Regal, keines doppelt an den Überlappungen der Fotos |
-| **Ein einzelnes Buch** mit Barcode: „Einzelnes Buch“, Vorderseite, Rückseite, Impressum, „Buch fertig“ | Genau dieses Buch mit der richtigen Ausgabe und ISBN |
+| **Ein einzelnes Buch** mit Barcode, das auf keinem der anderen Fotos ist: „Einzelnes Buch“, Vorderseite, Rückseite, Impressum, „Buch fertig“ | Genau dieses Buch mit der richtigen Ausgabe und ISBN |
 | **Ein vorgemerktes Buch:** bei einem Buch „Vormerken“ oder im Foto „Im Foto vormerken“, danach trotzdem seine ISBN scannen (wie unten, vom Buch aus) | Es steht unter „Besondere“, in **keiner** ISBN-Liste und keinem Paket |
 | **ISBN scannen:** drei bis fünf Bücher aus den Aufnahmen: je das Buch antippen, dort unter „Bearbeiten“ „ISBN scannen“ | Unter „ISBN-Listen“ stehen genau die gescannten und das einzelne Buch mit Barcode, ohne das vorgemerkte |
 | **Korrektur:** bei einem falschen oder beliebigen Titel „Korrigieren“ | Die App zeigt deinen Titel |
 
-Zum Scannen nicht den großen Knopf „ISBN scannen“ auf der Startseite nehmen: Er legt am aktiven Standort ein neues
-Buch an, das nicht vorgemerkt ist.
+Zum Scannen nicht den großen Knopf „ISBN scannen“ auf der Startseite nehmen: Steht das Buch
+laut Bestand woanders, legt er am aktiven Standort ein zweites an. War das erste vorgemerkt, steht dann auch das
+zweite unter „Besondere“.
 
 ### Stören (nur mit Handy)
 

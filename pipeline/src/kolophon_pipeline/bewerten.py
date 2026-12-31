@@ -4,17 +4,23 @@ Gefragt wird hier nichts; das macht der Schritt `einordnen`. Gerechnet wird aus 
 gespeicherten Antworten und den bisherigen Zeilen in `besondere`: Ein Grund geht nie verloren.
 """
 from collections.abc import Mapping
+from dataclasses import replace
 
 from kolophon_core.besondere import Grund
 from kolophon_core.bewertung import bewerte_exemplar
-from kolophon_core.hinweise import Einordnung, alle_gruende
+from kolophon_core.hinweise import Einordnung, alle_gruende, vereinigt
+from kolophon_core.isbn import isbn13
 from kolophon_core.korrekturen import aktueller_stand
 from kolophon_core.vertragsfelder import buch_aus_angaben
+from kolophon_core.zweitexemplar import (
+    Regalbuch, wartende_zweitexemplare, zweitexemplar_gruende,
+)
 
 from . import ids
-from .auswerten import angaben_der_ki
+from .auswerten import angaben_der_ki, geltende_isbn
 from .exemplar import Exemplar
 from .kontext import Kontext
+from .scanzuordnung import neue_kennung
 
 AUFGABE = "buch_einordnen"
 # Was das Modell über ein Buch erfährt; die Einordnung selbst gehört nicht dazu. Passt nicht alles
@@ -95,13 +101,41 @@ def bewerten(k: Kontext, b) -> None:
         foto_gescheitert=b.fotos_gescheitert, ungueltig=ungueltig)
 
     aufnahmen = {a["aufnahme"]: a["abgeschlossen"] for a in b.aufnahmen}
-    for n, e in b.exemplare.items():
+
+    def bewerte(n: str) -> None:
+        e = b.exemplare[n]
         aufgenommen = [aufnahmen[a] for a in e.aufnahmen] + [b.abgelegt_um.get(n)]
         e.bewertung = bewerte_exemplar(
             e.buch, angaben[n], e.ereignisse, pruefungen[n], k.konfig.verkauf, k.konfig.schwellen,
             aufgenommen=max(filter(None, aufgenommen), default=None))
         e.stand = aktueller_stand(angaben[n], e.ereignisse)
         e.angaben, e.verlauf = e.bewertung.angaben, e.bewertung.verlauf
+
+    for n in b.exemplare:
+        bewerte(n)
+    # Erst jetzt steht fest, welche Bücher gesperrt sind
+    buecher = _regalbuecher(b, pruefungen)
+    for n, gruende in zweitexemplar_gruende(buecher).items():
+        pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
+        bewerte(n)
+        buecher[n] = replace(buecher[n], angaben=b.exemplare[n].angaben)
+    for n in wartende_zweitexemplare(buecher):
+        pruefungen[n] = replace(pruefungen[n], geprueft=False, hindernis=None)
+        bewerte(n)
+
+
+def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
+    buecher = {}
+    angelegt = {n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)}
+    for n, e in b.exemplare.items():
+        isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt))
+        ort = e.standort
+        buecher[n] = Regalbuch(
+            e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit,
+            pruefung_offen=not (pruefungen[n].geprueft or pruefungen[n].hindernis),
+            # Vom Scan angelegte bleiben es, auch wenn jemand die ISBN später leert
+            vom_scan=n in angelegt or e.isbn_gescannt is not None)
+    return buecher
 
 
 def _bisher(k: Kontext) -> dict[str, list[Grund]]:

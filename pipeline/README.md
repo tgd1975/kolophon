@@ -104,6 +104,11 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   denselben Grund (Art und Text), kommt keine Zeile dazu.
 - **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
   hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“.
+- **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
+  auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
+  `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
+  als ungeprüft, ohne Zeile in `besondere`. Der erste Lauf nach einem Update trägt die Gründe auch für den vorhandenen
+  Bestand nach.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
   `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
   auch nach einem Abbruch kein gesperrtes Buch in einer Liste.
