@@ -167,7 +167,8 @@ Bandangabe, Untertitel und zweite Sprache mit dem Nachnamen des ersten Autors, d
 sagt (`[ohne_autor]`). Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so
 gefunden wird, gilt nie ohne Wahl und ersetzt keine zweite Lesung. Nur dabei sieht das Modell auch die Bandzählung
 der Ausgaben (DNB, MARC 245 $n und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte
-Ausgabe verschiedene Bandnummern, gilt keine Ausgabe (`core`, `anderer_band`).
+Ausgabe verschiedene Bandnummern, gilt keine Ausgabe (`core`, `anderer_band`); die Nummer in der Reihe zählt dabei
+nur, wenn die Reihe wie das gelesene Werk heißt.
 
 ## Tests
 

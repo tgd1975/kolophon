@@ -264,6 +264,19 @@ def test_ein_anderer_band_als_gelesen_gilt_nicht_als_bestimmt():
     assert (ergebnis.gewaehlt, ergebnis.begruendung, ergebnis.treffer) == (None, None, 0)
 
 
+def test_heisst_die_reihe_wie_das_werk_zaehlt_ihre_nummer():
+    """So verzeichnet die DNB viele mehrbändige Werke: 490 $a das Werk, $v „Band 6“."""
+    dnb = Dnb((None, None))
+    original = dnb.__call__
+
+    def als_reihe(url):
+        status, roh = original(url)
+        return status, roh.replace("Erfundene Reihe", TITEL).replace(">17<", ">Band 6<")
+
+    ergebnis = _bestimmen(_dienst(als_reihe), f"{TITEL} 2. Band", wahl=Wahl(), sprache="de")
+    assert ergebnis.kandidaten and ergebnis.gewaehlt is None
+
+
 def test_ohne_bandzaehlung_der_ausgabe_bleibt_die_wahl_beim_modell():
     # Die 17 der Verlagsreihe ist keine Bandzählung des Werks
     assert _baende(Wahl(), (None, None)).gewaehlt == 0

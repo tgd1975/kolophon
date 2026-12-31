@@ -99,13 +99,17 @@ def _bandnummern(titel: str | None) -> set[int]:
     return set().union(*(_zahlen(t[0]) for t in _BANDANGABE.finditer(_geordnet(titel))))
 
 
-def anderer_band(gelesen: str | None, titel: str | None, zaehlung: Iterable[str] = ()) -> bool:
+def anderer_band(gelesen: str | None, titel: str | None, zaehlung: Iterable[str] = (),
+                 reihe: str | None = None, nummer: str | None = None) -> bool:
     """Nennen Gelesenes und Ausgabe je eine Bandnummer, aber keine gemeinsame?
 
-    `titel` und `zaehlung`: der Titel der Ausgabe und die Bandzählung des Katalogs. Nennt eine
-    Seite keine Nummer, ist es kein Widerspruch.
+    `titel` und `zaehlung`: der Titel der Ausgabe und die Bandzählung des Katalogs. Die `nummer`
+    in der `reihe` zählt nur, wenn die Reihe wie das gelesene Werk heißt: Sonst ist es die einer
+    Verlagsreihe. Nennt eine Seite keine Nummer, ist es kein Widerspruch.
     """
     eine = _bandnummern(gelesen)
+    if nummer and reihe and vergleichsform(reihe) == vergleichsform(titel_bereinigt(gelesen) or ""):
+        zaehlung = (*zaehlung, nummer)
     andere = _bandnummern(titel).union(*(_zahlen(z) for z in zaehlung))
     return bool(eine and andere and not eine & andere)
 

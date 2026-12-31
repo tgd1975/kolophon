@@ -140,9 +140,10 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         # Solange die Wahl aussteht, sagt eine lockere Suche nichts: Ein Grund „selten“ verschwände nie mehr
         return Wahl(**wahl | ({"treffer": None} if fassung else {}))
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
-    if fassung and index is not None and anderer_band(
-            titel, kandidaten[index]["titel"], zusaetze[index].get("bandzaehlung", ())):
-        index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
+    if fassung and index is not None:
+        z = kandidaten[index]
+        if anderer_band(titel, z["titel"], zusaetze[index].get("bandzaehlung", ()), z["reihe"], z["band"]):
+            index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
     if fassung and wahl["treffer"] is not None:
         wahl["treffer"] = _treffer_nach_lockerer(fassung, index, len(kandidaten))
     return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)

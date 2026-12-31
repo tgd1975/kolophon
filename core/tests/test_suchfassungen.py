@@ -148,3 +148,16 @@ def test_es_wird_nur_weggelassen(text):
 ])
 def test_widerspruch_zwischen_gelesenem_und_genanntem_band(gelesen, ausgabe, zaehlung, anderer):
     assert anderer_band(gelesen, ausgabe, zaehlung) == anderer
+
+
+@pytest.mark.parametrize("reihe, band, anderer", [
+    # Heißt die Reihe wie das Werk, zählt ihre Nummer die Bände
+    ("Die Flut", "Band 6", True),
+    ("die Flut", "6", True),
+    ("Die Flut", "Band 2", False),
+    # Sonst ist es die Nummer einer Verlagsreihe und sagt nichts
+    ("Erfundene Taschenbücher", "Band 6", False),
+    (None, "Band 6", False),
+])
+def test_die_reihennummer_zaehlt_nur_wenn_die_reihe_das_werk_ist(reihe, band, anderer):
+    assert anderer_band("Die Flut 2. Band", "Die Ebbe", (), reihe, band) == anderer
