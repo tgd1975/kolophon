@@ -9,13 +9,17 @@ Namen der Schemas:
     tabellen/<Tabelle>  eine Zeile, aus der Tabellendefinition abgeleitet
     tabelle             Aufbau einer Tabellendefinition
     gemeinsam/<Name>    gemeinsame Typen
+
+Die Muster enden mit `$`, weil auch Go (Synology-Plugin) die Dateien liest. In Python trifft `$`
+auch vor einem abschließenden Zeilenumbruch; validator(), pruefe() und ist_gueltig() lehnen ihn
+ab. Wer das Schema aus schema() selbst prüft, muss das auch tun.
 """
 
 import json
 from functools import cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError, validators
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
@@ -37,9 +41,24 @@ def _lies(pfad: str) -> dict:
     return json.loads((WURZEL / pfad).read_text(encoding="utf-8"))
 
 
+def _muster(validator, muster: str, wert: object, schema: dict):
+    yield from Draft202012Validator.VALIDATORS["pattern"](validator, muster, wert, schema)
+    if isinstance(wert, str) and muster.endswith("$") and wert.endswith("\n"):
+        yield ValidationError(f"{wert!r} endet mit einem Zeilenumbruch")
+
+
+_Streng = validators.extend(Draft202012Validator, {"pattern": _muster})
+
+
+def _ohne_dialekt(inhalt: dict) -> dict:
+    # Mit $schema wechselt jsonschema beim Verweis zurück zum eigenen Validator.
+    return {schluessel: wert for schluessel, wert in inhalt.items() if schluessel != "$schema"}
+
+
 @cache
 def _aus_datei(uri: str) -> Resource:
-    return Resource.from_contents(_lies(uri.removeprefix(_BASIS)), default_specification=DRAFT202012)
+    inhalt = _ohne_dialekt(_lies(uri.removeprefix(_BASIS)))
+    return Resource.from_contents(inhalt, default_specification=DRAFT202012)
 
 
 _REGISTRY = Registry(retrieve=_aus_datei)
@@ -109,7 +128,7 @@ def validator(name: str) -> Draft202012Validator:
     if gruppe in _DATEIEN:
         # über die Adresse der Datei, damit relative Verweise stimmen
         inhalt = {"$ref": f"{_BASIS}{_DATEIEN[gruppe]}/{rest}.schema.json"}
-    return Draft202012Validator(inhalt, registry=_REGISTRY)
+    return _Streng(_ohne_dialekt(inhalt), registry=_REGISTRY)
 
 
 def pruefe(name: str, daten: object) -> None:

@@ -5,17 +5,17 @@
     "Uuid": {
       "description": "UUID in Kleinschreibung",
       "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$(?![\\s\\S])"
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
     "Zeit": {
       "description": "Zeitpunkt nach ISO 8601 in UTC, immer mit Z",
       "type": "string",
-      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$(?![\\s\\S])"
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
     },
     "Sha256": {
       "description": "SHA-256 der Datei, 64 Zeichen in Kleinschreibung",
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+      "pattern": "^[0-9a-f]{64}$"
     },
     "Nummer": {
       "description": "Laufende Nummer, BIGINT. 0 heißt: noch nichts",
@@ -40,32 +40,32 @@
     "Isbn13": {
       "description": "ISBN immer 13-stellig ohne Trennzeichen. Die Prüfziffer prüft das Programm",
       "type": "string",
-      "pattern": "^97[89][0-9]{10}$(?![\\s\\S])"
+      "pattern": "^97[89][0-9]{10}$"
     },
     "Sprache": {
       "description": "Sprachkennung nach ISO 639, zum Beispiel de, en, ru",
       "type": "string",
-      "pattern": "^[a-z]{2,3}$(?![\\s\\S])"
+      "pattern": "^[a-z]{2,3}$"
     },
     "Schrift": {
       "description": "Schriftkennung nach ISO 15924, zum Beispiel Latn, Cyrl",
       "type": "string",
-      "pattern": "^[A-Z][a-z]{3}$(?![\\s\\S])"
+      "pattern": "^[A-Z][a-z]{3}$"
     },
     "SammlungKennung": {
       "description": "Kleinbuchstaben, Ziffern und Bindestrich. Das Schema im Katalog heißt gleich, mit _ statt -",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]{0,39}$(?![\\s\\S])"
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
     },
     "Code": {
       "description": "Kurzbezeichnung auf Etiketten, etwa K03 oder B2",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{1,32}$(?![\\s\\S])"
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
     },
     "Version": {
       "description": "Versionsnummer wie 1.2.3",
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$(?![\\s\\S])"
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "Zweck": { "enum": ["aufloesen", "bibliothek"] },
     "Standort": {
@@ -144,7 +144,7 @@
     "Barcode": {
       "description": "Gelesene Ziffern, wie sie sind; ob es eine ISBN ist, entscheidet die Pipeline",
       "type": "string",
-      "pattern": "^[0-9]{8,14}$(?![\\s\\S])"
+      "pattern": "^[0-9]{8,14}$"
     }
   }
 }
