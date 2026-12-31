@@ -8,7 +8,9 @@ from kolophon_core.buch import Buch
 from kolophon_core.sperre import Sperrangaben, gesperrt
 from kolophon_core.status import Status
 from kolophon_core.vormerkung import Entscheidung, Entscheidungsart
-from kolophon_core.zweitexemplar import Regalbuch, zweitexemplar_gruende
+from kolophon_core.zweitexemplar import (
+    Regalbuch, wartende_zweitexemplare, zweitexemplar_gruende,
+)
 
 T = datetime(2030, 1, 1, tzinfo=UTC)
 ISBN = "9783000000010"
@@ -16,12 +18,13 @@ VORGEMERKT = Grund(Art.PERSOENLICH, T, "hand", "ereignis-1")
 
 
 def _buch(kennung, *, titel="Der Prozess", autoren=("Franz Kafka",), isbn=ISBN, gruende=(),
-          entscheidung=None, kasten="K01", boden="B2", minuten=0, sprache="de", band=None):
+          entscheidung=None, kasten="K01", boden="B2", minuten=0, sprache="de", band=None,
+          offen=False):
     return Regalbuch(
         Buch(kennung, titel=titel, autoren=autoren, sprache=sprache, band=band),
         frozenset({isbn} if isbn else ()),
-        Sperrangaben(Status.OFFEN, tuple(gruende), entscheidung=entscheidung, geprueft=True),
-        kasten, boden, T + timedelta(minutes=minuten))
+        Sperrangaben(Status.OFFEN, tuple(gruende), entscheidung=entscheidung, geprueft=not offen),
+        kasten, boden, T + timedelta(minutes=minuten), pruefung_offen=offen)
 
 
 def _gruende(*buecher, vom_scan=("neu",)) -> dict:
@@ -138,3 +141,35 @@ def test_ein_selbst_vorgemerktes_zweites_exemplar_sperrt_auch_sein_vorbild():
         Grund(Art.BIBLIOPHIL, T, "hand", "ereignis-2")])
     ergebnis = _gruende(eins, _buch("zwei"), vom_scan=("eins", "zwei"))
     assert [g.ausloeser for g in ergebnis["zwei"]] == ["bibliophil/zweitexemplar/eins"]
+
+
+def _wartet(*buecher, vom_scan=("neu",)) -> set:
+    return wartende_zweitexemplare({b.buch.exemplar: b for b in buecher}, vom_scan)
+
+
+@pytest.mark.parametrize("alt", [{}, {"isbn": None}])
+def test_wartet_solange_ein_gleiches_buch_nicht_geprueft_ist(alt):
+    assert _wartet(_buch("alt", offen=True, **alt), _neu()) == {"neu"}
+
+
+@pytest.mark.parametrize("alt", [
+    {},  # geprüft, oder mit Hindernis: Darauf folgt nichts mehr
+    {"offen": True, "titel": "Das Schloss", "isbn": "9783000000027"},
+    {"offen": True, "titel": None, "isbn": None},  # noch nicht gelesen: nichts zu vergleichen
+    {"offen": True, "gruende": [VORGEMERKT], "entscheidung": Entscheidung(
+        Entscheidungsart.DOCH_VERKAUFEN, T + timedelta(hours=1), frozenset({Art.PERSOENLICH}))},
+])
+def test_wartet_nicht(alt):
+    assert not _wartet(_buch("alt", **alt), _neu())
+
+
+def test_nur_was_der_scan_angelegt_hat_wartet():
+    assert not _wartet(_buch("alt", offen=True), _buch("neu"), vom_scan=())
+    assert not _wartet(_buch("neu", offen=True))  # nicht auf sich selbst
+
+
+def test_zwei_scans_warten_nicht_aufeinander():
+    eins, zwei = _buch("eins", offen=True), _buch("zwei", offen=True)
+    assert not _wartet(eins, zwei, vom_scan=("eins", "zwei"))  # jedes wartet nur auf sich
+    fertig = _buch("eins")
+    assert _wartet(fertig, zwei, vom_scan=("eins", "zwei")) == {"eins"}

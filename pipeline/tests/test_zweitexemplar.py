@@ -1,8 +1,13 @@
 """Der ganze Weg: Ein Scan mit falschem Standort legt ein vorgemerktes Buch ein zweites Mal an."""
+import json
+
 import pytest
+from kolophon_core.hinweise import TITEL_FEHLT
+from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 
 import nachgestellt
 from hilfen import Welt
+from kolophon_pipeline.modell import ModellNichtErreichbar
 from test_gold_verkauf import (
     Beobachtet, _antwort, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
     _korrigieren, _regal, _tabellen, _verkauf, _verpackt,
@@ -124,6 +129,67 @@ def test_ohne_gesperrtes_gegenstueck_aendert_sich_nichts(welt):
     assert neu in _gelistet(welt) and not _besondere(welt, neu)
     assert not _verkauf(welt)[neu]["zurueckgehalten"]
     _unveraendert(welt)
+
+
+class _OhneAntwortZumErsten:
+    """Die Einordnung zum Buch vom Regal (mit Rückenbild) bleibt aus, die zum Scan kommt."""
+
+    def __init__(self, modell, titel):
+        self.modell, self.titel = modell, titel
+
+    def frage(self, anfrage):
+        if (anfrage.aufgabe == "buch_einordnen" and anfrage.bild is not None
+                and json.loads(anfrage.text).get("titel") == self.titel):
+            raise ModellNichtErreichbar("aus", abgerechnet=False)
+        return self.modell.frage(anfrage)
+
+
+def _erstes_ungeprueft(welt, titel) -> str:
+    welt.modell = _OhneAntwortZumErsten(welt.modell, titel)
+    welt.lege_ab()
+    welt.lauf()
+    welt.lauf()  # Was nach dem Ausfall nicht mehr gefragt wurde
+    alt = {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare")}[titel]
+    assert _verkauf(welt)[alt]["hinweis"] == PRUEFUNG_AUSSTEHT
+    return alt
+
+
+def test_das_zweite_exemplar_wartet_auf_die_pruefung_des_ersten(welt):
+    titel = _titel(welt)
+    echt = welt.modell
+    alt = _erstes_ungeprueft(welt, titel)
+    neu = _scan_am_regal(welt, titel, 1)
+    _verpacken(welt, neu, 2)
+    welt.lauf()
+    zeile = _verkauf(welt)[neu]
+    assert neu not in _gelistet(welt) | _verpackt(welt)
+    assert zeile["hinweis"] == PRUEFUNG_AUSSTEHT and zeile["weg"] is None
+    assert not zeile["zurueckgehalten"] and not _besondere(welt, neu)  # nur ein Warten
+    _unveraendert(welt)
+
+    welt.modell = echt
+    welt.lauf()
+    assert {alt, neu} <= set(_verkauf(welt)) and neu in _gelistet(welt) and neu in _verpackt(welt)
+
+
+def test_auf_ein_erstes_mit_hindernis_wartet_niemand(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _korrigieren(welt, alt, "titel", None, 0)
+    welt.lauf()
+    assert _verkauf(welt)[alt]["hinweis"] == TITEL_FEHLT
+    neu = _scan_am_regal(welt, titel, 1)
+    assert neu in _gelistet(welt)
+
+
+def test_auf_ein_nach_entscheidung_freies_erstes_wartet_niemand(welt):
+    titel = _titel(welt)
+    alt = _erstes_ungeprueft(welt, titel)
+    _vormerken(welt, alt, 0)
+    _ereignis(welt, "entscheidung_besonders", {
+        "exemplar": alt, "entscheidung": "doch_verkaufen", "arten": ["persoenlich"], "notiz": None}, 1)
+    neu = _scan_am_regal(welt, titel, 2)
+    assert neu in _gelistet(welt) and not _besondere(welt, neu)
 
 
 def _vor_der_vormerkung(ordner, kasten):
