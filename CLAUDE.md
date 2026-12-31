@@ -14,6 +14,8 @@ Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehl
 - Pilot-Werkzeug testen: `uv run --directory pilot pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen die lokale Testumgebung, rund 3 Minuten
 - Server testen: `uv run --directory server pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen PostgreSQL und Spark, einige Minuten
 - Server starten (Schritte davor in `server/README.md`): `uv run --project server kolophon-server start --anmeldung geraeteschluessel`
+- Erfassungs-App testen, in `apps/`: `./gradlew :gemeinsam:api:test :gemeinsam:kamera:testDebugUnitTest :erfassung:testDebugUnitTest`
+- Erfassungs-App bauen und Lint, in `apps/`: `./gradlew :erfassung:assembleDebug :erfassung:lintDebug`
 
 Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/README.md`):
 

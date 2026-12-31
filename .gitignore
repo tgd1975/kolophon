@@ -99,3 +99,9 @@ derby.log
 .DS_Store
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Android-Apps: Kotlin-Zwischenstände, Speicherabbilder, Bildschirmfotos
+.kotlin/
+*.hprof
+/apps/**/captures/
+/apps/**/bildschirmfotos/
