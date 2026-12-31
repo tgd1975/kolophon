@@ -29,6 +29,19 @@ class DateienTest {
         assertEquals("Keine halben Dateien bleiben liegen", listOf(ziel.name), ziel.parentFile!!.list()!!.toList())
     }
 
+    /** SN4: Ein anderer Pfad zum selben Ordner darf nichts kosten. */
+    @Test
+    fun aufraeumenVergleichtDieNamenNichtDenPfad() {
+        val dateien = Dateien(ordner.root)
+        val bild = ordner.root.resolve("aufnahmen/abc.jpg").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+            setLastModified(1_000)
+        }
+        dateien.raeume(setOf("/data/data/anderswo/aufnahmen/abc.jpg"), System.currentTimeMillis())
+        assertEquals(true, bild.exists())
+    }
+
     @Test
     fun verwaistesUndHalbesGehtAllesAndereBleibt() {
         val dateien = Dateien(ordner.root)

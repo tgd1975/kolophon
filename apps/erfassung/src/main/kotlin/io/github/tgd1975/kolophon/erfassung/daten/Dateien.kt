@@ -26,10 +26,13 @@ class Dateien(private val wurzel: File) {
      * Geholtes und Rohbilder mit Auftrag bleiben.
      */
     fun raeume(bekannt: Set<String>, vor: Long) {
+        // Nach Ordner und Dateiname: Derselbe Ort kann unter verschiedenen Pfaden erreichbar sein.
+        fun name(datei: File) = "${datei.parentFile?.name}/${datei.name}"
+        val namen = bekannt.map { name(File(it)) }.toSet()
         for (datei in wurzel.walkBottomUp().filter { it.isFile && it.lastModified() < vor }) {
             val weg = when {
                 datei.name.startsWith("halb") && datei.name.endsWith(".tmp") -> true
-                datei.parentFile?.name in setOf("aufnahmen", "vorschau") -> datei.path !in bekannt
+                datei.parentFile?.name in setOf("aufnahmen", "vorschau") -> name(datei) !in namen
                 datei.parentFile?.name == "roh" && datei.extension == "jpg" -> !auftrag(datei.nameWithoutExtension).exists()
                 else -> false
             }
