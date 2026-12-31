@@ -24,6 +24,8 @@ FORMAT = 1
 # config/grenzen.toml auf wenige Megabyte, die Tabellen einer Sammlung bleiben weit darunter.
 MAX_EINTRAG = 1 << 30
 VERZEICHNIS = "verzeichnis.json"
+# Die einzige tar-Angabe, die `Schreiber` selbst braucht: lange Namen und Umlaute
+_KOPFDATEN = {"path"}
 _BEREICHE = ("datenbank", "sammlung", "pilot", "eigene", "tabellen")
 _BESCHAEDIGT = "Die Sicherung ist beschädigt oder unvollständig: {}."
 
@@ -76,6 +78,9 @@ def _eintraege(strom: BinaryIO) -> Iterator[tuple[str, bytes]]:
                 # Dünn besetzt: Wenige Bytes in der Datei dehnten sich beim Lesen beliebig aus
                 if not eintrag.isreg() or eintrag.issparse():
                     raise Abgelehnt(_BESCHAEDIGT.format("unerwarteter Eintrag"))
+                # Was darüber hinaus im Kopf steht, deckt keine Prüfsumme ab
+                if set(eintrag.pax_headers) - _KOPFDATEN:
+                    raise Abgelehnt(_BESCHAEDIGT.format("unerwartete Angaben zu einem Eintrag"))
                 if eintrag.size > MAX_EINTRAG:
                     raise Abgelehnt(_BESCHAEDIGT.format("ein Eintrag ist zu groß"))
                 yield eintrag.name, tar.extractfile(eintrag).read()

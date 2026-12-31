@@ -6,6 +6,7 @@ from starlette.requests import ClientDisconnect
 
 from . import protokoll
 from .fehler import Fehler
+from .tabellen import frist
 
 _METHODEN = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS")
 
@@ -27,7 +28,8 @@ class Rahmen:
             await send(nachricht)
 
         try:
-            await self.app(scope, receive, senden)
+            with frist.je_anfrage():
+                await self.app(scope, receive, senden)
         except ClientDisconnect:
             status = "abgebrochen"  # niemand wartet mehr auf eine Antwort, und nichts ist kaputt
         except Exception as fehler:

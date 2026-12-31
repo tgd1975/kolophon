@@ -45,7 +45,7 @@ Ein Schlüssel gilt für eine Sammlung und bindet sich beim ersten Gebrauch an d
 
 | Ort | Inhalt |
 | --- | --- |
-| `config/server.toml` (`--konfig`, `KOLOPHON_SERVER_KONFIG`) | Anzeigename des Backends, Mindestversion der App, Pfadvorsatz, freier Platz, gleichzeitige Uploads, Befehl, Zeitgrenze und Protokoll der Pipeline |
+| `config/server.toml` (`--konfig`, `KOLOPHON_SERVER_KONFIG`) | Anzeigename des Backends, Mindestversion der App, Pfadvorsatz, freier Platz, gleichzeitige Uploads, Fristen, Befehl, Zeitgrenze und Protokoll der Pipeline |
 | `config/grenzen.toml` (`--grenzen`) | Höchstwerte für Uploads |
 | `KOLOPHON_BILDER` (`--bilder`), `KOLOPHON_KATALOG` (`--katalog`) | Wurzel der Ordner, Katalog der Tabellen |
 | `PGHOST` und die anderen `PG…`, `SPARK_REMOTE`, `SPARK_CONNECT_AUTHENTICATE_TOKEN` | Verbindungen |
@@ -61,9 +61,16 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
 - **Läufe der Pipeline:** beim Start je Sammlung einer, dann nach jedem Abschluss und nach angenommenen Ereignissen.
   Ein Server startet nie zwei zugleich; wird während eines Laufs angestoßen, folgt genau ein weiterer. Gegen einen
   Lauf daneben (`sammlung-anlegen`, ein Lauf von vor dem Neustart) sichert sich die Pipeline selbst. Der Lauf bekommt
-  `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe: Nach der Zeitgrenze endet er samt Unterprozessen,
-  beim Beenden des Servers bekommt er Strg+C.
-- **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
+  `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe. Nach der Zeitgrenze und wenn der Server endet
+  (SIGTERM, Strg+C), bekommt er Strg+C und nach `nachfrist_sekunden` SIGKILL, samt Unterprozessen; der Server
+  wartet darauf.
+- **Ohne Spark:** Ist sein Port zu, antwortet der Server binnen Sekunden mit 503; antwortet er nicht, nach
+  `tabellen_zeitgrenze_sekunden` je Anfrage. Ein aufgegebenes Lesen läuft weiter; mehr als
+  `tabellen_offen_hoechstens` sind nie offen, darüber kommt die 503 sofort. Aufnahmen und Bilder nimmt er weiter an.
+- **Beenden:** Laufende Anfragen haben `beenden_sekunden`, dann werden sie abgebrochen.
+- **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Stockt ein Körper länger als
+  `upload_stueck_sekunden` oder dauert er länger als `upload_sekunden`, antwortet der Server mit 503 und gibt den
+  Platz frei. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt
   (offene Ereignisse und abgeschlossene Nachfotos), steht nur in `src/kolophon_server/verkauf/ausstehend.py`.

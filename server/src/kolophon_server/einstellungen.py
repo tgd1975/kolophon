@@ -13,8 +13,14 @@ class Einstellungen:
     pipeline_befehl: tuple[str, ...] = ()
     pipeline_protokoll: str | None = None
     pipeline_zeitgrenze_sekunden: int = 21_600
+    pipeline_nachfrist_sekunden: int = 30  # nach Strg+C, dann SIGKILL
     mindestens_frei_bytes: int = 1_000_000_000
     bilder_gleichzeitig: int = 4  # so viele Uploads liegen höchstens zugleich im Speicher
+    tabellen_zeitgrenze_sekunden: int = 15  # je Anfrage für alle Lesevorgänge, danach 503
+    tabellen_offen_hoechstens: int = 8  # so viele Lesevorgänge zugleich, darüber sofort 503
+    upload_stueck_sekunden: int = 15  # so lange darf ein Körper stocken
+    beenden_sekunden: int = 30  # so lange warten laufende Anfragen beim Beenden
+    upload_sekunden: int = 600  # und so lange insgesamt dauern
 
 
 def lade(pfad: Path) -> Einstellungen:
@@ -31,8 +37,11 @@ def lade(pfad: Path) -> Einstellungen:
         raise ValueError("basispfad ist leer oder beginnt mit /")
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", werte.mindestversion_app):
         raise ValueError("mindestversion_app ist eine Version wie 1.2.3")
-    for name, mindestens in (("pipeline_zeitgrenze_sekunden", 1), ("mindestens_frei_bytes", 0),
-                             ("bilder_gleichzeitig", 1)):
+    for name, mindestens in (("pipeline_zeitgrenze_sekunden", 1), ("pipeline_nachfrist_sekunden", 0),
+                             ("mindestens_frei_bytes", 0),
+                             ("bilder_gleichzeitig", 1), ("tabellen_zeitgrenze_sekunden", 1),
+                             ("upload_stueck_sekunden", 1), ("upload_sekunden", 1),
+                             ("tabellen_offen_hoechstens", 1), ("beenden_sekunden", 1)):
         wert = getattr(werte, name)
         if type(wert) is not int or wert < mindestens:
             raise ValueError(f"{name} ist eine ganze Zahl ab {mindestens}")

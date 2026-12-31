@@ -32,8 +32,8 @@ das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
 Buch noch nicht eingeordnet ist, steht nur im Protokoll). Exit 1:
-abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
-läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
+abgebrochen, 2: falscher Aufruf, 130: mit Strg+C beendet, etwa weil der Server endet; der nächste Lauf holt nach.
+Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
 hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben. Liegt dort
 die Marke `.wiederherstellung-laeuft` einer abgebrochenen Wiederherstellung ([`sicherung/`](../sicherung/README.md)),
 läuft nichts.

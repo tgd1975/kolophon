@@ -9,6 +9,18 @@ basispfad = ""              # "/api", wenn die Databricks App die Anmeldung per 
 mindestens_frei_bytes = 1_000_000_000
 # Höchstens so viele Uploads liegen zugleich im Speicher, weitere warten
 bilder_gleichzeitig = 4
+# So lange darf ein Körper stocken und so lange insgesamt dauern, sonst 503: Kein Upload hält
+# seinen Platz für immer. Die App gibt nach 30 s ohne Fortschritt auf (apps/, ApiKlient.kt);
+# diese Grenze und die der Tabellen liegen darunter, damit die 503 noch ankommt
+upload_stueck_sekunden = 15
+upload_sekunden = 600
+# Antwortet Spark so lange nicht, bekommt die App 503; die Frist gilt für alle Lesevorgänge einer
+# Anfrage zusammen. Ist sein Port zu, kommt die 503 sofort
+tabellen_zeitgrenze_sekunden = 15
+# Höchstens so viele Lesevorgänge sind zugleich offen, auch aufgegebene; darüber sofort 503
+tabellen_offen_hoechstens = 8
+# So lange warten laufende Anfragen, wenn der Server beendet wird
+beenden_sekunden = 30
 
 [pipeline]
 # Befehl, der einen Lauf startet, als Liste ohne Shell. Leer: Der Server startet nichts.
@@ -18,4 +30,6 @@ befehl = ["uv", "run", "--project", "pipeline", "--frozen", "kolophon-pipeline",
           "--wurzel", "{wurzel}"]
 # Ein Lauf, der länger dauert, gilt als hängend und wird abgebrochen
 zeitgrenze_sekunden = 21_600
+# Danach und beim Beenden des Servers bekommt er Strg+C; läuft er nach dieser Zeit noch, SIGKILL
+nachfrist_sekunden = 30
 # protokoll = "absoluter Pfad einer Datei für die Ausgabe der Läufe"

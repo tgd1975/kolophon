@@ -41,6 +41,10 @@ def test_die_marke_zaehlt_auch_wenn_sie_erst_waehrend_des_wartens_kommt(welt):
 
 
 def test_die_befehlszeile_sagt_warum(welt, monkeypatch, caplog):
+    def kein_spark(katalog):  # sonst wartete der Test ohne die Marke zehn Minuten auf die Sitzung
+        raise AssertionError("bis zu Spark gekommen")
+
+    monkeypatch.setattr(cli, "_speicher", kein_spark)
     (welt.ablage.ordner(welt.sammlung) / UNVOLLSTAENDIG).write_text("")
     for name, wert in {"SPARK_REMOTE": "sc://localhost:1", "KOLOPHON_KATALOG": "k",
                        "KOLOPHON_BILDER": str(welt.ablage.wurzel)}.items():

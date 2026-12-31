@@ -29,6 +29,7 @@ class Inhalt:
         self.davor: list[tuple] = []  # zusätzliche Einträge vor dem Verzeichnis
         self.danach: list[tuple] = []
         self.mit_verzeichnis = True
+        self.kopf: dict = {}  # tar-Kopfdaten für alle Einträge
 
     def eine_datei(self) -> str:
         return next(n for n in self.eintraege if n.startswith(DATEI))
@@ -49,7 +50,8 @@ class Inhalt:
         teile += self.danach
         datei.unlink()
         with open(datei, "wb") as ausgabe, gpg.verschluesseln(ausgabe, PASSWORT) as strom:
-            with tarfile.open(fileobj=strom, mode="w|", format=tarfile.PAX_FORMAT) as tar:
+            with tarfile.open(fileobj=strom, mode="w|", format=tarfile.PAX_FORMAT,
+                              pax_headers=self.kopf) as tar:
                 for info, inhalt in teile:
                     info.size = len(inhalt)
                     tar.addfile(info, io.BytesIO(inhalt))
@@ -111,6 +113,17 @@ def duenn_besetzt(i):
     i.vermerke(info.name, b"abcde" + bytes(5_000_000 - 5))  # so liest tar ihn aus
 
 
+def zusaetzliche_kopfdaten(i):
+    name = i.eine_datei()  # Inhalt und Prüfsumme bleiben richtig
+    info = tarfile.TarInfo(name)
+    info.pax_headers = {"comment": "an der Prüfsumme vorbei"}
+    i.davor.append((info, i.eintraege.pop(name)))
+
+
+def kopfdaten_fuer_alle(i):
+    i.kopf = {"comment": "an der Prüfsumme vorbei"}
+
+
 def falsche_zeilenzahl(i):
     i.verzeichnis["tabellen"]["fotos"]["zeilen"] += 1
 
@@ -130,6 +143,13 @@ def datenbank_nicht_lesbar(i):
 def zeile_einer_fremden_sammlung(i):
     zeile = json.loads(i.eintraege["datenbank/bilder.jsonl"]) | {"sammlung": "nachbar"}
     i.setze("datenbank/bilder.jsonl", json.dumps(zeile).encode() + b"\n")
+
+
+def fremde_zeile_nach_einer_eigenen(i):
+    eigene = i.eintraege["datenbank/bilder.jsonl"]
+    zeile = json.loads(eigene.splitlines()[0]) | {"sammlung": "nachbar", "bild": "bild-nachbar"}
+    i.setze("datenbank/bilder.jsonl", eigene + json.dumps(zeile).encode() + b"\n")
+    i.verzeichnis["datenbank"]["zeilen"]["bilder"] += 1
 
 
 def fremde_tabelle_der_datenbank(i):
@@ -159,8 +179,8 @@ def steuerzeichen_im_spaltennamen(i):
 FAELLE = [
     falsche_pruefsumme, anderer_inhalt, eintrag_fehlt, verzeichnis_fehlt, doppelter_eintrag,
     eintrag_nach_dem_verzeichnis, anderes_format, pfad_hinaus, verknuepfung, ordner_als_eintrag, duenn_besetzt,
-    falsche_zeilenzahl, falsche_zahl_der_datenbank, tabelle_nicht_lesbar, datenbank_nicht_lesbar,
-    zeile_einer_fremden_sammlung, fremde_tabelle_der_datenbank, steuerzeichen_in_erstellt,
+    zusaetzliche_kopfdaten, kopfdaten_fuer_alle, falsche_zeilenzahl, falsche_zahl_der_datenbank, tabelle_nicht_lesbar, datenbank_nicht_lesbar,
+    zeile_einer_fremden_sammlung, fremde_zeile_nach_einer_eigenen, fremde_tabelle_der_datenbank, steuerzeichen_in_erstellt,
     steuerzeichen_in_programm, steuerzeichen_im_tabellennamen, steuerzeichen_im_spaltennamen,
 ]
 
@@ -182,6 +202,18 @@ def test_gefaelschtes_archiv(quelle, neu, faelschung, tmp_path):
         zurueck(neu, datei)
     assert unberuehrt(neu) and not list(tmp_path.rglob("raus.txt"))
     assert "\x1b" not in str(fehler.value) and "\x07" not in str(fehler.value)
+
+
+def test_lange_namen_und_umlaute_brauchen_kopfdaten_und_gehen(tmp_path):
+    """Die eine Angabe, die das eigene Programm selbst schreibt: der ganze Pfad."""
+    datei, name = tmp_path / "s", "sammlung/eingang/" + "Büchl-" * 30 + ".json"
+    with open(datei, "wb") as ausgabe, gpg.verschluesseln(ausgabe, PASSWORT) as strom:
+        with archiv.Schreiber(strom) as neu_:
+            neu_.eintrag(name, b"{}")
+            neu_.abschliessen({})
+    gesehen = []
+    archiv.lies(datei, PASSWORT, lambda n, inhalt: gesehen.append((n, inhalt)))
+    assert gesehen == [(name, b"{}")]
 
 
 def test_zu_grosser_eintrag(quelle, neu, monkeypatch):

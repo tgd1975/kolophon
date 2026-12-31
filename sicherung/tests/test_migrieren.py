@@ -87,3 +87,17 @@ def test_kommen_erst_jetzt_daten_dazu_wird_nicht_migriert(alt):
     with pytest.raises(Abgelehnt, match="noch einmal"):
         laufe(alt)
     assert alt.datenbank.angewendet == NEU[:1] and list(alt.ziel.iterdir()) == []
+
+
+def test_entsteht_dazwischen_eine_sammlung_wird_nicht_migriert(alt):
+    """Zwischen dem Auflisten und der Sperre: Für sie hält niemand die Pipeline auf."""
+    echt, aufrufe = alt.datenbank.sammlungen, []
+
+    def sammlungen():
+        aufrufe.append(None)
+        return echt()[:-1] if len(aufrufe) == 1 else echt()
+
+    alt.datenbank.sammlungen = sammlungen
+    with pytest.raises(Abgelehnt, match="noch einmal"):
+        laufe(alt)
+    assert alt.datenbank.angewendet == NEU[:1] and list(alt.ziel.iterdir()) == []

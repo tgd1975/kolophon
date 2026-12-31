@@ -17,8 +17,9 @@ def _aufnahme(request: Request) -> str:
 
 
 async def _koerper(request: Request, schema: str) -> dict:
-    grenze = request.app.state.dienste.grenzen.json_bytes
-    koerper = eingabe.lies_json(await eingabe.lies_koerper(request, grenze))
+    dienste = request.app.state.dienste
+    koerper = eingabe.lies_json(await eingabe.lies_koerper(
+        request, dienste.grenzen.json_bytes, dienste.einstellungen))
     eingabe.pruefe_anfrage(schema, koerper)
     return koerper
 
@@ -49,7 +50,8 @@ async def bild_hochladen(request: Request, wer: Zugang = Depends(zugang)):
         raise Fehler("anfrage_ungueltig", feld="X-Kolophon-SHA256")
     # Erst wenn ein Platz frei ist, wird gelesen: So liegen nur wenige Bilder im Speicher
     async with request.app.state.bild_plaetze:
-        daten = await eingabe.lies_koerper(request, dienste.grenzen.bild_bytes)
+        daten = await eingabe.lies_koerper(
+            request, dienste.grenzen.bild_bytes, dienste.einstellungen)
         status = await run_in_threadpool(
             aufnahmen.speichere_bild, dienste, wer, aufnahme, bild, summe, daten)
     return JSONResponse({"bild": bild, "sha256": summe}, status_code=status)

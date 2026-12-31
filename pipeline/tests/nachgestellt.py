@@ -8,18 +8,13 @@ import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from kolophon_lokal.regalbilder import bewegung
+from kolophon_lokal.regalbilder import lade_kasten as lade
 from kolophon_pipeline import bilder, ids
 from kolophon_pipeline.ablage import OrdnerAblage
 from kolophon_pipeline.konfiguration import Konfiguration
 from kolophon_pipeline.modell import Anfrage, Antwort
 from kolophon_pipeline.vorbereiten import fuer_modell
-
-
-def lade(ordner: Path) -> list[dict]:
-    """Die Bilder eines gespeicherten Testkastens: name, boden, ruecken, inhalt."""
-    ordner = Path(ordner)
-    wahrheit = json.loads((ordner / "wahrheit.json").read_text(encoding="utf-8"))
-    return [{**b, "inhalt": (ordner / f"{b['name']}.jpg").read_bytes()} for b in wahrheit["bilder"]]
 
 
 def isbn_zu(titel: str) -> str:
@@ -106,15 +101,6 @@ class Kataloge:
             }]},
         }]
         return 200, json.dumps({"docs": docs}, ensure_ascii=False)
-
-
-def bewegung(kasten: list[dict], platz: int) -> dict | None:
-    """Wie das Handy beim Abfahren: seitwärts, zum nächsten Boden hinunter und zurück."""
-    if platz == 0:
-        return None
-    if kasten[platz]["boden"] != kasten[platz - 1]["boden"]:
-        return {"x": -1.33, "y": 1.0}
-    return {"x": 0.67, "y": 0.0}
 
 
 def lege_ab(ablage: OrdnerAblage, sammlung: str, kasten: list[dict], *, aufnahme: str | None = None,

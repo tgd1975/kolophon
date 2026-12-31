@@ -12,6 +12,7 @@ from PIL import Image, ImageCms, PngImagePlugin
 from conftest import SAMMLUNG, jpeg, lege
 from kolophon_pilot import einlesen
 from kolophon_pipeline import ids
+from kolophon_pipeline.ablage import UNVOLLSTAENDIG
 
 
 def abschluesse(welt) -> dict:
@@ -349,3 +350,12 @@ def test_waehrend_die_sperre_gehalten_wird_legt_einlesen_nichts_ab(welt, testkas
         assert not welt.ablage.dateien(SAMMLUNG, "eingang") and not welt.ablage.dateien(SAMMLUNG, "bilder")
     faden.join(60)
     assert ergebnis == [0] and abschluesse(welt)
+
+
+def test_die_marke_einer_wiederherstellung_wird_genannt(welt, testkasten, capsys):
+    ordner = welt.ablage.ordner("pilot")
+    ordner.mkdir(parents=True)
+    (ordner / UNVOLLSTAENDIG).write_text("")
+    assert welt.befehl("einlesen", testkasten[0]) == 2
+    assert "Die Sammlung pilot trägt noch die Marke einer Wiederherstellung" in capsys.readouterr().err
+    assert welt.laeufe == 0 and not welt.ablage.dateien("pilot", "eingang")
