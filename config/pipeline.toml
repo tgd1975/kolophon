@@ -3,6 +3,10 @@
 # Längste Kante des Fotos, das an das Modell geht. Größere werden verkleinert.
 bild_kante_hoechstens = 3000
 
+# So weit darf ein gefundener Rahmen über den Bildrand ragen (Anteil der Bildkante). Er wird dort
+# gestutzt; darüber gilt die ganze Antwort nicht. Im ersten Pilotlauf waren es bis zu 0.04.
+rahmen_ueberstand_hoechstens = 0.05
+
 # Thumbnails: längste Kante in Pixeln.
 thumbnail_klein = 240
 thumbnail_gross = 1000

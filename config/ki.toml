@@ -4,7 +4,8 @@ modell = "mistral-large-4-0"
 adresse = "https://api.mistral.ai/v1/chat/completions"
 # Der Schlüssel steht nur in dieser Umgebungsvariable, nie in einer Datei des Repositorys.
 schluessel_variable = "MISTRAL_API_KEY"
-zeitlimit_sekunden = 120
+# Gemessen: rund 100 Ausgabe-Token je Sekunde, die größte Grenze unten braucht also bis drei Minuten.
+zeitlimit_sekunden = 240
 
 preis_eingabe_usd_je_million = 0.70
 preis_ausgabe_usd_je_million = 2.10
@@ -20,29 +21,33 @@ ungueltige_antworten_hoechstens = 2
 abgelehnte_eingaben_bis_halt = 2
 
 # Grenzen je Aufruf. Vor jedem Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
-# Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung.
+# Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung. Das Modell denkt vor jeder Antwort
+# nach, abschalten lässt sich das nicht; wie lange, steht als `nachdenken` beim Prompt. Auch das
+# zählt als Ausgabe: Ein Buchrücken brauchte mit `medium` im Mittel 1500, höchstens 3000 Token,
+# mit `high` bis 5900.
+# Ist die Grenze zu knapp, kommt keine Antwort, bezahlt ist sie trotzdem.
 [aufgaben.buchruecken_finden]
 eingabe_token_hoechstens = 20000
-ausgabe_token_hoechstens = 8000
+ausgabe_token_hoechstens = 16000
 
 [aufgaben.ruecken_lesen]
 eingabe_token_hoechstens = 6000
-ausgabe_token_hoechstens = 600
+ausgabe_token_hoechstens = 8000
 
 [aufgaben.seite_lesen]
 eingabe_token_hoechstens = 20000
-ausgabe_token_hoechstens = 1000
+ausgabe_token_hoechstens = 8000
 
 [aufgaben.ausgabe_waehlen]
 eingabe_token_hoechstens = 6000
-ausgabe_token_hoechstens = 600
+ausgabe_token_hoechstens = 8000
 # Der Text an das Modell wird gekürzt: Zeichen je Angabe (`sonst`: alle übrigen) und Personen je Ausgabe
 autoren_je_ausgabe_hoechstens = 4
 zeichen_hoechstens = { autor = 150, autoren = 60, titel = 150, verlag = 80, auflage = 40, sonst = 20 }
 
 [aufgaben.buch_einordnen]
 eingabe_token_hoechstens = 6000
-ausgabe_token_hoechstens = 1000
+ausgabe_token_hoechstens = 8000
 # Der Text an das Modell: Zeichen je Angabe, Einträge je Liste und Zeichen insgesamt. Kyrillisch
 # braucht bis zu etwa einem Token je Zeichen, daneben brauchen Prompt, Schema und Bild Platz.
 zeichen_je_angabe_hoechstens = 200

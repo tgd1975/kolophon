@@ -168,7 +168,7 @@ def test_bestaetigte_angaben_ueberschreibt_kein_neues_ergebnis(welt):
         if lesung["titel"] == alt:
             welt.modell.ruecken[sha] = lesung | {"titel": "Ganz anders gelesen"}
     prompts = dict(welt.konfig.prompts)
-    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="2")
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     welt.uhr.weiter(days=1)
     welt.lauf(neu=True)

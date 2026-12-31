@@ -16,6 +16,9 @@ AUFGABEN = ("buchruecken_finden", "ruecken_lesen", "seite_lesen", "ausgabe_waehl
 class Prompt:
     version: str
     text: str
+    # Wie lange das Modell vor der Antwort nachdenkt; None: Vorgabe des Modells. Es ändert
+    # Ergebnis und Kosten, deshalb gehört es zur Version des Prompts.
+    nachdenken: str | None = None
 
 
 @dataclass(frozen=True)
