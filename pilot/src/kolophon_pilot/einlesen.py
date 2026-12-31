@@ -6,6 +6,8 @@ Einlesen erkennt, was schon da ist, und schreibt nichts.
 import json
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import kolophon_contracts as vertrag
 from kolophon_core.schwellen import Grenzen
@@ -36,14 +38,21 @@ def _aufnahme(sammlung: str, ordner: Ordner) -> str:
 
 
 def neue(sammlung: str, gelesen: list[Ordner], ablage: OrdnerAblage) -> list[Ordner]:
-    """Was noch nicht eingelesen ist. Ein veränderter Ordner wird abgelehnt: Er zählte doppelt."""
-    da, kaesten, fotos_da = set(), {}, {}
+    """Was noch nicht eingelesen ist. Ein veränderter Ordner wird abgelehnt: Er zählte doppelt.
+
+    Auch eine Sammlung mit Aufnahmen anderer Geräte: Sie stünden mit im Ergebnis des Pilots.
+    """
+    da, kaesten, fotos_da, fremde = set(), {}, {}, 0
     for name in ablage.dateien(sammlung, "eingang"):
         datei = json.loads(ablage.lesen(sammlung, f"eingang/{name}"))
+        fremde += datei["geraet"] != GERAET
         da.add(datei["aufnahme"])
         kasten = datei["standort"]["kasten"]
         kaesten[kasten] = datei["aufnahme"]
         fotos_da.update({b["bild"]: kasten for b in datei["bilder"]})
+    if fremde:
+        raise Abgelehnt(f"In der Sammlung {sammlung} liegen Aufnahmen eines anderen Geräts ({fremde}). "
+                        "Der Pilot braucht eine eigene Sammlung (--sammlung).")
     offen, fehler = [], []
     for ordner in gelesen:
         if _aufnahme(sammlung, ordner) in da:
@@ -63,32 +72,43 @@ def neue(sammlung: str, gelesen: list[Ordner], ablage: OrdnerAblage) -> list[Ord
 
 def schreibe(sammlung: str, ordner: list[Ordner], ablage: OrdnerAblage, grenzen: Grenzen,
              jetzt: datetime) -> None:
-    """Erst alle Bilder, dann die Abschlussdateien: Erst sie geben eine Aufnahme frei."""
+    """Erst wird jedes Foto neu geschrieben und zur Seite gelegt; geht eines nicht, kommt nichts an.
+    Dann folgen alle Bilder, zuletzt die Abschlussdateien: Erst sie geben eine Aufnahme frei.
+    """
     ablage.anlegen(sammlung)
-    dateien = [_abschluss(sammlung, o, ablage, grenzen, jetzt) for o in ordner]
+    # Versteckt und in der Sammlung: nicht im Arbeitsspeicher und nicht unter /tmp
+    with TemporaryDirectory(prefix=".neu-", dir=ablage.ordner(sammlung)) as zwischen:
+        dateien = [_abschluss(sammlung, o, Path(zwischen), grenzen, jetzt) for o in ordner]
+        for datei in dateien:
+            vertrag.pruefe("ablage/abschluss", datei)
+        for bild in (b for datei in dateien for b in datei["bilder"]):
+            ablage.speichern(sammlung, bild["datei"], (Path(zwischen) / bild["sha256"]).read_bytes())
     for datei in dateien:
-        vertrag.pruefe("ablage/abschluss", datei)
         ablage.speichern(sammlung, f"eingang/{datei['aufnahme']}.json",
                          ids.kanonisch(datei).encode())
 
 
-def _abschluss(sammlung: str, ordner: Ordner, ablage: OrdnerAblage, grenzen: Grenzen,
+def _abschluss(sammlung: str, ordner: Ordner, zwischen: Path, grenzen: Grenzen,
                jetzt: datetime) -> dict:
     eintraege, zeiten, boden = [], [], 1
     for foto in ordner.fotos:
+        daten = foto.pfad.read_bytes()
+        if ids.sha256(daten) != foto.original:
+            raise Abgelehnt(f"{foto.pfad}: hat sich seit dem Prüfen geändert. Denselben Befehl noch einmal.")
         try:
-            inhalt = fotos.ohne_metadaten(foto.pfad.read_bytes(), foto.endung, grenzen.bild_pixel)
+            inhalt = fotos.ohne_metadaten(daten, foto.endung, grenzen.bild_pixel)
         except bilder.BildUnlesbar:
             raise Abgelehnt(f"{foto.pfad}: Das Bild lässt sich nicht lesen.") from None
         if len(inhalt) > grenzen.bild_bytes:
-            raise Abgelehnt(f"{foto.pfad}: größer als {grenzen.bild_bytes // 1_000_000} MB.")
+            raise Abgelehnt(f"{foto.pfad}: nach dem Neuschreiben größer als "
+                            f"{grenzen.bild_bytes // 1_000_000} MB, bitte verkleinern (config/grenzen.toml).")
         sha = ids.sha256(inhalt)
-        datei = f"bilder/{sha}.{foto.endung}"
-        ablage.speichern(sammlung, datei, inhalt)
+        (zwischen / sha).write_bytes(inhalt)
         # Die Zeit der Datei; der Server nähme keine aus der Zukunft an
         aufgenommen = min(datetime.fromtimestamp(foto.pfad.stat().st_mtime, UTC), jetzt)
         zeiten.append(aufgenommen)
-        eintrag = {"bild": _bild(sammlung, foto.original), "sha256": sha, "datei": datei,
+        eintrag = {"bild": _bild(sammlung, foto.original), "sha256": sha,
+                   "datei": f"bilder/{sha}.{foto.endung}",
                    "aufgenommen": zeit.schreiben(aufgenommen)}
         if foto.boden != boden:
             eintrag["naechster_boden"] = True

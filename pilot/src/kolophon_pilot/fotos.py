@@ -1,7 +1,7 @@
 """Ein Foto: was für eine Datei es ist, und dieselbe Aufnahme ohne Metadaten."""
 import io
 
-from PIL import Image
+from PIL import Image, ImageCms
 
 from kolophon_pipeline import bilder
 
@@ -35,12 +35,27 @@ def pixel(daten: bytes) -> int | None:
         return None
 
 
+def _in_srgb(bild: Image.Image, daten: bytes) -> Image.Image:
+    """Ein Farbprofil (etwa Display P3) wird angewandt, weil es nicht mitkommt."""
+    try:
+        with Image.open(io.BytesIO(daten)) as quelle:
+            profil, farben = quelle.info.get("icc_profile"), quelle.mode
+        if profil and farben in ("RGB", "RGBA"):
+            return ImageCms.profileToProfile(
+                bild, ImageCms.ImageCmsProfile(io.BytesIO(profil)), ImageCms.createProfile("sRGB"),
+                outputMode="RGB")
+    except Exception:  # Ein kaputtes Profil ändert nichts an den Farben
+        pass
+    return bild
+
+
 def ohne_metadaten(daten: bytes, endung: str, pixel_hoechstens: int) -> bytes:
     """Neu geschrieben: richtig herum und ohne Ortsdaten oder andere Angaben, auch ohne Anhänge.
 
     Wirft `bilder.BildUnlesbar`.
     """
-    bild = bilder.oeffnen(daten, pixel_hoechstens)
+    bild = _in_srgb(bilder.oeffnen(daten, pixel_hoechstens), daten)
+    bild.info.clear()
     puffer = io.BytesIO()
     bild.save(puffer, _FORMATE[endung], **({} if endung == "png" else {"quality": 95}))
     return puffer.getvalue()

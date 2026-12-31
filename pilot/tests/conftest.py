@@ -70,6 +70,8 @@ class Welt:
         self.aufrufe: list = []
         self.laeufe = 0
         self.fragen: list[str] = []
+        # Ersetzt die Antwort des Modells, wenn sie etwas anderes als None liefert; darf auch werfen
+        self.stoerung = None
 
     def bereit(self):
         return None
@@ -86,6 +88,13 @@ class Welt:
         kasten = [{**b, "inhalt": inhalt} for b, inhalt in zip(self.kasten, gespeichert, strict=True)]
         modell = nachgestellt.Modell(kasten, self.konfig)
         modell.aufrufe = self.aufrufe
+        echt = modell.frage
+
+        def frage(anfrage):
+            anders = self.stoerung and self.stoerung(anfrage)
+            return anders or echt(anfrage)
+
+        modell.frage = frage
         return modell
 
     def lauf(self, sammlung):
@@ -114,6 +123,21 @@ class Welt:
     @property
     def pilot(self) -> Path:
         return self.wurzel.parent / "pilot" / SAMMLUNG
+
+
+@pytest.fixture
+def regeln(tmp_path, monkeypatch):
+    """Eine Kopie von config/, in der ein Test Werte ändert: regeln("ki.toml", "alt", "neu")."""
+    ziel = tmp_path / "regeln"
+    shutil.copytree(WURZEL / "config", ziel)
+    monkeypatch.setenv("KOLOPHON_REGELN", str(ziel))
+
+    def aendere(datei, alt, neu):
+        text = (ziel / datei).read_text(encoding="utf-8")
+        assert alt in text, alt
+        (ziel / datei).write_text(text.replace(alt, neu), encoding="utf-8")
+
+    return aendere
 
 
 @pytest.fixture

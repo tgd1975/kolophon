@@ -2,6 +2,7 @@
 import argparse
 import os
 import sys
+import time
 import tomllib
 from collections import Counter
 from collections.abc import Callable
@@ -102,7 +103,7 @@ def _bestaetigt(eingabe: Callable) -> bool:
         return False
 
 
-def _zusammenfassung(tabellen: Tabellen, meldungen: dict) -> None:
+def _zusammenfassung(tabellen: Tabellen, meldungen: dict, sekunden: float) -> None:
     auftraege = tabellen.lesen("auftraege")
     for stand, einer, mehrere in (("wartet", "Foto wartet", "Fotos warten"),
                                   ("fehlgeschlagen", "Foto fehlgeschlagen", "Fotos fehlgeschlagen")):
@@ -111,6 +112,8 @@ def _zusammenfassung(tabellen: Tabellen, meldungen: dict) -> None:
             print(f"{anzahl} {einer if anzahl == 1 else mehrere}: "
                   f"{meldungen.get(code, 'noch nicht verarbeitet')}")
     kosten = sum(z["kosten_usd"] or 0.0 for z in tabellen.lesen("ki_antworten"))
+    minuten, rest = divmod(round(sekunden), 60)
+    print(f"Dauer des Laufs: {minuten} min {rest} s.")
     print(f"{len(tabellen.lesen('exemplare'))} Bücher erfasst, bisher "
           f"{schaetzung.zahl(kosten)} US-Dollar ausgegeben. Weiter mit: kolophon-pilot vorlage")
 
@@ -135,12 +138,13 @@ def _einlesen(args, anschluss, eingabe: Callable) -> int:
         print("Abgebrochen: nichts geschrieben, kein Aufruf.")
         return 1
     einlesen.schreibe(args.sammlung, offen, ablage, konfig.grenzen, zeit.jetzt())
+    beginn = time.monotonic()
     if anschluss.lauf(args.sammlung) != 0:
         print("Der Lauf ist abgebrochen. Nach dem Beheben denselben Befehl noch einmal; "
               "nichts wird doppelt angelegt.", file=sys.stderr)
         return 1
     _zusammenfassung(Tabellen(anschluss.tabellen(), schema_name(args.sammlung)),
-                     konfig.pipeline["meldungen"])
+                     konfig.pipeline["meldungen"], time.monotonic() - beginn)
     return 0
 
 

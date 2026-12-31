@@ -10,13 +10,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+import kolophon_contracts as vertrag
 from kolophon_core.schwellen import Grenzen
 from kolophon_pipeline import ids
 
 from . import fotos
 from .fehler import Abgelehnt
 
-_NAME = re.compile(r"[A-Za-z0-9_-]{1,32}")  # gemeinsam/Code
 _BODEN = re.compile(r"B([1-9][0-9]{0,2})")
 
 
@@ -42,9 +42,12 @@ def _reihenfolge(pfad: Path) -> list:
     return [int(t) if t.isdigit() else t.casefold() for t in re.split(r"([0-9]+)", pfad.name)]
 
 
-def _inhalt(ordner: Path) -> tuple[list[Path], list[Path]]:
-    """Unterordner und Dateien; Verstecktes zählt nicht."""
+def _inhalt(ordner: Path, fehler: list[str]) -> tuple[list[Path], list[Path]]:
+    """Unterordner und Dateien; Verstecktes zählt nicht, Verknüpfungen sind ein Fehler."""
     sichtbar = sorted((p for p in ordner.iterdir() if not p.name.startswith(".")), key=_reihenfolge)
+    fehler += [f"{p}: eine Verknüpfung. Bitte die Datei oder den Ordner selbst hineinlegen."
+               for p in sichtbar if p.is_symlink()]
+    sichtbar = [p for p in sichtbar if not p.is_symlink()]
     return [p for p in sichtbar if p.is_dir()], [p for p in sichtbar if not p.is_dir()]
 
 
@@ -68,7 +71,7 @@ def _foto(pfad: Path, boden: int, grenzen: Grenzen, fehler: list[str]) -> Foto |
 
 def _boeden(ordner: Path, fehler: list[str]) -> tuple[str, list[tuple[int, list[Path]]]]:
     """Art der Aufnahme und je Boden seine Dateien."""
-    unterordner, dateien = _inhalt(ordner)
+    unterordner, dateien = _inhalt(ordner, fehler)
     if not unterordner:
         if not dateien:
             fehler.append(f"{ordner}: keine Fotos darin.")
@@ -86,7 +89,7 @@ def _boeden(ordner: Path, fehler: list[str]) -> tuple[str, list[tuple[int, list[
         fehler.append(f"{ordner}: Die Böden eines Kastens sind von B1 an ohne Lücke nummeriert.")
     boeden = []
     for nummer in sorted(nummern):
-        tiefer, eigene = _inhalt(nummern[nummer])
+        tiefer, eigene = _inhalt(nummern[nummer], fehler)
         if tiefer or not eigene:
             fehler.append(f"{nummern[nummer]}: Hier gehören nur Fotos hinein, mindestens eines.")
         boeden.append((nummer, eigene))
@@ -96,11 +99,12 @@ def _boeden(ordner: Path, fehler: list[str]) -> tuple[str, list[tuple[int, list[
 def lies(wurzel: Path, grenzen: Grenzen) -> list[Ordner]:
     if not wurzel.is_dir():
         raise Abgelehnt(f"{wurzel} ist kein Ordner.")
-    unterordner, lose = _inhalt(wurzel)
-    fehler = [f"{p}: Fotos gehören in einen Unterordner je Regalboden oder Kasten." for p in lose]
+    fehler: list[str] = []
+    unterordner, lose = _inhalt(wurzel, fehler)
+    fehler += [f"{p}: Fotos gehören in einen Unterordner je Regalboden oder Kasten." for p in lose]
     ergebnis = []
     for ordner in unterordner:
-        if not _NAME.fullmatch(ordner.name):
+        if not vertrag.ist_gueltig("gemeinsam/Code", ordner.name):
             fehler.append(f"{ordner}: Der Name ist die Kennung des Kastens: 1 bis 32 Zeichen aus "
                           "A-Z, a-z, 0-9, - und _, ohne Umlaute und Leerzeichen.")
             continue
