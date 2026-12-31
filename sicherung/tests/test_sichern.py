@@ -212,7 +212,9 @@ def test_ziel_in_einem_git_verzeichnis_nur_wenn_ausgeschlossen(quelle, tmp_path)
     assert quelle.sichere().is_file()
 
 
-@pytest.mark.parametrize("name", ["a.sicherung.gpg", "wo/a.sicherung.gpg.teil"])
+# Auch, was der Handweg erzeugt: `gpg <datei>` ohne alles schreibt `…sicherung`, darin tar und jsonl
+@pytest.mark.parametrize("name", ["a.sicherung.gpg", "wo/a.sicherung.gpg.teil", "a.sicherung",
+                                  "wo/a.tar", "wo/datenbank/bilder.jsonl"])
 def test_sicherungen_sind_vom_repository_ausgeschlossen(name):
     lauf = subprocess.run(["git", "-C", str(WURZEL), "check-ignore", "--no-index", "-q", name])
     assert lauf.returncode == 0
