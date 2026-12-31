@@ -22,6 +22,7 @@ def ablehnungsgrund(ereignis: dict, *, gruende: list[dict], angenommene: list[di
 
     return pruefe_ereignis(
         app_ereignis(ereignis),
-        [Grund(g["art_des_werts"], zeit.lies(g["zeitpunkt"]), g["quelle"]) for g in gruende],
+        [Grund(art=g["art_des_werts"], zeitpunkt=zeit.lies(g["zeitpunkt"]), quelle=g["quelle"],
+               ausloeser=g["ausloeser"]) for g in gruende],
         [app_ereignis(e) for e in angenommene],
         bilder=bilder, verarbeitet=verarbeitet)
