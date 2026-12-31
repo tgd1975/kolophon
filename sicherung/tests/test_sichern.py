@@ -1,7 +1,10 @@
 """Was in die Datei kommt, wie sie verschlüsselt ist und dass nichts daneben geschrieben wird."""
+import fcntl
 import hashlib
 import io
 import json
+import os
+import stat
 import subprocess
 import tarfile
 import threading
@@ -14,11 +17,21 @@ import erfunden
 import kolophon_contracts as vertrag
 from conftest import MARKE, PASSWORT, fuelle, schreibe
 from kolophon_pipeline.ablage import OrdnerAblage
-from kolophon_sicherung import archiv, gpg, sichern
+from kolophon_sicherung import archiv, gpg, orte as wo, sichern
 from kolophon_sicherung.fehler import Abgelehnt
 from kolophon_sicherung.sicherung import pruefe
 
 WURZEL = Path(__file__).resolve().parents[2]
+
+
+def _sperre_ist_frei(u) -> bool:
+    """Ob die Pipeline gerade laufen könnte."""
+    with open(u.orte.sammlung("probe-a") / ".lauf.lock", "a") as datei:
+        try:
+            fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
 
 
 def auspacken(datei: Path, passwort=PASSWORT) -> dict[str, bytes]:
@@ -262,4 +275,111 @@ def test_sagt_was_mit_den_eigenen_listen_geschieht(quelle, vorhanden, meldung):
         quelle.orte.besondere.unlink()
     meldungen = []
     quelle.sichere(melde=meldungen.append)
+    assert any(meldung in m for m in meldungen), meldungen
+
+
+class _Eintraege:
+    """Wie `os.scandir`, aber in fester Reihenfolge."""
+
+    def __init__(self, eintraege):
+        self._rest = iter(eintraege)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *fehler):
+        pass
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return next(self._rest)
+
+
+def test_was_auf_bilder_verweist_wird_vor_den_bildern_aufgelistet(quelle, monkeypatch):
+    """Der Server legt erst das Bild ab, dann die Abschlussdatei: Kommt beides während des
+    Auflistens dazu, darf nicht die Datei ohne ihr Bild in der Sicherung sein."""
+    ordner = quelle.orte.sammlung("probe-a")
+    echt, dazu = os.scandir, []
+
+    def scandir(pfad):
+        if isinstance(pfad, int):  # so ruft das Aufräumen von pytest
+            return echt(pfad)
+        with echt(pfad) as eintraege:
+            gelesen = sorted(eintraege, key=lambda e: e.name)
+        if Path(pfad) == ordner / "bilder" and not dazu:
+            dazu.append(True)
+            schreibe(ordner / "bilder" / "spaet.jpg", "Bild")
+            schreibe(ordner / "eingang" / "spaet.json", "{}")
+        return _Eintraege(gelesen)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    namen = wo.dateien(ordner)
+    assert dazu and ("eingang/spaet.json" not in namen or "bilder/spaet.jpg" in namen), namen
+
+
+def test_ruecklesen_haelt_weder_pipeline_noch_server_auf(quelle, monkeypatch):
+    echt, gesehen = sichern.pruefe, []
+
+    def pruefe_und_schau(datei, passwort):
+        gesehen.append((_sperre_ist_frei(quelle), quelle.datenbank.gesperrt_gerade))
+        return echt(datei, passwort)
+
+    monkeypatch.setattr(sichern, "pruefe", pruefe_und_schau)
+    quelle.sichere()
+    assert gesehen == [(True, False)]
+
+
+def test_besteht_die_datei_das_ruecklesen_nicht_bleibt_nichts(quelle, monkeypatch):
+    def kaputt(datei, passwort):
+        assert datei.name.endswith(".teil") and datei.stat().st_size
+        raise Abgelehnt("kaputt")
+
+    monkeypatch.setattr(sichern, "pruefe", kaputt)
+    with pytest.raises(Abgelehnt, match="kaputt"):
+        quelle.sichere()
+    assert list(quelle.ziel.iterdir()) == []
+
+
+def test_auch_der_ordner_wird_nach_dem_umbenennen_festgeschrieben(quelle, monkeypatch):
+    echt, gesehen = os.fsync, []
+
+    def fsync(griff):
+        if stat.S_ISDIR(os.fstat(griff).st_mode):
+            gesehen.append(sorted(p.suffix for p in quelle.ziel.iterdir()))
+        echt(griff)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    quelle.sichere()
+    assert gesehen == [[".gpg"]]
+
+
+@pytest.mark.parametrize("wo_im_bestand", [
+    lambda u: u.orte.sammlung("probe-a") / "bilder",
+    lambda u: u.orte.sammlung("probe-a"),
+    lambda u: u.orte.pilot("probe-a") / "vorlage",
+], ids=["bilder", "sammlung", "pilot"])
+def test_unlesbarer_ordner_bricht_ab_statt_zu_fehlen(quelle, wo_im_bestand):
+    ordner = wo_im_bestand(quelle)
+    ordner.chmod(0o300)  # betreten geht, auflisten nicht
+    try:
+        with pytest.raises(Abgelehnt, match="nicht lesen"):
+            quelle.sichere()
+    finally:
+        ordner.chmod(0o700)
+    assert list(quelle.ziel.iterdir()) == []
+
+
+@pytest.mark.parametrize("sammlung, meldung", [
+    ("probe-a", "Datenbank des Servers, Aufnahmen: 1, Bilder: 1, Ereignisse: 1"),
+    ("pilot", "Der Server kennt diese Sammlung nicht"),
+])
+def test_sagt_ob_die_datenbank_dabei_ist(quelle, sammlung, meldung):
+    if sammlung == "pilot":
+        fuelle(quelle, "pilot")
+        for zeilen in quelle.datenbank.zeilen.values():
+            zeilen[:] = [z for z in zeilen if "pilot" not in (z.get("sammlung"), z.get("kennung"))]
+    meldungen = []
+    quelle.sichere(sammlung, melde=meldungen.append)
     assert any(meldung in m for m in meldungen), meldungen

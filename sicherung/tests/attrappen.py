@@ -77,6 +77,9 @@ class Datenbank:
     def ausstehende(self):
         return [m for m in self.programm if m not in self.angewendet]
 
+    def hat_daten(self):
+        return Stand(self).hat_daten()
+
     def sammlungen(self):
         return sorted(z["kennung"] for z in self.zeilen["sammlungen"])
 

@@ -50,12 +50,14 @@ def sichere(sammlung: str, orte: wo.Orte, tabellen, datenbank, ziel: Path, passw
         raise Abgelehnt(f"Die Sammlung {sammlung} gibt es hier nicht.")
     melde("Warte auf einen laufenden Lauf der Pipeline, falls es einen gibt ...")
     with OrdnerAblage(orte.bilder).lauf_sperre(sammlung), datenbank.gesperrt() as stand:
-        return schreibe(sammlung, orte, tabellen, stand, ziel, passwort, melde)
+        teil = schreibe(sammlung, orte, tabellen, stand, ziel, passwort, melde)
+    # Das Rücklesen braucht die Sperren nicht: Server und Pipeline sind schon wieder frei
+    return vollende(teil, passwort, melde)
 
 
 def schreibe(sammlung: str, orte: wo.Orte, tabellen, stand, ziel: Path, passwort: str,
              melde=lambda text: None) -> Path:
-    """Nur unter den Sperren von `sichere` aufrufen. Erst geprüft bekommt die Datei ihren Namen."""
+    """Nur unter den Sperren von `sichere` aufrufen. Liefert die noch ungeprüfte .teil-Datei."""
     jetzt = datetime.now(UTC)
     datei = ziel / f"{sammlung}-{jetzt:%Y%m%dT%H%M%S}Z{ENDUNG}"
     teil = datei.with_name(datei.name + ".teil")
@@ -67,13 +69,37 @@ def schreibe(sammlung: str, orte: wo.Orte, tabellen, stand, ziel: Path, passwort
             with gpg.verschluesseln(ausgabe, passwort) as strom, Schreiber(strom) as schreiber:
                 _inhalt(schreiber, sammlung, orte, tabellen, stand, jetzt, melde)
             os.fsync(ausgabe.fileno())
-        melde("Prüfe die geschriebene Datei ...")
-        pruefe(teil, passwort)
-        os.rename(teil, datei)
     except BaseException:
         teil.unlink(missing_ok=True)  # nur die eigene halbe Datei
         raise
+    return teil
+
+
+def vollende(teil: Path, passwort: str, melde=lambda text: None) -> Path:
+    """Erst vollständig zurückgelesen bekommt die Datei ihren Namen."""
+    datei = teil.with_name(teil.name.removesuffix(".teil"))
+    try:
+        melde("Prüfe die geschriebene Datei ...")
+        pruefe(teil, passwort)
+        if datei.exists():
+            raise Abgelehnt(f"{datei} gibt es schon. Nichts wird überschrieben.")
+        os.rename(teil, datei)
+    except BaseException:
+        teil.unlink(missing_ok=True)
+        raise
+    _schreibe_ordner_fest(datei.parent, melde)
     return datei
+
+
+def _schreibe_ordner_fest(ordner: Path, melde) -> None:
+    """Sonst stünde der neue Name nach einem Stromausfall vielleicht noch nicht auf dem Datenträger."""
+    griff = os.open(ordner, os.O_RDONLY)
+    try:
+        os.fsync(griff)
+    except OSError:  # manche Dateisysteme können das nicht
+        melde("Hinweis: Der Datenträger bestätigt das Umbenennen nicht; vor dem Abziehen auswerfen.")
+    finally:
+        os.close(griff)
 
 
 def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
@@ -82,6 +108,12 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
     for tabelle, eigene in (zeilen or {}).items():
         schreiber.eintrag(f"datenbank/{tabelle}.jsonl", "".join(
             json.dumps(z, ensure_ascii=False, sort_keys=True) + "\n" for z in eigene).encode())
+
+    if zeilen is None:
+        melde("Der Server kennt diese Sammlung nicht: Von seiner Datenbank ist nichts dabei.")
+    else:
+        anzahl = [f"{t.capitalize()}: {len(zeilen.get(t, []))}" for t in ("aufnahmen", "bilder", "ereignisse")]
+        melde(f"Datenbank des Servers, {', '.join(anzahl)}")
 
     ordner = orte.sammlung(sammlung)
     namen = _dateien(ordner, zeilen, melde)
@@ -156,7 +188,7 @@ def _dateien(ordner: Path, zeilen: dict | None, melde) -> list[str]:
         if versuch < _VERSUCHE - 1:
             time.sleep(_WARTEN)
     melde(f"Hinweis: Zu {fehlen} Einträgen der Datenbank fehlt die Datei in der Ablage. "
-          "So war es schon vorher; gesichert wird, was da ist.")
+          "Gesichert wird, was da ist.")
     return namen
 
 

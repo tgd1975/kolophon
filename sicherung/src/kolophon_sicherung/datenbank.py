@@ -101,6 +101,10 @@ class Datenbank:
         with self._verbinde() as db:
             return _angewendete(db)
 
+    def hat_daten(self) -> bool:
+        with self._verbinde() as db:
+            return Stand(db).hat_daten()
+
     @contextmanager
     def gesperrt(self) -> Iterator[Stand]:
         with self._verbinde() as db:  # eine Transaktion, endet mit dem Block

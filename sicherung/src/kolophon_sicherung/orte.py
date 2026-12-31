@@ -37,29 +37,48 @@ def besondere_datei(bilder: Path, umgebung: Mapping[str, str] | None = None) -> 
     return Path(bilder).resolve().parents[1] / "besondere.toml"
 
 
-def dateien(ordner: Path) -> list[str]:
-    """Alle sichtbaren Dateien, Pfade ab `ordner`. Verstecktes ist halb geschrieben oder eine Sperre."""
+def _walk(ordner: Path):
+    """Wie `os.walk`, aber ein Ordner, der sich nicht lesen lässt, fehlt nicht still."""
+    def fehler(f: OSError):
+        if not isinstance(f, FileNotFoundError):  # nicht da heißt: nichts zu sichern
+            raise Abgelehnt(f"{f.filename} lässt sich nicht lesen. Abgebrochen, damit nichts fehlt.")
+
+    return os.walk(ordner, onerror=fehler)
+
+
+def _sichtbare(ordner: Path, ab: Path, ohne: tuple = ()) -> list[str]:
+    """Pfade ab `ab`; `ohne` nennt Unterordner gleich unter `ordner`, die schon dran waren."""
     gefunden = []
-    for wurzel, unterordner, namen in os.walk(ordner):
+    for wurzel, unterordner, namen in _walk(ordner):
         pfade = [Path(wurzel) / n for n in (*unterordner, *namen) if not n.startswith(".")]
         if verknuepft := [p for p in pfade if p.is_symlink()]:
             raise Abgelehnt(f"{verknuepft[0]} ist eine Verknüpfung; die Sicherung nähme ihr Ziel nicht mit.")
-        unterordner[:] = [u for u in unterordner if not u.startswith(".")]
-        gefunden += [(Path(wurzel) / n).relative_to(ordner).as_posix()
+        ausser = ohne if Path(wurzel) == ordner else ()
+        unterordner[:] = [u for u in unterordner if not u.startswith(".") and u not in ausser]
+        gefunden += [(Path(wurzel) / n).relative_to(ab).as_posix()
                      for n in namen if not n.startswith(".")]
+    return sorted(gefunden)
 
-    def rang(name: str):
-        erster = name.split("/")[0]
-        return (_ZUERST.index(erster) if erster in _ZUERST else len(_ZUERST), name)
 
-    return sorted(gefunden, key=rang)
+def dateien(ordner: Path) -> list[str]:
+    """Alle sichtbaren Dateien, Pfade ab `ordner`. Verstecktes ist halb geschrieben oder eine Sperre.
+
+    Erst werden die Ordner aus `_ZUERST` aufgelistet, dann alles Übrige: Der Server legt ein Bild
+    ab, bevor er auf es verweist.
+    """
+    gefunden = []
+    for erster in _ZUERST:
+        if (ordner / erster).is_symlink():
+            raise Abgelehnt(f"{ordner / erster} ist eine Verknüpfung; die Sicherung nähme ihr Ziel nicht mit.")
+        gefunden += _sichtbare(ordner / erster, ordner)
+    return gefunden + _sichtbare(ordner, ordner, ohne=_ZUERST)
 
 
 def belegt(orte: Orte) -> list[str]:
     """Ordner, in denen schon etwas liegt, auch von einer abgebrochenen Wiederherstellung."""
     ergebnis = []
     for wurzel in (orte.bilder, orte.pilot_wurzel):
-        for ordner, _, namen in os.walk(wurzel):
+        for ordner, _, namen in _walk(wurzel):
             if any(not n.startswith(".") or n == UNVOLLSTAENDIG for n in namen):
                 ergebnis.append(ordner)
                 break
