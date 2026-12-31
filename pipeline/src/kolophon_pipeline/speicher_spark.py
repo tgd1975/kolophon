@@ -21,6 +21,19 @@ def ohne_werte_im_protokoll() -> None:
         PySparkLogger.getLogger(name).disabled = True
 
 
+class SchemaVeraltet(Exception):
+    """Vorhandenen Tabellen fehlen Spalten des Vertrags. Die Meldung nennt nur Namen."""
+
+    def __init__(self, fehlende: dict[str, list[dict]]):
+        je_tabelle = "; ".join(
+            f"{tabelle} ohne {', '.join(s['name'] for s in spalten)}"
+            for tabelle, spalten in fehlende.items())
+        pflicht = any(s["pflicht"] for spalten in fehlende.values() for s in spalten)
+        abhilfe = ("Pflichtspalten lassen sich nicht ergänzen" if pflicht
+                   else "Freiwillige Spalten ergänzt `kolophon-pipeline anpassen`")
+        super().__init__(f"Tabellen passen nicht zum Vertrag: {je_tabelle}. {abhilfe}.")
+
+
 def _sicher(name: str) -> str:
     if not _NAME.fullmatch(name):
         raise ValueError("unzulässiger Name für Katalog, Schema oder Tabelle")
@@ -36,9 +49,12 @@ class SparkSpeicher:
         return ".".join(map(_sicher, (self.katalog, schema, tabelle)))
 
     def anlegen(self, schema: str) -> None:
+        """Legt fehlende Tabellen an. Fehlt einer vorhandenen eine Spalte, wird nichts geschrieben."""
         ziel = f"{_sicher(self.katalog)}.{_sicher(schema)}"
         self.spark.sql(f"CREATE SCHEMA IF NOT EXISTS {ziel}").collect()
-        da = {z.tableName for z in self.spark.sql(f"SHOW TABLES IN {ziel}").collect()}
+        da = self._vorhandene(schema)
+        if fehlende := self._fehlende(schema, da):
+            raise SchemaVeraltet(fehlende)
         for name in vertrag.tabellen():
             if name in da:
                 continue
@@ -49,6 +65,33 @@ class SparkSpeicher:
             self.spark.sql(
                 f"CREATE TABLE IF NOT EXISTS {self._voll(schema, name)} ({spalten}) USING DELTA"
             ).collect()
+
+    def anpassen(self, schema: str) -> dict[str, list[str]]:
+        """Ergänzt fehlende freiwillige Spalten, nur auf ausdrücklichen Befehl (Migration).
+
+        Fehlt irgendwo eine Pflichtspalte, ändert sich nichts.
+        """
+        fehlende = self._fehlende(schema, self._vorhandene(schema))
+        if pflicht := {t: s for t, s in fehlende.items() if any(x["pflicht"] for x in s)}:
+            raise SchemaVeraltet(pflicht)
+        for tabelle, spalten in fehlende.items():
+            neu = ", ".join(f"{_sicher(s['name'])} {s['typ']}" for s in spalten)
+            self.spark.sql(f"ALTER TABLE {self._voll(schema, tabelle)} ADD COLUMNS ({neu})").collect()
+        return {tabelle: [s["name"] for s in spalten] for tabelle, spalten in fehlende.items()}
+
+    def _vorhandene(self, schema: str) -> set[str]:
+        ziel = f"{_sicher(self.katalog)}.{_sicher(schema)}"
+        return {z.tableName for z in self.spark.sql(f"SHOW TABLES IN {ziel}").collect()}
+
+    def _fehlende(self, schema: str, da: set[str]) -> dict[str, list[dict]]:
+        ergebnis = {}
+        for name in vertrag.tabellen():
+            if name not in da:
+                continue
+            spalten = {s.lower() for s in self.spark.table(self._voll(schema, name)).columns}
+            if fehlt := [s for s in vertrag.tabelle(name)["spalten"] if s["name"] not in spalten]:
+                ergebnis[name] = fehlt
+        return ergebnis
 
     def lesen(self, schema: str, tabelle: str) -> list[dict]:
         spalten = vertrag.tabelle(tabelle)["spalten"]

@@ -2,6 +2,9 @@
 
     kolophon-pipeline lauf --sammlung <kennung> --zweck <aufloesen|bibliothek>
                            [--schema <schema>] [--wurzel <ordner>] [--neu-lesen]
+    kolophon-pipeline anpassen --sammlung <kennung> [--schema <schema>] [--wurzel <ordner>]
+
+`anpassen` ergänzt in vorhandenen Tabellen fehlende freiwillige Spalten. Ein Lauf tut das nie selbst.
 
 Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg. Protokolliert werden
 Kennungen, Codes und Stellen im Programm, nie Werte: keine Titel, ISBNs oder Schlüssel.
@@ -34,10 +37,12 @@ def _argumente(argumente):
     parser = _Parser(prog="kolophon-pipeline")
     befehle = parser.add_subparsers(dest="befehl", required=True, parser_class=_Parser)
     start = befehle.add_parser("lauf", help="Eingang und Ereignisse einer Sammlung verarbeiten")
-    start.add_argument("--sammlung", required=True)
+    anpassen = befehle.add_parser("anpassen", help="fehlende freiwillige Spalten ergänzen")
+    for befehl in (start, anpassen):
+        befehl.add_argument("--sammlung", required=True)
+        befehl.add_argument("--schema", help="Vorgabe: die Sammlungskennung mit _ statt -")
+        befehl.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
     start.add_argument("--zweck", required=True, choices=["aufloesen", "bibliothek"])
-    start.add_argument("--schema", help="Vorgabe: die Sammlungskennung mit _ statt -")
-    start.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
     start.add_argument("--neu-lesen", action="store_true",
                        help="mit aktuellem Prompt und Modell neu fragen, auch Gelesenes (kostet)")
     return parser.parse_args(argumente)
@@ -65,7 +70,7 @@ def _speicher(katalog: str):
     return SparkSpeicher(SparkSession.builder.getOrCreate(), katalog)
 
 
-def _lauf(args) -> int:
+def _ausfuehren(args) -> int:
     try:
         ordner = schema_name(args.sammlung)
     except ValueError:
@@ -80,11 +85,19 @@ def _lauf(args) -> int:
     except einstellungen.Fehlt as fehler:
         print(f"Umgebung unvollständig, {fehler}. Siehe pipeline/README.md.", file=sys.stderr)
         return 2
+    ablage = OrdnerAblage(umgebung.bilder)
+    if args.befehl == "anpassen":
+        with ablage.lauf_sperre(args.sammlung):  # kein Lauf daneben
+            ergaenzt = _speicher(umgebung.katalog).anpassen(ordner)
+        for tabelle, spalten in ergaenzt.items():
+            protokoll.info("%s: %s ergänzt", tabelle, ", ".join(spalten))
+        if not ergaenzt:
+            protokoll.info("Nichts zu tun")
+        return 0
     konfig = konfiguration.laden(umgebung.config, umgebung.prompts)
     modell, abruf = _anschluesse(konfig)
     lauf(kontext(args.sammlung, zweck=args.zweck, speicher=_speicher(umgebung.katalog),
-                 ablage=OrdnerAblage(umgebung.bilder), konfig=konfig, modell=modell, abruf=abruf,
-                 neu=args.neu_lesen))
+                 ablage=ablage, konfig=konfig, modell=modell, abruf=abruf, neu=args.neu_lesen))
     return 0
 
 
@@ -94,11 +107,16 @@ def main(argumente=None) -> int:
                         stream=sys.stderr)
     logging.getLogger("pyspark").setLevel(logging.WARNING)
     try:
-        return _lauf(args)
+        return _ausfuehren(args)
     except Exception as fehler:
         # Die Meldung eines Fehlers enthält oft die Werte; die Stellen im Programm nicht
         stellen = "".join(traceback.format_tb(fehler.__traceback__))
-        # Nur die eigene Datenprüfung nennt ausschließlich Kennungen
-        art = f"Datenfehler: {fehler}" if isinstance(fehler, Datenfehler) else type(fehler).__name__
+        # Nur die eigenen Prüfungen nennen ausschließlich Kennungen und Namen
+        if isinstance(fehler, Datenfehler):
+            art = f"Datenfehler: {fehler}"
+        elif type(fehler).__name__ == "SchemaVeraltet":  # der Anschluss wird erst bei Bedarf geladen
+            art = str(fehler)
+        else:
+            art = type(fehler).__name__
         protokoll.error("Lauf abgebrochen: %s\n%s", art, stellen.rstrip())
         return 1
