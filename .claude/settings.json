@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -f .githooks/pruefen.py ]; then python3 .githooks/pruefen.py aktivieren; fi",
+            "command": "if cd \"$CLAUDE_PROJECT_DIR\" 2>/dev/null && [ -f .githooks/pruefen.py ]; then python3 .githooks/pruefen.py aktivieren; fi",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if [ -f .githooks/pruefen.py ]; then python3 .githooks/pruefen.py claude; fi",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.githooks/pruefen.py\"; if [ -f \"$f\" ]; then python3 \"$f\" claude; fi",
             "timeout": 10
           }
         ]

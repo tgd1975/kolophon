@@ -17,7 +17,7 @@ Claude macht alle Schritte selbst, auch das Zusammenführen, ohne Rückfrage. Nu
    Liegen eigene Änderungen schon im Haupt-Ordner, nur diese hinübernehmen: `git stash push -u -- <Dateien>`, im Worktree `git stash pop`.
 2. **Testen:** Tests und Prüfungen aus `CLAUDE.md` ausführen. Gibt es für einen Baustein noch keine, das im Pull Request sagen.
 3. **Committen:** Zuerst `git status --short` und den Unterschied ganz lesen. Nichts, was `CLAUDE.md` unter „Öffentliches Repository“ ausschließt, auch nicht in Tests, Beispielen und Commit-Texten. Dateien einzeln nennen, nie `git add -A`, nie `git add -f`. Kurzer deutscher Satz ohne Präfix, was die Änderung tut, wie in `git log`.
-4. **Reihenfolge:** Ändert ein älterer offener Pull Request dieselben Dateien, auf dessen Merge warten. Danach `git merge origin/main`, kein Rebase, kein Force-Push.
+4. **Reihenfolge:** Ändert ein älterer offener Pull Request dieselben Dateien, auf dessen Merge warten. Danach `git merge origin/main`, kein Rebase, kein Force-Push. Fehlt im Zweig der Ordner `.githooks/`, ebenso zuerst `origin/main` hineinholen, sonst läuft der Schutz vor Fotos und Zugangsdaten nicht.
 5. **Prüfen lassen, vor dem ersten Push.** Was gepusht ist, gilt als veröffentlicht.
    - Unterschied und Verlauf ins Scratchpad schreiben: `git diff origin/main...HEAD` und `git log -p origin/main..HEAD`. Der Verlauf zeigt auch, was ein späterer Commit wieder entfernt.
    - `pr-pruefer` und `sicherheitspruefer` immer starten, die übrigen nach der Tabelle im Skill `regie`. `sicherheitspruefer` und `architekturpruefer` haben kein Bash: ihnen die Dateien nennen, dazu den Text für den Pull Request.

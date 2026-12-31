@@ -26,7 +26,7 @@ Stand: Konzept, noch kein Programmcode. Build- und Testbefehle hier eintragen, s
 
 Nie einchecken: Fotos, Bestandsdaten, Namen, Zugangsdaten, Adressen, Angaben zum Heimnetz. Testdaten sind künstlich.
 
-Die Hooks in `.githooks/` blockieren Commit und Push bei Dateien, die `.gitignore` ausschließt, bei Bildern mit Metadaten und bei erkennbaren Zugangsdaten. Nie umgehen: Ursache beheben oder fragen. Namen, Adressen und das Heimnetz erkennen sie nicht, darauf achten Mensch und `sicherheitspruefer`.
+Die Hooks in `.githooks/` blockieren Commit und Push bei Dateien, die `.gitignore` ausschließt, bei Bildern mit Metadaten und bei erkennbaren Zugangsdaten. Nie umgehen: Ursache beheben oder fragen. Künstliche Testdaten in einem ausgeschlossenen Format bekommen eine eng gefasste Ausnahme in `.gitignore`, die der `sicherheitspruefer` ansieht. Fremde Pull Requests nur auf GitHub lesen, nicht auschecken: Sonst laufen deren Hooks. Namen, Adressen, das Heimnetz, kurze Passwörter und Bestandslisten in Textdateien erkennen sie nicht, darauf achten Mensch und `sicherheitspruefer`.
 
 ## Nur mit ausdrücklicher Freigabe
 

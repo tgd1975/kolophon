@@ -6,11 +6,14 @@
   pruefen.py claude       Befehl von Claude Code prüfen, der die Hooks umgehen würde
   pruefen.py aktivieren   Git auf diese Hooks einstellen
 
-Welche Dateien verboten sind, steht nur in .gitignore. Rückgabe 0: nichts gefunden,
-1: blockiert, 2: Befehl für Claude Code abgelehnt. Gefundene Werte werden nie ausgegeben.
+Welche Dateien verboten sind, steht in .gitignore. Rückgabe 0: nichts gefunden, 1: blockiert,
+2: Befehl für Claude Code abgelehnt. Gefundene Werte werden nie ausgegeben.
+
+Zugangsdaten werden an ihrer Form erkannt. Das findet übliche Schlüssel, aber nicht jedes Passwort.
 """
 import json
 import re
+import shlex
 import subprocess
 import sys
 
@@ -22,15 +25,23 @@ GEHEIMNISSE = [
     ("Google-Schlüssel", r"\bAIza[0-9A-Za-z_-]{35}"),
     ("API-Schlüssel", r"\bsk-[A-Za-z0-9_-]{20,}"),
     ("Anmelde-Token (JWT)", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\."),
-    ("Zugangsdaten in einer Adresse", r"\b[a-z][a-z0-9+]*://[^\s/:@<>{}$]+:[^\s/:@<>{}$]{6,}@"),
+    ("Zugangsdaten in einer Adresse", r"\b[a-z][a-z0-9+]*://[^\s/:@<>{}$]+:[^\s/:@<>{}$]{6,}@(?!localhost\b|127\.)"),
+    ("Anmelde-Token", r"(?i)\bbearer\s+[a-z0-9._~+/=-]{20,}"),
+    # Form eines Mistral-Schlüssels: genau 32 Zeichen, groß, klein und Ziffern gemischt
+    ("Schlüssel ohne Kennzeichen",
+     r"(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=(?:[A-Za-z]*[0-9]){2})"
+     r"[A-Za-z0-9]{32}(?![A-Za-z0-9+/=_-])"),
+    ("eingebettetes Foto", r"(?:/9j/4|iVBORw0KGgo)[A-Za-z0-9+/]{40}"),
 ]
 GEHEIMNISSE = [(name, re.compile(muster)) for name, muster in GEHEIMNISSE]
-# Schlüssel ohne eigenes Kennzeichen, etwa von Mistral: Name = Wert
+# Name = Wert, auch mit Typangabe (key: str = "…") und in Anführungszeichen
 ZUWEISUNG = re.compile(
-    r"(?i)(?:key|token|secret|password|passwort|kennwort|schl(?:ü|ue)ssel)[\"']?\s*[:=]\s*"
-    r"(?:\"([^\"\s]{12,})\"|'([^'\s]{12,})'|([A-Za-z0-9+/_=-]{16,})\s*(?:$|[#,;]))"
+    r"(?i)(key|token|secret|password|passwort|kennwort|schl(?:ü|ue)ssel)[\"'\]\\]{0,3}\s*"
+    r"(?::\s*[a-z]\w*\??\s*=|[:=])\s*\\?([\"']?)([^\s\"'\\]{12,})"
 )
+UUID = re.compile(r"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b")
 PLATZHALTER = re.compile(r"(?i)^[<$%{]|\{\{|\$\{|beispiel|example|platzhalter|changeme|xxxx")
+METADATEN = (b"Exif\0\0", b"eXIf", b"ns.adobe.com/xap", b"xmpmeta", b"com.adobe.xmp", b"Raw profile type")
 
 
 def git(*args, eingabe=None, erlaubt=(0,)):
@@ -53,34 +64,50 @@ def ausgeschlossen(pfade):
 
 
 def art(inhalt):
-    """Endung, unter der .gitignore diesen Inhalt kennt, oder None."""
+    """Format eines Bilds oder einer Datenbank, unabhängig vom Dateinamen, oder None."""
     if inhalt.startswith(b"\xff\xd8\xff"):
-        return b"jpg"
+        return "jpg"
     if inhalt.startswith(b"\x89PNG\r\n"):
-        return b"png"
+        return "png"
     if inhalt.startswith(b"RIFF") and inhalt[8:12] == b"WEBP":
-        return b"webp"
-    if inhalt[4:8] == b"ftyp" and inhalt[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"avif"):
-        return b"heic"
+        return "webp"
+    if inhalt[4:8] == b"ftyp" and inhalt[8:12] in (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"avif"):
+        return "heic"
     if inhalt[:4] in (b"II*\0", b"MM\0*"):
-        return b"dng"
+        return "dng"
     if inhalt.startswith(b"SQLite format 3\0"):
-        return b"sqlite"
+        return "sqlite"
     if inhalt.startswith(b"PAR1"):
-        return b"parquet"
+        return "parquet"
     return None
+
+
+def hat_metadaten(inhalt):
+    webp = inhalt[8:16] == b"WEBPVP8X" and len(inhalt) > 20 and inhalt[20] & 0x0C
+    return bool(webp) or any(kennung in inhalt for kennung in METADATEN)
+
+
+def wie_schluessel(wert):
+    """Langer Lauf aus Buchstaben und verstreuten Ziffern, anders als books_v2 oder isbn13."""
+    return UUID.search(wert) or any(
+        re.search(r"[A-Za-z]", lauf) and len(re.findall(r"\d+", lauf)) > (len(lauf) < 28)
+        for lauf in re.findall(r"[A-Za-z0-9]{16,}", wert)
+    )
 
 
 def geheimnis(zeile):
     for name, muster in GEHEIMNISSE:
-        treffer = muster.search(zeile)
-        if treffer and not PLATZHALTER.search(treffer.group()):
+        if any(not PLATZHALTER.search(t.group()) for t in muster.finditer(zeile)):
             return name
-    for treffer in ZUWEISUNG.finditer(zeile):
-        in_anfuehrung = treffer.group(1) or treffer.group(2)
-        wert = in_anfuehrung or treffer.group(3)
-        gemischt = re.search(r"\d", wert) and re.search(r"[A-Za-z]", wert)
-        if gemischt and not PLATZHALTER.search(wert):
+    for wort, anfuehrung, wert in ZUWEISUNG.findall(zeile):
+        if PLATZHALTER.search(wert):
+            continue
+        passwort = (
+            anfuehrung and re.match(r"(?i)pass|kenn", wort)
+            and re.search(r"\d", wert) and re.search(r"[A-Za-z]", wert)
+            and not re.match(r"(?i)test|dummy", wert)
+        )
+        if passwort or wie_schluessel(wert):
             return "Passwort oder Schlüssel"
     return None
 
@@ -100,6 +127,9 @@ def dateien_pruefen(dateien):
     verboten = ausgeschlossen([p for p, _ in dateien])
     for pfad, blob in dateien:
         name = pfad.decode(errors="replace")
+        if fund := geheimnis(name.replace("/", " ")):
+            befunde.append(f"Dateiname enthält: {fund}")
+            continue
         if pfad in verboten:
             befunde.append(f"{name}: laut .gitignore ausgeschlossen")
             continue
@@ -107,11 +137,13 @@ def dateien_pruefen(dateien):
         endung = art(inhalt)
         if endung:
             ordner = pfad.rpartition(b"/")[0]
-            probe = (ordner + b"/" if ordner else b"") + b"probe." + endung
+            probe = (ordner + b"/" if ordner else b"") + b"probe." + endung.encode()
             if ausgeschlossen([probe]):
-                befunde.append(f"{name}: Bild oder Datenbank unter anderem Namen")
-            elif b"Exif\0\0" in inhalt or b"eXIf" in inhalt or b"EXIF" in inhalt[:65536]:
+                befunde.append(f"{name}: Foto oder Datenbank unter anderem Namen")
+            elif hat_metadaten(inhalt):
                 befunde.append(f"{name}: Bild mit Metadaten, etwa Ort oder Gerät; vorher entfernen")
+        elif inhalt[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            befunde += text_pruefen(inhalt.decode("utf-16", errors="replace"), name)
         elif b"\0" not in inhalt[:8000]:
             befunde += text_pruefen(inhalt.decode(errors="replace"), name)
     return befunde
@@ -128,40 +160,113 @@ def geaendert(*args):
     return dateien
 
 
+def gegen_alle(eltern, *vergleich):
+    """Bei einem Merge zählt nur, was von allen Eltern abweicht. Der Rest ist schon geprüft."""
+    return set.intersection(*(geaendert(*vergleich, e) for e in eltern))
+
+
 def commit():
+    eltern = []
+    for ref in ("HEAD", "MERGE_HEAD"):
+        eltern += git("rev-parse", "-q", "--verify", ref, erlaubt=(0, 1)).decode().split()
     leer = git("hash-object", "-t", "tree", "/dev/null").decode().strip()
-    kopf = git("rev-parse", "-q", "--verify", "HEAD", erlaubt=(0, 1)).decode().strip()
-    return dateien_pruefen(geaendert("diff-index", "--cached", kopf or leer))
+    return dateien_pruefen(gegen_alle(eltern or [leer], "diff-index", "--cached"))
 
 
 def push(remote, zeilen):
-    commits = []
+    commits, dateien, befunde = [], set(), []
     for zeile in zeilen:
         teile = zeile.split()
-        if len(teile) == 4 and set(teile[1]) != {"0"}:
-            commits += git("rev-list", teile[1], "--not", f"--remotes={remote}").decode().split()
-    dateien, befunde = set(), []
+        if len(teile) != 4 or not teile[1].strip("0"):
+            continue
+        if git("cat-file", "-t", teile[1]).strip() == b"tag":
+            text = git("cat-file", "tag", teile[1]).decode(errors="replace")
+            befunde += text_pruefen(text, "Tag-Text")
+        commits += git("rev-list", teile[1], "--not", f"--remotes={remote}").decode().split()
     for sha in dict.fromkeys(commits):
-        dateien |= geaendert("diff-tree", "--root", "-m", "--no-commit-id", sha)
+        eltern = git("log", "-1", "--format=%P", sha).decode().split()
+        if eltern:
+            dateien |= set.intersection(*(geaendert("diff-tree", e, sha) for e in eltern))
+        else:
+            dateien |= geaendert("diff-tree", "--root", "--no-commit-id", sha)
         text = git("log", "-1", "--format=%B", sha).decode(errors="replace")
         befunde += text_pruefen(text, f"Commit-Text {sha[:9]}")
     return dateien_pruefen(dateien) + befunde
 
 
+def einzelbefehle(befehl):
+    """Zerlegt eine Shell-Zeile in Befehle aus Wörtern. Eingebettete Texte (<<EOF) fallen weg."""
+    befehl = befehl.replace("\\\n", " ")
+    befehl = re.sub(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n).*?^\s*\3\b", r"\1", befehl, flags=re.S | re.M)
+    lexer = shlex.shlex(befehl, posix=True, punctuation_chars=";&|()\n")
+    lexer.whitespace, lexer.commenters, lexer.whitespace_split = " \t\r", "", True
+    try:
+        woerter = list(lexer)
+    except ValueError:  # Anführungszeichen gehen nicht auf
+        woerter = re.sub(r"([;&|()\n]+)", r" ; ", befehl).split(" ")
+    aktuell = []
+    for wort in [*woerter, ";"]:
+        if wort and not wort.strip(";&|()\n"):
+            if aktuell:
+                yield aktuell
+            aktuell = []
+        elif wort and not re.match(r"\d*[<>]", wort):
+            aktuell.append(wort)
+
+
+def commit_ohne_pruefung(args):
+    """True bei git commit -n, auch gebündelt wie -anm. Werte von Optionen zählen nicht."""
+    rest = iter(args)
+    for wort in rest:
+        if wort == "--":
+            return False
+        if wort in ("--message", "--file", "--author", "--date", "--template", "--trailer"):
+            next(rest, None)
+        elif re.match(r"-[A-Za-z]", wort):
+            for i, buchstabe in enumerate(wort[1:], 2):
+                if buchstabe == "n":
+                    return True
+                if buchstabe in "mFCct" and i == len(wort):
+                    next(rest, None)
+                if buchstabe in "mFCctuS":
+                    break
+    return False
+
+
 def umgehung(befehl):
-    """Grund, warum Claude diesen Befehl nicht ausführen darf, oder None."""
-    ohne_texte = re.sub(r"\"[^\"]*\"|'[^']*'", "''", befehl)
-    for teil in re.split(r"[\n;|&]+", ohne_texte):
-        if not re.search(r"\bgit\b", teil):
+    """Grund, warum Claude diesen Befehl nicht ausführen darf, oder None.
+
+    Schützt vor Versehen. Eine vollständige Sperre kann ein Textfilter nicht sein.
+    """
+    for woerter in einzelbefehle(befehl):
+        namen = [w.rpartition("/")[2] for w in woerter]
+        if namen[0] in ("sh", "bash", "dash", "zsh", "eval"):
+            for wort in woerter[1:]:
+                if "git" in wort and (grund := umgehung(wort)):
+                    return grund
+        if "git" not in namen:
             continue
-        if re.search(r"\b(?:commit|push|merge|am|rebase|pull)\b.*\s--no-veri", teil):
-            return "--no-verify umgeht die Prüfung"
-        if re.search(r"\bcommit\b.*\s-[a-zA-Z]*n", teil):
-            return "git commit -n umgeht die Prüfung"
-        if re.search(r"(?i)core\.hookspath", teil) and re.search(
-            r"(?i)\s-c\s|--unset|hookspath[\s=]+(?!\.githooks\s*$)\S", teil
+        args = woerter[namen.index("git") + 1:]
+        while args and args[0].startswith("-"):
+            option = args.pop(0)
+            if option in ("-c", "-C", "--git-dir", "--work-tree", "--config-env") and args:
+                option += args.pop(0)
+            if re.match(r"(?i)(-c|--config-env=?)core\.hookspath", option) and option[1] != "C":
+                return "core.hooksPath darf nur auf .githooks zeigen"
+        if not args:
+            continue
+        unterbefehl, args = args[0], args[1:]
+        if unterbefehl in ("commit", "push", "merge", "am", "rebase", "pull") and any(
+            re.fullmatch(r"--no-ver(i(fy?)?)?", w) for w in args
         ):
-            return "core.hooksPath darf nur auf .githooks zeigen"
+            return "--no-verify umgeht die Prüfung"
+        if unterbefehl == "commit" and commit_ohne_pruefung(args):
+            return "git commit -n umgeht die Prüfung"
+        klein = [w.lower() for w in args]
+        if unterbefehl == "config" and "core.hookspath" in klein:
+            werte = args[klein.index("core.hookspath") + 1:]
+            if {"unset", "--unset", "--unset-all"} & set(klein) or (werte and werte[0] != ".githooks"):
+                return "core.hooksPath darf nur auf .githooks zeigen"
     return None
 
 

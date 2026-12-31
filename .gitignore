@@ -7,16 +7,30 @@
 *.heic
 *.webp
 *.dng
+*.tif
+*.tiff
+*.mp4
+*.mov
 *.sqlite
 *.sqlite3
+*.sqlite-*
+*.sqlite3-*
 *.db
+*.db-*
 *.parquet
 *.csv
+*.xls
 *.xlsx
+*.mrc
+*.dbc
+*.zip
 
-# Ausnahmen: Grafiken der Dokumentation und Symbole der Apps
-!/docs/bilder/**
-!/apps/**/src/main/res/**
+# Ausnahmen: Grafiken der Dokumentation und Symbole der Apps, nur ohne Metadaten
+!/docs/bilder/**/*.jpg
+!/docs/bilder/**/*.png
+!/docs/bilder/**/*.webp
+!/apps/**/src/main/res/**/*.png
+!/apps/**/src/main/res/**/*.webp
 
 # Zugangsdaten
 .env
@@ -26,6 +40,8 @@
 *.key
 *.jks
 *.keystore
+*.p12
+*.pfx
 keystore.properties
 local.properties
 .databrickscfg
