@@ -358,22 +358,29 @@ object Sicht {
 
     /**
      * Die eigene Freigabe, die noch nicht verarbeitet ist (Verarbeitetes wird gelöscht), sofern sich
-     * danach nichts an den Angaben geändert hat: keine Korrektur, kein Scan, keine Ausgabe, keine Aufnahme.
+     * danach nichts an den Angaben geändert hat: keine Korrektur, keine andere ISBN, keine Ausgabe,
+     * keine Aufnahme. isbn: die der Server bisher kennt.
      */
     fun offeneFreigabe(
         ereignisse: List<EreignisZeile>,
         aufnahmen: List<AufnahmeZeile>,
         exemplar: String,
+        isbn: String?,
     ): EreignisZeile? {
         val eigene = geltende(ereignisse).filter { it.second.text("exemplar") == exemplar }
         val stelle = eigene.indexOfLast { it.first.art == "entscheidung_besonders" }
         val (zeile, daten) = eigene.getOrNull(stelle) ?: return null
-        val geaendert = eigene.drop(stelle + 1).any { it.first.art in AENDERT_ANGABEN } ||
+        // Ein erster Scan ändert nichts, erst eine andere ISBN als die bisher bekannte.
+        fun gescannt(teil: List<Pair<EreignisZeile, JsonObject>>) =
+            teil.filter { it.first.art == "isbn_gescannt" }.mapNotNull { it.second.text("isbn") }
+        val isbns = listOfNotNull(gescannt(eigene.take(stelle)).lastOrNull() ?: isbn) +
+            gescannt(eigene.drop(stelle + 1))
+        val geaendert = eigene.drop(stelle + 1).any { it.first.art in AENDERT_ANGABEN } || isbns.distinct().size > 1 ||
             aufnahmen.any { it.exemplar == exemplar && it.begonnen.wand > zeile.zeit.wand }
         return zeile.takeIf { daten.text("entscheidung") == "doch_verkaufen" && !geaendert }
     }
 
-    private val AENDERT_ANGABEN = setOf("angabe_korrigiert", "isbn_gescannt", "ausgabe_bestaetigt")
+    private val AENDERT_ANGABEN = setOf("angabe_korrigiert", "ausgabe_bestaetigt")
 
     /** Der jüngste eigene Titel zum Buch, der noch nicht verarbeitet ist. */
     fun offenerTitel(ereignisse: List<EreignisZeile>, exemplar: String): String? = geltende(ereignisse)

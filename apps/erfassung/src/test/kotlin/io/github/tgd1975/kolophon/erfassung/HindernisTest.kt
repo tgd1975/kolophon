@@ -76,11 +76,11 @@ class HindernisTest {
 
     private fun vorschlag(
         n: Int, hinweis: String?, titel: String? = "Erfundenes Buch $n",
-        status: String = "offen", gesperrt: Boolean = false,
+        status: String = "offen", gesperrt: Boolean = false, isbn: String? = null,
     ) =
         """{"exemplar":"${id(n)}","standort":{"kasten":"K0$n"},"titel":${titel?.let { "\"$it\"" }},"autoren":[],
         "ruecken_bild":null,"weg":null,"hinweis":${hinweis?.let { "\"$it\"" }},"begruendung":null,
-        "zurueckgehalten":$gesperrt,"isbn":null,"isbn_aus_scan":false,"status":"$status"}"""
+        "zurueckgehalten":$gesperrt,"isbn":${isbn?.let { "\"$it\"" }},"isbn_aus_scan":false,"status":"$status"}"""
 
     /** Wie beim Abgleich kommen die Vorschläge mit den besonderen Büchern, hier zunächst keinen. */
     private suspend fun vorschlaege(vararg eintraege: String, weiter: String? = null, besondere: Boolean = true) {
@@ -317,6 +317,32 @@ class HindernisTest {
             speicher.gib(Eingabe.AngabeKorrigiert(id(1), "verlag", JsonPrimitive("Erfundener Verlag")))
         }
         zeige(VON_HAND)
+        zeige("Entscheiden")
+        fehlt("Freigabe wartet")
+    }
+
+    /** Ein erster Scan hebt die Freigabe nicht auf, eine andere ISBN schon. */
+    @Test
+    fun einErsterScanNachDerFreigabeHebtSieNichtAuf() {
+        modell {
+            vorschlaege(vorschlag(1, VON_HAND))
+            val speicher = app.behaelter.speicher(app.behaelter.einstellungen.sammlung!!.kennung)
+            speicher.gib(Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", emptyList(), null))
+            speicher.gib(Eingabe.IsbnGescannt("9783000000010", id(1)))
+            speicher.gib(Eingabe.IsbnGescannt("9783000000010", id(1)))
+        }
+        zeige("Freigabe wartet auf den Versand.")
+        regel.onNodeWithText("Entscheiden").assertDoesNotExist()
+    }
+
+    @Test
+    fun eineAndereIsbnNachDerFreigabeHebtSieAuf() {
+        modell {
+            vorschlaege(vorschlag(1, VON_HAND, isbn = "9783000000010"))
+            val speicher = app.behaelter.speicher(app.behaelter.einstellungen.sammlung!!.kennung)
+            speicher.gib(Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", emptyList(), null))
+            speicher.gib(Eingabe.IsbnGescannt("9783000000027", id(1)))
+        }
         zeige("Entscheiden")
         fehlt("Freigabe wartet")
     }
