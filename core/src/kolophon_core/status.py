@@ -59,6 +59,13 @@ def wechsel_erlaubt(von: Status, nach: Status, anfang: Status = Status.OFFEN) ->
     return nach in _IM_UMLAUF | {Status.ABGEGEBEN}
 
 
+def passt_zum_zweck(status: Status, zweck: str) -> bool:
+    """Eine Bibliothek kennt nur „vorhanden“ und „abgegeben“, ein Verkauf kein „vorhanden“."""
+    if zweck == "bibliothek":
+        return status in (Status.VORHANDEN, Status.ABGEGEBEN)
+    return status != Status.VORHANDEN
+
+
 def status_nach_entscheidung(art: Entscheidungsart, weg: Status) -> Status:
     """Status eines besonderen Buchs nach der Entscheidung. `weg` aus `verkauf.verkaufsweg`."""
     if art == Entscheidungsart.DOCH_VERKAUFEN:
