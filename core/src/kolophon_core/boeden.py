@@ -76,9 +76,10 @@ def boeden(
         zeichen = zeichen + bild.naechster_boden if ohne_bewegung else 0
         if not je_bild:
             continue
-        haupt = _hauptreihe(je_bild, schwellen)
+        ganze = [_ganze_ruecken(r, schwellen) for r in je_bild]
+        haupt = ganze.index(max(ganze))  # Die meisten ganzen Rücken; bei Gleichstand die höhere
         if ohne_bewegung and vorige:
-            zugeordnet = _ausgerichtet(je_bild, haupt, vorige, zeichen, hoch, naehe)
+            zugeordnet = _ausgerichtet(je_bild, ganze, haupt, vorige, zeichen, hoch, naehe)
             lage = hoch[zugeordnet[haupt]] - je_bild[haupt].mitte  # für Bilder mit Bewegung danach
         else:
             treffer = _treffer([lage + r.mitte for r in je_bild], hoch, naehe)
@@ -154,15 +155,14 @@ def _treffer(hoehen: list[float], boeden: list[float], naehe: float) -> dict[int
     return treffer
 
 
-def _hauptreihe(reihen: list[_Reihe], schwellen: Schwellen) -> int:
-    """Die mit den meisten ganz sichtbaren Rücken; bei Gleichstand die höhere."""
+def _ganze_ruecken(reihe: _Reihe, schwellen: Schwellen) -> int:
+    """Wie viele Rücken ganz zu sehen sind; bei keinem ist die Reihe angeschnitten."""
     rand = schwellen.bildrand_hoechstens
-    ganze = [sum(f.fund.oben > rand and f.fund.unten < 1 - rand for f in r.funde) for r in reihen]
-    return ganze.index(max(ganze))  # `reihen` sind von oben geordnet
+    return sum(f.fund.oben > rand and f.fund.unten < 1 - rand for f in reihe.funde)
 
 
 def _ausgerichtet(
-    reihen: list[_Reihe], haupt: int, vorige: tuple[int, float], zeichen: int,
+    reihen: list[_Reihe], ganze: list[int], haupt: int, vorige: tuple[int, float], zeichen: int,
     hoch: list[float], naehe: float,
 ) -> list[int]:
     """Ohne Bewegung: je Reihe ihr Boden, von einer Ankerreihe aus nach oben und unten."""
@@ -173,7 +173,8 @@ def _ausgerichtet(
             boden = _nachbar(hoch, boden, 1)
     else:
         # Derselbe Platz: Die Reihe auf der Höhe der vorigen Hauptreihe ist ihr Boden
-        anker = min(range(len(reihen)), key=lambda i: abs(reihen[i].mitte - mitte))
+        anker = min((i for i in range(len(reihen)) if ganze[i] or not ganze[haupt]),
+                    key=lambda i: abs(reihen[i].mitte - mitte))
         if abs(reihen[anker].mitte - mitte) > naehe:
             anker = haupt
     zugeordnet = [boden] * len(reihen)

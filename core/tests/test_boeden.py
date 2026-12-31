@@ -195,6 +195,13 @@ def test_bei_gleich_vielen_ganzen_ruecken_ist_die_hoehere_reihe_die_hauptreihe(s
         ("a", 1): "B1", ("a", 2): "B2", ("b", 1): "B2"}
 
 
+def test_ohne_zeichen_haelt_sich_nichts_an_eine_angeschnittene_reihe(schwellen):
+    """Verrutscht: Der Anschnitt von unten liegt, wo vorher die ganze Reihe war."""
+    verrutscht = bild("b", None, reihe("b", 0.3), reihe("b", 0.65, 2, hoehe=0.7))
+    assert codes([bild("a", None, reihe("a", 0.6)), verrutscht], schwellen) == {
+        ("a", 1): "B1", ("b", 1): "B1", ("b", 2): "B2"}
+
+
 def test_ein_leerer_boden_zaehlt_mit(schwellen):
     bilder = [regal("a", "h"), bild("leer", None, zeichen=True), regal("b", "h", zeichen=True)]
     assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B3"}
