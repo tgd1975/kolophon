@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import threading
 
 import kolophon_contracts as vertrag
 import pytest
@@ -245,7 +246,8 @@ def test_nach_dem_einlesen_bleiben_keine_zwischendateien(welt, tmp_path):
     nur_aufnehmen(welt)
     lege(tmp_path / "fotos", "K01/a.jpg", jpeg())
     welt.befehl("einlesen", tmp_path / "fotos")
-    assert not [p for p in welt.wurzel.rglob(".*")]
+    # Die Sperrdatei der Pipeline bleibt liegen, sie ist keine Zwischendatei
+    assert not [p for p in welt.wurzel.rglob(".*") if p.name != ".lauf.lock"]
 
 
 def mit_angaben(format: str) -> bytes:
@@ -332,3 +334,18 @@ def test_eine_zweite_sammlung_fuer_den_bulk_vergleich_und_die_dauer(welt, tmp_pa
     assert welt.befehl("einlesen", tmp_path / "fotos", "--sammlung", "pilot-kasten") == 0
     assert welt.ablage.dateien("pilot-kasten", "eingang")
     assert "Dauer des Laufs: 0 min" in capsys.readouterr().out
+
+
+def test_waehrend_die_sperre_gehalten_wird_legt_einlesen_nichts_ab(welt, testkasten):
+    """Ein Lauf der Pipeline oder eine Sicherung hält sie: Sonst käme eine Aufnahme halb hinein."""
+    nur_aufnehmen(welt)
+    ergebnis = []
+    with welt.ablage.lauf_sperre(SAMMLUNG):
+        faden = threading.Thread(
+            target=lambda: ergebnis.append(welt.befehl("einlesen", testkasten[0])), daemon=True)
+        faden.start()
+        faden.join(3)
+        assert faden.is_alive()
+        assert not welt.ablage.dateien(SAMMLUNG, "eingang") and not welt.ablage.dateien(SAMMLUNG, "bilder")
+    faden.join(60)
+    assert ergebnis == [0] and abschluesse(welt)

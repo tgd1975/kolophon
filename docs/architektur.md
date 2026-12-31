@@ -62,6 +62,7 @@ kolophon/
   synology/     DSM-Paket
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
+  sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
@@ -95,7 +96,7 @@ Phase 1 läuft ohne Databricks, aber mit denselben offenen Bausteinen. Alles, wa
 - **Erreichbarkeit:** Unity Catalog, PostgreSQL und Spark Connect sind nur am Rechner selbst erreichbar (`127.0.0.1`). Ein Test prüft die tatsächlich lauschenden Adressen. Spark Connect verlangt ein zufällig erzeugtes Token, PostgreSQL ein Passwort. Der Server von Unity Catalog lauscht von sich aus auf allen Adressen und kennt lokal keine Anmeldung; er läuft deshalb nur in einem Container in einem eigenen Netz, veröffentlicht an `127.0.0.1` (ab Docker 28 verlässlich). Jedes Programm am Rechner kann den Katalog lesen und ändern. Ins WLAN geht höchstens die API, und nur, wenn sie ausdrücklich so gestartet wird.
 - **Handy:** Die Erfassungs-App spricht den Rechner bevorzugt per USB an, im WLAN nur verschlüsselt (HTTPS). Die Adresse ist eine Einstellung in der App, der Schlüssel gilt nur für diese Adresse. Auch lokal braucht jedes Gerät einen Schlüssel.
 - **Daten:** Fotos, Tabellen und Datenbank liegen unter `data/` im Haupt-Ordner, das von Git ausgeschlossen ist, auch wenn aus einem Worktree gestartet wird. Tests und Entwicklung (`test`) haben dort einen eigenen Ordner, einen eigenen Katalog und eigene Ports, getrennt vom echten Bestand (`echt`). Passwort und Token entstehen beim ersten Start und liegen unter `~/.config/kolophon/`, Java-Pakete und Zwischendateien liegen unter `~/.cache/kolophon/`.
-- **Sicherung:** Ab dem Pilot sind die Daten echt. Nach jedem Erfassungstag werden sie verschlüsselt auf einen eigenen Datenträger gesichert, nicht auf das Synology. Solange das Werkzeug für Export und Import fehlt, genügt eine Kopie von `data/` und `~/.config/kolophon/` bei angehaltener Umgebung. Vor dem ersten echten Kasten wird die Wiederherstellung einmal ausprobiert.
+- **Sicherung:** Ab dem Pilot sind die Daten echt. Nach jedem Erfassungstag wird jede Sammlung mit dem [Werkzeug für Export und Import](../sicherung/README.md) als verschlüsselte Datei auf einen eigenen Datenträger gesichert, nicht auf das Synology. Vor dem ersten echten Kasten wird die Wiederherstellung einmal ausprobiert. Die eigenen Originalfotos des Pilots (`data/pilot-fotos/`) sind nicht Teil der Sicherung und werden von Hand kopiert. Format: [Entscheidung 0016](entscheidungen/0016-sicherung-als-verschluesseltes-tar.md).
 
 **Geprüft:** Spark Connect 4.1.0, Delta 4.3.0 und Unity Catalog 0.5.0 arbeiten lokal zusammen, auch mit verwalteten Tabellen (`catalogManaged`) und wiederholtem `MERGE` ohne Dubletten. Zusammen brauchen die Dienste rund 2 GB Arbeitsspeicher. Bedienung: [lokal/README.md](../lokal/README.md).
 
@@ -210,13 +211,13 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 - **Databricks:** Jobs, Tabellen und Dashboards stehen als Code im Repository und werden über [Declarative Automation Bundles](https://docs.databricks.com/aws/en/developers/best-practices) ausgeliefert. Notebooks dienen nur zum Ausprobieren.
 - **Umgebungen:** Entwickelt wird lokal. Der Echtbetrieb läuft in Phase 1 ebenfalls lokal, ab Phase 2 in Databricks, immer mit getrennten Datenbeständen. Vor jeder Auslieferung läuft in Databricks ein Testkasten in einer eigenen Testsammlung. Eine dritte Umgebung lohnt sich für eine Person nicht.
 - **Versionen:** Innerhalb von `v1` darf die API nur ergänzt werden. Das Backend meldet, welche App-Version es mindestens braucht.
-- **Datenbank:** Jede Schemaänderung an der Datenbank des Servers ist eine nummerierte Migration, vorher läuft automatisch eine Sicherung. Fehlende freiwillige Spalten der Delta-Tabellen ergänzt nur `kolophon-pipeline anpassen --ausfuehren`; davor wird gesichert, mit dem Werkzeug für Export und Import ([#11](https://github.com/tgd1975/kolophon/issues/11)), bis dahin von Hand.
+- **Datenbank:** Jede Schemaänderung an der Datenbank des Servers ist eine nummerierte Migration, vorher läuft automatisch eine Sicherung: Sind Daten da, migriert nur [`kolophon-sicherung migrieren`](../sicherung/README.md#migration-der-datenbank). Fehlende freiwillige Spalten der Delta-Tabellen ergänzt nur `kolophon-pipeline anpassen --ausfuehren`; davor wird mit [`kolophon-sicherung sichern`](../sicherung/README.md) gesichert.
 
 ### Betrieb
 
 - **Eine Kennung durchgehend:** Jede Aufnahme trägt vom Handy bis zum Report dieselbe Kennung. So ist auffindbar, wo ein Buch hängt.
 - **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, Kostenlimit fast erreicht. Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
-- **Sicherung:** Das NAS sichert Originale und Tabellen der Bibliothek. Eine Verkaufssammlung wird regelmäßig exportiert und auf einem eigenen Datenträger gesichert, nie auf dem NAS. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
+- **Sicherung:** Das NAS sichert Originale und Tabellen der Bibliothek. Eine Verkaufssammlung wird regelmäßig mit dem [Werkzeug für Export und Import](../sicherung/README.md) exportiert und auf einem eigenen Datenträger gesichert, nie auf dem NAS. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
 
 ### Sicherheit und Datenschutz
 
@@ -252,7 +253,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | --- | --- | --- |
 | Free Edition erreicht Mistral oder Kataloge nicht | bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet; sonst bleibt der Betrieb vorerst lokal | im Zugriffstest vorab |
 | Lokal läuft es, in Databricks nicht | abgestimmte Versionen, nur Funktionen von Serverless, Zugriffstest vorab, Testkasten vor der Datenübernahme | zu Beginn von Phase 2 |
-| Lokale Daten gehen vor der Übertragung verloren | `data/` ab dem Pilot auf eigenem Datenträger sichern | in Phase 1 |
+| Lokale Daten gehen vor der Übertragung verloren | ab dem Pilot jede Sammlung mit [`sicherung/`](../sicherung/README.md) auf eigenem Datenträger sichern | in Phase 1 |
 | Trefferquote bei Kyrillisch oder alten Büchern zu niedrig | Buch-Scan statt Regalfoto, zweites Modell vergleichen | im Pilot |
 | App wird nicht rechtzeitig fertig | normale Kamera und QR-Etiketten, Pipeline ohne App | nach dem Pilot |
 | Zwei Backends verdoppeln den Aufwand | gemeinsamer Vertrag mit Tests, Plugin ohne Fachlogik, klare Aufteilung: Verkauf auf Databricks, Bibliothek auf Synology | in der Umsetzung |
