@@ -1,8 +1,12 @@
 """Das Startprogramm, wie der Server es aufruft, und was im Protokoll landet. Ohne Spark."""
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import threading
+import time
+import tomllib
 
 import kolophon_contracts as vertrag
 import pytest
@@ -10,6 +14,7 @@ from kolophon_lokal import serverless
 
 from hilfen import WURZEL, Speicher, Welt
 from kolophon_pipeline import cli, einstellungen, nachgestellt
+from kolophon_pipeline.ablage import OrdnerAblage
 
 ISBN = "9783000000010"
 SCHLUESSEL = "nur-ein-testwert-4711"
@@ -161,3 +166,82 @@ def test_pyspark_protokolliert_keine_werte(art):
 
     assert "Geheimer Titel" in lauf("laut"), "ohne Abschalten stünde der Wert im Protokoll"
     assert lauf("still") == ""
+
+
+def _befehl_des_servers(**werte) -> list[str]:
+    """Wie `server` ihn aus config/server.toml bildet."""
+    befehl = tomllib.loads((WURZEL / "config" / "server.toml").read_text())["pipeline"]["befehl"]
+    for platz, wert in werte.items():
+        befehl = [teil.replace("{" + platz + "}", wert) for teil in befehl]
+    return befehl
+
+
+def test_der_befehl_des_servers_startet_die_pipeline(tmp_path):
+    """Ohne Handgriff, im Ordner des Repositories. Ohne Spark bleibt es beim Hinweis."""
+    befehl = _befehl_des_servers(
+        sammlung="probe-a", schema="probe_a", zweck="aufloesen", wurzel=str(tmp_path))
+    umgebung = {n: w for n, w in os.environ.items() if n != "SPARK_REMOTE"}
+    lauf = subprocess.run(befehl, cwd=WURZEL, env=umgebung, capture_output=True, text=True,
+                          timeout=600)
+    assert lauf.returncode == 2, lauf.stderr
+    assert "SPARK_REMOTE" in lauf.stderr
+
+
+_HAELT_DIE_SPERRE = """
+import os, pathlib, sys, time
+from kolophon_pipeline.ablage import OrdnerAblage
+wurzel = pathlib.Path(sys.argv[1])
+with OrdnerAblage(wurzel).lauf_sperre("probe"):
+    (wurzel / "halb").write_text(str(os.getpid()))
+    (wurzel / "halb").rename(wurzel / "pid")
+    for _ in range(1200):
+        if (wurzel / "frei").exists():
+            break
+        time.sleep(0.05)
+"""
+
+
+def _lebt(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_abgebrochener_start_laesst_keinen_zweiten_lauf_daneben(tmp_path):
+    """Der Server beendet nach der Zeitgrenze nur `uv`. Läuft Python weiter, hält es die Sperre."""
+    befehl = _befehl_des_servers()
+    vorne = befehl[:befehl.index("kolophon-pipeline")]
+    uv = subprocess.Popen(
+        [*vorne, "python", "-c", _HAELT_DIE_SPERRE, str(tmp_path)], cwd=WURZEL)
+    pid_datei, bekommen = tmp_path / "pid", threading.Event()
+    try:
+        for _ in range(2400):
+            if pid_datei.exists():
+                break
+            time.sleep(0.05)
+        pid = int(pid_datei.read_text())
+        uv.kill()  # so bricht `subprocess.run` nach der Zeitgrenze ab
+        uv.wait(10)
+
+        def zweiter_lauf():
+            with OrdnerAblage(tmp_path).lauf_sperre("probe"):
+                bekommen.set()
+
+        zweiter = threading.Thread(target=zweiter_lauf, daemon=True)
+        zweiter.start()
+        if _lebt(pid):
+            assert not bekommen.wait(0.5), "zweiter Lauf neben dem übrig gebliebenen"
+        (tmp_path / "frei").touch()
+        assert bekommen.wait(30), "nach dem Ende ist die Sperre frei"
+    finally:
+        (tmp_path / "frei").touch()
+        uv.kill()
+
+
+def test_sperre_liegt_im_ordner_der_sammlung(tmp_path, monkeypatch):
+    """Nicht unter einem erratbaren Namen in /tmp, wo ein anderer sie vorab anlegen kann."""
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "gibt-es-nicht"))
+    with OrdnerAblage(tmp_path).lauf_sperre("probe-a"):
+        assert (tmp_path / "probe_a" / ".lauf.lock").is_file()

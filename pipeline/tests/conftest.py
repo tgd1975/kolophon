@@ -36,3 +36,5 @@ def kein_netz(request, monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", zu)
     monkeypatch.setattr(socket.socket, "connect_ex", zu)
+    # Auch keine Namensauflösung: Sie ginge schon vor jeder Verbindung ins Netz
+    monkeypatch.setattr(socket, "getaddrinfo", zu)

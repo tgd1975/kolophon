@@ -15,12 +15,14 @@ from .speicher import Sammlung, schema_name
 
 class Pipelinestart:
     def __init__(self, befehl: Sequence[str], wurzel: Path, protokoll: str | None = None, *,
-                 umgebung: Mapping[str, str] | None = None, zeitgrenze: float | None = None):
+                 umgebung: Mapping[str, str] | None = None, zeitgrenze: float | None = None,
+                 ordner: Path | None = None):
         self.befehl = tuple(befehl)
         self.wurzel = Path(wurzel).resolve()
         self.ausgabe = protokoll  # Datei für die Ausgabe des Laufs, sonst verworfen
         self.umgebung = dict(umgebung or {})  # zusätzlich zur eigenen Umgebung
         self.zeitgrenze = zeitgrenze  # Sekunden; danach gilt ein Lauf als hängend
+        self.ordner = ordner  # Arbeitsverzeichnis des Befehls, sonst das eigene
         self._offen: dict[str, Sammlung] = {}
         self._faden: threading.Thread | None = None
         self._sperre = threading.Lock()
@@ -65,7 +67,7 @@ class Pipelinestart:
             with self._oeffne_ausgabe() as ziel:
                 ergebnis = subprocess.run(
                     befehl, env=os.environ | self.umgebung, stdin=subprocess.DEVNULL, stdout=ziel,
-                    stderr=ziel, timeout=self.zeitgrenze)
+                    stderr=ziel, timeout=self.zeitgrenze, cwd=self.ordner)
         except subprocess.TimeoutExpired:
             protokoll.log.error("Pipeline für %s nach %d Sekunden abgebrochen", sammlung.kennung,
                                 self.zeitgrenze)

@@ -7,7 +7,6 @@ import fcntl
 import json
 import os
 import re
-import tempfile
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,12 +29,6 @@ class OrdnerAblage:
 
     def ordner(self, sammlung: str) -> Path:
         return self.wurzel / schema_name(sammlung)
-
-    def sammlungen(self) -> list[str]:
-        if not self.wurzel.is_dir():
-            return []
-        namen = (p.name.replace("_", "-") for p in self.wurzel.iterdir() if p.is_dir())
-        return sorted(n for n in namen if _SAMMLUNG.fullmatch(n))
 
     def anlegen(self, sammlung: str) -> None:
         for teil in ("bilder/klein", "bilder/gross", "eingang", "ereignisse", "abgelegt"):
@@ -84,8 +77,13 @@ class OrdnerAblage:
 
     @contextmanager
     def lauf_sperre(self, sammlung: str):
-        """Nur ein Lauf je Sammlung auf diesem Rechner; der zweite wartet."""
-        name = ids.sha256(str(self.ordner(sammlung).resolve()))[:16]
-        with open(Path(tempfile.gettempdir()) / f"kolophon-lauf-{name}.lock", "a") as datei:
+        """Nur ein Lauf je Sammlung auf diesem Rechner; der zweite wartet.
+
+        Die Sperre hält der Prozess, der arbeitet: Sie bleibt auch, wenn sein Aufrufer abbricht.
+        """
+        ordner = self.ordner(sammlung)
+        ordner.mkdir(parents=True, exist_ok=True)
+        # Im Ordner der Sammlung: Ein Name unter /tmp wäre zu erraten und vorab zu belegen
+        with open(ordner / ".lauf.lock", "a") as datei:
             fcntl.flock(datei, fcntl.LOCK_EX)
             yield

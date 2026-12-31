@@ -78,7 +78,8 @@ def baue_dienste(args: argparse.Namespace) -> Dienste:
     pipeline = Pipelinestart(
         werte.pipeline_befehl, bilder, werte.pipeline_protokoll,
         # Der Lauf schreibt in denselben Katalog, aus dem der Server liest, auch bei --katalog
-        umgebung={"KOLOPHON_KATALOG": katalog}, zeitgrenze=werte.pipeline_zeitgrenze_sekunden)
+        umgebung={"KOLOPHON_KATALOG": katalog}, zeitgrenze=werte.pipeline_zeitgrenze_sekunden,
+        ordner=WURZEL)
     return Dienste(
         speicher=baue_speicher(), ablage=Ablage(bilder, werte.mindestens_frei_bytes),
         tabellen=TabellenInSpark(katalog), pipeline=pipeline, grenzen=hoechstens,

@@ -24,8 +24,10 @@ Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 - Eine andere Adresse als der eigene Rechner geht nur mit `--adresse`, `--tls-zertifikat` und `--tls-schluessel`.
 - Solange die Pipeline für eine Sammlung nie gelaufen ist, fehlt `stand.json`: `info`, `results`, `changes` und die
   Verkaufsaufrufe antworten 503. Aufnahmen und Ereignisse nimmt der Server trotzdem an.
-- Den Befehl der Pipeline nennt `config/server.toml` (`kolophon-pipeline lauf …`). Solange es ihn nicht gibt, legt
-  `sammlung-anlegen` die Sammlung trotzdem an und sagt das; der Server protokolliert jeden gescheiterten Lauf.
+- Den Befehl der Pipeline nennt `config/server.toml` (`uv run --project pipeline … kolophon-pipeline lauf …`). Er
+  läuft im Ordner des Repositories und erbt die Umgebung des Servers, also `SPARK_REMOTE` und, für die KI,
+  `MISTRAL_API_KEY`. Scheitert ein Lauf, legt `sammlung-anlegen` die Sammlung trotzdem an und sagt das; der Server
+  protokolliert jeden gescheiterten Lauf. Ein `protokoll` unter `/tmp` verträgt sich nicht mit `uv` als Snap.
 
 ## Verwalten
 

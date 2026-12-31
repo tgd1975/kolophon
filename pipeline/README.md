@@ -19,19 +19,16 @@ uv run --project pipeline kolophon-pipeline lauf --sammlung <kennung> --zweck au
 | `--wurzel` | Wurzel der Bilder, sonst `KOLOPHON_BILDER` |
 | `--neu-lesen` | mit aktuellem Prompt und Modell neu fragen, auch Gelesenes. Kostet |
 
-Der Server ruft das auf, mit diesem Eintrag in seiner Konfiguration (`config/server.toml`, `[pipeline]`):
-
-```toml
-befehl = ["uv", "run", "--project", "pipeline", "kolophon-pipeline", "lauf", "--sammlung", "{sammlung}",
-          "--schema", "{schema}", "--zweck", "{zweck}", "--wurzel", "{wurzel}"]
-```
+Der Server ruft das auf, mit dem Befehl aus `config/server.toml`, `[pipeline]`, im Ordner des Repositories. Er
+braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
 nötig, `KOLOPHON_REGELN` und `KOLOPHON_PROMPTS`. Ohne Schlüssel wartet, was das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang). Exit 1:
 abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
-läuft auf einem Rechner nur ein Lauf, ein zweiter wartet.
+läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
+hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben.
 
 ## Schritte
 
