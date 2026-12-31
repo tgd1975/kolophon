@@ -6,7 +6,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Für dich
 
-- [ ] TD-1 - **Mistral-Key ablegen:** Zugang unter <https://console.mistral.ai> mit Ausgabenlimit anlegen, Key in `~/.config/kolophon/secrets.env` als `MISTRAL_API_KEY=…` – der Pilot liest damit echte Fotos.
 - [ ] TD-2 - **Fotos für den Pilot:** zehn unterschiedliche Regalböden mit der normalen Kamera, dazu ein Kasten mit überlappenden Bildern; Ablage nach [pilot/README.md](pilot/README.md), „Fotos ablegen“ – ohne sie lässt sich die Trefferquote nicht messen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
 
@@ -20,6 +19,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-1 - **Mistral-Key ablegen:** liegt in `~/.config/kolophon/mistral.env`, Mistral nimmt ihn an. [2026-12-31]
 - [x] TD-13 - **Werkzeug für Pilot und Auswertung:** in `pilot/`, einlesen, von Hand prüfen, auswerten – [#12](https://github.com/tgd1975/kolophon/issues/12). [2026-12-31]
 - [x] TD-8 - **Pipeline: Lesen und Bestimmen:** in `pipeline/`, vom Eingang bis Silber – [#7](https://github.com/tgd1975/kolophon/issues/7). [2026-12-31]
 - [x] TD-10 - **Server:** in `server/`, API für Erfassung und Verkauf – [#9](https://github.com/tgd1975/kolophon/issues/9). [2026-12-31]
