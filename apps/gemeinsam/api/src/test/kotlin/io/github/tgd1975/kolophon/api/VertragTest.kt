@@ -2,13 +2,19 @@ package io.github.tgd1975.kolophon.api
 
 import io.github.tgd1975.kolophon.api.test.Vertrag
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class BeispieleLesenTest {
     private val koerper: Map<String, KSerializer<*>> = mapOf(
@@ -78,6 +84,34 @@ class BeispieleLesenTest {
             val wieder = VertragJson.encodeToString(Ereignis.serializer(), ereignis)
             assertEquals(datei.name, emptyList<String>(), Vertrag.fehler("ereignisse/ereignis", wieder))
         }
+    }
+
+    /** T18: Die festen Werte in Werte.kt sind die des Vertrags, in seiner Reihenfolge. */
+    @Test
+    fun festeWerteStimmenMitDenSchemasUeberein() {
+        fun lies(datei: String) = Json.parseToJsonElement(File(Vertrag.wurzel, datei).readText()).jsonObject
+        fun JsonElement.unter(vararg weg: String) = weg.fold(this) { knoten, name -> knoten.jsonObject.getValue(name) }
+        fun JsonElement.werte() = jsonArray.map { it.jsonPrimitive.content }
+        val gemeinsam = lies("gemeinsam.schema.json").unter("\$defs")
+        fun aufzaehlung(name: String) = gemeinsam.unter(name, "enum").werte()
+        assertEquals(aufzaehlung("Seite"), Werte.SEITEN)
+        assertEquals(aufzaehlung("Status"), Werte.STATUS)
+        assertEquals(aufzaehlung("WertArt"), Werte.WERTARTEN)
+        assertEquals(aufzaehlung("Entscheidung"), Werte.ENTSCHEIDUNGEN)
+        val ereignisse = lies("ereignisse/ereignis.schema.json").unter("\$defs")
+        assertEquals(ereignisse.unter("angabe_korrigiert", "properties", "feld", "enum").werte(), Werte.FELDER)
+        assertEquals(
+            lies("api/schema.json").unter("\$defs", "EreignisGrundEndgueltig", "enum").werte().toSet(),
+            Werte.GRUENDE_ENDGUELTIG,
+        )
+        fun muster(name: String) = gemeinsam.unter(name, "pattern").jsonPrimitive.content
+        fun Regex.verankert() = "^$pattern\$"
+        assertEquals(muster("Code"), Werte.CODE.verankert())
+        assertEquals(muster("SammlungKennung"), Werte.SAMMLUNG.verankert())
+        assertEquals(muster("Sprache"), Werte.SPRACHE.verankert())
+        assertEquals(muster("Barcode"), Werte.BARCODE.verankert())
+        assertEquals(gemeinsam.unter("Text", "maxLength").jsonPrimitive.content, "${Werte.TEXT_MAX}")
+        assertEquals(gemeinsam.unter("LangerTextOderLeer", "maxLength").jsonPrimitive.content, "${Werte.LANGTEXT_MAX}")
     }
 }
 

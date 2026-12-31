@@ -2,15 +2,20 @@ package io.github.tgd1975.kolophon.erfassung
 
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.api.test.Vertrag
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ergebnis
 import io.github.tgd1975.kolophon.erfassung.daten.Dateien
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
+import io.github.tgd1975.kolophon.erfassung.ui.beobachte
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -145,5 +150,47 @@ class AbholenTest {
                 "daten" to Json.parseToJsonElement(daten),
             ),
         )
+    }
+
+    private fun beispielAenderungen() = Json.parseToJsonElement(Vertrag.beispiel("api/Aenderungen.json"))
+        .jsonObject.getValue("eintraege").jsonArray.map { it.jsonObject }
+
+    private fun stand() = runBlocking { beobachte(u.db).first() }
+
+    /** T7: Was /v1/changes liefert, steht danach in der Sicht; Gelöschtes verschwindet. */
+    @Test
+    fun aenderungenDesBestandsWerdenUebernommen() {
+        server.aenderungen += beispielAenderungen()
+        u.laufe()
+        val buch = stand().buecher.values.single()
+        assertEquals("00000000-0000-4000-8000-000000000021", buch.exemplar)
+        assertEquals("Die Gezeiten der Papierstadt", buch.titel)
+        assertEquals("Verlag Nirgendwo", buch.verlag)
+        assertEquals("9780000000002", buch.isbn)
+        assertEquals("B2", buch.standort.boden)
+
+        val weg = server.aenderungen.first { it.getValue("kennung").jsonPrimitive.content == buch.exemplar }
+        server.aenderungen += JsonObject(
+            weg + mapOf("nummer" to JsonPrimitive(4), "geloescht" to JsonPrimitive(true), "daten" to JsonNull),
+        )
+        u.laufe()
+        assertEquals(0, stand().buecher.size)
+    }
+
+    /** T8: Ein neuer Datenbestand leert auch Änderungen und Listen, selbst wenn die neuen Listen ausbleiben. */
+    @Test
+    fun neuerDatenbestandLeertAuchAenderungenUndListen() {
+        server.aenderungen += beispielAenderungen()
+        server.listen = """{"stand":"2023-11-14T22:13:20Z","listen":[{"liste":1,"weg":"verkaufen","eintraege":[
+            {"isbn":"9780000000002","exemplar":"00000000-0000-4000-8000-000000000021","titel":null,
+            "standort":{"kasten":"K03"},"paket":null}]}]}"""
+        u.laufe()
+        assertEquals(1, stand().listen.size)
+        server.aenderungen.clear()
+        server.datenbestand = "00000000-0000-4000-8000-0000000000d2"
+        server.stoerung = { if (it.contains("verkauf")) NachgestellterServer.Stoerung.VERBINDUNG_WEG else null }
+        u.laufe()
+        assertEquals(0, runBlocking { u.zugriff.eintraege() }.size)
+        assertEquals(0, stand().listen.size)
     }
 }

@@ -1,6 +1,7 @@
 package io.github.tgd1975.kolophon.erfassung
 
 import io.github.tgd1975.kolophon.api.Eingabe
+import io.github.tgd1975.kolophon.api.Punkt
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.ui.Stand
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
@@ -9,6 +10,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -117,5 +120,28 @@ class PaketTest {
         gib(Eingabe.PaketZugeordnet(id(1), null))
         assertEquals(emptyList<String>(), gesperrt())
         assertEquals(emptyMap<String, List<String>>(), inhalt())
+    }
+
+    /** T10: Die Vormerkung im Foto nimmt die Bücher sofort aus Listen und Vorschlägen und geht mit Bild hinaus. */
+    @Test
+    fun vormerkungImFotoFiltertListenUndVorschlaege() {
+        val aufnahme = u.aufnahme()
+        server.rueckmeldungen += buch(1, aufnahme)
+        server.listen = """{"stand":"2023-11-14T22:13:20Z","listen":[{"liste":1,"weg":"verkaufen","eintraege":[
+            {"isbn":"9783000000010","exemplar":"${id(1)}","titel":null,"standort":{"kasten":"K03"},"paket":null}]}]}"""
+        server.vorschlaege = """{"stand":"2023-11-14T22:13:20Z","eintraege":[{"exemplar":"${id(1)}",
+            "standort":{"kasten":"K03"},"titel":null,"autoren":[],"ruecken_bild":null,"weg":"verkaufen",
+            "hinweis":"scannen","begruendung":"Erfunden","zurueckgehalten":false,"isbn":"9783000000010",
+            "isbn_aus_scan":false,"status":"verkaufen"}],"weiter":null}"""
+        u.laufe()
+        assertEquals(1, stand().listen.size)
+        assertEquals(1, stand().vorschlaege.size)
+        val bild = stand().bilderVon(aufnahme).single().id
+        gib(Eingabe.Vorgemerkt(bild = bild, punkt = Punkt(0.25, 0.5)))
+        assertEquals(0, stand().listen.size)
+        assertEquals(0, stand().vorschlaege.size)
+        u.laufe()
+        val daten = server.ereignisse.values.single().getValue("daten").jsonObject
+        assertEquals(bild, daten.getValue("bild").jsonPrimitive.content)
     }
 }

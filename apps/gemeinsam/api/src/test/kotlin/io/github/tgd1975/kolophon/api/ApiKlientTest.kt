@@ -4,6 +4,7 @@ import io.github.tgd1975.kolophon.api.test.Vertrag
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,13 +13,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.net.URI
-import java.net.SocketAddress
-import java.net.ProxySelector
-import java.net.Proxy
-import java.net.InetSocketAddress
 import java.io.IOException
-import okio.Buffer
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 
 class ApiKlientTest {
     @get:Rule val ordner = TemporaryFolder()

@@ -51,6 +51,7 @@ class UhrkorrekturTest {
     }
 }
 
+/** Regeln aus contracts/README.md, „Aufnahme" und „Ereignisse": zeit_falsch. */
 @RunWith(RobolectricTestRunner::class)
 class FalscheUhrTest {
     private val u = Umgebung()

@@ -30,9 +30,9 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /** Die langlebigen Teile der App, einmal je Prozess. */
-class Behaelter(private val context: Context) {
+class Behaelter(private val context: Context, tresor: Tresor = Tresor.imGeraet()) {
     val einstellungen =
-        Einstellungen(context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE), Tresor.imGeraet())
+        Einstellungen(context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE), tresor)
     val uhr = Uhr.desGeraets(context)
     private val datenbanken = HashMap<String, Datenbank>()
     private val sperre = Mutex()

@@ -8,6 +8,7 @@ import io.github.tgd1975.kolophon.api.Grenzen
 import io.github.tgd1975.kolophon.api.Info
 import io.github.tgd1975.kolophon.api.Sammlung
 import io.github.tgd1975.kolophon.api.Serveradresse
+import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.Einstellungen
 import io.github.tgd1975.kolophon.erfassung.daten.Tresor
@@ -103,5 +104,41 @@ class VerbindenTest {
         }
         val zugang = Einstellungen(wechselnd, tresor).zugang()
         assertNull(zugang?.let { (adresse, schluessel) -> "${adresse.text} $schluessel" })
+    }
+
+    /** T12: Nach dem Wechsel der Sammlung bleibt Wartendes liegen und geht erst beim Zurückwechseln. */
+    @Test
+    fun wechselDerSammlungLaesstWartendesLiegen() {
+        val server = NachgestellterServer().apply { starte() }
+        try {
+            val behaelter = Behaelter(context, tresor)
+            server.jetzt = behaelter.uhr.jetzt().wand
+            fun wechsle(kennung: String) {
+                server.sammlung = kennung
+                behaelter.einstellungen.verbinde(
+                    Serveradresse.lese(server.adresse)!!, server.schluessel, Sammlung(kennung, "Probe", "aufloesen"),
+                )
+            }
+            // Eigene Namen je Lauf, damit keine Datenbank eines anderen Tests mitspielt.
+            val erste = "probe-${System.nanoTime()}"
+            val zweite = "$erste-b".take(40)
+            wechsle(erste)
+            val id = runBlocking {
+                val speicher = behaelter.speicher(erste)
+                val a = speicher.beginne("regalfoto", Standort("K03", "B2"))
+                speicher.fuegeHinzu(a, Umgebung.bildOhneServer())
+                speicher.schliesse(a)
+                a
+            }
+            wechsle(zweite)
+            runBlocking { behaelter.gleicheAb() }
+            assertEquals(emptyList<String>(), server.aufnahmen.keys.toList())
+            wechsle(erste)
+            runBlocking { behaelter.gleicheAb() }
+            assertEquals(listOf(id), server.aufnahmen.keys.toList())
+            assertEquals(emptyList<String>(), server.verstoesse)
+        } finally {
+            server.stoppe()
+        }
     }
 }

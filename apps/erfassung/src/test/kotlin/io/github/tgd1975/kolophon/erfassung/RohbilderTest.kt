@@ -70,6 +70,7 @@ class RohbilderTest {
         assertEquals(emptyList<Any>(), roh.offene())
     }
 
+    /** Regel aus contracts/README.md, „Aufnahme". */
     @Test
     fun kastenBilderSammelnSichInEinerOffenenAufnahmeOhneBodenUndPlatz() {
         merke("kasten", Standort("K03", "B2", reihe = 2, position = 7))

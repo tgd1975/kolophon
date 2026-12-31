@@ -3,8 +3,8 @@ package io.github.tgd1975.kolophon.erfassung
 import android.app.Application
 import android.content.Context
 import android.os.Looper
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,6 +20,7 @@ import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
+import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
 import io.github.tgd1975.kolophon.erfassung.daten.schreibeLang
@@ -239,5 +240,12 @@ class OberflaecheTest {
         for (gesperrt in listOf("Verkaufen", "Spenden", "Antiquariat", "Abgegeben")) {
             regel.onNodeWithText(gesperrt).assertIsNotEnabled()
         }
+    }
+
+    /** T17 */
+    @Test
+    fun abweichendeUhrWirdGemeldet() {
+        modell { db.zugriff().schreibe(AblageZeile(Ablage.UHR_ABWEICHUNG, "3600000")) }
+        zeige("Die Uhr des Handys weicht von der des Servers ab.")
     }
 }

@@ -12,6 +12,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
+import io.github.tgd1975.kolophon.erfassung.ui.feldwert
 import io.github.tgd1975.kolophon.erfassung.ui.speicherbar
 import io.github.tgd1975.kolophon.erfassung.ui.vorher
 import kotlinx.serialization.json.JsonArray
@@ -89,7 +90,7 @@ class RegelnSichtTest {
         assertEquals("", vorher(buch, "verlag"))
     }
 
-    /** P8, contracts/README.md „ISBN-Listen": Eine offene Korrektur der ISBN nimmt nur aus den ISBN-Listen. */
+    /** P8, contracts/README.md, „Besondere Bücher und Sperre": Eine offene ISBN-Korrektur nimmt nur aus den ISBN-Listen. */
     @Test
     fun offeneIsbnKorrekturNimmtNurAusDenIsbnListen() {
         val eingaben = listOf(
@@ -155,5 +156,14 @@ class RegelnSichtTest {
         assertEquals("9783000000010", buch.isbn)
         assertEquals("P2", buch.paket)
         assertEquals("9783000000010", vorher(buch, "isbn"))
+    }
+
+    /** T17: Eine Korrektur mit falscher Prüfziffer wird gar nicht erst angeboten. */
+    @Test
+    fun korrigierteIsbnWirdGeprueft() {
+        assertNull(feldwert("isbn", "9783000000011"))
+        assertNull(feldwert("isbn", "12345"))
+        assertEquals(JsonPrimitive("9783000000010"), feldwert("isbn", "978-3-00-000001-0"))
+        assertEquals(JsonNull, feldwert("isbn", "  "))
     }
 }

@@ -6,6 +6,9 @@ import io.github.tgd1975.kolophon.erfassung.NachgestellterServer.Stoerung
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ergebnis
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -126,7 +129,7 @@ class WarteschlangeTest {
         assertEquals(1, server.aufnahmen.size)
         assertEquals(1, server.aufnahmen.getValue(id).bilder.size)
         assertEquals(1, server.ereignisse.size)
-        assertEquals(Zustand.GESENDET, ereignisse().singleOrNull()?.zustand ?: Zustand.GESENDET)
+        assertEquals(listOf(Zustand.GESENDET), ereignisse().map { it.zustand })
         assertEquals(4, verloren.size)
     }
 
@@ -308,5 +311,53 @@ class WarteschlangeTest {
         gib(Eingabe.Vorgemerkt(exemplar = BUCH))
         u.laufe()
         assertTrue(server.anfragen.indexOf("POST /v1/events") < server.anfragen.indexOf("POST /v1/captures"))
+    }
+
+    /** T11: Eine ersetzte Seite geht einmal hinaus, der Barcode mit der Rückseite. */
+    @Test
+    fun barcodeUndErsetzteSeiteStehenImAbschluss() {
+        val id = runBlocking {
+            val a = u.speicher.beginne("buch", Standort("K03"))
+            u.speicher.fuegeHinzu(a, u.bild(), "vorderseite")
+            u.speicher.fuegeHinzu(a, u.bild(), "rueckseite")
+            u.speicher.fuegeHinzu(a, u.bild(), "rueckseite")
+            u.speicher.setzeBarcode(a, "9783000000010")
+            u.speicher.schliesse(a)
+            a
+        }
+        u.laufe()
+        val bilder = server.aufnahmen.getValue(id).abschluss!!.getValue("bilder").jsonArray.map { it.jsonObject }
+        assertEquals(listOf("vorderseite", "rueckseite"), bilder.map { it.getValue("seite").jsonPrimitive.content })
+        assertEquals(listOf(null, "9783000000010"), bilder.map { it["barcode"]?.jsonPrimitive?.contentOrNull })
+        assertEquals(2, server.aufnahmen.getValue(id).bilder.size)
+    }
+
+    /** Der Server kennt die Aufnahme schon mit anderen Angaben, etwa nach berichtigter Uhr. */
+    private fun schonAngelegtMit(id: String, feld: String, wert: String) {
+        server.stoerung = { if (it == "POST /v1/captures") Stoerung.ANTWORT_VERLOREN else null }
+        u.laufe()
+        server.stoerung = { null }
+        val bisher = server.aufnahmen.getValue(id).anlegen
+        server.aufnahmen[id] = NachgestellterServer.Aufnahme(JsonObject(bisher + (feld to JsonPrimitive(wert))))
+    }
+
+    /** T13 */
+    @Test
+    fun konfliktBeimAnlegenDerselbenAufnahmeGehtWeiter() {
+        val id = u.aufnahme()
+        schonAngelegtMit(id, "begonnen", "2023-01-01T00:00:00Z")
+        u.laufe()
+        assertTrue(aufnahmen().single().fertig)
+        assertEquals(1, server.aufnahmen.getValue(id).bilder.size)
+    }
+
+    @Test
+    fun konfliktMitAndererArtHaeltDieAufnahmeAn() {
+        val id = u.aufnahme()
+        schonAngelegtMit(id, "art", "kasten")
+        u.laufe()
+        assertTrue(aufnahmen().single().endgueltig)
+        assertEquals("konflikt", aufnahmen().single().grund)
+        assertEquals(0, server.aufnahmen.getValue(id).bilder.size)
     }
 }

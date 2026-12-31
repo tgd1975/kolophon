@@ -52,4 +52,21 @@ class BildaufbereitungTest {
         assertTrue("${fertig.jpeg.size}", fertig.jpeg.size <= 40_000)
         assertEquals(1.5, b.toDouble() / h, 0.02)
     }
+
+    /** T14: Die Maße allein verraten die Richtung nicht; hier zählt, wohin der Fleck wandert. */
+    @Test
+    fun dasBildWirdImUhrzeigersinnGedreht() {
+        val pixel = IntArray(320 * 240) { i -> if (i % 320 < 80 && i / 320 < 60) Color.BLACK else Color.WHITE }
+        val fleckLinksOben = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(pixel, 320, 240, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 95, it)
+        }.toByteArray()
+        val ecken = mapOf(0 to (20 to 20), 90 to (220 to 20), 180 to (300 to 220), 270 to (20 to 300))
+        for ((drehung, ecke) in ecken) {
+            val fertig = Bildaufbereitung.bereite(fleckLinksOben, drehung, Bildgrenzen(1_000_000, 1_000_000))
+            val bild = BitmapFactory.decodeByteArray(fertig.jpeg, 0, fertig.jpeg.size)!!
+            val dunkel = listOf(20 to 20, bild.width - 20 to 20, bild.width - 20 to bild.height - 20, 20 to bild.height - 20)
+                .filter { (x, y) -> Color.red(bild.getPixel(x, y)) < 128 }
+            assertEquals("bei $drehung Grad", listOf(ecke), dunkel)
+        }
+    }
 }

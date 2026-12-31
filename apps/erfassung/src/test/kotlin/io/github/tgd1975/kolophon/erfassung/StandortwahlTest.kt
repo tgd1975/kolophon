@@ -1,12 +1,12 @@
 package io.github.tgd1975.kolophon.erfassung
 
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNull
-import io.github.tgd1975.kolophon.erfassung.fach.Suche
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.fach.Scan
+import io.github.tgd1975.kolophon.erfassung.fach.Suche
 import io.github.tgd1975.kolophon.erfassung.fach.deute
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StandortwahlTest {

@@ -62,6 +62,7 @@ class SichtTest {
         assertTrue(buch.bestaetigt && buch.ausstehend)
     }
 
+    /** Regel aus contracts/README.md, „Besondere Bücher und Sperre". */
     @Test
     fun abgegebenesGehtNurZurueckAufDenAnfang() {
         val zurueck = eingabe(1, Eingabe.StatusGeaendert(id(1), "abgegeben"), 2_000)
@@ -123,10 +124,18 @@ class SichtTest {
         val eintraege = zeilen("api/Rueckmeldungen.json", Quelle.RUECKMELDUNG) +
             zeilen("api/Aenderungen.json", Quelle.AENDERUNG)
         val buecher = Sicht.buecher(eintraege, emptyList())
-        assertTrue(buecher.isNotEmpty())
-        Posteingang.aus(eintraege, buecher)
+        val buch = buecher.getValue("00000000-0000-4000-8000-000000000021")
+        assertEquals("Die Gezeiten der Papierstadt", buch.titel)
+        assertEquals("Aurelia Fantasius", buch.autor)
+        assertEquals("9780000000002", buch.isbn)
+        assertEquals(0, Sicht.unlesbare(eintraege))
+        val eingang = Posteingang.aus(eintraege, buecher)
+        assertEquals(listOf("B4"), eingang.luecken.single().luecken.map { it.boden })
+        assertEquals(1, eingang.vormerkungen.size)
+        assertEquals(1, eingang.boeden.size)
     }
 
+    /** contracts/README.md, „Besondere Bücher und Sperre": Noch nicht verarbeitet. */
     @Test
     fun vorgemerktesVerschwindetSofortAusDenListen() {
         val buecher = Sicht.buecher(
@@ -147,6 +156,7 @@ class SichtTest {
         assertEquals(emptyList<IsbnListe>(), Sicht.listen(listOf(liste), ohne + id(2), buecher))
     }
 
+    /** contracts/README.md, „Besondere Bücher und Sperre": Noch nicht verarbeitet. */
     @Test
     fun entscheidungOhneDochVerkaufenHaeltAusDenListen() {
         val e = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "behalten", listOf("geld")), 2_000)
@@ -203,6 +213,7 @@ class SichtTest {
     /**
      * contracts/README.md, „Freigabe": Mit ausgabe wirkt sie wie ausgabe_bestaetigt und läge über
      * jeder älteren Korrektur; null heißt nur „gesehen".
+     * Regel aus contracts/README.md, „Ereignisse".
      */
     @Test
     fun dieFreigabeBestaetigtNurSicheresOhneKorrektur() {
@@ -235,6 +246,19 @@ class SichtTest {
         assertEquals(null, ausgabeZurFreigabe(Sicht.buecher(andere, emptyList()).getValue(id(1))))
         val vonHandGemeldet = listOf(buchEintrag(1).mitAusgabe("hand"))
         assertEquals(null, ausgabeZurFreigabe(Sicht.buecher(vonHandGemeldet, emptyList()).getValue(id(1))))
+    }
+
+    /** T9: die Sperrtabelle aus contracts/README.md, „Besondere Bücher und Sperre". */
+    @Test
+    fun sperrtabelleDesStatusDialogs() {
+        val frei = Sicht.buecher(listOf(buchEintrag(1)), emptyList()).getValue(id(1))
+        val offen = frei.copy(vorgemerkt = true)
+        val entschieden = offen.copy(entscheidung = "behalten")
+        for (zumAufloesen in listOf(true, false)) {
+            assertEquals(emptySet<String>(), gesperrteStatus(frei, zumAufloesen))
+            assertEquals(setOf("verkaufen", "spenden", "antiquariat", "abgegeben"), gesperrteStatus(offen, zumAufloesen))
+            assertEquals(setOf("verkaufen"), gesperrteStatus(entschieden, zumAufloesen))
+        }
     }
 }
 

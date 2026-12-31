@@ -104,7 +104,10 @@ class AbgleichRegelnTest {
         assertEquals("einige Minuten", 1, geholt())
     }
 
-    /** P16: Lehnt der Server die Eingaben als Ganzes ab, gehen Fotos und Rückmeldungen trotzdem. */
+    /**
+     * P16: Lehnt der Server die Eingaben als Ganzes ab, gehen Fotos und Rückmeldungen trotzdem.
+     * Regel aus contracts/README.md, „Ereignisse".
+     */
     @Test
     fun abgelehnterStapelHaeltFotosUndRueckmeldungenNichtAuf() {
         val aufnahme = u.aufnahme()
