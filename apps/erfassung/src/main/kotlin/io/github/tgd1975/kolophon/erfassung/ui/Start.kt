@@ -23,10 +23,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import io.github.tgd1975.kolophon.api.Etikett
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.erfassung.abgleich.Lauf
+import io.github.tgd1975.kolophon.erfassung.fach.Scan
+import io.github.tgd1975.kolophon.erfassung.fach.deute
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Kameravorschau
 
@@ -134,16 +135,16 @@ fun StandortVonHand(bisher: Standort?, beiAbbruch: () -> Unit, beiStandort: (Sta
 
 @Composable
 fun StandortScan(modell: AppModell) {
-    var fremd by remember { mutableStateOf<Etikett?>(null) }
+    var fremd by remember { mutableStateOf<Scan.AndereSammlung?>(null) }
     var unbekannt by remember { mutableStateOf(false) }
     var vonHand by rememberSaveable { mutableStateOf(false) }
     var ohneKamera by remember { mutableStateOf(false) }
     var erledigt by remember { mutableStateOf(false) }
     val aktiv = modell.verbindung.sammlung
 
-    fun uebernimm(etikett: Etikett) {
+    fun uebernimm(standort: Standort) {
         erledigt = true
-        modell.setzeStandort(Standort(etikett.kasten, etikett.boden))
+        modell.setzeStandort(standort)
         modell.zurueck()
     }
 
@@ -155,10 +156,12 @@ fun StandortScan(modell: AppModell) {
                 beiFehler = { ohneKamera = true },
                 beiCode = { text ->
                     if (!erledigt && fremd == null && !vonHand) {
-                        val etikett = Etikett.lese(text)
-                        unbekannt = etikett == null
-                        if (etikett != null) {
-                            if (etikett.sammlung == aktiv?.kennung) uebernimm(etikett) else fremd = etikett
+                        val scan = deute(text, aktiv?.kennung)
+                        unbekannt = scan == Scan.KeinEtikett
+                        when (scan) {
+                            is Scan.Passt -> uebernimm(scan.standort)
+                            is Scan.AndereSammlung -> fremd = scan
+                            Scan.KeinEtikett -> {}
                         }
                     }
                 },
@@ -173,11 +176,11 @@ fun StandortScan(modell: AppModell) {
             OutlinedButton({ vonHand = true }) { Text("Von Hand eingeben") }
         }
     }
-    fremd?.let { etikett ->
-        Frage("Andere Sammlung", "Trotzdem verwenden", { fremd = null }, { uebernimm(etikett) }) {
-            Text("Das Etikett gehört zur Sammlung „${etikett.sammlung}“.")
+    fremd?.let { scan ->
+        Frage("Andere Sammlung", "Trotzdem verwenden", { fremd = null }, { uebernimm(scan.standort) }) {
+            Text("Das Etikett gehört zur Sammlung „${scan.sammlung}“.")
             Text("Aktiv ist „${aktiv?.name}“ (${aktiv?.kennung}).")
-            Text("${ortText(etikett.kasten, etikett.boden)} trotzdem für „${aktiv?.name}“ verwenden?")
+            Text("${ortText(scan.standort)} trotzdem für „${aktiv?.name}“ verwenden?")
         }
     }
     if (vonHand) {
