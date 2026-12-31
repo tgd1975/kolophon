@@ -6,18 +6,21 @@ Sammlung; er sieht alles, was bis dahin in der Ablage liegt.
 import os
 import subprocess
 import threading
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import protokoll
-from .speicher import Sammlung
+from .speicher import Sammlung, schema_name
 
 
 class Pipelinestart:
-    def __init__(self, befehl: Sequence[str], wurzel: Path, protokoll: str | None = None):
+    def __init__(self, befehl: Sequence[str], wurzel: Path, protokoll: str | None = None, *,
+                 umgebung: Mapping[str, str] | None = None, zeitgrenze: float | None = None):
         self.befehl = tuple(befehl)
         self.wurzel = Path(wurzel).resolve()
         self.ausgabe = protokoll  # Datei für die Ausgabe des Laufs, sonst verworfen
+        self.umgebung = dict(umgebung or {})  # zusätzlich zur eigenen Umgebung
+        self.zeitgrenze = zeitgrenze  # Sekunden; danach gilt ein Lauf als hängend
         self._offen: dict[str, Sammlung] = {}
         self._faden: threading.Thread | None = None
         self._sperre = threading.Lock()
@@ -51,19 +54,22 @@ class Pipelinestart:
         """Ein Lauf, auf den gewartet wird. Ein Fehlschlag steht nur im Protokoll."""
         if not self.befehl:
             return True
-        werte = {"{sammlung}": sammlung.kennung, "{schema}": sammlung.kennung.replace("-", "_"),
+        werte = {"{sammlung}": sammlung.kennung, "{schema}": schema_name(sammlung.kennung),
                  "{zweck}": sammlung.zweck, "{wurzel}": str(self.wurzel)}
         befehl = []
         for teil in self.befehl:
             for platz, wert in werte.items():
                 teil = teil.replace(platz, wert)
             befehl.append(teil)
-        umgebung = os.environ | {"KOLOPHON_SAMMLUNG": sammlung.kennung,
-                                 "KOLOPHON_ZWECK": sammlung.zweck}
         try:
-            with open(self.ausgabe or os.devnull, "ab") as ziel:
+            with self._oeffne_ausgabe() as ziel:
                 ergebnis = subprocess.run(
-                    befehl, env=umgebung, stdin=subprocess.DEVNULL, stdout=ziel, stderr=ziel)
+                    befehl, env=os.environ | self.umgebung, stdin=subprocess.DEVNULL, stdout=ziel,
+                    stderr=ziel, timeout=self.zeitgrenze)
+        except subprocess.TimeoutExpired:
+            protokoll.log.error("Pipeline für %s nach %d Sekunden abgebrochen", sammlung.kennung,
+                                self.zeitgrenze)
+            return False
         except OSError as fehler:
             protokoll.log.error("Pipeline nicht gestartet: %s", protokoll.ort(fehler))
             return False
@@ -71,3 +77,10 @@ class Pipelinestart:
             protokoll.log.error("Pipeline für %s endete mit %d", sammlung.kennung,
                                 ergebnis.returncode)
         return ergebnis.returncode == 0
+
+    def _oeffne_ausgabe(self):
+        if not self.ausgabe:
+            return open(os.devnull, "ab")
+        griff = os.open(self.ausgabe, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        os.fchmod(griff, 0o600)  # auch eine schon vorhandene Datei liest nur der Besitzer
+        return os.fdopen(griff, "ab")

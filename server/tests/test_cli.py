@@ -10,12 +10,14 @@ from pruefer import Api
 
 from kolophon_server import cli
 from kolophon_server.app import create_app
+from kolophon_server.tabellen.spark import TabellenInSpark
 from kolophon_server.verwaltung import Verwaltungsfehler
 
 # Steht für den ersten Lauf der Pipeline, der stand.json schreibt
 PIPELINE = """
-import json, pathlib, sys
+import json, os, pathlib, sys
 ordner = pathlib.Path(sys.argv[1]) / sys.argv[2]
+pathlib.Path(sys.argv[1], "katalog").write_text(os.environ["KOLOPHON_KATALOG"])
 (ordner / "stand.json").write_text(json.dumps({
     "datenbestand": "00000000-0000-4000-8000-000000000001", "stand": None,
     "letzte_aenderung": 0, "letzte_rueckmeldung": 0}))
@@ -47,6 +49,20 @@ def welt_cli(tmp_path, monkeypatch, capsys):
 
 def anlegen(rufe, kennung="probe-a", zweck="aufloesen"):
     return rufe("sammlung-anlegen", kennung, "--name", "Probe", "--zweck", zweck)
+
+
+def test_der_lauf_bekommt_den_katalog_des_servers(welt_cli):
+    assert anlegen(welt_cli)[0] == 0
+    assert (welt_cli.ordner / "bilder" / "katalog").read_text() == "kolophon_test"
+
+
+@pytest.mark.parametrize("befehl", [["/gibt/es/nicht"], [sys.executable, "-c", "raise SystemExit(1)"]],
+                         ids=["fehlt", "scheitert"])
+def test_sammlung_bleibt_auch_ohne_lauf(welt_cli, befehl):
+    (welt_cli.ordner / "server.toml").write_text(f"[pipeline]\nbefehl = {json.dumps(befehl)}\n")
+    code, aus, _ = anlegen(welt_cli)
+    assert code == 0 and "ist angelegt" in aus and "nicht gelungen" in aus
+    assert [s.kennung for s in welt_cli.speicher.sammlungen()] == ["probe-a"]
 
 
 def test_sammlung_anlegen(welt_cli):
@@ -105,14 +121,6 @@ def test_ohne_ordner_der_bilder(welt_cli, capsys):
     assert code == 1 and "KOLOPHON_BILDER" in capsys.readouterr().err
 
 
-class _Pipeline:
-    def __init__(self):
-        self.laeufe = []
-
-    def anstossen(self, sammlung):
-        self.laeufe.append(sammlung.kennung)
-
-
 def test_vor_dem_start(welt, monkeypatch):
     monkeypatch.setenv("SPARK_REMOTE", "sc://localhost:1")
     welt.pipeline.laeufe.clear()
@@ -123,6 +131,7 @@ def test_vor_dem_start(welt, monkeypatch):
 
 def test_start_braucht_spark(welt, monkeypatch):
     monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    welt.dienste.tabellen = TabellenInSpark("kolophon_test")
     with pytest.raises(Verwaltungsfehler, match="SPARK_REMOTE"):
         cli.bereite_start_vor(welt.dienste)
 
@@ -143,3 +152,20 @@ def test_mitgelieferte_konfiguration():
 
     werte = einstellungen.lade(cli.WURZEL / "config" / "server.toml")
     assert werte.backend == "lokal" and werte.basispfad == ""
+    assert " ".join(werte.pipeline_befehl) == (
+        "kolophon-pipeline lauf --sammlung {sammlung} --schema {schema} --zweck {zweck} "
+        "--wurzel {wurzel}")
+    assert werte.pipeline_zeitgrenze_sekunden > 0 and werte.mindestens_frei_bytes > 0
+    assert werte.bilder_gleichzeitig == 4
+
+
+@pytest.mark.parametrize("inhalt", [
+    '[pipeline]\nprotokoll = "lauf.log"', "[pipeline]\nzeitgrenze_sekunden = 0",
+    "mindestens_frei_bytes = -1", "bilder_gleichzeitig = 0",
+], ids=["relativ", "zeitgrenze", "platz", "gleichzeitig"])
+def test_unsinnige_konfiguration(tmp_path, inhalt):
+    from kolophon_server import einstellungen
+
+    (tmp_path / "server.toml").write_text(inhalt)
+    with pytest.raises(ValueError):
+        einstellungen.lade(tmp_path / "server.toml")

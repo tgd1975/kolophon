@@ -15,6 +15,9 @@ class Pipeline(Protocol):
     def anstossen(self, sammlung: Sammlung) -> None:
         """Ein Lauf. Läuft schon einer, folgt genau ein weiterer."""
 
+    def fuehre_aus(self, sammlung: Sammlung) -> bool:
+        """Ein Lauf, auf den gewartet wird. True, wenn er gelungen ist."""
+
 
 @dataclass
 class Dienste:

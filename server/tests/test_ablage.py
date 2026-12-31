@@ -7,6 +7,7 @@ import pytest
 import daten
 
 from kolophon_server.ablage import Ablage
+from kolophon_server.fehler import Fehler
 
 SHA = daten.pruefsumme(b"inhalt")
 
@@ -78,3 +79,17 @@ def test_dateien_passen_zum_vertrag(ablage):
     with pytest.raises(jsonschema.ValidationError):
         ablage.schreibe_abschluss("probe-a", daten.kennung("x"), {})
     assert dateien(ablage) == []
+
+
+def test_ohne_freien_platz_wird_nichts_geschrieben(tmp_path):
+    ablage = Ablage(tmp_path, mindestens_frei=10**18)
+    ablage.lege_an("probe-a")
+    with pytest.raises(Fehler) as fehler:
+        ablage.schreibe_bild("probe-a", "a" * 64, "jpg", b"x")
+    assert fehler.value.code == "nicht_bereit"
+    assert list((tmp_path / "probe_a" / "bilder").iterdir()) == []
+
+
+def test_schon_gespeichertes_braucht_keinen_platz(tmp_path):
+    Ablage(tmp_path).schreibe_bild("probe-a", "a" * 64, "jpg", b"x")
+    Ablage(tmp_path, mindestens_frei=10**18).schreibe_bild("probe-a", "a" * 64, "jpg", b"x")

@@ -18,7 +18,8 @@ wurzel = pathlib.Path(sys.argv[4])
 def notiere(text):
     with open(wurzel / "laeufe", "a") as datei:
         datei.write(text + "\\n")
-notiere(" ".join(["an", *sys.argv[1:4], os.environ["KOLOPHON_SAMMLUNG"], os.environ["KOLOPHON_ZWECK"]]))
+notiere(" ".join(["an", *sys.argv[1:4], os.environ["KOLOPHON_KATALOG"],
+                  str("KOLOPHON_SAMMLUNG" in os.environ or "KOLOPHON_ZWECK" in os.environ)]))
 for _ in range(2000):
     if (wurzel / "frei").exists():
         break
@@ -42,8 +43,14 @@ def bis(bedingung):
     pytest.fail("Lauf kam nicht")
 
 
-def test_waehrend_eines_laufs_folgt_genau_ein_weiterer(tmp_path):
-    pipeline = Pipelinestart(BEFEHL, tmp_path, protokoll=str(tmp_path / "pipeline.log"))
+UMGEBUNG = {"KOLOPHON_KATALOG": "katalog_x"}
+
+
+def test_waehrend_eines_laufs_folgt_genau_ein_weiterer(tmp_path, monkeypatch):
+    monkeypatch.delenv("KOLOPHON_SAMMLUNG", raising=False)
+    monkeypatch.delenv("KOLOPHON_ZWECK", raising=False)
+    pipeline = Pipelinestart(BEFEHL, tmp_path, protokoll=str(tmp_path / "pipeline.log"),
+                             umgebung=UMGEBUNG)
     pipeline.anstossen(A)
     bis(lambda: zeilen(tmp_path))
     beginn = time.monotonic()
@@ -52,13 +59,13 @@ def test_waehrend_eines_laufs_folgt_genau_ein_weiterer(tmp_path):
     assert time.monotonic() - beginn < 1, "anstossen wartet nicht auf den Lauf"
     (tmp_path / "frei").touch()
     assert pipeline.warte(10)
-    an = "an probe-a probe_a aufloesen probe-a aufloesen"
+    an = "an probe-a probe_a aufloesen katalog_x False"
     assert zeilen(tmp_path) == [an, "aus probe-a", an, "aus probe-a"]
     assert (tmp_path / "pipeline.log").read_text().count("Ausgabe des Laufs") == 2
 
 
 def test_sammlungen_laufen_nacheinander(tmp_path):
-    pipeline = Pipelinestart(BEFEHL, tmp_path)
+    pipeline = Pipelinestart(BEFEHL, tmp_path, umgebung=UMGEBUNG)
     pipeline.anstossen(A)
     pipeline.anstossen(B)
     (tmp_path / "frei").touch()
@@ -69,7 +76,7 @@ def test_sammlungen_laufen_nacheinander(tmp_path):
 
 def test_nach_dem_ende_geht_es_wieder(tmp_path):
     (tmp_path / "frei").touch()
-    pipeline = Pipelinestart(BEFEHL, tmp_path)
+    pipeline = Pipelinestart(BEFEHL, tmp_path, umgebung=UMGEBUNG)
     for erwartet in (2, 4):
         pipeline.anstossen(A)
         assert pipeline.warte(10)
@@ -102,3 +109,24 @@ def test_platzhalter_nur_die_bekannten(tmp_path):
         [sys.executable, "-c", skript, "{wurzel}", "{anderes} $(id) {sammlung}"], tmp_path)
     assert pipeline.fuehre_aus(A)
     assert (tmp_path / "x").read_text() == "{anderes} $(id) probe-a"
+
+
+def test_zu_langer_lauf_wird_abgebrochen(tmp_path, caplog):
+    skript = "import sys, time, pathlib; time.sleep(30); pathlib.Path(sys.argv[1], 'x').touch()"
+    pipeline = Pipelinestart([sys.executable, "-c", skript, "{wurzel}"], tmp_path, zeitgrenze=0.5)
+    beginn = time.monotonic()
+    with caplog.at_level(logging.ERROR, logger="kolophon_server"):
+        assert not pipeline.fuehre_aus(A)
+    assert time.monotonic() - beginn < 10
+    assert "abgebrochen" in caplog.text and not (tmp_path / "x").exists()
+
+
+@pytest.mark.parametrize("vorher", [None, 0o644], ids=["neu", "vorhanden"])
+def test_protokoll_der_laeufe_liest_nur_der_besitzer(tmp_path, vorher):
+    ziel = tmp_path / "pipeline.log"
+    if vorher:
+        ziel.touch()
+        ziel.chmod(vorher)
+    pipeline = Pipelinestart([sys.executable, "-c", "print('x')"], tmp_path, protokoll=str(ziel))
+    assert pipeline.fuehre_aus(A)
+    assert ziel.stat().st_mode & 0o777 == 0o600 and ziel.read_text() == "x\n"

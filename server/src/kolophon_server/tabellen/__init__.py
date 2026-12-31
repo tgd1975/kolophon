@@ -14,6 +14,9 @@ class Tabellen(Protocol):
     def lies(self, sammlung: str, sql: str, parameter: dict | None = None) -> list[dict]:
         """Zeilen mit Werten wie in den Zeilenschemas; Zeiten als Text mit Z."""
 
+    def fehlt(self) -> str | None:
+        """Was in der Umgebung fehlt, damit der Server starten kann."""
+
 
 def mit_namen(sql: str, name: Callable[[str], str]) -> tuple[str, list[str]]:
     """Setzt die Namen ein und nennt die benutzten Tabellen."""

@@ -4,12 +4,14 @@ Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine Parameter: Der Parser von 
 sie fallen. Deshalb gehen die Werte als einzeilige Tabelle mit, also als Daten und nie im
 SQL-Text, und ein LIMIT setzt das DataFrame.
 """
+import os
 import re
 import threading
 from datetime import datetime
 
 from .. import protokoll, zeit
 from ..fehler import Fehler
+from ..speicher import schema_name
 from . import mit_namen
 
 _LIMIT = re.compile(r"\s+LIMIT :([a-z_]+)$")
@@ -38,8 +40,14 @@ class TabellenInSpark:
         self._sitzung = None  # eine je Programm
         self._sperre = threading.Lock()
 
+    def fehlt(self) -> str | None:
+        """Was in der Umgebung fehlt, um die Tabellen zu erreichen."""
+        if not os.environ.get("SPARK_REMOTE"):
+            return "SPARK_REMOTE ist nicht gesetzt (lokal/README.md)."
+        return None
+
     def name(self, sammlung: str, tabelle: str) -> str:
-        return f"`{self.katalog}`.`{sammlung.replace('-', '_')}`.`{tabelle}`"
+        return f"`{self.katalog}`.`{schema_name(sammlung)}`.`{tabelle}`"
 
     def sitzung(self):
         with self._sperre:

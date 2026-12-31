@@ -8,6 +8,11 @@ from dataclasses import dataclass
 from typing import Protocol
 
 
+def schema_name(sammlung: str) -> str:
+    """Schema im Katalog und Ordner unter der Wurzel heißen gleich (contracts/)."""
+    return sammlung.replace("-", "_")
+
+
 @dataclass(frozen=True)
 class Sammlung:
     kennung: str

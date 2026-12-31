@@ -5,8 +5,16 @@ backend = "lokal"           # nur zum Anzeigen in info
 mindestversion_app = "0.0.0"
 basispfad = ""              # "/api", wenn die Databricks App die Anmeldung per Token verlangt
 
+# Nach dem Schreiben müssen unter der Wurzel der Bilder so viele Bytes frei bleiben, sonst 503
+mindestens_frei_bytes = 1_000_000_000
+# Höchstens so viele Uploads liegen zugleich im Speicher, weitere warten
+bilder_gleichzeitig = 4
+
 [pipeline]
 # Befehl, der einen Lauf startet, als Liste ohne Shell. Leer: Der Server startet nichts.
 # Platzhalter: {sammlung}, {schema}, {zweck}, {wurzel}
-befehl = []
-# protokoll = "Datei für die Ausgabe der Läufe"
+befehl = ["kolophon-pipeline", "lauf", "--sammlung", "{sammlung}", "--schema", "{schema}",
+          "--zweck", "{zweck}", "--wurzel", "{wurzel}"]
+# Ein Lauf, der länger dauert, gilt als hängend und wird abgebrochen
+zeitgrenze_sekunden = 21_600
+# protokoll = "absoluter Pfad einer Datei für die Ausgabe der Läufe"

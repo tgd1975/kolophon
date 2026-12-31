@@ -5,21 +5,25 @@ erst unter einem verborgenen Namen schreiben, dann umbenennen.
 """
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
 import kolophon_contracts as vertrag
 
+from . import protokoll
 from .bild import MEDIENTYPEN
 from .fehler import Fehler
+from .speicher import schema_name
 
 
 class Ablage:
-    def __init__(self, wurzel: Path):
+    def __init__(self, wurzel: Path, mindestens_frei: int = 0):
         self.wurzel = Path(wurzel)
+        self.mindestens_frei = mindestens_frei  # Bytes, die nach dem Schreiben frei bleiben
 
     def _ordner(self, sammlung: str) -> Path:
-        return self.wurzel / sammlung.replace("-", "_")
+        return self.wurzel / schema_name(sammlung)
 
     def lege_an(self, sammlung: str) -> None:
         for name in ("bilder", "eingang", "ereignisse"):
@@ -29,7 +33,7 @@ class Ablage:
         return self._ordner(sammlung) / "bilder" / f"{sha256}.{endung}"
 
     def schreibe_bild(self, sammlung: str, sha256: str, endung: str, daten: bytes) -> None:
-        _schreibe(self._bild(sammlung, sha256, endung), daten)
+        self._schreibe(self._bild(sammlung, sha256, endung), daten)
 
     def bild_da(self, sammlung: str, sha256: str, endung: str) -> bool:
         return self._bild(sammlung, sha256, endung).is_file()
@@ -49,11 +53,23 @@ class Ablage:
 
     def schreibe_abschluss(self, sammlung: str, aufnahme: str, inhalt: dict) -> None:
         vertrag.pruefe("ablage/abschluss", inhalt)
-        _schreibe(self._ordner(sammlung) / "eingang" / f"{aufnahme}.json", _json(inhalt))
+        self._schreibe(self._ordner(sammlung) / "eingang" / f"{aufnahme}.json", _json(inhalt))
 
     def schreibe_ereignis(self, sammlung: str, kennung: str, inhalt: dict) -> None:
         vertrag.pruefe("ablage/ereignis", inhalt)
-        _schreibe(self._ordner(sammlung) / "ereignisse" / f"{kennung}.json", _json(inhalt))
+        self._schreibe(self._ordner(sammlung) / "ereignisse" / f"{kennung}.json", _json(inhalt))
+
+    def _schreibe(self, ziel: Path, daten: bytes) -> None:
+        try:
+            if ziel.read_bytes() == daten:
+                return
+        except FileNotFoundError:
+            pass
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(ziel.parent).free - len(daten) < self.mindestens_frei:
+            protokoll.log.error("Zu wenig freier Platz für die Bilder")
+            raise Fehler("nicht_bereit")
+        _ersetze(ziel, daten)
 
     def stand_wenn_da(self, sammlung: str) -> dict | None:
         """stand.json der Pipeline, None ohne die Datei. Unbrauchbar heißt nicht bereit."""
@@ -78,13 +94,7 @@ def _json(inhalt: dict) -> bytes:
     return json.dumps(inhalt, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
 
-def _schreibe(ziel: Path, daten: bytes) -> None:
-    try:
-        if ziel.read_bytes() == daten:
-            return
-    except FileNotFoundError:
-        pass
-    ziel.parent.mkdir(parents=True, exist_ok=True)
+def _ersetze(ziel: Path, daten: bytes) -> None:
     griff, halb = tempfile.mkstemp(dir=ziel.parent, prefix=".", suffix=".tmp")
     try:
         with os.fdopen(griff, "wb") as datei:

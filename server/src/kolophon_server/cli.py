@@ -75,16 +75,20 @@ def baue_dienste(args: argparse.Namespace) -> Dienste:
         hoechstens = grenzen.lade(Path(args.grenzen or WURZEL / "config" / "grenzen.toml"))
     except (OSError, ValueError, KeyError, TypeError) as fehler:
         raise Verwaltungsfehler(f"Konfiguration nicht lesbar: {fehler}") from None
+    pipeline = Pipelinestart(
+        werte.pipeline_befehl, bilder, werte.pipeline_protokoll,
+        # Der Lauf schreibt in denselben Katalog, aus dem der Server liest, auch bei --katalog
+        umgebung={"KOLOPHON_KATALOG": katalog}, zeitgrenze=werte.pipeline_zeitgrenze_sekunden)
     return Dienste(
-        speicher=baue_speicher(), ablage=Ablage(bilder), tabellen=TabellenInSpark(katalog),
-        pipeline=Pipelinestart(werte.pipeline_befehl, bilder, werte.pipeline_protokoll),
-        grenzen=hoechstens, einstellungen=werte,
+        speicher=baue_speicher(), ablage=Ablage(bilder, werte.mindestens_frei_bytes),
+        tabellen=TabellenInSpark(katalog), pipeline=pipeline, grenzen=hoechstens,
+        einstellungen=werte,
     )
 
 
 def bereite_start_vor(dienste: Dienste) -> None:
-    if not os.environ.get("SPARK_REMOTE"):
-        raise Verwaltungsfehler("SPARK_REMOTE ist nicht gesetzt (lokal/README.md).")
+    if fehlt := dienste.tabellen.fehlt():
+        raise Verwaltungsfehler(fehlt)
     if dienste.speicher.ausstehende():
         raise Verwaltungsfehler("Die Datenbank ist nicht aktuell: erst `kolophon-server migrieren`.")
     for sammlung in dienste.speicher.sammlungen():
@@ -133,7 +137,9 @@ def _sammlung_anlegen(args: argparse.Namespace) -> int:
     if not dienste.einstellungen.pipeline_befehl:
         print("Kein Befehl für die Pipeline konfiguriert: stand.json fehlt, bis sie einmal lief.")
     elif not dienste.pipeline.fuehre_aus(Sammlung(args.kennung, args.name, args.zweck)):
-        raise Verwaltungsfehler("Der erste Lauf der Pipeline ist gescheitert.")
+        print("Der erste Lauf der Pipeline ist nicht gelungen (gibt es ihren Befehl schon?). "
+              "Die Sammlung bleibt angelegt, stand.json fehlt, bis ein Lauf durchgeht. "
+              "Nachholen: denselben Aufruf wiederholen.")
     return 0
 
 

@@ -124,6 +124,9 @@ class TabellenInSqlite:
         self.gelesen: list[str] = []
         self.vor_jedem_lesen = None  # Funktion(tabelle), etwa ein Lauf zwischen zwei Abfragen
 
+    def fehlt(self):
+        return None
+
     @staticmethod
     def name(sammlung, tabelle):
         return f"`{sammlung.replace('-', '_')}.{tabelle}`"
