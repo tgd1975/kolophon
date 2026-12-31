@@ -1,5 +1,5 @@
 # Fotos und Bestandsdaten gehören nie ins Repository
-/data/
+/data
 /fotos/
 *.jpg
 *.jpeg
@@ -43,6 +43,11 @@
 *.p12
 *.pfx
 keystore.properties
+*.env
+*.pgpass
+*.passwort
+*.token
+**/etc/conf/token.txt
 local.properties
 .databrickscfg
 
