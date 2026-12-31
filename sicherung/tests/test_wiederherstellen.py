@@ -1,0 +1,230 @@
+"""Nur vollständig Geprüftes, nur in eine leere Umgebung, und ein Abbruch bleibt erkennbar."""
+import io
+import subprocess
+import tarfile
+
+import pytest
+
+from conftest import PASSWORT, fuelle, schreibe
+from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, Unvollstaendig
+from kolophon_sicherung import wiederherstellen
+from kolophon_sicherung.fehler import Abgelehnt
+
+
+def zurueck(umgebung, *dateien, passwort=PASSWORT, melde=lambda text: None):
+    return wiederherstellen.wiederherstellen(
+        list(dateien), umgebung.orte, umgebung.tabellen, umgebung.datenbank, passwort, melde)
+
+
+def unberuehrt(u) -> bool:
+    return (not u.dateien() and not u.tabellen.schemas and not u.datenbank.belegt()
+            and list(u.orte.bilder.iterdir()) == [])
+
+
+def test_hin_und_zurueck_stimmen_dateien_tabellen_und_datenbank(quelle, neu):
+    datei = quelle.sichere()
+    assert zurueck(neu, datei) == ["probe-a"]
+    assert neu.dateien() == quelle.dateien()  # auch stand.json, Byte für Byte
+    for name, zeilen in quelle.tabellen.schemas["probe_a"].items():
+        assert neu.tabellen.schemas["probe_a"][name] == zeilen, name
+    # Was in der Sicherung fehlte, ist angelegt und leer
+    rest = set(neu.tabellen.schemas["probe_a"]) - set(quelle.tabellen.schemas["probe_a"])
+    assert rest and not any(neu.tabellen.schemas["probe_a"][n] for n in rest)
+    assert neu.datenbank.zeilen == quelle.datenbank.zeilen
+    assert not list(neu.orte.bilder.rglob(UNVOLLSTAENDIG))
+    with OrdnerAblage(neu.orte.bilder).lauf_sperre("probe-a"):
+        pass
+
+
+def test_zwei_sammlungen_in_einem_aufruf(quelle, neu):
+    fuelle(quelle, "regal")
+    dateien = [quelle.sichere("probe-a"), quelle.sichere("regal")]
+    assert zurueck(neu, *dateien) == ["probe-a", "regal"]
+    assert neu.dateien() == quelle.dateien() and neu.datenbank.zeilen == quelle.datenbank.zeilen
+
+
+def test_dieselbe_sammlung_zweimal(quelle, neu):
+    datei = quelle.sichere()
+    with pytest.raises(Abgelehnt, match="genau eine"):
+        zurueck(neu, datei, datei)
+    assert unberuehrt(neu)
+
+
+def _gekuerzt(datei):
+    roh = datei.read_bytes()
+    datei.write_bytes(roh[: len(roh) * 2 // 3])
+
+
+def _ende_fehlt(datei):
+    datei.write_bytes(datei.read_bytes()[:-5])
+
+
+def _veraendert(datei):
+    roh = bytearray(datei.read_bytes())
+    roh[len(roh) // 2] ^= 1
+    datei.write_bytes(bytes(roh))
+
+
+def _leer(datei):
+    datei.write_bytes(b"")
+
+
+def _unverschluesselt(datei):
+    """gpg gäbe auch ein nur verpacktes Archiv ohne Fehler aus."""
+    ablage = io.BytesIO()
+    with tarfile.open(fileobj=ablage, mode="w"):
+        pass
+    datei.unlink()
+    subprocess.run(["gpg", "--no-options", "--batch", "--store", "--output", str(datei)],
+                   input=ablage.getvalue(), check=True, capture_output=True)
+
+
+@pytest.mark.parametrize("schaden", [_gekuerzt, _ende_fehlt, _veraendert, _leer, _unverschluesselt])
+def test_beschaedigte_datei_wird_erkannt_bevor_etwas_geschrieben_ist(quelle, neu, schaden):
+    datei = quelle.sichere()
+    schaden(datei)
+    with pytest.raises(Abgelehnt, match="entschlüsseln"):
+        zurueck(neu, datei)
+    assert unberuehrt(neu)
+
+
+def test_falsches_passwort_wird_erkannt_bevor_etwas_geschrieben_ist(quelle, neu):
+    datei = quelle.sichere()
+    with pytest.raises(Abgelehnt, match="falsches Passwort"):
+        zurueck(neu, datei, passwort="falsch")
+    assert unberuehrt(neu)
+
+
+def test_auch_die_zweite_datei_wird_vor_dem_schreiben_geprueft(quelle, neu):
+    fuelle(quelle, "regal")
+    erste, zweite = quelle.sichere("probe-a"), quelle.sichere("regal")
+    _ende_fehlt(zweite)
+    with pytest.raises(Abgelehnt):
+        zurueck(neu, erste, zweite)
+    assert unberuehrt(neu)
+
+
+@pytest.mark.parametrize("belegt", [
+    lambda u: schreibe(u.orte.bilder / "fremd" / "stand.json", "{}"),
+    lambda u: schreibe(u.orte.bilder / "probe_a" / UNVOLLSTAENDIG, ""),
+    lambda u: schreibe(u.orte.pilot("fremd") / "a.csv", "x"),
+    lambda u: u.tabellen.schemas.update({"fremd": {"fotos": []}}),
+    lambda u: u.datenbank.zeilen["sammlungen"].append({"kennung": "fremd"}),
+    lambda u: u.datenbank.schluessel.append("einer"),
+], ids=["datei", "abbruch", "pilot", "tabelle", "datenbank", "schluessel"])
+def test_import_nur_in_eine_leere_umgebung(quelle, neu, belegt):
+    datei = quelle.sichere()
+    belegt(neu)
+    vorher = (neu.dateien(), neu.datenbank.belegt(), neu.tabellen.belegt())
+    with pytest.raises(Abgelehnt, match="leere Umgebung"):
+        zurueck(neu, datei)
+    assert (neu.dateien(), neu.datenbank.belegt(), neu.tabellen.belegt()) == vorher
+
+
+def test_abweichende_eigene_listen_werden_nie_ueberschrieben(quelle, neu):
+    datei = quelle.sichere()
+    schreibe(neu.orte.besondere, "# die neueren\n")
+    with pytest.raises(Abgelehnt, match="überschrieben"):
+        zurueck(neu, datei)
+    assert neu.orte.besondere.read_text() == "# die neueren\n" and not neu.datenbank.belegt()
+    schreibe(neu.orte.besondere, quelle.orte.besondere.read_bytes())
+    zurueck(neu, datei)
+
+
+@pytest.mark.parametrize("spalten", [
+    [["bild", "STRING"]],
+    "zu viel",
+    "anderer Typ",
+], ids=["fehlt", "unbekannt", "typ"])
+def test_spalten_passen_nicht_zum_vertrag(quelle, neu, spalten):
+    echt = quelle.tabellen.vorhandene("probe_a")["fotos"]
+    if spalten == "zu viel":
+        spalten = [*echt, ["neu", "STRING"]]
+    elif spalten == "anderer Typ":
+        spalten = [[n, "BIGINT" if n == "reihenfolge" else t] for n, t in echt]
+    quelle.tabellen.spalten[("probe_a", "fotos")] = spalten
+    quelle.tabellen.schemas["probe_a"]["fotos"] = []
+    meldungen = []
+    datei = quelle.sichere(melde=meldungen.append)  # sichern geht, etwa vor `anpassen`
+    assert any("fotos passt nicht zum Vertrag" in m for m in meldungen)
+    with pytest.raises(Abgelehnt, match="passen nicht zum Vertrag[^\n]*\n  fotos:"):
+        zurueck(neu, datei)
+    assert unberuehrt(neu)
+
+
+def test_tabelle_die_der_vertrag_nicht_kennt(quelle, neu):
+    quelle.tabellen.schemas["probe_a"]["extra"] = []
+    quelle.tabellen.spalten[("probe_a", "extra")] = [["x", "STRING"]]
+    datei = quelle.sichere()
+    with pytest.raises(Abgelehnt, match="extra: kennt der Vertrag nicht"):
+        zurueck(neu, datei)
+    assert unberuehrt(neu)
+
+
+def test_neuerer_stand_der_datenbank(quelle, neu):
+    quelle.datenbank.angewendet = ["0001_anfang.sql", "0002_neu.sql"]
+    datei = quelle.sichere()
+    with pytest.raises(Abgelehnt, match="neueren Stand"):
+        zurueck(neu, datei)
+    assert unberuehrt(neu)
+
+
+def test_aeltere_sicherung_wird_eingespielt_und_dann_migriert(quelle, neu):
+    datei = quelle.sichere()
+    neu.datenbank.programm = ["0001_anfang.sql", "0002_neu.sql"]
+    zurueck(neu, datei)
+    assert neu.datenbank.angewendet == ["0001_anfang.sql", "0002_neu.sql"]
+
+
+class Abbruch(BaseException):
+    """Wie Strg+C: nicht einmal `Exception`."""
+
+
+def _bricht_bei_der_dritten_tabelle_ab(u):
+    echt, zaehler = u.tabellen.einfuegen, []
+
+    def einfuegen(*args):
+        zaehler.append(1)
+        if len(zaehler) == 3:
+            raise Abbruch
+        echt(*args)
+
+    u.tabellen.einfuegen = einfuegen
+
+
+def _bricht_in_der_datenbank_ab(u):
+    def einspielen(zeilen, migrationen, vor_abschluss):
+        vor_abschluss()  # stand.json liegt schon, die Transaktion wird zurückgerollt
+        raise Abbruch
+
+    u.datenbank.einspielen = einspielen
+
+
+def _verliert_eine_zeile(u):
+    echt = u.tabellen.einfuegen
+    u.tabellen.einfuegen = lambda schema, tabelle, zeilen: echt(schema, tabelle, zeilen[1:])
+
+
+@pytest.mark.parametrize("stoerung, fehler", [
+    (_bricht_bei_der_dritten_tabelle_ab, Abbruch),
+    (_bricht_in_der_datenbank_ab, Abbruch),
+    (_verliert_eine_zeile, Abgelehnt),
+], ids=["tabellen", "datenbank", "inhalt"])
+def test_abbruch_hinterlaesst_nichts_das_als_vollstaendig_gilt(quelle, neu, stoerung, fehler):
+    datei = quelle.sichere()
+    stoerung(neu)
+    meldungen = []
+    with pytest.raises(fehler):
+        zurueck(neu, datei, melde=meldungen.append)
+    assert wiederherstellen.HALB in meldungen
+    assert not neu.datenbank.belegt()  # der Server kennt die Sammlung nicht
+    # Weder Pipeline noch Sicherung fassen sie an
+    with pytest.raises(Unvollstaendig):
+        with OrdnerAblage(neu.orte.bilder).lauf_sperre("probe-a"):
+            pass
+    neu.datenbank.einspielen = None
+    with pytest.raises(Unvollstaendig):
+        neu.sichere("probe-a")
+    assert list(neu.ziel.iterdir()) == []
+    with pytest.raises(Abgelehnt, match="leere Umgebung"):
+        zurueck(neu, datei)
