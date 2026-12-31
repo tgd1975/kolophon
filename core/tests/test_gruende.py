@@ -212,7 +212,7 @@ def test_eine_antwort_die_nicht_mehr_gilt_behaelt_ihre_gruende_und_prueft_nichts
     ({"nachfotos_offen": True, "titel_bekannt": False}, (False, None)),
     ({"antwort_brauchbar": None}, (False, None)),  # die Antwort kommt noch
     ({"titel_bekannt": False}, (False, TITEL_FEHLT)),
-    ({"titel_bekannt": False, "antwort_brauchbar": None}, (False, TITEL_FEHLT)),
+    ({"titel_bekannt": False, "antwort_brauchbar": None}, (False, None)),  # erst die KI
     ({"titel_bekannt": False, "antwort_brauchbar": False}, (False, TITEL_FEHLT)),
     ({"antwort_brauchbar": False}, (False, VON_HAND)),
     ({"nachfoto_gescheitert": True}, (False, VON_HAND)),
@@ -235,9 +235,8 @@ def test_ein_gescheitertes_nachfoto_laesst_nichts_als_geprueft_gelten(pruefe):
 
 def test_eine_ausstehende_antwort_ist_kein_fall_fuer_einen_menschen(pruefe):
     """G1: Auch ohne Titel; die Antwort kann noch Gründe bringen."""
-    assert pruefe(Buch("e1")).antwort_steht_aus
-    assert not pruefe(Buch("e1"), [antwort()]).antwort_steht_aus
-    assert not pruefe(Buch("e1"), ungueltig={"e1"}).antwort_steht_aus
+    assert pruefe(Buch("e1")).hindernis is None
+    assert pruefe(Buch("e1"), ungueltig={"e1"}).hindernis == TITEL_FEHLT
 
 
 def test_ohne_titel_oder_nach_ungueltigen_antworten_ist_nichts_geprueft(pruefe):

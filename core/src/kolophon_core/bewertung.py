@@ -54,11 +54,10 @@ def bewerte_exemplar(
     gruende = vereinigt(pruefung.gruende, gruende_von_hand(ereignisse))
     regel = verkaufsweg(buch, regeln, schwellen)
     # Was sich nicht prüfen lässt, entscheidet ein Mensch: Sein `doch_verkaufen` ersetzt die
-    # Prüfung, aber nur für die Angaben, die er dabei kannte, und nicht, solange die KI noch antwortet
+    # Prüfung, aber nur für die Angaben, die er dabei kannte. Solange etwas aussteht, gibt es kein Hindernis
     seit = max(filter(None, (angaben_geaendert(ereignisse), aufgenommen)), default=None)
     geprueft = pruefung.geprueft or (
-        bool(pruefung.hindernis) and not pruefung.antwort_steht_aus
-        and will_doch_verkaufen(stand, seit=seit))
+        bool(pruefung.hindernis) and will_doch_verkaufen(stand, seit=seit))
     # Ohne Prüfung gibt es noch keinen Weg, dem der Status folgen könnte
     folgt = regel.weg if geprueft else Status.OFFEN
     verlauf = status_verlauf(ereignisse, weg=folgt)

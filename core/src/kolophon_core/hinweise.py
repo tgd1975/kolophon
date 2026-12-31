@@ -41,7 +41,7 @@ class Einordnung:
 
 
 # Hindernisse, die sich nicht durch Warten lösen: Bis ein Mensch handelt, gilt das Buch als ungeprüft.
-# Die Texte stehen so in `verkauf.hinweis`.
+# Die Texte stehen so in `verkauf.hinweis`, und eine App erkennt sie daran (contracts/, `Hindernis`).
 TITEL_FEHLT = "Titel eintragen"
 VON_HAND = "Von Hand prüfen"
 
@@ -64,12 +64,10 @@ def pruefstand(
     hat niemand gesehen. `antwort_brauchbar`: None, solange die Antwort zu den jetzigen Angaben
     aussteht; False, wenn sie nicht brauchbar ist oder keine mehr kommt.
     """
-    if not bekannt or katalog_offen or nachfotos_offen:
-        return Pruefstand(False)  # Es kommt noch etwas
+    if not bekannt or katalog_offen or nachfotos_offen or antwort_brauchbar is None:
+        return Pruefstand(False)  # Es kommt noch etwas: kein Hindernis, die App gäbe sonst frei
     if not titel_bekannt:  # Ohne ihn greifen Listen, Reihen und Alter ins Leere
         return Pruefstand(False, TITEL_FEHLT)
-    if antwort_brauchbar is None:
-        return Pruefstand(False)
     if nachfoto_gescheitert or not antwort_brauchbar:
         return Pruefstand(False, VON_HAND)
     return Pruefstand(True)
@@ -82,7 +80,6 @@ class Pruefung:
     gruende: tuple[Grund, ...]  # die bisherigen und die neuen
     geprueft: bool  # nach `pruefstand`
     hindernis: str | None = None
-    antwort_steht_aus: bool = False  # die KI antwortet noch: Das Hindernis entscheidet noch niemand
 
 
 def ki_hinweis(roh) -> Hinweis | None:
@@ -194,5 +191,5 @@ def alle_gruende(
             antwort_brauchbar=brauchbar)
         neu += gruende_von_hand(ereignisse.get(exemplar, ()))
         ergebnis[exemplar] = Pruefung(
-            vereinigt(bisher.get(exemplar, ()), neu), stand.geprueft, stand.hindernis, brauchbar is None)
+            vereinigt(bisher.get(exemplar, ()), neu), stand.geprueft, stand.hindernis)
     return ergebnis

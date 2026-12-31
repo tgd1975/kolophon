@@ -753,7 +753,8 @@ def test_solange_die_ki_noch_antwortet_gibt_auch_ein_mensch_nichts_frei(welt):
     x, = (e["exemplar"] for e in welt.zeilen("exemplare") if not e["buchruecken"])
     _doch(welt, x, 1)
     welt.lauf()
-    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == TITEL_FEHLT
+    # Kein Hindernis, solange die Antwort aussteht: Die App böte sonst die Freigabe an
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == PRUEFUNG_AUSSTEHT
 
     welt.konfig = konfig  # Die Antwort ist da: Jetzt entscheidet der Mensch
     welt.lauf()

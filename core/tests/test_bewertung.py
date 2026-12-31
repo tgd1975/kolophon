@@ -9,6 +9,7 @@ from kolophon_core.ereignisse import barcode_ereignis
 from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Einordnung, Pruefung, alle_gruende
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.korrekturen import Ereignis, KiAngabe
+from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import buch_aus_angaben
 
@@ -75,10 +76,9 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None,
-                steht_aus=False):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
-        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis, steht_aus),
+        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
                                 verkaufsregeln, schwellen, aufgenommen=aufgenommen)
 
     return bewerte
@@ -270,11 +270,11 @@ def test_nach_einer_aenderung_der_angaben_braucht_es_eine_neue_entscheidung(bewe
     assert frei(doch(2), aufgenommen=T + timedelta(minutes=1))
 
 
-def test_solange_die_ki_noch_antwortet_ersetzt_keine_entscheidung_die_pruefung(bewerte):
-    """G1: Die Antwort kann noch Gründe bringen, auch bei einem Buch ohne Titel."""
+def test_ohne_hindernis_ersetzt_keine_entscheidung_die_pruefung(bewerte):
+    """G1: Solange etwas aussteht, auch die Antwort der KI, kann noch ein Grund dazukommen."""
     doch = von_hand("entscheidung", ("doch_verkaufen", ()))
-    ergebnis = bewerte(ereignisse=[doch], geprueft=False, hindernis=TITEL_FEHLT, steht_aus=True)
-    assert (ergebnis.freigabe.darf, ergebnis.hinweis) == (False, TITEL_FEHLT)
+    ergebnis = bewerte(ereignisse=[doch], geprueft=False)
+    assert (ergebnis.freigabe.darf, ergebnis.hinweis) == (False, PRUEFUNG_AUSSTEHT)
 
 
 def liste(ergebnis):

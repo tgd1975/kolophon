@@ -84,10 +84,10 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket (`core`, `hinweise.pruefstand`).
 - **Löst sich das nicht durch Warten,** nennt `verkauf.hinweis`, was zu tun ist: „Titel eintragen“, oder „Von Hand
   prüfen“, wenn nie eine brauchbare Antwort kam, das Rückenbild da ist, sich aber nicht öffnen lässt, oder ein
-  Nachfoto endgültig gescheitert ist. Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung, wenn es jünger ist
-  als jede Aufnahme, Korrektur, bestätigte Ausgabe und jeder Scan, die Neues zum Buch nennen, und nie, solange die
-  KI noch antwortet (`core`, `sperre.angaben_geaendert`). Fehlt das Rückenbild ganz, wartet das Buch: Die Datei
-  kann noch kommen.
+  Nachfoto endgültig gescheitert ist. Solange etwas aussteht, auch die Antwort der KI, steht dort keines von beiden.
+  Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung, wenn es jünger ist als jede Aufnahme, Korrektur,
+  bestätigte Ausgabe und jeder Scan, die Neues zum Buch nennen (`core`, `sperre.angaben_geaendert`). Fehlt das
+  Rückenbild ganz, wartet das Buch: Die Datei kann noch kommen.
 - **Nachfotos** stehen in `verarbeitet`, sobald alle ihre Bilder fertig sind oder die Aufnahme abgelegt ist. Bis
   dahin lässt der Server das Buch weg.
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
