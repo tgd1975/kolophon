@@ -7,6 +7,7 @@ import os
 import struct
 import subprocess
 import sys
+import time
 import urllib.request
 import urllib.response
 
@@ -110,30 +111,31 @@ def test_tief_verschachtelte_antwort_ist_leer():
     ("buchruecken_finden", '"winkel": 0', '"winkel": NaN'),
     ("buchruecken_finden", '"winkel": 0', '"winkel": Infinity'),
     ("buchruecken_finden", '"boden": 1', '"boden": 1.0'),
-    ("ruecken_lesen", '"verlag": null', '"verlag": "\\ud800"'),
-    ("ruecken_lesen", '"verlag": null', '"verlag": "\ud800"'),
+    ("ruecken_lesen", '"verlag": null', '"verlag": "Ver\\ud800lag"'),
+    ("ruecken_lesen", '"verlag": null', '"verlag": "Ver\ud800lag"'),
 ], ids=["boden-riesig", "nan", "unendlich", "boden-1.0", "surrogat-im-wert", "surrogat-roh"])
 def test_seltsame_antwort_haelt_keinen_lauf_auf(welt, aufgabe, alt, neu):
     welt.lege_ab()
-    echtes, offen = welt.modell.frage, [True]
+    echtes, gesehen = welt.modell.frage, set()
 
     def frage(anfrage):
+        """Zu jedem Bild zuerst die seltsame Antwort, bei einer Wiederholung die richtige."""
         antwort = echtes(anfrage)
-        if anfrage.aufgabe != aufgabe or not offen:
+        if anfrage.aufgabe != aufgabe or anfrage.bild in gesehen:
             return antwort
-        offen.pop()
+        gesehen.add(anfrage.bild)
         assert alt in antwort.inhalt
         return Antwort(antwort.inhalt.replace(alt, neu), 1000, 100)
 
     welt.modell.frage = frage
     welt.lauf()
     welt.lauf()
-    assert not offen
+    assert gesehen
     for z in welt.zeilen("ki_antworten"):
         (z["rohantwort"] or "").encode()  # alles lässt sich speichern
     assert welt.zeilen("exemplare")
     for z in welt.zeilen("exemplare"):
-        repr(z).encode()
+        json.dumps(z, ensure_ascii=False, default=str).encode()
 
 
 def test_index_als_kommazahl_waehlt_die_ausgabe(welt):
@@ -206,7 +208,9 @@ def test_bnf_klammern_brauchen_keine_quadratische_zeit():
         'xmlns:dc="http://purl.org/dc/elements/1.1/"><r:recordData>'
         f"<dc:publisher>{eintrag}</dc:publisher><dc:title>T (1)</dc:title>"
         "</r:recordData></r:searchRetrieveResponse>")
-    (satz,) = Bnf().lies(antwort)  # mit dem quadratischen Ausdruck Minuten
+    beginn = time.perf_counter()
+    (satz,) = Bnf().lies(antwort)
+    assert time.perf_counter() - beginn < 5  # mit dem quadratischen Ausdruck Minuten
     assert satz["verlag"].startswith("Name")
 
 
