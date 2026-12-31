@@ -10,5 +10,6 @@
   "abgewiesene_je_lauf": 3,
   "rohbild_versuche": 3,
   "eintrag_bytes_hoechstens": 1000000,
-  "eintrag_tiefe_hoechstens": 32
+  "eintrag_tiefe_hoechstens": 32,
+  "ausloesen_sekunden": 10
 }

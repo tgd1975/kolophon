@@ -57,8 +57,9 @@ class RohbildNotTest {
 
     private fun merke(inhalt: String, art: String = "kasten"): String = runBlocking {
         uhr.vergehe(1_000)
-        behaelter.speicher(sammlung)
-            .merkeRohbild(rohbilder, inhalt.toByteArray(), 0, art, Standort("K03"), null, null)
+        val speicher = behaelter.speicher(sammlung)
+        val ziel = if (art == "regalfoto") null else speicher.zuletztBegonnene(rohbilder, art, Standort("K03"), null)
+        speicher.merkeRohbild(rohbilder, inhalt.toByteArray(), 0, art, Standort("K03"), null, null, ziel)
     }
 
     private fun verarbeite() = runBlocking { behaelter.verarbeiteRohbilder() }
@@ -176,17 +177,26 @@ class RohbildNotTest {
         assertEquals(kasten, runBlocking { db.zugriff().lies(Ablage.BODEN + drei) })
     }
 
-    private fun merkeSeite(inhalt: String, seite: String = "vorderseite", ort: Standort = Standort("K03", "B2")) =
-        runBlocking {
-            uhr.vergehe(1_000)
-            behaelter.speicher(sammlung).merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "buch", ort, seite, null)
-        }
+    /** ziel wie auf der Seite gewählt: null beginnt ein neues Buch. */
+    private fun merkeSeite(
+        inhalt: String,
+        seite: String = "vorderseite",
+        ort: Standort = Standort("K03", "B2"),
+        ziel: String? = null,
+    ) = runBlocking {
+        uhr.vergehe(1_000)
+        behaelter.speicher(sammlung)
+            .merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "buch", ort, seite, null, ziel)
+    }
 
     private fun merkeKasten(inhalt: String, kasten: String) = runBlocking {
         uhr.vergehe(1_000)
-        behaelter.speicher(sammlung)
-            .merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "kasten", Standort(kasten), null, null)
+        val speicher = behaelter.speicher(sammlung)
+        val ziel = speicher.zuletztBegonnene(rohbilder, "kasten", Standort(kasten), null)
+        speicher.merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "kasten", Standort(kasten), null, null, ziel)
     }
+
+    private fun zielVon(bild: String) = liste().single { it.bild == bild }.auftrag!!.aufnahme
 
     /** Die Fotos je Aufnahme, die Aufnahmen in der Reihenfolge, in der sie entstanden sind. */
     private fun jeAufnahme() = runBlocking {
@@ -203,10 +213,10 @@ class RohbildNotTest {
     @Test
     fun einNachgeholtesAltesFotoErsetztKeinNeueres() {
         klemmt("alt")
-        merkeSeite("alt")
+        val buch = zielVon(merkeSeite("alt"))
         verarbeite()
         uhr.vorlauf = -3_600_000
-        merkeSeite("neu")
+        merkeSeite("neu", ziel = buch)
         verarbeite()
         klemmt()
         verarbeite()
@@ -260,7 +270,8 @@ class RohbildNotTest {
         klemmt()
         verarbeite()
         assertEquals(setOf(listOf("a"), listOf("b")), jeAufnahme().toSet())
-        merkeSeite("b hinten", "rueckseite", Standort("K03", "B2"))
+        val b = aufnahmen().single { it.standort.contains("B2") }.id
+        merkeSeite("b hinten", "rueckseite", Standort("K03", "B2"), b)
         verarbeite()
         assertEquals(setOf(listOf("a"), listOf("b", "b hinten")), jeAufnahme().toSet())
     }
@@ -272,7 +283,7 @@ class RohbildNotTest {
         verarbeite()
         val a = aufnahmen().single().id
         klemmt("a2")
-        merkeSeite("a2", "rueckseite")
+        merkeSeite("a2", "rueckseite", ziel = a)
         verarbeite()
         runBlocking { behaelter.speicher(sammlung).schliesse(a) }
         merkeSeite("b1")

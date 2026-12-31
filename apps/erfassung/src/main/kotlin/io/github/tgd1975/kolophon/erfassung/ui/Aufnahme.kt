@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung.ui
 
+import io.github.tgd1975.kolophon.erfassung.fach.OffeneAufnahme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,6 +102,39 @@ private fun LetztesBild(modell: AppModell, stand: Stand) {
     }
 }
 
+/**
+ * Wählt beim Öffnen der Seite die Aufnahme; ist sie abgeschlossen, wird neu gewählt. Liefert das
+ * offene Buch, solange nach ihm gefragt wird.
+ */
+@Composable
+private fun waehleBeimOeffnen(modell: AppModell, stand: Stand, hier: Seite): OffeneAufnahme? {
+    var frage by remember { mutableStateOf<OffeneAufnahme?>(null) }
+    val ziel = modell.ziel(hier)
+    val zu = ziel != null && stand.aufnahmen.any { it.id == ziel && it.abgeschlossen != null }
+    LaunchedEffect(ziel, zu, modell.loestAus) {
+        // Solange die Kamera auslöst, steht nicht fest, was offen ist.
+        if (zu) modell.vergissZiel(hier)
+        else if (ziel == null && !modell.loestAus) frage = modell.oeffneAufnahme(hier)
+    }
+    return frage.takeIf { ziel == null }
+}
+
+/** Vor dem ersten Foto: Gehört es zum noch offenen Buch oder ist es ein neues? */
+@Composable
+private fun OffenesBuch(modell: AppModell, stand: Stand, buch: OffeneAufnahme, beiWeiter: () -> Unit, beiNeu: () -> Unit) {
+    val bilder = stand.bilderVon(buch.id)
+    val wartend = stand.wartendeRohbilder(buch.id)
+    Blatt {
+        Warnung("Dieses Buch ist noch offen.")
+        val vorschau = bilder.firstOrNull()?.vorschau
+            ?: wartend.firstOrNull()?.let { modell.dateien.rohbild(it.bild).path }
+        vorschau?.let { DateiBild(it, "Das offene Buch", Modifier.height(200.dp)) }
+        Hinweis("${ortText(buch.standort)} · ${anzahl(bilder.size + wartend.size, "Foto", "Fotos")}")
+        GrosserKnopf("Weiter mit diesem Buch", beiKlick = beiWeiter)
+        OutlinedButton(beiNeu, Modifier.fillMaxWidth()) { Text("Neues Buch") }
+    }
+}
+
 /** Vor dem Verwerfen: Mit den Fotos ginge auch eine Vormerkung darin verloren. */
 @Composable
 fun VormerkungsWarnung(stand: Stand, bilder: List<BildZeile>) {
@@ -162,16 +197,21 @@ fun Regalfoto(modell: AppModell, stand: Stand) {
 fun Kasten(modell: AppModell, stand: Stand) {
     val ausloeser = remember { Ausloeser() }
     var verwerfen by remember { mutableStateOf(false) }
-    val offen = stand.offene("kasten")
+    waehleBeimOeffnen(modell, stand, Seite.Kasten)
+    val ziel = modell.ziel(Seite.Kasten)
+    val offen = stand.aufnahmen.firstOrNull { it.id == ziel && it.abgeschlossen == null }
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
-    val kasten = offen?.let { modell.standortVon(it.standort).kasten } ?: modell.verbindung.standort?.kasten ?: return
+    val wartend = stand.wartendeRohbilder(ziel)
+    val kasten = offen?.let { modell.standortVon(it.standort).kasten }
+        ?: wartend.firstNotNullOfOrNull { it.auftrag?.standort?.kasten }
+        ?: modell.verbindung.standort?.kasten ?: return
     // Die Grenze kommt vom Server und liegt seit dem Verbinden am Handy.
     val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme
-    val wartend = stand.wartendeRohbilder(offen?.id, "kasten", null, Standort(kasten))
     val voll = hoechstens != null && bilder.size + maxOf(wartend.size, modell.inArbeit) >= hoechstens
     // Solange ein Foto unterwegs ist, stünde nicht fest, zu welchem Boden es gehört.
     val ruhig = !modell.loestAus && modell.inArbeit == 0 && wartend.isEmpty()
     Kameraseite(ausloeser) {
+        if (ziel == null) return@Kameraseite
         Text("Kasten $kasten · ${anzahl(bilder.size, "Foto", "Fotos")}", style = MaterialTheme.typography.titleLarge)
         if (offen != null && kasten != modell.verbindung.standort?.kasten) {
             Warnung("Dieser Kasten ist noch offen. Erst abschließen, dann beginnt der nächste.")
@@ -229,19 +269,23 @@ fun Kasten(modell: AppModell, stand: Stand) {
 }
 
 @Composable
-fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
+fun Einzelbuch(modell: AppModell, stand: Stand, hier: Seite.Einzelbuch) {
+    val exemplar = hier.exemplar
     val ausloeser = remember { Ausloeser() }
     var seite by rememberSaveable { mutableStateOf("vorderseite") }
     var barcode by rememberSaveable { mutableStateOf<String?>(null) }
     var eingeben by remember { mutableStateOf(false) }
     var verwerfen by remember { mutableStateOf(false) }
-    val offen = stand.offene("buch", exemplar)
+    val frage = waehleBeimOeffnen(modell, stand, hier)
+    val ziel = modell.ziel(hier)
+    val offen = stand.aufnahmen.firstOrNull { it.id == ziel && it.abgeschlossen == null }
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
+    val wartend = stand.wartendeRohbilder(ziel)
     val ort = offen?.let { modell.standortVon(it.standort) }
+        ?: wartend.firstNotNullOfOrNull { it.auftrag?.standort }
         ?: exemplar?.let { stand.buecher[it]?.standort }
         ?: modell.verbindung.standort
-    val wartend = stand.wartendeRohbilder(offen?.id, "buch", exemplar, ort)
 
     // Der Barcode liegt sofort am Handy, nicht erst beim Abschluss; ein ersetztes Foto bekommt ihn wieder.
     val gespeichert = bilder.firstNotNullOfOrNull { it.barcode }
@@ -256,10 +300,16 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         seite = folge.firstOrNull { it != seite && it !in fertigeSeiten } ?: seite
     }
 
+    if (frage != null) {
+        OffenesBuch(modell, stand, frage, { modell.waehle(hier, frage.id) }, { modell.neueAufnahme(hier) })
+        return
+    }
+
     Kameraseite(ausloeser, Codeart.STRICHCODE, { code ->
         // Der Barcode eines Buchs beginnt mit 978 oder 979; andere Aufkleber überschreiben ihn nicht.
         if (Werte.BARCODE.matches(code) && (barcode == null || Isbn.lese(code) != null)) barcode = code
     }) {
+        if (ziel == null) return@Kameraseite
         if (exemplar != null) Hinweis("Nachscan: ${stand.buecher[exemplar]?.titel ?: "erfasstes Buch"}")
         ort?.let { Text(ortText(it)) }
         Marken(Werte.SEITEN, seite, { if (it in fertigeSeiten) "✓ ${seiteText(it)}" else seiteText(it) }) { seite = it }
@@ -302,6 +352,7 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         Frage("Buch verwerfen?", "Verwerfen", { verwerfen = false }, {
             verwerfen = false
             if (modell.verwerfe(offen.id)) {
+                modell.neueAufnahme(hier)
                 barcode = null
                 seite = "vorderseite"
             }

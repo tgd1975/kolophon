@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung
 
+import io.github.tgd1975.kolophon.erfassung.ui.Seite
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
@@ -79,6 +80,9 @@ class AnstossTest {
             speicher.beginne("kasten", Standort("K03")).also { speicher.fuegeHinzu(it, Umgebung.bildOhneServer()) }
         }
         val modell = AppModell(app)
+        // Wie auf der Seite: Der offene Kasten ist gewählt.
+        modell.oeffne(Seite.Kasten)
+        modell.waehle(Seite.Kasten, kasten)
         modell.naechsterBoden(kasten)
         modell.nimmAuf({ Kamerabild(echtesFoto(), 0) }, "kasten") {}
         warte { bilder().size == 2 }

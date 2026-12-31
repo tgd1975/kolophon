@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung.fach
 
+import io.github.tgd1975.kolophon.erfassung.daten.Zugriff
 import androidx.room.withTransaction
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Standort
@@ -19,6 +20,9 @@ import io.github.tgd1975.kolophon.kamera.FertigesBild
 import java.io.File
 import java.util.UUID
 
+/** Eine Aufnahme, in die noch Fotos kommen können. */
+data class OffeneAufnahme(val id: String, val standort: Standort, val begonnen: Zeitstempel, val eingetragen: Boolean)
+
 /** Alles, was ein Mensch eingibt, kommt zuerst hier in die dauerhafte Warteschlange. */
 class Speicher(
     private val db: Datenbank,
@@ -26,8 +30,8 @@ class Speicher(
     private val uhr: Uhr,
     private val sammlung: String,
     private val geraet: String,
+    private val z: Zugriff = db.zugriff(),
 ) {
-    private val z = db.zugriff()
 
     suspend fun beginne(art: String, standort: Standort, exemplar: String? = null): String {
         val id = neueKennung()
@@ -56,7 +60,8 @@ class Speicher(
 
     /**
      * Nach dem Auslösen: Das Rohbild liegt dauerhaft, und sein Auftrag hält fest, zu welcher
-     * Aufnahme es gehört. Wartet dort ein Bodenwechsel, gehört er zu diesem Bild.
+     * Aufnahme es gehört; gewählt hat sie der Mensch mit der Seite, ohne sie beginnt eine neue.
+     * Wartet dort ein Bodenwechsel, gehört er zu diesem Bild.
      */
     suspend fun merkeRohbild(
         rohbilder: Rohbilder,
@@ -66,36 +71,46 @@ class Speicher(
         standort: Standort,
         seite: String?,
         exemplar: String?,
+        aufnahme: String? = null,
     ): String {
-        // Erst die Aufträge lesen: Wird einer inzwischen eingetragen, findet ihn die Datenbank,
+        // Erst die Aufträge lesen: Wird einer inzwischen eingetragen, steht er in der Datenbank,
         // und ein vergebenes Zeichen ist dann auch aus dem Merker.
         val wartend = rohbilder.offene()
-        val ziel = if (art == "regalfoto") null else zielaufnahme(wartend, art, standort, exemplar)
+        // Der Standort ist der der Aufnahme, auch wenn inzwischen ein anderer gilt.
+        val ort = aufnahme?.let { id ->
+            wartend.firstOrNull { it.aufnahme == id }?.standort ?: z.aufnahme(id)?.let { lies(it.standort) }
+        } ?: standort
         // Das Zeichen geht im selben Schreibvorgang mit wie das Bild: Nichts dazwischen verliert es.
-        val wechsel = art == "kasten" && ziel != null && z.lies(Ablage.BODEN_WARTET + ziel.aufnahme) != null &&
-            wartend.none { it.aufnahme == ziel.aufnahme && it.naechsterBoden }
-        return rohbilder.merke(
-            jpeg, drehung, art, ziel?.standort ?: standort, seite, exemplar, wechsel, ziel?.aufnahme,
-        )
+        val wechsel = art == "kasten" && aufnahme != null && z.lies(Ablage.BODEN_WARTET + aufnahme) != null &&
+            wartend.none { it.aufnahme == aufnahme && it.naechsterBoden }
+        return rohbilder.merke(jpeg, drehung, art, ort, seite, exemplar, wechsel, aufnahme)
     }
 
-    private class Ziel(val aufnahme: String, val standort: Standort, val begonnen: Zeitstempel)
+    /** Die offenen Aufnahmen dieser Art, eingetragen oder erst als wartende Fotos; die zuletzt begonnene zuletzt. */
+    suspend fun offene(rohbilder: Rohbilder, art: String, exemplar: String?): List<OffeneAufnahme> {
+        // Erst die Aufträge, dann die Datenbank und die nur einmal: Was dazwischen eingetragen wird,
+        // steht in ihr und fehlt nie in beiden.
+        val wartend = rohbilder.offene().filter { it.art == art && it.exemplar == exemplar }
+        val alle = z.aufnahmen()
+        val eingetragen = alle.filter { it.art == art && it.exemplar == exemplar && it.abgeschlossen == null }
+            .map { OffeneAufnahme(it.id, lies(it.standort), it.begonnen, eingetragen = true) }
+        val bekannt = alle.mapTo(HashSet()) { it.id }
+        val entstehend = wartend.filter { it.aufnahme !in bekannt }.distinctBy { it.aufnahme }
+            .map { OffeneAufnahme(it.aufnahme, it.standort, it.zeit, eingetragen = false) }
+        return (eingetragen + entstehend).sortedWith(compareBy(ZEITFOLGE) { it.begonnen })
+    }
 
     /**
-     * Wohin ein Foto jetzt gehört: in die zuletzt begonnene offene Aufnahme oder in eine, die am
-     * selben Ort erst aus wartenden Fotos entsteht; null heißt, eine neue.
+     * Was eine Seite ohne Rückfrage fortsetzt, also Kasten und Nachscan: das zuletzt Begonnene. Was
+     * erst aus wartenden Fotos entsteht, gilt beim Kasten nur, wenn es derselbe ist.
      */
-    private suspend fun zielaufnahme(wartend: List<Auftrag>, art: String, standort: Standort, exemplar: String?): Ziel? {
-        val offene = z.aufnahmen()
-            .filter { it.art == art && it.exemplar == exemplar && it.abgeschlossen == null }
-            .map { Ziel(it.id, VertragJson.decodeFromString(Standort.serializer(), it.standort), it.begonnen) }
-        val entstehende = wartend
-            .filter { it.art == art && it.exemplar == exemplar }
-            .filter { exemplar != null || gleicherOrt(art, it.standort, standort) }
-            .filter { z.aufnahme(it.aufnahme) == null }
-            .map { Ziel(it.aufnahme, it.standort, Zeitstempel(it.wand, it.basis, it.start)) }
-        return (offene + entstehende).sortedWith(compareBy(ZEITFOLGE) { it.begonnen }).lastOrNull()
-    }
+    suspend fun zuletztBegonnene(rohbilder: Rohbilder, art: String, standort: Standort?, exemplar: String?): String? =
+        offene(rohbilder, art, exemplar)
+            .lastOrNull { it.eingetragen || exemplar != null || it.standort.kasten == standort?.kasten }?.id
+
+    suspend fun istOffen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.let { it.abgeschlossen == null } == true
+
+    private fun lies(standort: String) = VertragJson.decodeFromString(Standort.serializer(), standort)
 
     /** Das nächste Foto dieses Kastens beginnt den Boden darunter. */
     suspend fun naechsterBoden(aufnahme: String) = z.schreibe(AblageZeile(Ablage.BODEN_WARTET + aufnahme, "1"))
@@ -110,7 +125,7 @@ class Speicher(
      * damit gleich abgeschlossen, bei Kasten und Buch wandert es in die offene Aufnahme.
      */
     suspend fun uebernimm(auftrag: Auftrag, bild: FertigesBild) {
-        val zeit = Zeitstempel(auftrag.wand, auftrag.basis, auftrag.start)
+        val zeit = auftrag.zeit
         schreibeDateien(auftrag.bild, bild)
         val ersetzt = db.withTransaction {
             val regalfoto = auftrag.art == "regalfoto"

@@ -1,5 +1,9 @@
 package io.github.tgd1975.kolophon.erfassung.ui
 
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import io.github.tgd1975.kolophon.erfassung.fach.OffeneAufnahme
+import androidx.compose.runtime.mutableStateMapOf
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +58,8 @@ sealed interface Seite {
     data object StandortScan : Seite
     data object Regalfoto : Seite
     data object Kasten : Seite
-    data class Einzelbuch(val exemplar: String?) : Seite
+    /** aufnahme: aus der Warteschlange gewählt, dann wird nicht gefragt. */
+    data class Einzelbuch(val exemplar: String?, val aufnahme: String? = null) : Seite
     data class Markieren(val bild: String) : Seite
     data class Buch(val exemplar: String) : Seite
     data class Boden(val kasten: String, val boden: String?, val aufnahme: String?) : Seite
@@ -96,6 +101,48 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     /** Ein Foto, das nicht gelang, weil die Seite schon verlassen war; gilt bis zum nächsten Seitenwechsel. */
     var verpasst by mutableStateOf<String?>(null)
         private set
+
+    /** Je offener Seite die Aufnahme, in die sie fotografiert. Gewählt wird beim Öffnen, nicht beim Eintragen. */
+    private val ziele = mutableStateMapOf<Seite, String>()
+
+    fun ziel(hier: Seite): String? = ziele[hier]
+
+    fun waehle(hier: Seite, aufnahme: String) {
+        if (hier in seiten) ziele[hier] = aufnahme
+    }
+
+    fun neueAufnahme(hier: Seite) = waehle(hier, UUID.randomUUID().toString())
+
+    fun vergissZiel(hier: Seite) {
+        ziele.remove(hier)
+    }
+
+    /**
+     * Beim Öffnen einer Kamera-Seite. Liefert das offene Buch, nach dem der Mensch gefragt werden
+     * muss; sonst ist die Aufnahme damit gewählt.
+     */
+    suspend fun oeffneAufnahme(hier: Seite): OffeneAufnahme? {
+        davor?.join()
+        val kennung = sammlung.value ?: return null
+        val rohbilder = behaelter.rohbilder(kennung)
+        val standort = einstellungen.standort
+        if (hier is Seite.Einzelbuch && hier.exemplar == null && hier.aufnahme == null) {
+            val offen = withContext(Dispatchers.IO) { speicher().offene(rohbilder, "buch", null) }.lastOrNull()
+            if (offen != null) return offen
+        }
+        val bisher = withContext(Dispatchers.IO) {
+            when {
+                hier is Seite.Kasten -> speicher().zuletztBegonnene(rohbilder, "kasten", standort, null)
+                hier !is Seite.Einzelbuch -> null
+                // Ist das gewählte Buch inzwischen abgeschlossen, beginnt ein neues.
+                hier.aufnahme != null -> hier.aufnahme.takeIf { speicher().istOffen(it) }
+                hier.exemplar != null -> speicher().zuletztBegonnene(rohbilder, "buch", standort, hier.exemplar)
+                else -> null
+            }
+        }
+        if (bisher == null) neueAufnahme(hier) else waehle(hier, bisher)
+        return null
+    }
 
     private fun nacheinander(bereich: CoroutineScope = speichern, tun: suspend () -> Unit) {
         val vorher = davor
@@ -142,12 +189,15 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         }
         zuletzt = null
         verpasst = null
+        // Neu geöffnet, wird neu gewählt.
+        ziele.remove(seite)
         seiten.add(seite)
     }
 
     fun zurueck() {
         verpasst = null
         if (seiten.size > 1) seiten.removeAt(seiten.lastIndex) else if (seite != Seite.Aufnehmen) oeffne(Seite.Aufnehmen)
+        ziele.keys.retainAll(seiten.toSet())
     }
 
     fun standortVon(json: String): Standort = VertragJson.decodeFromString(Standort.serializer(), json)
@@ -234,16 +284,19 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         // Was beim Drücken galt: die Seite, der Standort und das, was noch zu speichern ist.
         val hier = seiten.last()
         val aktiv = ort ?: einstellungen.standort
+        val aufnahme = ziele[hier]
         val vorher = davor
         viewModelScope.launch {
             val bild = try {
                 vorher?.join()
-                val kamerabild = loeseAus()
+                // Meldet sich die Kamera nicht, ist nach dem Zeitlimit Schluss; ein späteres Bild verfällt.
+                val kamerabild = withTimeoutOrNull(BuildConfig.AUSLOESEN_SEKUNDEN * 1_000L) { loeseAus() }
+                    ?: error("Die Kamera antwortet nicht")
                 val standort = requireNotNull(aktiv)
                 val rohbilder = behaelter.rohbilder(requireNotNull(sammlung.value))
                 withContext(Dispatchers.IO + NonCancellable) {
                     speicher().merkeRohbild(
-                        rohbilder, kamerabild.jpeg, kamerabild.drehung, art, standort, seite, exemplar,
+                        rohbilder, kamerabild.jpeg, kamerabild.drehung, art, standort, seite, exemplar, aufnahme,
                     )
                 }
             } catch (e: CancellationException) {

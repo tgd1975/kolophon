@@ -148,7 +148,7 @@ fun Rahmen(modell: AppModell) {
                         Seite.StandortScan -> StandortScan(modell)
                         Seite.Regalfoto -> Regalfoto(modell, stand)
                         Seite.Kasten -> Kasten(modell, stand)
-                        is Seite.Einzelbuch -> Einzelbuch(modell, stand, seite.exemplar)
+                        is Seite.Einzelbuch -> Einzelbuch(modell, stand, seite)
                         is Seite.Markieren -> Markieren(modell, stand, seite.bild)
                         is Seite.Buch -> BuchSeite(modell, stand, seite.exemplar)
                         is Seite.Boden -> BodenSeite(modell, stand, seite)

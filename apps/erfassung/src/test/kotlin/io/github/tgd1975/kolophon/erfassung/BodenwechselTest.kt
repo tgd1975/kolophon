@@ -30,7 +30,8 @@ class BodenwechselTest {
     /** Auslösen wie in der App: erst liegt das Rohbild. */
     private fun loeseAus(): String = runBlocking {
         u.uhr.vergehe(1_000)
-        u.speicher.merkeRohbild(rohbilder, "foto-${u.uhr.wahr}".toByteArray(), 0, "kasten", Standort("K03"), null, null)
+        val ziel = u.speicher.zuletztBegonnene(rohbilder, "kasten", Standort("K03"), null)
+        u.speicher.merkeRohbild(rohbilder, "foto-${u.uhr.wahr}".toByteArray(), 0, "kasten", Standort("K03"), null, null, ziel)
     }
 
     private fun trageEin() = runBlocking {

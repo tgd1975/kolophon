@@ -1,5 +1,11 @@
 package io.github.tgd1975.kolophon.erfassung
 
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellableContinuation
+import java.time.Duration
+import org.junit.Assert.assertNotEquals
+import androidx.compose.ui.test.onLast
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -133,6 +139,7 @@ class OberflaecheTest {
             speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer(), "vorderseite")
         }
         regel.runOnUiThread { modell.oeffne(Seite.Einzelbuch(null)) }
+        waehle("Weiter mit diesem Buch")
         zeige("Buch fertig")
         vonHand { regel.onNodeWithText("Eingeben").performScrollTo().performClick() }
         vonHand { regel.onNodeWithText("8 bis 14 Ziffern").performTextInput("9783000000010") }
@@ -276,9 +283,13 @@ class OberflaecheTest {
     }
 
     /** Ein Rohbild, das liegen bleibt: Die Datenbank kennt die Grenzen nicht, und es ist kein Bild. */
-    private suspend fun rohbildLiegt(art: String = "kasten") = speicher().merkeRohbild(
-        app.behaelter.rohbilder(sammlung), "kein Bild".toByteArray(), 0, art, Standort("K03"), null, null,
-    )
+    private suspend fun rohbildLiegt(art: String = "kasten"): String {
+        val rohbilder = app.behaelter.rohbilder(sammlung)
+        val ziel = speicher().zuletztBegonnene(rohbilder, art, Standort("K03"), null)
+        return speicher().merkeRohbild(
+            rohbilder, "kein Bild".toByteArray(), 0, art, Standort("K03"), null, null, ziel,
+        )
+    }
 
     /** R1, A-43: Der Knopf beginnt den nächsten Boden, die Anzeige zählt mit, ein Hinweis erklärt es. */
     @Test
@@ -439,6 +450,7 @@ class OberflaecheTest {
         var aufnahme = ""
         val modell = modell { aufnahme = vorbereitet() }
         regel.runOnUiThread { modell.oeffne(seite) }
+        if (seite is Seite.Einzelbuch) waehle("Weiter mit diesem Buch")
         zeige(abschluss)
         regel.onNodeWithText(abschluss).assertIsEnabled()
         regel.onNodeWithText("Verwerfen").assertIsEnabled()
@@ -476,6 +488,7 @@ class OberflaecheTest {
         var aufnahme = ""
         val modell = modell { aufnahme = buchMitVorderseite() }
         regel.runOnUiThread { modell.oeffne(Seite.Einzelbuch(null)) }
+        waehle("Weiter mit diesem Buch")
         zeige("Buch fertig")
         var gesehen: Boolean? = null
         regel.runOnUiThread {
@@ -555,5 +568,159 @@ class OberflaecheTest {
         }.let(::oeffneKasten)
         zeige("Mehr als 2 Fotos")
         regel.onNodeWithText("Foto aufnehmen").assertIsNotEnabled()
+    }
+
+    private fun rohbilder() = app.behaelter.rohbilder(sammlung).liste()
+
+    /** Fotografiert auf der offenen Seite; das Rohbild bleibt liegen. Liefert seine Aufnahme. */
+    private fun AppModell.fotografiere(art: String, seite: String? = null): String {
+        val vorher = rohbilder().map { it.bild }.toSet()
+        regel.runOnUiThread { nimmAuf({ Kamerabild("kein Bild".toByteArray(), 0) }, art, seite) {} }
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            rohbilder().any { it.bild !in vorher }
+        }
+        return rohbilder().single { it.bild !in vorher }.auftrag!!.aufnahme
+    }
+
+    private suspend fun haengendeVorderseite(): String {
+        speicher().merkeRohbild(
+            app.behaelter.rohbilder(sammlung), "kein Bild".toByteArray(), 0, "buch", Standort("K03", "B2"),
+            "vorderseite", null,
+        )
+        return rohbilder().single().auftrag!!.aufnahme
+    }
+
+    private fun oeffneEinzelbuch(modell: AppModell) {
+        regel.runOnUiThread { modell.oeffne(Seite.Einzelbuch(null)) }
+    }
+
+    private fun waehle(knopf: String) {
+        zeige("Dieses Buch ist noch offen.")
+        regel.onNodeWithText(knopf).performScrollTo().performClick()
+    }
+
+    /** C2: Ein Buch, von dem nur ein wartendes Foto da ist, nimmt das nächste Buch nicht auf. */
+    @Test
+    fun nebenEinemHaengendenBuchBeginntEinNeues() {
+        var a = ""
+        val modell = modell { a = haengendeVorderseite() }
+        oeffneEinzelbuch(modell)
+        zeige("Dieses Buch ist noch offen.")
+        regel.onNodeWithText("Vorderseite aufnehmen").assertDoesNotExist()
+        waehle("Neues Buch")
+        zeige("Vorderseite aufnehmen")
+        val vorne = modell.fotografiere("buch", "vorderseite")
+        val hinten = modell.fotografiere("buch", "rueckseite")
+        assertNotEquals(a, vorne)
+        assertEquals("zwei schnelle Fotos gehören zusammen", vorne, hinten)
+    }
+
+    @Test
+    fun weiterMitDemOffenenBuch() {
+        var a = ""
+        val modell = modell { a = buchMitVorderseite() }
+        oeffneEinzelbuch(modell)
+        waehle("Weiter mit diesem Buch")
+        zeige("Buch fertig")
+        assertEquals(a, modell.fotografiere("buch", "rueckseite"))
+    }
+
+    /** Die Wahl gilt, solange die Seite offen ist; neu geöffnet, wird wieder gefragt. */
+    @Test
+    fun dieWahlGiltSolangeDieSeiteOffenIst() {
+        val modell = modell { buchMitVorderseite() }
+        oeffneEinzelbuch(modell)
+        waehle("Neues Buch")
+        zeige("Vorderseite aufnehmen")
+        val b = modell.fotografiere("buch", "vorderseite")
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        regel.waitForIdle()
+        regel.runOnUiThread { modell.zurueck() }
+        zeige("Vorderseite aufnehmen")
+        regel.onNodeWithText("Dieses Buch ist noch offen.").assertDoesNotExist()
+        assertEquals(b, modell.fotografiere("buch", "rueckseite"))
+        regel.runOnUiThread { modell.zurueck() }
+        regel.waitForIdle()
+        oeffneEinzelbuch(modell)
+        zeige("Dieses Buch ist noch offen.")
+    }
+
+    /** Ein liegengelassenes Buch lässt sich aus der Warteschlange fertigstellen. */
+    @Test
+    fun einOffenesBuchLaesstSichInDerWarteschlangeFertigstellen() {
+        var a = ""
+        val modell = modell { a = buchMitVorderseite() }
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        zeige("Angefangen: Einzelnes Buch")
+        regel.onNodeWithText("Fertigstellen").performScrollTo().performClick()
+        zeige("Buch fertig")
+        regel.onNodeWithText("Dieses Buch ist noch offen.").assertDoesNotExist()
+        regel.onNodeWithText("Buch fertig").performScrollTo().performClick()
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            zeile(a)!!.abgeschlossen != null
+        }
+    }
+
+    /** Steht die Seite noch, wenn ihr Buch abgeschlossen ist, wählt sie es nicht immer wieder. */
+    @Test
+    fun einAbgeschlossenesBuchWaehltDieSeiteNichtWieder() {
+        var a = ""
+        val modell = modell {
+            a = buchMitVorderseite()
+            speicher().schliesse(a)
+        }
+        val hier = Seite.Einzelbuch(null, a)
+        regel.runOnUiThread { modell.oeffne(hier) }
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            modell.ziel(hier).let { it != null && it != a }
+        }
+    }
+
+    @Test
+    fun nachDemVerwerfenIstDasNaechsteFotoEinNeuesBuch() {
+        var a = ""
+        val modell = modell { a = buchMitVorderseite() }
+        oeffneEinzelbuch(modell)
+        waehle("Weiter mit diesem Buch")
+        zeige("Buch fertig")
+        regel.onNodeWithText("Verwerfen").performScrollTo().performClick()
+        zeige("Buch verwerfen?")
+        regel.onAllNodes(hasText("Verwerfen")).onLast().performClick()
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            zeile(a) == null
+        }
+        assertNotEquals(a, modell.fotografiere("buch", "vorderseite"))
+    }
+
+    @Test
+    fun zweiSchnelleFotosImKastenGehoerenZusammen() {
+        val modell = modell()
+        oeffneKasten(modell)
+        zeige("Kasten abschließen")
+        assertEquals(modell.fotografiere("kasten"), modell.fotografiere("kasten"))
+    }
+
+    /** Meldet die Kamera nichts, ist nach dem Zeitlimit alles wieder frei; ein späteres Bild zählt nicht. */
+    @Test
+    fun eineKameraDieNichtAntwortetGibtNachDemZeitlimitAuf() {
+        val modell = modell()
+        regel.runOnUiThread { modell.oeffne(Seite.Regalfoto) }
+        regel.waitForIdle()
+        var antwort: CancellableContinuation<Kamerabild>? = null
+        var gelungen: Boolean? = null
+        regel.runOnUiThread {
+            modell.nimmAuf({ suspendCancellableCoroutine { antwort = it } }, "regalfoto") { gelungen = it }
+        }
+        regel.runOnUiThread { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(60)) }
+        assertEquals(false, modell.loestAus)
+        assertEquals(false, gelungen)
+        zeige("Das Foto ist nicht gelungen. Bitte noch einmal.")
+        regel.runOnUiThread { antwort!!.resume(Kamerabild("zu spät".toByteArray(), 0)) }
+        warte()
+        assertEquals(emptyList<Any>(), rohbilder())
     }
 }

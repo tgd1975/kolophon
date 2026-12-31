@@ -1,5 +1,8 @@
 package io.github.tgd1975.kolophon.erfassung
 
+import io.github.tgd1975.kolophon.erfassung.fach.Speicher
+import io.github.tgd1975.kolophon.erfassung.daten.Zugriff
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.fach.Rohbilder
 import io.github.tgd1975.kolophon.kamera.FertigesBild
@@ -21,7 +24,10 @@ class RohbilderTest {
     @After fun ende() = u.ende()
 
     private fun merke(art: String = "regalfoto", standort: Standort = Standort("K03", "B2"), seite: String? = null) =
-        runBlocking { u.speicher.merkeRohbild(roh, byteArrayOf(1, 2, 3), 90, art, standort, seite, null) }
+        runBlocking {
+            val ziel = if (art == "regalfoto") null else u.speicher.zuletztBegonnene(roh, art, standort, null)
+            u.speicher.merkeRohbild(roh, byteArrayOf(1, 2, 3), 90, art, standort, seite, null, ziel)
+        }
 
     private fun verarbeite(bereite: (ByteArray, Int) -> FertigesBild = { _, _ -> u.bild() }) = runBlocking {
         for (auftrag in roh.offene()) roh.verarbeite(u.speicher, auftrag, bereite)
@@ -81,5 +87,41 @@ class RohbilderTest {
         assertEquals(null, aufnahme.abgeschlossen)
         assertEquals("""{"kasten":"K03","reihe":2}""", aufnahme.standort)
         assertEquals(2, bilder().size)
+    }
+
+    /** C1: Wird das erste Foto eingetragen, während das zweite zugeordnet wird, bleiben sie zusammen. */
+    @Test
+    fun eintragenWaehrendDesZuordnensTrenntNicht() {
+        merke("kasten")
+        var dazwischen = true
+        val echt = u.zugriff
+        val zugriff = object : Zugriff by echt {
+            override suspend fun aufnahmen(): List<AufnahmeZeile> = echt.aufnahmen().also {
+                if (dazwischen) {
+                    dazwischen = false
+                    roh.verarbeite(u.speicher, roh.offene().single()) { _, _ -> u.bild() }
+                }
+            }
+        }
+        val speicher = Speicher(u.db, u.dateien, u.uhr, "probe-a", u.geraet, zugriff)
+        u.uhr.vergehe(1_000)
+        runBlocking {
+            // Wie die Seite: erst die Aufnahme wählen, dann das Foto ablegen.
+            val ziel = speicher.zuletztBegonnene(roh, "kasten", Standort("K03"), null)
+            speicher.merkeRohbild(roh, byteArrayOf(4), 0, "kasten", Standort("K03"), null, null, ziel)
+        }
+        verarbeite()
+        assertEquals(1, aufnahmen().size)
+        assertEquals(2, bilder().size)
+    }
+
+    /** C3: Eine zurückgestellte Uhr dreht die Reihenfolge der wartenden Fotos nicht um. */
+    @Test
+    fun wartendeFotosStehenNachDerLaufzeitNichtNachDerUhr() {
+        val eins = merke("kasten")
+        u.uhr.vergehe(1_000)
+        u.uhr.vorlauf = -3_600_000
+        val zwei = merke("kasten")
+        assertEquals(listOf(eins, zwei), roh.offene().map { it.bild })
     }
 }

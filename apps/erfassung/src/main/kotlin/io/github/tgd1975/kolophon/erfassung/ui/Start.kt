@@ -305,9 +305,19 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
         }
         val offen = stand.aufnahmen.filter { it.abgeschlossen == null }
         for (a in offen) {
+            val bilder = stand.bilderVon(a.id)
+            val buch = a.art == "buch"
             Karte {
-                Text("Angefangen: ${artText(a.art)} · ${anzahl(stand.bilderVon(a.id).size, "Foto", "Fotos")}")
-                TextButton({ weg = a.id }) { Text("Verwerfen") }
+                Text("Angefangen: ${artText(a.art)} · ${anzahl(bilder.size, "Foto", "Fotos")}")
+                if (buch) {
+                    // Damit man unter mehreren offenen Büchern das richtige findet.
+                    Hinweis(datumText(a.begonnen.wand))
+                    bilder.firstOrNull()?.let { DateiBild(it.vorschau, "Das angefangene Buch", Modifier.height(120.dp)) }
+                }
+                Reihe {
+                    if (buch) Button({ modell.oeffne(Seite.Einzelbuch(a.exemplar, a.id)) }) { Text("Fertigstellen") }
+                    TextButton({ weg = a.id }) { Text("Verwerfen") }
+                }
             }
         }
         Ueberschrift("Eingaben (${stand.wartendeEingaben.size})")
