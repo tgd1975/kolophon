@@ -107,7 +107,11 @@ fun GrosserKnopf(text: String, modifier: Modifier = Modifier, aktiv: Boolean = t
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Reihe(modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { inhalt() }
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) { inhalt() }
 }
 
 /** Genau eines aus mehreren. */
@@ -221,7 +225,8 @@ fun ServerBild(modell: AppModell, sha256: String, beschreibung: String, modifier
             val datei = dateien.vomServer(sha256, "klein")
             if (!datei.exists() && Regex("[0-9a-f]{64}").matches(sha256)) {
                 val antwort = modell.klient()?.bild(sha256, "klein")
-                if (antwort is Antwort.Erfolg) dateien.schreibe(datei, antwort.wert)
+                // Der Speicher ist nur eine Ablage: Geht das Schreiben nicht, fehlt das Bild, mehr nicht.
+                if (antwort is Antwort.Erfolg) runCatching { dateien.schreibe(datei, antwort.wert) }
             }
             dekodiere(datei)
         }

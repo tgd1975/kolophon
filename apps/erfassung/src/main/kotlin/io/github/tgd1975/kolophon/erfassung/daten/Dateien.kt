@@ -15,7 +15,8 @@ class Dateien(private val wurzel: File) {
 
     fun schreibe(ziel: File, inhalt: ByteArray) {
         ziel.parentFile!!.mkdirs()
-        val halb = File(ziel.path + ".tmp")
+        // Ein eigener Name je Aufruf: Zwei dürfen dieselbe Datei gleichzeitig holen.
+        val halb = File.createTempFile("halb", ".tmp", ziel.parentFile)
         FileOutputStream(halb).use {
             it.write(inhalt)
             it.fd.sync()
