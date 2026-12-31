@@ -1,0 +1,159 @@
+"""Die ausgefüllten Vorlagen je Sprache, gegen die Schwellen in config/schwellen.toml."""
+import json
+import re
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+
+from kolophon_core.schwellen import Schwellen
+from kolophon_core.vergleich import sprachkuerzel
+
+from . import vorlage
+from .fehler import Abgelehnt
+from .schaetzung import zahl
+from .tabellendatei import Zeile, lies
+
+URTEILE = ("richtig", "falsch", "erfunden", "übersehen")
+_KEIN_KREUZ = {"", "0", "-", "nein"}
+_SPRACHE = re.compile(r"[a-z]{2,3}")
+
+
+@dataclass
+class Zahlen:
+    richtig: int = 0
+    falsch: int = 0
+    erfunden: int = 0
+    uebersehen: int = 0
+    bestimmt: int = 0  # davon mit einer Ausgabe aus dem Katalog
+
+    @property
+    def buecher(self) -> int:
+        return self.richtig + self.falsch + self.erfunden + self.uebersehen
+
+
+@dataclass
+class Ergebnis:
+    je_sprache: dict[str, Zahlen] = field(default_factory=dict)
+    fehler: list[str] = field(default_factory=list)
+    offen: int = 0  # Zeilen ohne Kreuz
+    nicht_gewertet: int = 0
+
+
+def zaehle(zeilen: list[Zeile]) -> Ergebnis:
+    e = Ergebnis()
+    for z in zeilen:
+        wo = f"{z.datei}, Zeile {z.nummer}"
+        kreuze = [s for s in (*URTEILE, "nicht_werten") if z.get(s, "").strip().lower() not in _KEIN_KREUZ]
+        if not kreuze:
+            e.offen += 1
+            continue
+        if len(kreuze) > 1:
+            e.fehler.append(f"{wo}: nur ein Kreuz, nicht {' und '.join(kreuze)}.")
+            continue
+        urteil = kreuze[0]
+        if urteil == "nicht_werten":
+            e.nicht_gewertet += 1
+            continue
+        sprache = sprachkuerzel(z.get("sprache", "").strip())
+        if not _SPRACHE.fullmatch(sprache):
+            e.fehler.append(f"{wo}: Die Sprache fehlt oder ist kein Kürzel wie de, en oder ru.")
+            continue
+        zahlen = e.je_sprache.setdefault(sprache, Zahlen())
+        name = "uebersehen" if urteil == "übersehen" else urteil
+        setattr(zahlen, name, getattr(zahlen, name) + 1)
+        zahlen.bestimmt += bool(z.get("bestimmter_titel", "").strip())
+    return e
+
+
+def urteil(z: Zahlen, je_buecher: int, falsche: int, erfundene: int) -> str:
+    """Je `je_buecher` Bücher höchstens so viele nicht richtige und erfundene Titel.
+
+    Falsch, erfunden und übersehen sind alle nicht richtig: Das Konzept verlangt 90 % richtige.
+    """
+    if z.buecher < je_buecher:
+        return "zu wenige Bücher"
+    passt = (z.buecher - z.richtig <= z.buecher * falsche // je_buecher
+             and z.erfunden <= z.buecher * erfundene // je_buecher)
+    return "bestanden" if passt else "nicht bestanden"
+
+
+def _tabelle(e: Ergebnis, s: Schwellen) -> tuple[list[str], str]:
+    zeilen = ["| Sprache | Bücher | richtig | falsch | erfunden | übersehen | bestimmt | Urteil |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    gesamt, urteile = Zahlen(), {}
+    for sprache, z in sorted(e.je_sprache.items()):
+        urteile[sprache] = "offen" if e.offen else urteil(
+            z, s.titel_je_sprache, s.falsche_titel_hoechstens, s.erfundene_titel_hoechstens)
+        for f in fields(Zahlen):
+            setattr(gesamt, f.name, getattr(gesamt, f.name) + getattr(z, f.name))
+    for name, z in [*sorted(e.je_sprache.items()), ("gesamt", gesamt)]:
+        zeilen.append(f"| {name} | {z.buecher} | {z.richtig} | {z.falsch} | {z.erfunden} | "
+                      f"{z.uebersehen} | {z.bestimmt} | {urteile.get(name, '')} |")
+
+    zu_wenige = [n for n, u in urteile.items() if u == "zu wenige Bücher"]
+    if e.offen:
+        ergebnis = f"kein Urteil, {e.offen} {'Zeile' if e.offen == 1 else 'Zeilen'} noch ohne Kreuz"
+    elif "nicht bestanden" in urteile.values():
+        ergebnis = "nicht bestanden"
+    elif "bestanden" in urteile.values():
+        ergebnis = "bestanden"
+    else:
+        ergebnis = f"kein Urteil, keine Sprache hat {s.titel_je_sprache} Bücher"
+    if zu_wenige:
+        ergebnis += f" (zu wenige Bücher für ein Urteil: {', '.join(zu_wenige)})"
+    zeilen += ["", f"Ergebnis: {ergebnis}"]
+    return zeilen, ergebnis
+
+
+def _kosten(ordner: Path) -> str:
+    try:
+        werte = json.loads((ordner / "kosten.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "KI-Kosten: unbekannt, `vorlage` hält sie fest."
+    je = zahl(werte["kosten_usd"] / werte["buecher"], 3) if werte["buecher"] else "–"
+    return (f"KI-Kosten: {zahl(werte['kosten_usd'])} US-Dollar für {werte['buecher']} erfasste Bücher, "
+            f"{je} US-Dollar je Buch.")
+
+
+def _lies_alle(dateien: list[Path]) -> Ergebnis:
+    zeilen = []
+    for datei in dateien:
+        eigene = lies(datei)
+        if eigene and not set(URTEILE) <= set(eigene[0]):
+            raise Abgelehnt(f"{datei}: Die Spalten {', '.join(URTEILE)} fehlen; das ist keine Vorlage.")
+        zeilen += eigene
+    e = zaehle(zeilen)
+    if e.fehler:
+        raise Abgelehnt(*e.fehler)
+    return e
+
+
+def bericht(ordner: Path, schwellen: Schwellen, *, endgueltig: bool) -> tuple[str, bool]:
+    """Der Bericht und ob jede Zeile geprüft ist.
+
+    Ohne `endgueltig` werden die zurückgehaltenen Böden nicht einmal gelesen.
+    """
+    offene = sorted((ordner / "vorlage").glob("*.csv"))
+    zurueck = sorted((ordner / "vorlage" / vorlage.ZURUECKGEHALTEN).glob("*.csv"))
+    dateien = offene + zurueck if endgueltig else offene
+    if not dateien:
+        raise Abgelehnt("Noch keine Vorlage zum Auswerten: zuerst `kolophon-pilot vorlage` und ausfüllen.")
+    e = _lies_alle(dateien)
+    anzahl = f"{len(zurueck)} {'Boden' if len(zurueck) == 1 else 'Böden'}"
+    tabelle, _ = _tabelle(e, schwellen)
+    zeilen = [f"# Auswertung des Pilots{' (endgültig)' if endgueltig else ''}", ""]
+    zeilen += [
+        "Gewertet sind alle Böden." if endgueltig else
+        f"{anzahl} zurückgehalten und nicht gewertet; dafür `auswerten --endgueltig`.",
+        "", *tabelle, "",
+        f"Schwelle (config/schwellen.toml): je {schwellen.titel_je_sprache} Bücher einer Sprache höchstens "
+        f"{schwellen.falsche_titel_hoechstens} nicht richtig (falsch, erfunden oder übersehen) und "
+        f"höchstens {schwellen.erfundene_titel_hoechstens} erfunden.",
+        "",
+        f"Nicht gewertete Zeilen: {e.nicht_gewertet}.",
+        "",
+        _kosten(ordner),
+    ]
+    if endgueltig and zurueck:
+        eigene = _lies_alle(zurueck)
+        zeilen += ["", f"## Nur die zurückgehaltenen Böden ({anzahl})", "", *_tabelle(eigene, schwellen)[0]]
+    return "\n".join(zeilen) + "\n", not e.offen
