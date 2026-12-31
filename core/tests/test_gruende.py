@@ -1,4 +1,5 @@
 """Gründe für besondere Bücher: aus Regel, Reihe, KI und Hand, und keiner verschwindet."""
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -231,3 +232,22 @@ def test_ohne_titel_oder_nach_ungueltigen_antworten_ist_nichts_geprueft(pruefe):
     assert pruefe().hindernis is None
     # Eine brauchbare Antwort geht vor, auch wenn das Nachfragen aufgegeben wurde
     assert pruefe(ki=[antwort()], ungueltig={"e1"}).geprueft
+
+
+def test_derselbe_grund_der_ki_steht_je_buch_nur_einmal(pruefe):
+    """P7: Jedes erneute Fragen brächte sonst dieselbe Aussage als neue Zeile."""
+    zettel = hinweis("persoenlich", grund="Zettel")
+    erster = pruefe(ki=[antwort(zettel, dict(zettel, beleg="anders"))])
+    assert [(g.ausloeser, g.beleg) for g in erster.gruende] == [("k1/0", "b")]
+    neu = antwort(dict(zettel, beleg="wieder gesehen"), kennung="k2", minuten=9)
+    zweiter = pruefe(ki=[neu], bisher=erster.gruende, minuten=10)
+    assert zweiter.gruende == erster.gruende
+    # Eine andere Art oder ein anderer Text ist ein neuer Grund
+    mehr = pruefe(ki=[antwort(hinweis("bibliophil", grund="Zettel"), hinweis("persoenlich", grund="Brief"),
+                              kennung="k3")], bisher=erster.gruende)
+    assert len(mehr.gruende) == 3
+    # Vorhandene Zeilen bleiben, auch doppelte; Vormerkungen von Hand zählen jede
+    doppelt = (erster.gruende[0], replace(erster.gruende[0], ausloeser="alt/0"))
+    assert len(pruefe(ki=[neu], bisher=doppelt).gruende) == 2
+    von_hand = pruefe(ereignisse=[vormerkung(), vormerkung("v2", 4)])
+    assert len(von_hand.gruende) == 2

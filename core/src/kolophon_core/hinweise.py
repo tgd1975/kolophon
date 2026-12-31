@@ -111,13 +111,23 @@ def gruende_von_hand(ereignisse: Iterable[Ereignis]) -> tuple[Grund, ...]:
 
 
 def vereinigt(bisher: Iterable[Grund], neu: Iterable[Grund]) -> tuple[Grund, ...]:
-    """Je Quelle und Auslöser eine Zeile: der neue Inhalt, der älteste Zeitpunkt."""
-    je: dict[tuple[str, str], Grund] = {}
-    for g in (*bisher, *neu):
-        alt = je.get((g.quelle, g.ausloeser))
-        if alt is not None:
+    """Je Quelle und Auslöser eine Zeile: der neue Inhalt, der älteste Zeitpunkt.
+
+    Was die KI zu diesem Buch schon genannt hat (Art und Text), kommt unter keinem neuen
+    Auslöser dazu: Sonst brächte jedes erneute Fragen dieselbe Aussage noch einmal.
+    Vorhandene Zeilen bleiben alle.
+    """
+    je = {(g.quelle, g.ausloeser): g for g in bisher}
+    genannt = {(g.art, g.grund) for g in je.values() if g.quelle == "ki"}
+    for g in sorted(neu, key=lambda g: (g.zeitpunkt, g.quelle, g.ausloeser)):
+        schluessel = (g.quelle, g.ausloeser)
+        if alt := je.get(schluessel):
             g = replace(g, zeitpunkt=min(alt.zeitpunkt, g.zeitpunkt))
-        je[g.quelle, g.ausloeser] = g
+        elif g.quelle == "ki":
+            if (g.art, g.grund) in genannt:
+                continue
+            genannt.add((g.art, g.grund))
+        je[schluessel] = g
     return tuple(sorted(je.values(), key=lambda g: (g.zeitpunkt, g.quelle, g.ausloeser)))
 
 
