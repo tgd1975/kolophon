@@ -27,6 +27,7 @@ core/         Fachlogik und ihre Tests
 pipeline/     Jobs, SQL, Dashboards, Bundle
 server/       API der Databricks App, Datenbankmigrationen
 synology/     DSM-Paket (Go, SQLite)
+lokal/        lokale Umgebung für Phase 1
 apps/         Android: erfassung, bibliothek, gemeinsam
 prompts/      je Aufgabe eine Datei mit Version
 config/       Schwellenwerte, Verkaufsregeln, Kataloge
@@ -42,9 +43,12 @@ docs/         Konzept, Architektur, Entscheidungen
 
 ## Nächste Schritte
 
-1. Prüfen, ob der Databricks-Zugang Mistral und die Buchkataloge erreicht.
-2. Pilot mit zehn Regalböden und normaler Kamera.
-3. Anhand der Trefferquote je Sprache entscheiden, ob gebaut wird.
+Das MVP entsteht in zwei Phasen: zuerst lokal, so nah wie möglich an Databricks, nach dem Funktionstest in der Cloud.
+
+1. Vorab prüfen, ob der Databricks-Zugang Mistral und die Buchkataloge erreicht.
+2. Phase 1: lokale Umgebung, dann der Pilot mit zehn Regalböden und normaler Kamera.
+3. Anhand der Trefferquote je Sprache entscheiden, ob Erfassungs-App und Verkauf gebaut werden.
+4. Phase 2: Übertragung nach Databricks.
 
 ## Was nicht hierher gehört
 

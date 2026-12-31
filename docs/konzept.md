@@ -1,6 +1,6 @@
 # Konzept
 
-**Kurzfassung:** Zwei Android-Apps: Die Erfassungs-App nimmt Kästen, Regalböden und einzelne Bücher auf und führt den Verkauf. Die Bibliotheks-App ist für den Alltag und hat nur einen einfachen Buch-Scan. Mistral liest, Databricks bestimmt und reichert an. Der Verkauf läuft direkt über Databricks. Für die Bibliothek holt sich ein Synology-Plugin die Daten in Intervallen und hält sie lokal. Zuerst kommt ein Pilot mit zehn Regalböden, dann Erfassung und Verkauf, danach die Bibliothek. Größtes offenes Risiko ist, ob die kostenlose Databricks-Version Mistral und die Buchkataloge erreicht.
+**Kurzfassung:** Zwei Android-Apps: Die Erfassungs-App nimmt Kästen, Regalböden und einzelne Bücher auf und führt den Verkauf. Die Bibliotheks-App ist für den Alltag und hat nur einen einfachen Buch-Scan. Mistral liest, Databricks bestimmt und reichert an. Der Verkauf läuft direkt über Databricks. Für die Bibliothek holt sich ein Synology-Plugin die Daten in Intervallen und hält sie lokal. Gebaut wird in zwei Phasen: Erfassung und Verkauf laufen zuerst lokal, beginnend mit einem Pilot mit zehn Regalböden, und kommen nach dem Funktionstest in die Cloud. Danach folgt die Bibliothek. Größtes offenes Risiko ist, ob die kostenlose Databricks-Version Mistral und die Buchkataloge erreicht.
 
 Bauweise, Tests, Entwicklung mit Skills und Agents, Betrieb und Entscheidungen: [Architektur und Engineering](architektur.md)
 
@@ -50,7 +50,7 @@ flowchart TB
 
 Beide teilen sich Kamera, Barcode, API-Zugriff und Gestaltung als gemeinsame Module. Der folgende Teil beschreibt die Erfassungs-App; die Bibliotheks-App steht unter „Zwei Endanwendungen“.
 
-Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf Netz, Upload oder Pipeline. „Backend“ meint die Gegenstelle der App: das Synology-Plugin oder eine Databricks App.
+Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf Netz, Upload oder Pipeline. „Backend“ meint die Gegenstelle der App: das Synology-Plugin oder eine Databricks App. In Phase 1 läuft das Programm der Databricks App am eigenen Rechner, siehe „Umsetzung“.
 
 | Modus | Gedacht für | Verarbeitung | Rückmeldung |
 | --- | --- | --- | --- |
@@ -162,6 +162,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler, an die App gemeldet |
 | Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge, Bewegungsdaten, vollständig ja/nein |
 | Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild, Barcode, gelesener Text |
+| Bronze | `katalogantworten` | Anfrage, Quelle, Zeitpunkt und Rohantwort; Grundlage für eine Neuberechnung ohne neue Abfragen |
 | Bronze | `importe` | Buchdaten aus BOOKcook, Zeile für Zeile, mit Datei und Profilversion; nur Bibliothek |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
 | Silber | `nutzung` | Lesestatus, Bewertung, Notizen und Schlagwörter; nur auf dem Synology, nicht in Databricks |
@@ -401,9 +402,9 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 1. **Ein Vertrag:** Eine gemeinsame Beschreibung legt die API fest. Jedes Backend muss die automatischen Tests für alle Funktionen bestehen, die es anbietet.
 2. **Fähigkeiten statt Sonderfälle:** Die App fragt über `info`, was das Backend kann. Sie enthält keine Abfragen wie „wenn Synology, dann“.
 3. **Änderungen als Ereignisse:** Jede Änderung hat eine eigene Kennung. Sie darf doppelt oder über beide Backends ankommen und zählt trotzdem nur einmal.
-4. **Eine Nummerierung:** Änderungsnummern für den Katalog vergibt nur Databricks, je Sammlung getrennt; sie passen daher auf beiden Seiten. Notizen und Lesestatus nummeriert das Synology selbst. Die App behält eigene Änderungen, bis die zuständige Seite sie bestätigt. Ein Wechsel des Backends verliert so nichts.
+4. **Eine Nummerierung:** Änderungsnummern für den Katalog vergibt nur die Pipeline, je Sammlung getrennt; sie passen daher auf beiden Seiten. Notizen und Lesestatus nummeriert das Synology selbst. Die App behält eigene Änderungen, bis die zuständige Seite sie bestätigt. Ein Wechsel des Backends verliert so nichts.
 5. **Konflikte:** Bei Notizen und Angaben gilt die jüngste Änderung je Feld. Bestätigte Angaben schlagen immer die KI.
-6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, muss der Pilot zeigen.
+6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, zeigt der Zugriffstest vorab. Laut derselben Anleitung gilt die Anmeldung per Token für Adressen unter `/api/`. Ob `/v1` deshalb überall unter `/api` liegt und wie der Schlüssel der Sammlung daneben mitgeschickt wird, legt der Vertrag nach diesem Test fest.
 7. **Ein Zugang, eine Sammlung:** Jeder Schlüssel gilt für genau eine Sammlung. Das Synology und die Bibliotheks-App können andere Sammlungen gar nicht lesen.
 
 ## Databricks und Mistral
@@ -435,17 +436,61 @@ Die Pipeline sortiert vor, sie ermittelt keine verbindlichen Verkaufspreise.
 
 ## Umsetzung
 
-Der Pilot braucht noch keine App: Zehn Regalböden mit der normalen Kamera zeigen, ob das Lesen funktioniert.
+Das MVP entsteht in zwei Phasen: zuerst lokal, dann in der Cloud ([Entscheidung 0014](entscheidungen/0014-zuerst-lokal-dann-cloud.md)). Die Bibliothek folgt danach.
 
-1. **Zugriff testen:** Erreicht der Databricks-Zugang Mistral und die Kataloge?
-2. **Pilot:** Zehn unterschiedliche Böden, etwa 250 Bücher, mit mindestens 20 Büchern je Hauptsprache. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit und Trefferquote vergleichen.
+**Umfang des MVP (Annahme, siehe offene Fragen):** eine Sammlung erfassen, prüfen und verkaufen, mit der Liste besonderer Bücher. Dazu gehören Barcode-Scan, Bestätigen und Entscheiden in der App, denn ohne Barcode gibt es keine ISBN-Liste. Nicht dabei sind die Buch-Automatik, das Synology-Plugin, die Bibliotheks-App und BOOKcook.
+
+### Vorab: Zugriff testen
+
+Ein kleiner Test in Databricks, bevor viel gebaut ist: Erreicht der Zugang Mistral und die Kataloge, und klappt die Anmeldung an einer Databricks App vom Handy aus? Außerdem zeigt er, welche Spark-Version Serverless-Version 5 verwendet. Phase 1 wartet nicht auf das Ergebnis. Es entscheidet, wie Phase 2 aussieht:
+
+| Ergebnis | Weg in Phase 2 |
+| --- | --- |
+| alles erreichbar | Übertragung wie unten beschrieben |
+| Mistral oder Kataloge gesperrt | bezahlter Zugang oder ein Bildmodell, das Databricks selbst anbietet; bis zu deiner Entscheidung bleibt der Betrieb lokal |
+| Anmeldung vom Handy unpraktisch | anderen Zugang für die App suchen, bevor sie umgestellt wird |
+
+### Phase 1: lokal
+
+Alles läuft am eigenen Rechner, nur Mistral und die Kataloge werden über das Netz gefragt. Womit Databricks nachgebildet wird, steht in der [Architektur](architektur.md#lokale-umgebung).
+
+1. **Lokale Umgebung:** Ein Befehl startet ein dünnes Gerüst. Ein künstlicher, per Skript erzeugter Testkasten läuft mit einer nachgestellten KI-Antwort durch alle Schichten, auch wenn die Schritte noch wenig können. Ein zweiter Lauf ändert nichts. Bevor echte Daten entstehen, schließt Git alle lokalen Datenordner aus.
+2. **Pilot:** Er braucht noch keine App. Zehn unterschiedliche Böden, mit der normalen Kamera fotografiert, etwa 250 Bücher, mit mindestens 20 Büchern je Hauptsprache. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit und Trefferquote vergleichen. Beim Einlesen werden Ortsdaten entfernt, bevor ein Foto gespeichert oder an Mistral geschickt wird.
 3. **Entscheidung:** Vorschlag für die Schwelle: je Sprache mindestens 90 % der Titel richtig und höchstens 2 % erfundene Titel.
 4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung.
-5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Als Backend zuerst die Databricks App, die gemeinsame API steht aber von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart. Das Bestätigen einzelner Ausgaben und der Buch-Scan folgen in der zweiten Version.
-6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Beides läuft ganz über Databricks, ohne Synology.
-7. **Bibliothek:** Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
+5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Backend ist das Programm der späteren Databricks App, das vorerst am eigenen Rechner läuft; die gemeinsame API steht von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart.
+6. **Verkauf:** Bronze und Silber für alles, dann der Gold-Layer Verkauf mit der Liste besonderer Bücher. Dazu kommt die zweite Version der App: Barcode scannen, Ausgaben bestätigen, Bücher vormerken und über besondere entscheiden.
+7. **Export und Import:** Ein Werkzeug sichert eine Sammlung vollständig und spielt sie in eine leere Umgebung ein. Es dient der Sicherung und später der Übertragung.
 
-Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann später.
+Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und QR-Etiketten im Bild. Die Erfassungs-App kommt dann später, der Funktionstest und Phase 2 ebenso.
+
+**Funktionstest als Übergang:** Phase 2 beginnt, wenn lokal alles davon stimmt:
+
+- Ein echter Kasten läuft vom Foto am Handy über den Barcode-Scan bis zur ISBN-Liste durch.
+- Ein zweiter Lauf mit denselben Eingaben ändert nichts, auch keine bestätigte Korrektur.
+- Netzausfall und Neustart während des Uploads verlieren kein Foto.
+- Mindestens ein vorgemerktes Buch ist dabei, und es steht in keiner Verkaufsliste.
+- Eine exportierte Sammlung ist nach dem Import in eine leere Umgebung vollständig.
+- Die Trefferquote aus Schritt 3 ist erreicht.
+
+### Phase 2: Übertragung in die Cloud
+
+1. **Einrichten:** Schemas, Bildspeicher, Datenbank und Jobs entstehen aus dem Code im Repository. Geheimnisse werden einmal von Hand hinterlegt.
+2. **Anmeldung:** Die App bekommt die OAuth-Anmeldung an Databricks, die lokal nicht nötig war.
+3. **Testkasten:** Der künstliche Kasten aus Phase 1 läuft in einer eigenen Testsammlung. Dabei werden Anmeldung, Kontingent, Laufzeit und der 24-Stunden-Stopp geprüft.
+4. **Lokal anhalten:** Es wird nichts mehr erfasst oder entschieden. Die Warteschlangen am Handy sind leer, alle Jobs fertig.
+5. **Übernehmen:** Das Werkzeug aus Phase 1 kopiert die ganze Sammlung unverändert: Fotos, alle Schichten und die Datenbank des Servers, mit denselben Kennungen und Änderungsnummern. So gehen auch Vormerkungen von Hand, Standorte, gescannte ISBNs und Pakete mit. Nur die Geräteschlüssel werden neu vergeben.
+6. **Vergleichen:** Anzahl und Inhalt stimmen in jeder Tabelle überein, besonders bei den vorgemerkten Büchern. Zur Probe berechnet die Cloud Silber und Gold aus den gespeicherten Antworten in ein eigenes Schema noch einmal, ohne neue Aufrufe an KI oder Kataloge. Jede Abweichung wird erklärt oder behoben.
+7. **Umstellen:** Die Erfassungs-App bekommt die neue Adresse und einen neuen Schlüssel, die lokalen Schlüssel werden gesperrt. Ab dann wird nur noch in der Cloud erfasst.
+8. **Dashboard:** Die Kennzahlen gibt es lokal schon als Abfragen, die Seiten dazu entstehen erst in Databricks.
+
+**Rückweg:** Bis zur ersten Aufnahme in der Cloud genügt es, die App zurückzustellen. Danach holt dasselbe Werkzeug den Stand aus der Cloud zurück. Die lokale Kopie bleibt, bis du sie ausdrücklich zum Löschen freigibst.
+
+Übernahme und Umstellung im echten Bestand brauchen deine ausdrückliche Freigabe.
+
+### Danach: Bibliothek
+
+Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
 ## Offene Fragen
 
@@ -457,3 +502,6 @@ Ist die Zeit knapp, reichen Kamera und QR-Etiketten im Bild. Die App kommt dann 
 6. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
 7. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
 8. Welche Lizenz soll gelten?
+9. Umfasst das MVP nur Erfassung und Verkauf, oder gehört ein Teil der Bibliothek dazu?
+10. Wird schon in Phase 1 wirklich verkauft, oder erst nach der Übertragung?
+11. Wie streng sind die Schwellen im Pilot? Bei 20 Büchern je Sprache ist jeder Fehler schon fünf Prozentpunkte wert, „höchstens 2 % erfunden“ heißt dort also: keiner.
