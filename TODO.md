@@ -9,7 +9,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-1 - **Mistral-Key ablegen:** Zugang unter <https://console.mistral.ai> mit Ausgabenlimit anlegen, Key in `~/.config/kolophon/secrets.env` als `MISTRAL_API_KEY=…` – der Pilot liest damit echte Fotos.
 - [ ] TD-2 - **Fotos für den Pilot:** zehn unterschiedliche Regalböden mit der normalen Kamera, dazu ein Kasten mit überlappenden Bildern – ohne sie lässt sich die Trefferquote nicht messen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
-- [ ] TD-4 - **Platz auf der Systemplatte schaffen:** `docker system df` ansehen – bei voller Platte bricht die lokale Umgebung ab.
 
 ## Phase 1 (lokal)
 
@@ -25,4 +24,5 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-4 - **Platz auf der Systemplatte schaffen:** erledigt, wieder reichlich frei. [2026-12-31]
 - [x] TD-5 - **Vertrag: API, Ereignisse, KI-Antworten:** in `contracts/`, mit Beispielen und Tests – [#4](https://github.com/tgd1975/kolophon/issues/4). [2026-12-31]
