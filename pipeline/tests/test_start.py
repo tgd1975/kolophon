@@ -14,7 +14,7 @@ from kolophon_lokal import serverless
 
 import nachgestellt
 from hilfen import WURZEL, Speicher, Welt
-from kolophon_pipeline import cli, einstellungen
+from kolophon_pipeline import cli, einstellungen, konfiguration
 from kolophon_pipeline.ablage import OrdnerAblage
 
 ISBN = "9783000000010"
@@ -246,3 +246,37 @@ def test_sperre_liegt_im_ordner_der_sammlung(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "gibt-es-nicht"))
     with OrdnerAblage(tmp_path).lauf_sperre("probe-a"):
         assert (tmp_path / "probe_a" / ".lauf.lock").is_file()
+
+
+@pytest.mark.parametrize("weitere, neu", [([], False), (["--neu-lesen"], True)])
+def test_aufruf_reicht_zweck_und_neu_lesen_weiter(start, monkeypatch, weitere, neu):
+    laeufe = []
+    monkeypatch.setattr(cli, "lauf", laeufe.append)
+    assert start(*weitere, zweck="bibliothek") == 0
+    (k,) = laeufe
+    assert (k.zweck, k.ki.neu, k.sammlung) == ("bibliothek", neu, "probe-a")
+
+
+def test_modell_gibt_es_nur_mit_schluessel(monkeypatch, caplog):
+    konfig = konfiguration.laden(WURZEL / "config", WURZEL / "prompts")
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    assert cli._anschluesse(konfig)[0] is None
+    monkeypatch.setenv("MISTRAL_API_KEY", SCHLUESSEL)
+    modell, abruf = cli._anschluesse(konfig)
+    assert modell.adresse == konfig.ki["adresse"] and abruf
+    assert SCHLUESSEL not in caplog.text
+
+
+def test_andere_sammlungen_warten_nicht(tmp_path):
+    ablage = OrdnerAblage(tmp_path)
+    durch = threading.Event()
+
+    def andere():
+        with ablage.lauf_sperre("probe-b"):
+            durch.set()
+
+    with ablage.lauf_sperre("probe-a"):
+        faden = threading.Thread(target=andere)
+        faden.start()
+        assert durch.wait(5)
+    faden.join(5)

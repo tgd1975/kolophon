@@ -1,6 +1,7 @@
 """Modell und Kataloge: Anfrageform, Antworten lesen, Ausfälle. Kein Aufruf geht ins Netz."""
 import io
 import json
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import parse_qs, urlsplit
@@ -81,6 +82,14 @@ def test_unbrauchbare_katalogantwort(name, antwort):
         vorhandene()[name].lies(antwort)
 
 
+@pytest.mark.parametrize("name, gueltig", [("dnb", DNB), ("bnf", BNF)])
+def test_dokumenttyp_macht_auch_eine_sonst_gueltige_antwort_unbrauchbar(name, gueltig):
+    assert vorhandene()[name].lies(gueltig)
+    kopf, _, rest = gueltig.partition("?>")
+    with pytest.raises(ValueError):
+        vorhandene()[name].lies(f'{kopf}?><!DOCTYPE x [<!ENTITY a "b">]>{rest}')
+
+
 @pytest.mark.parametrize("name", ["dnb", "bnf", "openlibrary"])
 def test_abfrage_bleibt_ein_wert(name):
     """Gelesenes kann die Abfrage nicht umbauen: Anführungszeichen und Steuerzeichen fallen weg."""
@@ -136,15 +145,20 @@ def test_dauerhafter_fehler_wird_nicht_endlos_gefragt():
     assert len(abrufe) == 3
 
 
-def test_anfragen_an_eine_quelle_haben_abstand():
+def test_anfragen_an_eine_quelle_haben_abstand(monkeypatch):
+    uhr = [1000.0]  # die Zeit steht, außer der Test stellt sie weiter
+    monkeypatch.setattr(time, "monotonic", lambda: uhr[0])
     konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
     pausen = []
     dienst = KatalogDienst(Tabellen(Speicher(), "probe"), konfig.kataloge,
                            lambda url: (200, OPEN_LIBRARY), Uhr(), schlaf=pausen.append)
     dienst.frage("openlibrary", Suche(titel="a"))
     dienst.frage("openlibrary", Suche(titel="b"))
-    assert len(pausen) == 1 and pausen[0] == pytest.approx(
-        konfig.kataloge["openlibrary"]["abstand_sekunden"], abs=0.2)
+    abstand = konfig.kataloge["openlibrary"]["abstand_sekunden"]
+    assert pausen == [pytest.approx(abstand)]
+    uhr[0] += abstand + 0.4
+    dienst.frage("openlibrary", Suche(titel="c"))
+    assert pausen == [pytest.approx(abstand)], "nach dem Abstand wird nicht mehr gewartet"
 
 
 # --- Mistral ---

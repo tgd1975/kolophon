@@ -4,7 +4,10 @@ from dataclasses import replace
 
 import pytest
 
+from hilfen import Speicher
+from kolophon_pipeline.ki import KiDienst
 from kolophon_pipeline.modell import Antwort, ModellLehntAb, ModellNichtErreichbar
+from kolophon_pipeline.tabellen import Tabellen
 
 
 def _ersatz(welt, aufgabe, antworten):
@@ -206,3 +209,66 @@ def test_neuer_prompt_kostet_erst_mit_neu_lesen(welt):
     assert neue and {a.aufgabe for a in neue} == {"ruecken_lesen"}
     assert {z["prompt_version"] for z in welt.zeilen("ki_antworten")
             if z["aufgabe"] == "ruecken_lesen"} == {"1", "2"}
+
+
+# --- Tageslimit und Zählung ---
+
+def _ki(welt, antwort, speicher):
+    """Ein KI-Dienst, dessen Modell `antwort` liefert oder wirft."""
+
+    class Modell:
+        def frage(self, anfrage):
+            if isinstance(antwort, Exception):
+                raise antwort
+            return antwort
+
+    return KiDienst(Tabellen(speicher, "probe"), Modell(), welt.konfig, welt.uhr)
+
+
+def test_jeder_aufruf_der_kosten_kann_zaehlt_gegen_das_tageslimit(welt):
+    speicher, summe = Speicher(), 0.0
+    reserve = _ki(welt, None, speicher).teuerster_aufruf("seite_lesen")
+    einzeln = (1000 * welt.konfig.ki["preis_eingabe_usd_je_million"]
+               + 100 * welt.konfig.ki["preis_ausgabe_usd_je_million"]) / 1e6
+    faelle = [
+        (ModellNichtErreichbar("Zeitlimit", abgerechnet=True), reserve),
+        (ModellNichtErreichbar("HTTP 503"), 0.0),
+        (Antwort("kein JSON", 1000, 100), 2 * einzeln),  # ungültig, einmal wiederholt
+        (Antwort("kein JSON"), 2 * reserve),  # ohne Angabe der Token
+    ]
+    for i, (antwort, kosten) in enumerate(faelle):
+        k = _ki(welt, antwort, speicher)
+        k.frage("seite_lesen", f"eingabe{i}", None, bild=b"x")
+        k.spuelen()
+        summe += kosten
+        assert _ki(welt, None, speicher).ausgegeben_heute() == pytest.approx(summe)
+    welt.uhr.weiter(days=1)
+    assert _ki(welt, None, speicher).ausgegeben_heute() == 0.0
+
+
+def test_index_ausserhalb_der_liste_ist_ungueltig(welt):
+    welt.lege_ab()
+    _ersatz(welt, "ausgabe_waehlen", ['{"index": 99, "begruendung": null}'])
+    welt.lauf()
+    welt.lauf()
+    wahlen = [z for z in welt.zeilen("ki_antworten") if z["aufgabe"] == "ausgabe_waehlen"]
+    assert [z["gueltig"] for z in wahlen].count(False) == 1
+    assert all(e["ausgabe"] for e in welt.zeilen("exemplare") if e["gelesen_titel"])
+
+
+def test_ausfaelle_zaehlen_nicht_als_unbrauchbar(welt):
+    welt.lege_ab()
+    _ersatz(welt, "buchruecken_finden", [ModellNichtErreichbar("HTTP 503")] * 4)
+    for _ in range(4):
+        welt.lauf()
+        assert set(_staende(welt)) == {("wartet", "ki_nicht_erreichbar")}
+    welt.lauf()
+    assert {s for s, _ in _staende(welt)} == {"verarbeitet"}
+
+
+def test_mehr_funde_als_erwartet_ist_unbrauchbar(welt):
+    welt.lege_ab()
+    welt.konfig = replace(welt.konfig, grenzen=replace(welt.konfig.grenzen, funde_je_foto=1))
+    welt.lauf()
+    assert set(_staende(welt)) == {("fehlgeschlagen", "ki_antwort_ungueltig")}
+    assert not welt.zeilen("buchruecken")

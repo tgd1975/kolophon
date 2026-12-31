@@ -59,3 +59,44 @@ def test_namen_werden_geprueft(name):
     with pytest.raises(ValueError):
         SparkSpeicher(spark, name).anlegen("probe")
     assert not any(t.startswith(("MERGE", "CREATE")) for t in spark.sql_texte)
+
+
+class Gelesen(Spark):
+    """`table().selectExpr().collect()` liefert vorgegebene Zeilen, Zeiten als Mikrosekunden."""
+
+    def __init__(self, zeilen):
+        super().__init__()
+        self.zeilen = zeilen
+
+    def table(self, name):
+        self.sql_texte.append(name)
+        return self
+
+    def collect(self):
+        return [type("Zeile", (), {"asDict": lambda s, z=z: dict(z)})() for z in self.zeilen]
+
+
+def test_zeiten_gehen_als_zahl_hin_und_zurueck():
+    mikro = 1_793_491_200_000_001
+    wann = datetime(2026, 11, 1, 0, 0, 0, 1, tzinfo=UTC)
+    spark = Spark()
+    SparkSpeicher(spark, "kolophon_test").einfuegen("probe", "ereignisse", [ZEILE | {"zeitpunkt": wann}])
+    assert mikro in spark.daten[0]
+    assert "timestamp_micros(`zeitpunkt`) AS `zeitpunkt`" in spark.sql_texte
+
+    gelesen = Gelesen([ZEILE | {"zeitpunkt": mikro, "empfangen": None}])
+    (zeile,) = SparkSpeicher(gelesen, "kolophon_test").lesen("probe", "ereignisse")
+    assert (zeile["zeitpunkt"], zeile["empfangen"]) == (wann, None)
+    assert "unix_micros(`zeitpunkt`) AS `zeitpunkt`" in gelesen.sql_texte
+
+
+@pytest.mark.parametrize("art, erwartet", [
+    ("einfuegen", "WHEN NOT MATCHED THEN INSERT *"),
+    ("aendern", "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"),
+    ("loeschen", "WHEN MATCHED THEN DELETE"),
+])
+def test_je_art_des_schreibens_die_passende_klausel(art, erwartet):
+    spark = Spark()
+    getattr(SparkSpeicher(spark, "kolophon_test"), art)("probe", "ereignisse", [ZEILE])
+    (merge,) = [t for t in spark.sql_texte if t.startswith("MERGE INTO")]
+    assert merge.endswith("ON ziel.`ereignis` = neu.`ereignis` " + erwartet)

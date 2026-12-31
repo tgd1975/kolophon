@@ -163,12 +163,17 @@ def test_status_von_hand_gilt_und_steht_im_verlauf(welt):
     assert e["status"] == "spenden"
     (wechsel,) = welt.zeilen("statusverlauf")
     assert (wechsel["status"], wechsel["ereignis"]) == ("spenden", kennung)
+    assert _aenderung(welt, "exemplar", exemplar)["status"] == "spenden"
+    assert [z["ereignis"] for z in welt.zeilen("ereignisse")] == [kennung]
     # Erst Gold Verkauf meldet ein Ereignis als verarbeitet
     assert not welt.zeilen("verarbeitet")
 
 
 def test_vorgemerktes_buch_ist_zurueckgehalten(welt):
     exemplar = _regal(welt)[0]["exemplar"]
+    welt.ereignis("paket_zugeordnet", {"exemplar": exemplar, "paket": "P01"}, zeit="2026-11-02T09:00:00Z")
+    welt.lauf()
+    assert _aenderung(welt, "exemplar", exemplar)["paket"] == "P01"
     welt.ereignis("vorgemerkt", {"exemplar": exemplar, "art_des_werts": "persoenlich", "grund": "Erbstück"})
     welt.lauf()
     daten = _aenderung(welt, "exemplar", exemplar)
@@ -183,8 +188,12 @@ def test_vormerkung_auf_noch_unbekanntem_bild_bleibt_offen(welt):
     welt.ereignis("vorgemerkt", {"bild": bild, "punkt": {"x": 0.02, "y": 0.5},
                                  "art_des_werts": "persoenlich", "grund": None})
     welt.lauf()
-    vorgemerkt = [e for e in welt.zeilen("exemplare") if e["status"] == "zurueckgehalten"]
-    assert vorgemerkt, "die Vormerkung trifft ein Buch, sobald das Bild gelesen ist"
+    # Der Punkt liegt am linken Rand: Gesperrt ist genau das Buch dort
+    getroffen = {z["buchruecken"] for z in welt.zeilen("buchruecken") if z["bild"] == bild
+                 and z["x"] <= 0.02 <= z["x"] + z["breite"] and z["y"] <= 0.5 <= z["y"] + z["hoehe"]}
+    soll = {e["exemplar"] for e in welt.zeilen("exemplare") if getroffen & set(e["buchruecken"])}
+    vorgemerkt = {e["exemplar"] for e in welt.zeilen("exemplare") if e["status"] == "zurueckgehalten"}
+    assert len(soll) == 1 and vorgemerkt == soll, "die Vormerkung trifft, sobald das Bild gelesen ist"
 
 
 def test_ereignis_zu_unbekanntem_exemplar_wartet(welt):

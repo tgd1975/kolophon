@@ -1,7 +1,12 @@
 """Was am Regal gleich bleiben muss: Plätze, Böden und Exemplare über neue Antworten hinweg."""
+import io
+import json
 import uuid
 from dataclasses import replace
 
+from PIL import Image, ImageDraw
+
+from hilfen import Welt
 from kolophon_pipeline import bilder, ids
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.vorbereiten import fuer_modell
@@ -171,3 +176,30 @@ def test_regalfoto_mit_etikett(welt):
     platz = {s["exemplar"]: s["position"] for s in orte}
     nach_platz = sorted(welt.zeilen("exemplare"), key=lambda e: platz[e["exemplar"]])
     assert [links[e["buchruecken"][0]] for e in nach_platz] == sorted(links.values())
+
+
+def _regalbild(*rahmen: tuple[int, str]) -> bytes:
+    """Stehende Rücken an den genannten Stellen; jeder mit eigener Farbe."""
+    bild = Image.new("RGB", (1000, 600), (250, 250, 250))
+    zeichner = ImageDraw.Draw(bild)
+    for i, (links, titel) in enumerate(rahmen):
+        zeichner.rectangle((links, 100, links + 60, 500), fill=(40 + 60 * i, 90, 160))
+        zeichner.text((links + 5, 120), titel, fill=(255, 255, 255))
+    ablage = io.BytesIO()
+    bild.save(ablage, "JPEG", quality=95)
+    return ablage.getvalue()
+
+
+def test_plaetze_von_links_und_eine_gemeldete_luecke(tmp_path):
+    stellen = [(700, "Rechts"), (100, "Links"), (170, "Mitte")]
+    kasten = [{"name": "eins", "boden": 1, "inhalt": _regalbild(*stellen), "ruecken": [
+        {"rahmen": [links, 100, links + 61, 501], "titel": titel, "autor": "Erna Erfunden",
+         "sprache": "de", "rest": False} for links, titel in stellen]}]
+    welt = Welt(tmp_path / "ablage", kasten)
+    welt.lege_ab()
+    welt.lauf()
+    titel = {e["exemplar"]: e["gelesen_titel"] for e in welt.zeilen("exemplare")}
+    plaetze = {titel[s["exemplar"]]: s["position"] for s in welt.zeilen("standorte")}
+    assert plaetze == {"Links": 1, "Mitte": 2, "Rechts": 3}
+    (meldung,) = [json.loads(z["daten"]) for z in welt.zeilen("rueckmeldungen") if z["art"] == "kasten"]
+    assert [x["hinweis"] for x in meldung["luecken"]] == [welt.konfig.pipeline["meldungen"]["luecke_ohne_fund"]]
