@@ -40,6 +40,8 @@ data class Stand(
     val vorschlaege: List<VerkaufsVorschlag> = emptyList(),
     val verkaufStand: String? = null,
     val pakete: List<Paketinhalt> = emptyList(),
+    /** Fotos, in denen etwas vorgemerkt ist. */
+    val markiert: Set<String> = emptySet(),
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
@@ -81,6 +83,7 @@ private fun baue(
         vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
         verkaufStand = listen?.stand ?: vorschlaege?.stand,
         pakete = pakete(buecher, ohne),
+        markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
     )

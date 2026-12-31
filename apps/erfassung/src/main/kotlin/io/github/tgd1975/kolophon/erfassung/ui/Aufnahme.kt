@@ -40,6 +40,7 @@ import io.github.tgd1975.kolophon.api.Isbn
 import io.github.tgd1975.kolophon.api.Punkt
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.bereinigt
+import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.kamera.Ausloeser
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
@@ -91,6 +92,14 @@ private fun LetztesBild(modell: AppModell, stand: Stand) {
             }
             TextButton({ modell.oeffne(Seite.Markieren(bild.id)) }) { Text("Im Foto vormerken") }
         }
+    }
+}
+
+/** Vor dem Verwerfen: Mit den Fotos ginge auch eine Vormerkung darin verloren. */
+@Composable
+fun VormerkungsWarnung(stand: Stand, bilder: List<BildZeile>) {
+    if (bilder.any { it.id in stand.markiert }) {
+        Warnung("In einem dieser Fotos ist ein Buch vorgemerkt. Mit dem Verwerfen geht die Vormerkung verloren.")
     }
 }
 
@@ -165,7 +174,10 @@ fun Kasten(modell: AppModell, stand: Stand) {
             modell.verwerfe(offen.id)
             verwerfen = false
             modell.zurueck()
-        }) { Text("${anzahl(bilder.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.") }
+        }) {
+            Text("${anzahl(bilder.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.")
+            VormerkungsWarnung(stand, bilder)
+        }
     }
 }
 
@@ -233,7 +245,10 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
             verwerfen = false
             barcode = null
             seite = "vorderseite"
-        }) { Text("Die Fotos dieses Buchs werden vom Handy gelöscht.") }
+        }) {
+            Text("Die Fotos dieses Buchs werden vom Handy gelöscht.")
+            VormerkungsWarnung(stand, bilder)
+        }
     }
 }
 

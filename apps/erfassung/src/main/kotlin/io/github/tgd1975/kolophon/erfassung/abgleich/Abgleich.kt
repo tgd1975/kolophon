@@ -58,6 +58,9 @@ object Ablage {
 
     /** Abweichung der Uhr des Handys, solange sie falsch geht. */
     const val UHR_ABWEICHUNG = "uhr_abweichung"
+
+    /** Davor steht je ein Foto, in dem etwas vorgemerkt ist; bleibt auch nach dem Versand. */
+    const val MARKIERT = "markiert/"
     internal const val DATENBESTAND = "datenbestand"
     internal const val SEIT_RUECKMELDUNG = "seit_rueckmeldung"
     internal const val SEIT_AENDERUNG = "seit_aenderung"

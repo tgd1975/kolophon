@@ -302,6 +302,7 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
             weg = null
         }) {
             Text("Die Fotos dieser Aufnahme werden vom Handy gelöscht.")
+            VormerkungsWarnung(stand, stand.bilderVon(id))
         }
     }
 }

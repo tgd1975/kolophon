@@ -4,7 +4,9 @@ import androidx.room.withTransaction
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
+import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Dateien
@@ -48,7 +50,10 @@ class Speicher(
         val ersetzt = db.withTransaction {
             check(z.aufnahme(aufnahme)?.abgeschlossen == null) { "Die Aufnahme ist schon abgeschlossen" }
             val vorhanden = z.bilder(aufnahme)
-            val alte = vorhanden.filter { seite != null && it.seite == seite }
+            // Ein Foto mit Vormerkung bleibt und geht mit, sonst ginge sie verloren.
+            val (markiert, alte) = vorhanden.filter { seite != null && it.seite == seite }
+                .partition { z.lies(Ablage.MARKIERT + it.id) != null }
+            markiert.forEach { z.aendere(it.copy(seite = null, barcode = null)) }
             alte.forEach { z.loescheBild(it.id) }
             z.neu(
                 BildZeile(
@@ -66,7 +71,8 @@ class Speicher(
     /** Der Barcode gehört zur Rückseite, ohne sie zum ersten Bild. */
     suspend fun setzeBarcode(aufnahme: String, barcode: String) = db.withTransaction {
         val bilder = z.bilder(aufnahme)
-        val ziel = bilder.firstOrNull { it.seite == "rueckseite" } ?: bilder.firstOrNull() ?: return@withTransaction
+        val ziel = bilder.firstOrNull { it.seite == "rueckseite" } ?: bilder.firstOrNull { it.seite != null }
+            ?: bilder.firstOrNull() ?: return@withTransaction
         bilder.filter { it.barcode != null && it.id != ziel.id }.forEach { z.aendere(it.copy(barcode = null)) }
         z.aendere(ziel.copy(barcode = barcode))
     }
@@ -102,6 +108,9 @@ class Speicher(
         }
         val zeit = uhr.jetzt()
         db.withTransaction {
+            if (eingabe is Eingabe.Vorgemerkt && eingabe.bild != null) {
+                z.schreibe(AblageZeile(Ablage.MARKIERT + eingabe.bild, ""))
+            }
             for (teil in teile) {
                 z.neu(
                     EreignisZeile(
