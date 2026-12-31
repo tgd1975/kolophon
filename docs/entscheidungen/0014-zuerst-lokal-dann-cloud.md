@@ -25,4 +25,4 @@ Womit Databricks lokal nachgebildet wird, steht in der [Architektur](../architek
 - Phase 1 braucht kein Databricks-Konto und funktioniert für sich allein.
 - Spark und Unity Catalog lokal zu betreiben, ist für diese Datenmenge mehr Aufwand als nötig. Das ist der Preis für den einfachen Umstieg.
 - Einiges zeigt sich erst in Phase 2: Anmeldung, Internetzugriff, Kontingente, Dashboards. Ein kurzer Zugriffstest vorab verringert das Risiko.
-- Lokal erfasste Daten müssen übernommen werden, ohne die KI noch einmal zu bezahlen.
+- Lokal erfasste Daten müssen vollständig und unverändert übernommen werden. Das Werkzeug dafür entsteht schon in Phase 1.
