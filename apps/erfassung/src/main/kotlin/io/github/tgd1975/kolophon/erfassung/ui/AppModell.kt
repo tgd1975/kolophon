@@ -285,10 +285,16 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         val hier = seiten.last()
         val aktiv = ort ?: einstellungen.standort
         val aufnahme = ziele[hier]
+        // Nach dem Abschließen oder Verwerfen steht der Knopf noch einen Augenblick da.
+        val seiteZu = art == "kasten" && hier != Seite.Kasten || art == "buch" && hier !is Seite.Einzelbuch
         val vorher = davor
         viewModelScope.launch {
             val bild = try {
                 vorher?.join()
+                // Sonst entstünde eine eigene Aufnahme mit diesem einen Foto. Noch ist nichts ausgelöst.
+                check(!seiteZu && (aufnahme == null || !speicher().istAbgeschlossen(aufnahme))) {
+                    "Die Aufnahme ist schon zu"
+                }
                 // Meldet sich die Kamera nicht, ist nach dem Zeitlimit Schluss; ein späteres Bild verfällt.
                 val kamerabild = withTimeoutOrNull(BuildConfig.AUSLOESEN_SEKUNDEN * 1_000L) { loeseAus() }
                     ?: error("Die Kamera antwortet nicht")
@@ -304,7 +310,7 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
             } catch (e: Exception) {
                 val text = "Das Foto ist nicht gelungen. Bitte noch einmal."
                 // Wer die Seite inzwischen verlassen hat, erfährt es dort, wo er jetzt ist.
-                if (seiten.last() == hier) meldung = text else verpasst = text
+                if (seiten.last() == hier && !seiteZu) meldung = text else verpasst = text
                 danach(false)
                 return@launch
             } finally {

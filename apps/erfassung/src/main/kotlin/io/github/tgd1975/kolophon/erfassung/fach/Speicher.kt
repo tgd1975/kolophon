@@ -110,6 +110,8 @@ class Speicher(
 
     suspend fun istOffen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.let { it.abgeschlossen == null } == true
 
+    suspend fun istAbgeschlossen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.abgeschlossen != null
+
     private fun lies(standort: String) = VertragJson.decodeFromString(Standort.serializer(), standort)
 
     /** Das nächste Foto dieses Kastens beginnt den Boden darunter. */

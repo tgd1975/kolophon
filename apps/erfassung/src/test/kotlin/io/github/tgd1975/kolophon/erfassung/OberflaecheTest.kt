@@ -506,10 +506,57 @@ class OberflaecheTest {
     }
 
     @Test
-    fun ausloesenNachDemAbschlussWartetAufIhn() = ausloesenWartet({ it?.abgeschlossen != null }) { schliesse(it) {} }
+    fun ausloesenNachDemVerwerfenWartetDarauf() = ausloesenWartet({ it == null }) { verwerfe(it) }
+
+    /**
+     * D3: Nach dem Abschließen steht der Knopf noch einen Augenblick da. Ein Tipp löst dann nicht mehr
+     * aus, sonst entstünde eine eigene Aufnahme mit einem Foto.
+     */
+    private fun loestNichtAus(
+        seite: Seite,
+        art: String,
+        abschluss: String,
+        vorbereitet: suspend () -> String,
+        tun: AppModell.(String) -> Unit,
+    ) {
+        var aufnahme = ""
+        val modell = modell { aufnahme = vorbereitet() }
+        regel.runOnUiThread { modell.oeffne(seite) }
+        if (seite is Seite.Einzelbuch) waehle("Weiter mit diesem Buch")
+        zeige(abschluss)
+        var ausgeloest = false
+        var gelungen: Boolean? = null
+        regel.runOnUiThread {
+            modell.tun(aufnahme)
+            modell.nimmAuf({
+                ausgeloest = true
+                Kamerabild("kein Bild".toByteArray(), 0)
+            }, art) { gelungen = it }
+        }
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            gelungen != null
+        }
+        assertEquals(false, ausgeloest)
+        assertEquals(false, gelungen)
+        assertEquals(emptyList<Any>(), rohbilder())
+        zeige("Das Foto ist nicht gelungen. Bitte noch einmal.")
+    }
 
     @Test
-    fun ausloesenNachDemVerwerfenWartetDarauf() = ausloesenWartet({ it == null }) { verwerfe(it) }
+    fun ausloesenNachDemBuchfertigLoestNichtAus() = loestNichtAus(
+        Seite.Einzelbuch(null), "buch", "Buch fertig", { buchMitVorderseite() },
+    ) { schliesse(it) {} }
+
+    @Test
+    fun ausloesenNachDemKastenabschlussLoestNichtAus() = loestNichtAus(
+        Seite.Kasten, "kasten", "Kasten abschließen", { kasten(false).first },
+    ) { schliesse(it) { zurueck() } }
+
+    @Test
+    fun einTippAufDieSchonGeschlosseneSeiteLoestNichtAus() = loestNichtAus(
+        Seite.Kasten, "kasten", "Kasten abschließen", { kasten(false).first },
+    ) { zurueck() }
 
     /** B1: Bricht die Kamera ab, weil man die Seite verlassen hat, erfährt man es dort, wo man ist. */
     @Test
