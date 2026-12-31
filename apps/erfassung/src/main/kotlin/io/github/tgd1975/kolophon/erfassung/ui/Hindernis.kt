@@ -25,8 +25,11 @@ fun Stand.hindernisse(): List<VerkaufsVorschlag> = vorschlaege.filter {
 
 fun Stand.hindernis(exemplar: String): VerkaufsVorschlag? = hindernisse().firstOrNull { it.exemplar == exemplar }
 
-fun Stand.offeneFreigabe(exemplar: String): EreignisZeile? =
-    Sicht.offeneFreigabe(ereignisse, aufnahmen, exemplar, vorschlaege.firstOrNull { it.exemplar == exemplar }?.isbn)
+fun Stand.offeneFreigabe(exemplar: String): EreignisZeile? {
+    // Nur eine gescannte ISBN ist ein voriger Scan; was der Katalog nannte, zählt nicht.
+    val gescannt = vorschlaege.firstOrNull { it.exemplar == exemplar }?.takeIf { it.isbn_aus_scan }?.isbn
+    return Sicht.offeneFreigabe(ereignisse, aufnahmen, exemplar, gescannt)
+}
 
 @Composable
 fun FreigabeUnterwegs(freigabe: EreignisZeile) = Hinweis(

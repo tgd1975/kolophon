@@ -24,6 +24,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -98,6 +99,9 @@ private fun <T> lies(leser: DeserializationStrategy<T>, daten: String): T? =
 
 /** quelle der Ausgabe, die die Pipeline aus Korrekturen ableitet. */
 private const val VON_HAND = "hand"
+
+private const val SCAN = "isbn_gescannt"
+private const val AUSGABE = "ausgabe"
 
 object Sicht {
     fun buecher(
@@ -378,30 +382,70 @@ object Sicht {
         }
 
     /**
-     * Die eigene Freigabe, die noch nicht verarbeitet ist (Verarbeitetes wird gelöscht), sofern sich
-     * danach nichts an den Angaben geändert hat: keine Korrektur, keine andere ISBN, keine Ausgabe,
-     * keine Aufnahme. isbn: die der Server bisher kennt.
+     * Die eigene Freigabe, die noch nicht verarbeitet ist (Verarbeitetes wird gelöscht), sofern sie
+     * nicht verfallen ist, wie contracts/ unter „Verfall der Freigabe“ beschreibt. scanVorher: der Scan,
+     * den der Server schon kennt. Ein neues Regalfoto, auf dem das Buch steht, erkennt erst der Server.
      */
     fun offeneFreigabe(
         ereignisse: List<EreignisZeile>,
         aufnahmen: List<AufnahmeZeile>,
         exemplar: String,
-        isbn: String?,
+        scanVorher: String?,
     ): EreignisZeile? {
-        val eigene = geltende(ereignisse).filter { it.second.text("exemplar") == exemplar }
-        val stelle = eigene.indexOfLast { it.first.art == "entscheidung_besonders" }
-        val (zeile, daten) = eigene.getOrNull(stelle) ?: return null
-        // Ein erster Scan ändert nichts, erst eine andere ISBN als die bisher bekannte.
-        fun gescannt(teil: List<Pair<EreignisZeile, JsonObject>>) =
-            teil.filter { it.first.art == "isbn_gescannt" }.mapNotNull { it.second.text("isbn") }
-        val isbns = listOfNotNull(gescannt(eigene.take(stelle)).lastOrNull() ?: isbn) +
-            gescannt(eigene.drop(stelle + 1))
-        val geaendert = eigene.drop(stelle + 1).any { it.first.art in AENDERT_ANGABEN } || isbns.distinct().size > 1 ||
-            aufnahmen.any { it.exemplar == exemplar && it.begonnen.wand > zeile.zeit.wand }
-        return zeile.takeIf { daten.text("entscheidung") == "doch_verkaufen" && !geaendert }
+        val eigene = geltende(ereignisse)
+        val (zeile, daten) = eigene.lastOrNull {
+            it.first.art == "entscheidung_besonders" && it.second.text("exemplar") == exemplar
+        } ?: return null
+        val seit = zeile.zeit.wand
+        // Was der Server nie nimmt, ist keine Aufnahme des Buchs.
+        val aufgenommen = aufnahmen.any { a ->
+            a.exemplar == exemplar && !a.endgueltig && a.abgeschlossen?.let { it.wand >= seit } == true
+        }
+        return zeile.takeIf {
+            daten.text("entscheidung") == "doch_verkaufen" && !aufgenommen &&
+                !geaendert(eigene, exemplar, seit, scanVorher)
+        }
     }
 
-    private val AENDERT_ANGABEN = setOf("angabe_korrigiert", "ausgabe_bestaetigt")
+    /**
+     * Nennt eine Eingabe ab `seit` etwas anderes als davor? Der erste Scan und die erste Ausgabe heben
+     * nichts auf, eine erste Korrektur schon. Verglichen wird nur mit dem, was ein Mensch gesagt hat.
+     */
+    private fun geaendert(
+        eigene: List<Pair<EreignisZeile, JsonObject>>,
+        exemplar: String,
+        seit: Long,
+        scanVorher: String?,
+    ): Boolean {
+        val bisher = HashMap<String, JsonElement?>()
+        if (scanVorher != null) bisher[SCAN] = JsonPrimitive(scanVorher)
+        var geaendert = false
+        for ((zeile, daten) in eigene) {
+            for ((feld, wert) in angaben(zeile.art, daten, exemplar)) {
+                val anders = if (feld in bisher) bisher[feld] != wert else feld != SCAN && feld != AUSGABE
+                if (anders && zeile.zeit.wand >= seit) geaendert = true
+                bisher[feld] = wert
+            }
+        }
+        return geaendert
+    }
+
+    /** Was eine Eingabe über das Buch sagt, je Feld und Wert. */
+    private fun angaben(art: String, daten: JsonObject, exemplar: String): List<Pair<String, JsonElement?>> {
+        if (art == "freigegeben") {
+            // Mit Ausgabe wirkt die Kastenfreigabe wie eine Bestätigung.
+            return daten["exemplare"]?.jsonArray.orEmpty().map { it.jsonObject }
+                .filter { it.text("exemplar") == exemplar && it.text("ausgabe") != null }
+                .map { AUSGABE to it["ausgabe"] }
+        }
+        if (daten.text("exemplar") != exemplar) return emptyList()
+        return when (art) {
+            "angabe_korrigiert" -> listOf(daten.text("feld").orEmpty() to daten["wert"])
+            "isbn_gescannt" -> listOf(SCAN to daten["isbn"])
+            "ausgabe_bestaetigt" -> listOf(AUSGABE to daten["ausgabe"])
+            else -> emptyList()
+        }
+    }
 
     /** Der jüngste eigene Titel zum Buch, der noch nicht verarbeitet ist. */
     fun offenerTitel(ereignisse: List<EreignisZeile>, exemplar: String): String? = geltende(ereignisse)
