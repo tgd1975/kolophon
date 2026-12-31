@@ -164,11 +164,14 @@ def _lege_ab(ziel: Path, inhalt: bytes) -> None:
     ziel.parent.mkdir(parents=True, exist_ok=True)
     # Neu angelegt (O_EXCL) und nur für den Besitzer lesbar (0600)
     griff, halb = tempfile.mkstemp(prefix=f".{ziel.name}.", dir=ziel.parent)
-    with os.fdopen(griff, "wb") as datei:
-        datei.write(inhalt)
-        datei.flush()
-        os.fsync(datei.fileno())
-    os.replace(halb, ziel)
+    try:
+        with os.fdopen(griff, "wb") as datei:
+            datei.write(inhalt)
+            datei.flush()
+            os.fsync(datei.fileno())
+        os.replace(halb, ziel)
+    finally:  # Klartext bleibt nicht liegen, auch wenn die Platte voll ist
+        Path(halb).unlink(missing_ok=True)
 
 
 def _schreibe(s: Sicherung, passwort: str, orte: wo.Orte, ablage: OrdnerAblage, tabellen,

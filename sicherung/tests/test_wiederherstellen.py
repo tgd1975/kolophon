@@ -338,3 +338,14 @@ def test_abbruch_nach_dem_abschluss_sagt_dass_alles_da_ist(quelle, neu, monkeypa
     marke = str(neu.orte.sammlung("probe-a") / UNVOLLSTAENDIG)
     assert any("Eingespielt und geprüft ist alles" in m and marke in m for m in meldungen), meldungen
     assert wiederherstellen.HALB not in meldungen
+
+
+def test_scheitert_das_schreiben_bleibt_keine_zwischendatei(tmp_path, monkeypatch):
+    """Sie trüge den Klartext, unter einem Namen, den niemand sucht."""
+    def voll(griff):
+        raise OSError("kein Platz mehr")
+
+    monkeypatch.setattr(os, "fsync", voll)
+    with pytest.raises(OSError, match="kein Platz"):
+        wiederherstellen._lege_ab(tmp_path / "ordner" / "stand.json", b"geheim")
+    assert list((tmp_path / "ordner").iterdir()) == []
