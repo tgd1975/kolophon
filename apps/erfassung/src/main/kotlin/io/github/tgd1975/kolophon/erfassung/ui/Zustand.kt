@@ -22,6 +22,7 @@ import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.OffenesRohbild
 import io.github.tgd1975.kolophon.erfassung.fach.Paketinhalt
 import io.github.tgd1975.kolophon.erfassung.fach.bodenstand
+import io.github.tgd1975.kolophon.erfassung.fach.mitNachfotoUnterwegs
 import io.github.tgd1975.kolophon.erfassung.fach.pakete
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
@@ -123,7 +124,7 @@ private fun baue(
         bodenwechsel = werte.filterKeys { it.startsWith(Ablage.BODEN) }.mapKeys { it.key.removePrefix(Ablage.BODEN) },
         bodenWartet = werte.keys.filter { it.startsWith(Ablage.BODEN_WARTET) }
             .map { it.removePrefix(Ablage.BODEN_WARTET) }.toSet(),
-        pakete = pakete(buecher, ohne),
+        pakete = pakete(buecher, ohne + mitNachfotoUnterwegs(aufnahmen, bilder, eintraege)),
         markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
