@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 
-from . import Aufnahme, Bild, Ereignis, Sammlung, Schluessel
+from . import Aufnahme, Bild, DatenVorhanden, Ereignis, Sammlung, Schluessel
 
 MIGRATIONEN = Path(__file__).parent / "migrationen"
 _SPERRE = 4_711_001  # pg_advisory_xact_lock: nur eine Migration zugleich
@@ -62,18 +62,16 @@ class SpeicherInPostgres:
 
     def ausstehende(self) -> list[str]:
         with self._verbinde() as db:
-            return _ausstehende(db)
+            return ausstehende_migrationen(db)
 
-    def migriere(self) -> list[str]:
+    def migriere(self, nur_ohne_daten: bool = False) -> list[str]:
         """Wendet an, was fehlt, alles in einer Transaktion. Ein zweiter Lauf tut nichts."""
         with self._verbinde() as db:
             db.execute("SELECT pg_advisory_xact_lock(%s)", (_SPERRE,))
-            db.execute("CREATE TABLE IF NOT EXISTS migrationen ("
-                       "name text PRIMARY KEY, angewendet timestamptz NOT NULL DEFAULT now())")
-            offen = _ausstehende(db)
-            for name in offen:
-                db.execute((MIGRATIONEN / name).read_text(encoding="utf-8"))
-                db.execute("INSERT INTO migrationen (name) VALUES (%s)", (name,))
+            offen = ausstehende_migrationen(db)
+            if offen and nur_ohne_daten and hat_daten(db, sperren=True):
+                raise DatenVorhanden
+            wende_an(db, offen)
         return offen
 
     # --- Sammlungen und Schlüssel ---
@@ -172,7 +170,26 @@ class SpeicherInPostgres:
         return [_ereignis(z) for z in zeilen]
 
 
-def _ausstehende(db) -> list[str]:
+def wende_an(db, namen: list[str]) -> None:
+    """Die genannten Migrationen in der Transaktion des Aufrufers (auch für sicherung/)."""
+    db.execute("CREATE TABLE IF NOT EXISTS migrationen ("
+               "name text PRIMARY KEY, angewendet timestamptz NOT NULL DEFAULT now())")
+    for name in namen:
+        db.execute((MIGRATIONEN / name).read_text(encoding="utf-8"))
+        db.execute("INSERT INTO migrationen (name) VALUES (%s)", (name,))
+
+
+def hat_daten(db, sperren: bool = False) -> bool:
+    """Aufnahmen oder Ereignisse (auch für sicherung/). Mit `sperren` kommt bis zum Ende der
+    Transaktion des Aufrufers nichts dazu."""
+    tabellen = [t for t in ("aufnahmen", "ereignisse")
+                if db.execute("SELECT to_regclass(%s) IS NOT NULL AS da", (t,)).fetchone()["da"]]
+    if sperren and tabellen:
+        db.execute(f"LOCK TABLE {', '.join(tabellen)} IN SHARE MODE")
+    return any(db.execute(f"SELECT EXISTS (SELECT 1 FROM {t}) AS da").fetchone()["da"] for t in tabellen)
+
+
+def ausstehende_migrationen(db) -> list[str]:
     angewendet = set()
     if db.execute("SELECT to_regclass('migrationen') IS NOT NULL AS da").fetchone()["da"]:
         angewendet = {z["name"] for z in db.execute("SELECT name FROM migrationen").fetchall()}

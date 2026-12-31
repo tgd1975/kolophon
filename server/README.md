@@ -33,7 +33,7 @@ Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 
 | Befehl | Wirkung |
 | --- | --- |
-| `migrieren` | Datenbank auf den Stand des Programms bringen; ein zweiter Lauf ändert nichts |
+| `migrieren` | Datenbank auf den Stand des Programms bringen; ein zweiter Lauf ändert nichts. Liegen Aufnahmen oder Ereignisse vor, verweigert er eine anstehende Migration: [`kolophon-sicherung migrieren`](../sicherung/README.md#migration-der-datenbank) sichert vorher |
 | `sammlung-anlegen <kennung> --name … --zweck aufloesen\|bibliothek` | Sammlung samt Ordnern anlegen, dann ein Lauf der Pipeline |
 | `schluessel-erzeugen <sammlung> --name …` | neuer Geräteschlüssel, im Klartext nur dieses eine Mal |
 | `schluessel-liste [<sammlung>]` | Kennungen, ohne die Schlüssel |
@@ -69,8 +69,10 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
 - **Parameter in Spark:** Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter, weil der Parser von
   Delta sie fallen lässt. `tabellen/spark.py` gibt die Werte deshalb als Tabelle mit; im SQL-Text stehen sie nie.
-- **Noch offen:** `databricks-sql-connector` und die Anmeldung der Databricks App. Eine Sicherung vor `migrieren`
-  kommt mit #11. Eine Begrenzung der Anfragen (429) gibt es in Phase 1 nicht.
+- **Sicherung:** [`sicherung/`](../sicherung/README.md). Während sie läuft, wartet der Server mit dem Speichern; Geräteschlüssel
+  sind nicht gesichert.
+- **Noch offen:** `databricks-sql-connector` und die Anmeldung der Databricks App. Eine Begrenzung der Anfragen (429)
+  gibt es in Phase 1 nicht.
 
 ## Tests
 

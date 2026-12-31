@@ -178,3 +178,14 @@ def test_unsinnige_konfiguration(tmp_path, inhalt):
     (tmp_path / "server.toml").write_text(inhalt)
     with pytest.raises(ValueError):
         einstellungen.lade(tmp_path / "server.toml")
+
+
+@pytest.mark.parametrize("daten_da, ausstehend, code", [
+    (True, ["0002_neu.sql"], 1), (False, ["0002_neu.sql"], 0), (True, [], 0),
+], ids=["daten", "leer", "aktuell"])
+def test_migrieren_verlangt_bei_daten_vorher_eine_sicherung(welt_cli, daten_da, ausstehend, code):
+    welt_cli.speicher.offen = list(ausstehend)
+    welt_cli.speicher.hat_daten = lambda: daten_da
+    ergebnis, _, fehler = welt_cli("migrieren")
+    assert ergebnis == code and welt_cli.speicher.offen == ([] if code == 0 else ausstehend)
+    assert ("kolophon-sicherung migrieren" in fehler) == (code == 1)

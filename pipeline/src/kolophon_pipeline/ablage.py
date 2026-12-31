@@ -14,6 +14,12 @@ from pathlib import Path
 from . import ids
 
 _SAMMLUNG = re.compile(r"[a-z][a-z0-9-]{0,39}")
+# Marke einer angefangenen Wiederherstellung (sicherung/): Solange sie liegt, läuft nichts.
+UNVOLLSTAENDIG = ".wiederherstellung-laeuft"
+
+
+class Unvollstaendig(Exception):
+    """Die Sammlung ist nur zum Teil wiederhergestellt."""
 
 
 def schema_name(sammlung: str) -> str:
@@ -86,4 +92,6 @@ class OrdnerAblage:
         # Im Ordner der Sammlung: Ein Name unter /tmp wäre zu erraten und vorab zu belegen
         with open(ordner / ".lauf.lock", "a") as datei:
             fcntl.flock(datei, fcntl.LOCK_EX)
+            if (ordner / UNVOLLSTAENDIG).exists():
+                raise Unvollstaendig(sammlung)
             yield

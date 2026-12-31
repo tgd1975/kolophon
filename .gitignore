@@ -26,6 +26,13 @@
 *.mrc
 *.dbc
 *.zip
+# Sicherungen einer Sammlung (sicherung/), auch halb geschriebene
+*.gpg
+*.gpg.teil
+# Von Hand entschlüsselt: die Sicherung selbst und was darin liegt
+*.sicherung
+*.tar
+*.jsonl
 
 # Ausnahmen: Grafiken der Dokumentation und Symbole der Apps, nur ohne Metadaten
 !/docs/bilder/**/*.jpg

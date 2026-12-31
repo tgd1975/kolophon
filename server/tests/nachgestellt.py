@@ -11,7 +11,7 @@ from dataclasses import replace
 
 import kolophon_contracts as vertrag
 
-from kolophon_server.speicher import Aufnahme, Bild, Ereignis, Sammlung, Schluessel
+from kolophon_server.speicher import Aufnahme, Bild, DatenVorhanden, Ereignis, Sammlung, Schluessel
 from kolophon_server.tabellen import mit_namen
 
 
@@ -21,6 +21,7 @@ class SpeicherImSpeicher:
         self._aufnahmen, self._bilder, self._ereignisse = {}, {}, {}
         self._sperre = threading.RLock()
         self.gebuendelt = False
+        self.offen: list[str] = []  # ausstehende Migrationen
 
     @contextmanager
     def buendel(self):
@@ -31,10 +32,16 @@ class SpeicherImSpeicher:
             self.gebuendelt = False
 
     def ausstehende(self):
-        return []
+        return list(self.offen)
 
-    def migriere(self):
-        return []
+    def migriere(self, nur_ohne_daten=False):
+        if self.offen and nur_ohne_daten and self.hat_daten():
+            raise DatenVorhanden
+        angewendet, self.offen = self.offen, []
+        return angewendet
+
+    def hat_daten(self):
+        return bool(self._aufnahmen or self._ereignisse)
 
     def sammlung_anlegen(self, sammlung: Sammlung) -> bool:
         with self._sperre:

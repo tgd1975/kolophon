@@ -56,11 +56,17 @@ class Ereignis:
     empfangen: str
 
 
+class DatenVorhanden(Exception):
+    """Vor dieser Migration muss gesichert werden."""
+
+
 class Speicher(Protocol):
     def ausstehende(self) -> list[str]:
         """Noch nicht angewendete Migrationen."""
 
-    def migriere(self) -> list[str]: ...
+    def migriere(self, nur_ohne_daten: bool = False) -> list[str]:
+        """Mit `nur_ohne_daten` geschieht nichts, sondern `DatenVorhanden`, wenn eine Migration
+        ansteht und Aufnahmen oder Ereignisse vorliegen: Dann ist vorher zu sichern."""
 
     def buendel(self) -> AbstractContextManager[None]:
         """Alle Zugriffe dieses Fadens darin teilen sich eine Verbindung. Jeder gilt sofort."""
