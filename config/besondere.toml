@@ -17,6 +17,7 @@ exildruck = "Exildruck"
 untergrunddruck = "Untergrunddruck"
 zeitdokument = "Zeitdokument"
 werkausgabe = "Werkausgabe"
+sammlung = "Sammlung"
 antiquariat_zahlt_mehr = "Vergleichsangebot von Hand geprüft"
 
 [[merkmalregel]]
@@ -45,7 +46,7 @@ sicherheit = 0.8
 
 [[merkmalregel]]
 art = "zusammenhang"
-merkmale = ["werkausgabe"]
+merkmale = ["werkausgabe", "sammlung"]
 grund = "Teil eines Zusammenhangs"
 sicherheit = 0.7
 

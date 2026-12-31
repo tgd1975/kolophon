@@ -49,3 +49,32 @@ def test_die_suche_findet_verbotene_importe(tmp_path):
         encoding="utf-8",
     )
     assert set(importe(probe)) == {"pyspark", "databricks", "delta"}
+
+
+DATEIMODULE = {"os", "io", "pathlib", "shutil", "tempfile", "glob", "sqlite3", "socket",
+               "subprocess", "urllib", "http", "importlib"}
+DATEIAUFRUFE = {"open", "read_text", "read_bytes", "write_text", "write_bytes"}
+
+
+def dateizugriffe(datei):
+    for knoten in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
+        if isinstance(knoten, ast.Call):
+            name = getattr(knoten.func, "attr", getattr(knoten.func, "id", None))
+            if name in DATEIAUFRUFE:
+                yield name
+    yield from (n for n in importe(datei) if n in DATEIMODULE)
+
+
+def test_core_oeffnet_keine_dateien():
+    funde = {(d.name, n) for d in dateien("src") for n in dateizugriffe(d)}
+    assert not funde
+
+
+def test_die_suche_findet_dateizugriffe(tmp_path):
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import os\nfrom pathlib import Path\n"
+        "def f(p):\n    open(p)\n    Path(p).read_text()\n    p.open()\n",
+        encoding="utf-8",
+    )
+    assert set(dateizugriffe(probe)) == {"os", "pathlib", "open", "read_text"}

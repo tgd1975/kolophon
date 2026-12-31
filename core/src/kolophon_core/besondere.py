@@ -1,7 +1,6 @@
 """Hinweise auf besondere Bücher (Entscheidung 0013). Ein Geldwert kommt nie vor."""
-import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import StrEnum
 
 from .buch import Buch
@@ -17,22 +16,18 @@ class Art(StrEnum):
     SELTEN = "selten"
     ZUSAMMENHANG = "zusammenhang"
     GELD = "geld"
+    UNBESTIMMT = "unbestimmt"  # von Hand ohne Angabe, oder eine unbrauchbare Antwort
 
 
-_ZAHL = r"\d(?:[\d.,']*\d)?(?:\s*(?:[-–]|bis)\s*\d(?:[\d.,']*\d)?)?(?:,[-–])?"
-_WAEHRUNG = r"(?:€|\$|£|₽|(?:EUR|USD|CHF|GBP|RUB|Euro|Dollar|Franken|Schilling|Mark)(?![^\W\d_]))"
-_GELDWERT = re.compile(
-    rf"{_WAEHRUNG}\s*{_ZAHL}|{_ZAHL}\s*{_WAEHRUNG}", re.IGNORECASE
-)
+def art_der_vormerkung(wert) -> Art:
+    """Aus dem Wert des Felds "vorgemerkt": (art_des_werts, grund)."""
+    art = wert[0] if isinstance(wert, tuple) and wert else None
+    return Art(art) if art in tuple(Art) else Art.UNBESTIMMT
 
 
 @dataclass(frozen=True)
 class Hinweis:
-    """Grund und Beleg sind Pflicht; eine Punktzahl allein reicht nicht.
-
-    Geldbeträge werden gestrichen, auch aus Vorschlägen der KI. Der Hinweis selbst bleibt,
-    damit das Buch gesperrt ist.
-    """
+    """Grund und Beleg sind Pflicht; eine Punktzahl allein reicht nicht."""
 
     art: Art
     grund: str
@@ -42,7 +37,7 @@ class Hinweis:
     def __post_init__(self):
         object.__setattr__(self, "art", Art(self.art))
         for feld in ("grund", "beleg"):
-            text = _GELDWERT.sub("[Betrag entfernt]", getattr(self, feld)).strip()
+            text = getattr(self, feld).strip()
             if not text:
                 raise ValueError(f"Hinweis ohne {feld}")
             object.__setattr__(self, feld, text)
@@ -89,6 +84,13 @@ def besondere_regeln_lesen(daten: Mapping, eigene: Mapping | None = None) -> Bes
             if name not in _LISTEN:
                 raise ValueError(f"unbekannte Liste: {name}")
             listen[name] = tuple(dict.fromkeys(listen[name] + tuple(werte)))
+    unbekannt = {m for r in daten["merkmalregel"] for m in r["merkmale"]} - set(daten["merkmale"])
+    if unbekannt:
+        raise ValueError(f"unbekannte Merkmale: {sorted(unbekannt)}")
+    schwellen = {f.name for f in fields(Schwellen)}
+    for name in (daten["alter"]["jahr_vor"], daten["selten"]["hoechstens_treffer"]):
+        if name not in schwellen:
+            raise ValueError(f"unbekannte Schwelle: {name}")
     return BesondereRegeln(
         merkmale=dict(daten["merkmale"]),
         merkmalregeln=tuple(
@@ -159,8 +161,12 @@ def reihen_hinweise(buecher: Iterable[Buch], regeln: BesondereRegeln) -> dict[st
     hinweise = {}
     for (_, gesamt), baende in reihen.items():
         # Nur reine Ziffern zählen; „II“ oder „2a“ wird nicht gedeutet
-        nummern = {int(b.band) for b in baende if b.band.isascii() and b.band.isdigit()}
-        if nummern >= set(range(1, gesamt + 1)):
+        nummern = {
+            int(b.band) for b in baende
+            if len(b.band) <= 4 and b.band.isascii() and b.band.isdigit()
+        }
+        # Erst die Anzahl: Die Gesamtzahl kommt aus einem Katalog und kann riesig sein
+        if len(nummern) >= gesamt and nummern >= set(range(1, gesamt + 1)):
             for buch in baende:
                 hinweise[buch.exemplar] = Hinweis(
                     Art.ZUSAMMENHANG, "Vollständige Reihe",

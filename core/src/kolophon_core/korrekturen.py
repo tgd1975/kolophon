@@ -46,12 +46,12 @@ class Angabe:
     kennung: str
 
 
-def einmalig(eintraege: Iterable) -> list:
-    """Jede Kennung einmal, nach Zeitpunkt und Kennung geordnet."""
-    je_kennung = {}
+def einmalig(eintraege: Iterable, schluessel=lambda e: e.kennung) -> list:
+    """Jeden Schlüssel einmal, nach Zeitpunkt und Kennung geordnet."""
+    je_schluessel = {}
     for eintrag in sorted(eintraege, key=lambda e: (e.zeitpunkt, e.kennung, repr(e))):
-        je_kennung.setdefault(eintrag.kennung, eintrag)
-    return list(je_kennung.values())
+        je_schluessel.setdefault(schluessel(eintrag), eintrag)
+    return list(je_schluessel.values())
 
 
 def aktueller_stand(
@@ -64,6 +64,7 @@ def aktueller_stand(
     """
     stand: dict[str, Angabe] = {}
     for bestaetigt, eintraege in ((False, ki_angaben), (True, ereignisse)):
-        for e in einmalig(eintraege):
+        # Eine KI-Antwort oder eine bestätigte Ausgabe liefert mehrere Felder
+        for e in einmalig(eintraege, lambda e: (e.kennung, e.feld)):
             stand[e.feld] = Angabe(e.wert, bestaetigt, e.zeitpunkt, e.kennung)
     return stand

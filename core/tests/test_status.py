@@ -24,7 +24,7 @@ def ereignis(kennung, minuten, wert):
         (S.OFFEN, S.SPENDEN), (S.OFFEN, S.ENTNOMMEN), (S.ZURUECKGEHALTEN, S.OFFEN),
         (S.ZURUECKGEHALTEN, S.VERKAUFEN), (S.VERKAUFEN, S.ABGEGEBEN),
         (S.ANTIQUARIAT, S.ABGEGEBEN), (S.SPENDEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.OFFEN),
-        (S.ENTNOMMEN, S.ABGEGEBEN), (S.VERKAUFEN, S.VERKAUFEN), (S.VORHANDEN, S.ABGEGEBEN),
+        (S.OFFEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.ABGEGEBEN), (S.VERKAUFEN, S.VERKAUFEN), (S.VORHANDEN, S.ABGEGEBEN),
     ],
 )
 def test_erlaubt(von, nach):
@@ -34,7 +34,7 @@ def test_erlaubt(von, nach):
 @pytest.mark.parametrize(
     "von, nach",
     [
-        (S.OFFEN, S.ABGEGEBEN), (S.ZURUECKGEHALTEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.VERKAUFEN),
+        (S.ZURUECKGEHALTEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.VERKAUFEN),
         (S.ABGEGEBEN, S.OFFEN), (S.ABGEGEBEN, S.VERKAUFEN), (S.OFFEN, S.VORHANDEN),
         (S.VORHANDEN, S.VERKAUFEN),
     ],
@@ -102,11 +102,9 @@ def test_abgegeben_bleibt_trotz_entscheidung():
 
 @pytest.mark.parametrize("wert", ["verkaufen", "antiquariat", "spenden"])
 def test_vorgemerkt_und_unentschieden_sperrt_den_wechsel(wert):
-    von_hand = status_verlauf([vormerkung("a", 1), ereignis("b", 2, wert)])
-    durch_regel = status_verlauf([ereignis("b", 2, wert)], hinweise=("ein Hinweis",))
-    for verlauf in (von_hand, durch_regel):
-        assert verlauf.status == S.OFFEN
-        assert [e.kennung for e in verlauf.abgelehnt] == ["b"]
+    verlauf = status_verlauf([vormerkung("a", 1), ereignis("b", 2, wert)])
+    assert verlauf.status == S.OFFEN
+    assert [e.kennung for e in verlauf.abgelehnt] == ["b"]
 
 
 @pytest.mark.parametrize("wert", ["zurueckgehalten", "entnommen"])
@@ -131,3 +129,62 @@ def test_sperre_im_verlauf_folgt_der_zeit():
     gemischt = alle * 2
     random.Random(2).shuffle(gemischt)
     assert status_verlauf(gemischt) == verlauf
+
+
+@pytest.mark.parametrize("weg", [S.VERKAUFEN, S.ANTIQUARIAT, S.SPENDEN, S.OFFEN])
+def test_abgegeben_bleibt_auch_wenn_sich_der_weg_aendert(weg):
+    alle = [urteil("a", 1, "doch_verkaufen"), ereignis("b", 2, "abgegeben")]
+    verlauf = status_verlauf(alle, weg=weg)
+    assert verlauf.status == S.ABGEGEBEN and verlauf.abgelehnt == ()
+
+
+@pytest.mark.parametrize("wert", ["spenden", "antiquariat", "abgegeben", "offen"])
+def test_juengerer_status_gilt_ueber_der_entscheidung(wert):
+    assert status_verlauf([urteil("a", 1, "behalten"), ereignis("b", 2, wert)]).status == wert
+
+
+@pytest.mark.parametrize("art", ["behalten", "familie", "archiv_bibliothek", "antiquariat"])
+def test_verkaufen_hebt_die_entscheidung_nicht_auf(art):
+    verlauf = status_verlauf([urteil("a", 1, art), ereignis("b", 2, "verkaufen")])
+    assert [e.kennung for e in verlauf.abgelehnt] == ["b"]
+
+
+def markiert(kennung, minuten, art):
+    return Ereignis(kennung, "geraet-1", T + timedelta(minutes=minuten), "vorgemerkt", (art, None))
+
+
+def test_doch_verkaufen_muss_jede_vormerkung_von_hand_decken():
+    marken = [markiert("a", 1, "geld"), markiert("b", 2, None)]
+    teils = status_verlauf(marken + [urteil("c", 3, ("doch_verkaufen", ("unbestimmt",)))], weg=S.SPENDEN)
+    assert teils.status == S.OFFEN
+    ganz = urteil("c", 3, ("doch_verkaufen", ("geld", "unbestimmt")))
+    assert status_verlauf(marken + [ganz], weg=S.SPENDEN).status == S.SPENDEN
+    spaeter = status_verlauf(
+        marken + [ganz, markiert("d", 4, "geld"), ereignis("e", 5, "verkaufen")])
+    assert [e.kennung for e in spaeter.abgelehnt] == ["e"]
+
+
+def test_unbekannte_entscheidung_wird_abgelegt_und_das_buch_bleibt_gesperrt():
+    """Wie in `sperrangaben`: Die jüngste Entscheidung ist unbekannt, also ist nicht entschieden."""
+    verlauf = status_verlauf([
+        vormerkung("v", 0), urteil("a", 1, ("doch_verkaufen", ("unbestimmt",))),
+        urteil("b", 2, "quatsch"), ereignis("c", 3, "verkaufen"),
+    ])
+    assert [e.kennung for e in verlauf.abgelehnt] == ["b", "c"]
+    assert verlauf.status == S.OFFEN
+
+
+def test_die_zeit_ordnet_nicht_die_kennung():
+    """Echte Kennungen sind UUIDs: Das spätere Ereignis hat hier die kleinere."""
+    verlauf = status_verlauf([ereignis("zzz", 1, "verkaufen"), ereignis("aaa", 2, "antiquariat")])
+    assert verlauf.status == S.ANTIQUARIAT
+
+
+def test_vorhandenes_buch_behaelt_seinen_status_bei_einer_entscheidung():
+    assert status_verlauf([urteil("a", 1, "behalten")], start=S.VORHANDEN).status == S.VORHANDEN
+
+
+def test_derselbe_status_waehrend_der_sperre_ist_keine_ablehnung():
+    verlauf = status_verlauf(
+        [ereignis("a", 1, "verkaufen"), vormerkung("b", 2), ereignis("c", 3, "verkaufen")])
+    assert verlauf.status == S.VERKAUFEN and verlauf.abgelehnt == ()

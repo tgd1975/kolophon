@@ -67,3 +67,23 @@ def test_reihenfolge_und_wiederholung_sind_egal(rohe_ki, rohe_ereignisse, zufall
     zufall.shuffle(angaben_doppelt)
     zufall.shuffle(ereignisse_doppelt)
     assert aktueller_stand(angaben_doppelt, ereignisse_doppelt) == erwartet
+
+
+def test_eine_ki_antwort_liefert_mehrere_felder():
+    stand = aktueller_stand([ki("k1", 0, "Nebelsee"), ki("k1", 0, 1999, "jahr")], [])
+    assert (stand["titel"].wert, stand["jahr"].wert) == ("Nebelsee", 1999)
+
+
+def test_ein_ereignis_kann_mehrere_felder_setzen():
+    stand = aktueller_stand([], [ereignis("e1", 0, "Nebelsee"), ereignis("e1", 0, 1999, "jahr")])
+    assert (stand["titel"].wert, stand["jahr"].wert) == ("Nebelsee", 1999)
+
+
+@pytest.mark.parametrize("quelle", ["mensch", "ki"])
+def test_die_zeit_ordnet_nicht_die_kennung(quelle):
+    """Echte Kennungen sind UUIDs: Die spätere Änderung hat hier die kleinere."""
+    if quelle == "ki":
+        stand = aktueller_stand([ki("zzz", 0, "alt"), ki("aaa", 5, "neu")], [])
+    else:
+        stand = aktueller_stand([], [ereignis("zzz", 0, "alt"), ereignis("aaa", 5, "neu")])
+    assert stand["titel"].wert == "neu"

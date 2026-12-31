@@ -1,4 +1,5 @@
 import dataclasses
+import time
 
 import pytest
 
@@ -7,6 +8,7 @@ from kolophon_core.besondere import (
     Art, Hinweis, besondere_hinweise, besondere_regeln_lesen, reihen_hinweise,
 )
 from kolophon_core.buch import Buch
+from kolophon_core.hinweise import alle_hinweise, ki_hinweis
 
 
 def arten(buch, regeln, schwellen):
@@ -77,14 +79,117 @@ def test_unvollstaendige_oder_unbekannte_reihe_ist_kein_zusammenhang(besondere_r
     assert reihen_hinweise(zwei + ohne_zahl + unlesbar, besondere_regeln) == {}
 
 
-def test_hinweis_nennt_nie_einen_geldwert():
-    hinweis = Hinweis(Art.GELD, "Bringt etwa 120 € beim Antiquariat",
-                      "Angebot über EUR 80,50 gesehen, auch 90 Euro", 0.5)
-    for text in (hinweis.grund, hinweis.beleg):
-        assert not any(zeichen.isdigit() for zeichen in text)
-        assert "€" not in text and "EUR" not in text
-    jahr = Hinweis(Art.HISTORISCH, "Druck von 1931", "Impressum, Seite 4", 0.5)
-    assert (jahr.grund, jahr.beleg) == ("Druck von 1931", "Impressum, Seite 4")
+@pytest.mark.parametrize(
+    "betrag",
+    ["120 €", "€ 120", "EUR 80,50", "90 Euro", "Euro 90", "DM 80", "80 DM", "ATS 500", "öS 500",
+     "500 öS", "1,2 Mio. Euro", "20 Franken", "CHF 20", "30 Mark", "5 bis 10 Dollar", "80,- €"],
+)
+def test_ki_hinweis_nennt_nie_einen_geldwert(betrag):
+    text = f"Angebot über {betrag} gesehen"
+    hinweis = ki_hinweis({"art": "geld", "grund": text, "beleg": text, "sicherheit": 0.5})
+    for feld in (hinweis.grund, hinweis.beleg):
+        assert feld == "Angebot über [Betrag entfernt] gesehen"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Chronik der Steiermark 1920", "Krieg in Dänemark 1864", "Sagen aus Franken", "Mark Twain",
+     "1848 in der Ostmark", "Band 3 über den Europarat", "Druck von 1931, Impressum Seite 4",
+     "Die 3 Eurofighter"],
+)
+def test_diese_texte_bleiben(text):
+    hinweis = ki_hinweis({"art": "historisch", "grund": text, "beleg": text, "sicherheit": 0.5})
+    assert hinweis.grund == text
+
+
+def test_hinweise_der_regeln_werden_nicht_veraendert(schwellen):
+    regeln = besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"themen": ["Mark"]}})
+    (hinweis,) = besondere_hinweise(Buch("e", titel="30 Mark"), regeln, schwellen)
+    assert hinweis.beleg == "Titel: 30 Mark"
+
+
+def test_geldfilter_bleibt_auch_bei_langem_text_schnell():
+    beginn = time.perf_counter()
+    for text in ("1" * 200_000, "1." * 100_000, "EUR" + " " * 200_000, " " * 200_000 + "x"):
+        ki_hinweis({"art": "geld", "grund": text, "beleg": "b", "sicherheit": 0.5})
+    assert time.perf_counter() - beginn < 1
+
+
+@pytest.mark.parametrize(
+    "roh",
+    [{}, None, "Widmung", {"art": "teuer", "grund": "g", "beleg": "b", "sicherheit": 0.5},
+     {"art": "selten", "grund": " ", "beleg": 7, "sicherheit": 3}],
+)
+def test_ungueltiger_ki_hinweis_sperrt_trotzdem(roh):
+    hinweis = ki_hinweis(roh)
+    assert hinweis.grund and hinweis.beleg and 0 <= hinweis.sicherheit <= 1
+    assert hinweis.art in (Art.UNBESTIMMT, Art.SELTEN)
+
+
+def test_alle_hinweise_eines_bestands(schwellen):
+    regeln = besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"orte": ["Musterdorf"]}})
+    buecher = [
+        Buch("e1", jahr=1900),
+        Buch("e2", titel="Musterdorf"),
+        Buch("e3", reihe="Lampen", band="1", reihe_baende=2),
+        Buch("e4", reihe="Lampen", band="2", reihe_baende=2),
+        Buch("e5"),
+    ]
+    ki = {"e1": [{"art": "persoenlich", "grund": "g", "beleg": "b", "sicherheit": 0.5}],
+          "e9": [{}]}
+    hinweise = alle_hinweise(buecher, ki, regeln, schwellen)
+    assert {e: sorted(h.art for h in liste) for e, liste in hinweise.items()} == {
+        "e1": ["historisch", "persoenlich"], "e2": ["regional_thematisch"],
+        "e3": ["zusammenhang"], "e4": ["zusammenhang"], "e5": [], "e9": ["unbestimmt"],
+    }
+
+
+def test_sammlung_zu_einem_thema_ist_ein_zusammenhang(besondere_regeln, schwellen):
+    buch = Buch("e", merkmale=frozenset({"sammlung"}))
+    assert arten(buch, besondere_regeln, schwellen) == {Art.ZUSAMMENHANG}
+
+
+def test_riesige_reihe_haelt_nichts_auf(besondere_regeln):
+    baende = [Buch("a", reihe="Lampen", band="1", reihe_baende=10**12),
+              Buch("b", reihe="Kerzen", band="9" * 5000, reihe_baende=2),
+              Buch("c", reihe="Kerzen", band="1", reihe_baende=2)]
+    beginn = time.perf_counter()
+    assert reihen_hinweise(baende, besondere_regeln) == {}
+    assert time.perf_counter() - beginn < 1
+
+
+@pytest.mark.parametrize(
+    "aendern",
+    [lambda d: d["merkmalregel"][0]["merkmale"].append("widmnug"),
+     lambda d: d["alter"].update(jahr_vor="gibt_es_nicht"),
+     lambda d: d["selten"].update(hoechstens_treffer="gibt_es_nicht")],
+)
+def test_namen_werden_beim_lesen_geprueft(aendern):
+    daten = lade("besondere.toml")
+    aendern(daten)
+    with pytest.raises(ValueError):
+        besondere_regeln_lesen(daten, None)
+
+
+@pytest.mark.parametrize(
+    "angaben, art",
+    [(dict(jahr=1945), {Art.HISTORISCH}), (dict(jahr=1946), set()),
+     (dict(katalogtreffer=1), {Art.SELTEN}), (dict(katalogtreffer=2), set())],
+)
+def test_grenzwerte_von_alter_und_seltenheit(besondere_regeln, schwellen, angaben, art):
+    assert arten(Buch("e", **angaben), besondere_regeln, schwellen) == art
+
+
+def test_eigene_listen_finden_auch_ueber_die_schriften(schwellen):
+    eigene = {"listen": {"namen": ["Wymyschlenski"], "orte": ["Клайск"]}}
+    regeln = besondere_regeln_lesen(lade("besondere.toml"), eigene)
+    # Liste „namen“ sucht in Titel, Themen und Autoren, lateinisch gesucht, kyrillisch gefunden
+    for angaben in (dict(autoren=("Вымышленский",)), dict(titel="Вымышленский"),
+                    dict(themen=("Вымышленский",))):
+        assert arten(Buch("e", sprache="ru", **angaben), regeln, schwellen) == {Art.REGIONAL}
+    assert arten(Buch("e", illustratoren=("Вымышленский",)), regeln, schwellen) == set()
+    # Liste „orte“ sucht auch im Feld „orte“, kyrillisch gesucht, lateinisch gefunden
+    assert arten(Buch("e", orte=("Klaisk",)), regeln, schwellen) == {Art.REGIONAL}
 
 
 @pytest.mark.parametrize("feld, wert", [("grund", " "), ("beleg", ""), ("sicherheit", 1.2)])
