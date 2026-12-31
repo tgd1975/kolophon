@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.kamera
 
+import kotlinx.coroutines.suspendCancellableCoroutine
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -25,7 +26,6 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 /** Das Bild der Kamera, wie es kommt; drehung in Grad im Uhrzeigersinn bis aufrecht. */
 class Kamerabild(val jpeg: ByteArray, val drehung: Int)
@@ -42,7 +42,8 @@ class Ausloeser {
         )
         .build()
 
-    suspend fun loeseAus(): Kamerabild = suspendCoroutine { weiter ->
+    /** Abbrechbar: Wer nicht mehr wartet, bekommt nichts; ein Bild, das doch noch kommt, verfällt. */
+    suspend fun loeseAus(): Kamerabild = suspendCancellableCoroutine { weiter ->
         aufnahme.takePicture(
             DIREKT,
             object : ImageCapture.OnImageCapturedCallback() {
