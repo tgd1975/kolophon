@@ -8,6 +8,7 @@ from .verkaufsregeln import GATTUNGEN
 
 # Diese Funde der KI vergisst keine spätere Antwort: Sie halten ein Buch zurück
 _BLEIBENDE_MERKMALE = frozenset({"sammlung", "erstausgabe_moeglich"})
+_JAHRE = range(1000, 2101)  # contracts/: andere Jahre aus Katalog oder KI gelten als leer
 
 
 def buch_aus_angaben(
@@ -37,6 +38,10 @@ def buch_aus_angaben(
         inhalt = wert(feld)
         return inhalt if isinstance(inhalt, int) and not isinstance(inhalt, bool) else None
 
+    def jahr(feld):
+        inhalt = zahl(feld)
+        return inhalt if inhalt is not None and inhalt in _JAHRE else None
+
     merkmale = set(texte("merkmale"))
     for angabe in ki_angaben:
         if angabe.feld == "merkmale" and isinstance(angabe.wert, (tuple, list)):
@@ -59,7 +64,7 @@ def buch_aus_angaben(
         illustratoren=texte("illustratoren"),
         verlag=text("verlag"),
         sprache=sprachkuerzel(text("sprache")) or None,
-        jahr=zahl("druckjahr") or zahl("erscheinungsjahr"),
+        jahr=jahr("druckjahr") or jahr("erscheinungsjahr"),
         isbn=gescannt or text("isbn"),
         # Ein Mensch hat die ISBN geleert: Das Buch hat keine
         ohne_isbn=not gescannt and "isbn" in stand and stand["isbn"].bestaetigt

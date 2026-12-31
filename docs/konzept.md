@@ -318,7 +318,7 @@ Es gilt die erste passende Regel. Annahmen bis zum Pilot:
 
 - Ein Lexikon gilt als alt, wenn es vor 1970 erschienen ist.
 - Was angesehen werden soll, geht vor: Ein beschädigter Kunstband oder ein beschädigtes altes Buch kommt zuerst zum Antiquariat. Ein beschädigtes neueres Buch ohne ISBN wird gespendet.
-- Solange du keinen Status gesetzt hast, folgt er dem Weg. In eine ISBN-Liste kommen nur Bücher mit Status „verkaufen“, für die noch kein Ankäufer geantwortet hat.
+- Solange du keinen Status gesetzt hast, folgt er dem Weg. In eine ISBN-Liste kommen nur Bücher mit Status „verkaufen“, für die noch kein Ankäufer geantwortet hat. In Liste und Paket kommt ein Buch erst, wenn es auf besonderen Wert geprüft ist.
 - Abgegeben bleibt abgegeben: Ein später geänderter Weg oder ein neuer Hinweis nimmt nichts davon zurück.
 
 ### Besondere Bücher

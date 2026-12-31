@@ -8,7 +8,8 @@ from .hinweise import hinweise_von_hand
 from .korrekturen import Angabe, Ereignis, KiAngabe, aktueller_stand
 from .schwellen import Schwellen
 from .sperre import (
-    Freigabe, Sperrangaben, gesperrt, sperrangaben, status_mit_sperre, verkaufsfreigabe,
+    PRUEFUNG_AUSSTEHT, Freigabe, Sperrangaben, gesperrt, sperrangaben, status_mit_sperre,
+    verkaufsfreigabe,
 )
 from .status import Status, Verlauf, status_verlauf, wirksamer_status
 from .verkauf import Verkaufsweg, verkaufsweg
@@ -19,7 +20,7 @@ from .verkaufsregeln import Verkaufsregeln
 class Bewertung:
     stand: Mapping[str, Angabe]
     hinweise: tuple[Hinweis, ...]  # die übergebenen und die von Hand
-    weg: Verkaufsweg | None  # None, solange gesperrt
+    weg: Verkaufsweg | None  # None, solange gesperrt; ohne Prüfung nur der Hinweis darauf
     verlauf: Verlauf
     angaben: Sperrangaben  # für `isbn_listen`
     status: Status  # anzuzeigen
@@ -34,14 +35,22 @@ def bewerte_exemplar(
     hinweise: Iterable[Hinweis],
     regeln: Verkaufsregeln,
     schwellen: Schwellen,
+    *,
+    geprueft: bool,
 ) -> Bewertung:
-    """`buch` aus `vertragsfelder.buch_aus_angaben`, `hinweise` aus `hinweise.alle_hinweise`."""
+    """`buch` aus `vertragsfelder.buch_aus_angaben`, `hinweise` aus `hinweise.alle_hinweise`.
+
+    `geprueft`: Die Prüfung auf besondere Bücher samt `buch_einordnen` ist gelaufen.
+    """
     ereignisse = list(ereignisse)
     stand = aktueller_stand(ki_angaben, ereignisse)
     alle = tuple(hinweise) + hinweise_von_hand(ereignisse)
-    weg = verkaufsweg(buch, regeln, schwellen)
+    if geprueft:
+        weg = verkaufsweg(buch, regeln, schwellen)
+    else:
+        weg = Verkaufsweg(Status.OFFEN, PRUEFUNG_AUSSTEHT, PRUEFUNG_AUSSTEHT, None)
     verlauf = status_verlauf(ereignisse, weg=weg.weg)
-    angaben = sperrangaben(stand, wirksamer_status(verlauf, weg.weg), alle)
+    angaben = sperrangaben(stand, wirksamer_status(verlauf, weg.weg), alle, geprueft=geprueft)
     gescannt = stand.get("isbn_gescannt")
     return Bewertung(
         stand=stand,

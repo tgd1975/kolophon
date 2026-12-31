@@ -71,9 +71,10 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), hinweise=()):
+    def bewerte(ki_angaben=(), ereignisse=(), hinweise=(), geprueft=True):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
-        return bewerte_exemplar(buch, ki_angaben, ereignisse, hinweise, verkaufsregeln, schwellen)
+        return bewerte_exemplar(buch, ki_angaben, ereignisse, hinweise, verkaufsregeln, schwellen,
+                                geprueft=geprueft)
 
     return bewerte
 
@@ -144,3 +145,27 @@ def test_abgegeben_bleibt_bei_geaendertem_weg(bewerte, jahr):
 
 def test_ankaufsergebnis(bewerte):
     assert bewerte(ereignisse=[von_hand("angenommen", False)]).angaben.ankauf_gemeldet
+
+
+def test_bis_zur_pruefung_gibt_es_einen_hinweis_statt_eines_verkaufswegs(bewerte):
+    spenden = [ki("merkmale", ("buchclub",))]
+    ergebnis = bewerte(spenden, geprueft=False)
+    assert (ergebnis.weg.weg, ergebnis.weg.hinweis, ergebnis.weg.regel) == (
+        Status.OFFEN, "Prüfung auf besondere Bücher steht aus", None)
+    assert ergebnis.status == Status.OFFEN and not ergebnis.freigabe.darf
+    assert not ergebnis.angaben.geprueft
+    # Ein von Hand gesetzter Status bleibt, die Sperre auch
+    assert bewerte(spenden, [von_hand("status", "spenden")], geprueft=False).status == Status.SPENDEN
+    gesperrt = bewerte(spenden, hinweise=(HINWEIS,), geprueft=False)
+    assert gesperrt.weg is None and gesperrt.status == Status.ZURUECKGEHALTEN
+
+
+@pytest.mark.parametrize("jahr", [999, 2101, 0, -5, 19500])
+def test_unmoegliche_jahre_gelten_als_leer(jahr):
+    assert buch_aus_angaben("e1", [ki("erscheinungsjahr", jahr)], []).jahr is None
+    assert buch_aus_angaben("e1", [ki("druckjahr", jahr), ki("erscheinungsjahr", 1950)], []).jahr == 1950
+
+
+@pytest.mark.parametrize("jahr", [1000, 2100])
+def test_die_grenzjahre_gelten(jahr):
+    assert buch_aus_angaben("e1", [ki("erscheinungsjahr", jahr)], []).jahr == jahr
