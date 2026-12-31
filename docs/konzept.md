@@ -309,6 +309,13 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 | Fremdsprachig mit ISBN | wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen |
 | Fremdsprachig ohne ISBN, etwa ältere sowjetische Ausgaben | Antiquariat mit passendem Schwerpunkt, sonst spenden |
 
+Es gilt die erste passende Regel. Annahmen bis zum Pilot:
+
+- Ein Lexikon gilt als alt, wenn es vor 1970 erschienen ist.
+- Was angesehen werden soll, geht vor: Ein beschädigter Kunstband oder ein beschädigtes altes Buch kommt zuerst zum Antiquariat. Ein beschädigtes neueres Buch ohne ISBN wird gespendet.
+- Solange du keinen Status gesetzt hast, folgt er dem Weg. In eine ISBN-Liste kommen nur Bücher mit Status „verkaufen“, für die noch kein Ankäufer geantwortet hat.
+- Abgegeben bleibt abgegeben: Ein später geänderter Weg oder ein neuer Hinweis nimmt nichts davon zurück.
+
 ### Besondere Bücher
 
 Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
@@ -327,6 +334,16 @@ Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entst
 2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast.
 3. **Ansehen:** Die App zeigt die Liste nach Kasten und Boden sortiert. Du nimmst das Buch heraus, schlägst es auf und fotografierst Impressum, Widmung oder Beilagen.
 4. **Entscheiden:** behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
+
+| Entscheidung | Status | Verkauf |
+| --- | --- | --- |
+| noch keine | zurückgehalten | gesperrt |
+| behalten, in der Familie weitergeben, Archiv oder Bibliothek anbieten | entnommen | gesperrt |
+| Antiquariat | Antiquariat | gesperrt |
+| doch verkaufen | aus dem Verkaufsweg | frei |
+
+- **Doch verkaufen** gilt nur für die Arten der Gründe, die du dabei gesehen hast. Kommt später eine andere Art dazu oder merkst du das Buch noch einmal vor, ist es wieder gesperrt.
+- **Nur ein Mensch entscheidet:** Keine Antwort der KI hebt eine Sperre auf. Ein schon abgegebenes Buch bleibt abgegeben.
 
 - **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
 - **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
