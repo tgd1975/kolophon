@@ -130,7 +130,7 @@ def test_widmung_bleibt_auch_wenn_eine_neue_antwort_sie_nicht_sieht(welt):
     welt.modell.seiten = {
         k: v | {"widmung_handschriftlich": False} for k, v in welt.modell.seiten.items()}
     prompts = dict(welt.konfig.prompts)
-    prompts["seite_lesen"] = replace(prompts["seite_lesen"], version="2")
+    prompts["seite_lesen"] = replace(prompts["seite_lesen"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     welt.lauf(neu=True)
     assert welt.zeilen("exemplare")[0]["merkmale"] == ["widmung"]

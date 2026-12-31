@@ -15,12 +15,15 @@ def regalfotos(k: Kontext) -> list[dict]:
     )
 
 
-def pruefung(funde_hoechstens: int):
-    """Was das Schema nicht sagt: Rahmen im Bild und nicht zu viele, sonst gilt nichts davon."""
+def pruefung(funde_hoechstens: int, ueberstand: float):
+    """Was das Schema nicht sagt: Rahmen im Bild und nicht zu viele, sonst gilt nichts davon.
+
+    Das Modell misst nicht genau: Um `ueberstand` darf ein Rahmen hinausragen, er wird gestutzt."""
+    rand = 1 + ueberstand + 1e-9
 
     def passt(daten: dict) -> bool:
         return len(daten["buchruecken"]) <= funde_hoechstens and all(
-            r["x"] + r["breite"] <= 1 + 1e-9 and r["y"] + r["hoehe"] <= 1 + 1e-9
+            r["x"] + r["breite"] <= rand and r["y"] + r["hoehe"] <= rand
             for r in (f["rahmen"] for f in daten["buchruecken"])
         )
 
@@ -29,7 +32,7 @@ def pruefung(funde_hoechstens: int):
 
 def lauf(k: Kontext) -> None:
     da = {z["buchruecken"] for z in k.tabellen.lesen("buchruecken")}
-    passt = pruefung(k.konfig.grenzen.funde_je_foto)
+    passt = pruefung(k.konfig.grenzen.funde_je_foto, k.konfig.pipeline["rahmen_ueberstand_hoechstens"])
     for foto in sorted(  # Früher Abgelehntes hinten
             regalfotos(k), key=lambda f: k.ki.blieb_ohne_antwort("buchruecken_finden", f["sha256"])):
         bild, sha = foto["bild"], foto["sha256"]

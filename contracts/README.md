@@ -165,7 +165,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 
 - `anzahl` ist die Länge von `bilder`; alle Bilder sind da, ihre Prüfsummen stimmen.
 - Zeiten sind echte Tage; die Prüfziffer der ISBN stimmt; der Status passt zum Zweck der Sammlung.
-- `buchruecken_finden`: Der Rahmen liegt im Bild (`x + breite` und `y + hoehe` höchstens 1), und je Foto gibt es höchstens so viele Funde, wie `config/` erlaubt. Sonst ist die Antwort ungültig.
+- `buchruecken_finden`: Der Rahmen liegt im Bild (`x + breite` und `y + hoehe` höchstens 1). Ragt er nur wenig hinaus (Grenze in `config/`), endet er am Bildrand; die Rohantwort bleibt unverändert. Je Foto gibt es höchstens so viele Funde, wie `config/` erlaubt. Sonst ist die Antwort ungültig.
 - `ausgabe_waehlen`: `index` ist kleiner als die Länge der Liste.
 - `buch_einordnen`: Geldbeträge in `grund` und `beleg` werden gestrichen.
 - Jahre außerhalb von 1000 bis 2100 aus Katalog oder KI gelten als leer.

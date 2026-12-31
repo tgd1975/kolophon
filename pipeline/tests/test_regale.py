@@ -12,7 +12,7 @@ from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.vorbereiten import fuer_modell
 
 
-def _neuer_prompt(welt, *aufgaben, version="2"):
+def _neuer_prompt(welt, *aufgaben, version="neu"):
     prompts = dict(welt.konfig.prompts)
     for aufgabe in aufgaben:
         prompts[aufgabe] = replace(prompts[aufgabe], version=version)
