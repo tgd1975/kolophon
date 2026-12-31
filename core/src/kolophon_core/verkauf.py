@@ -64,7 +64,7 @@ def _erfuellt(
     if name == "merkmal":
         treffer = [regeln.merkmale.get(m, m) for m in wert if m in buch.merkmale]
         return ", ".join(treffer) if treffer else None
-    grenze = int(schwellen.wert(wert))  # jahr_vor
-    if buch.jahr is None or buch.jahr >= grenze:
+    grenze = int(schwellen.wert(wert))  # jahr_vor oder jahr_ab
+    if buch.jahr is None or (buch.jahr < grenze) != (name == "jahr_vor"):
         return None
-    return f"erschienen {buch.jahr}, vor {grenze}"
+    return f"erschienen {buch.jahr}, {'vor' if name == 'jahr_vor' else 'ab'} {grenze}"

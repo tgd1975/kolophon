@@ -19,20 +19,27 @@ def buch(**angaben):
         (dict(jahr=2010, gattung="fachbuch"), Status.VERKAUFEN, "sachbuch_mit_isbn"),
         (dict(isbn=ISBN, gattung="belletristik"), Status.VERKAUFEN, "belletristik_mit_isbn"),
         (dict(jahr=1969, gattung="belletristik"), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(jahr=2001, merkmale=frozenset({"kunstband"})), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(isbn=ISBN, merkmale=frozenset({"erstausgabe_moeglich"})), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(jahr=1950, merkmale=frozenset({"altes_lexikon"})), Status.SPENDEN, "lexikon_buchclub"),
+        (dict(jahr=2001, gattung="kunstband"), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
+        (dict(isbn=ISBN, merkmale=frozenset({"erstausgabe_moeglich"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
+        (dict(isbn=ISBN, merkmale=frozenset({"sammlung"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
+        (dict(jahr=1969, gattung="lexikon"), Status.SPENDEN, "lexikon_buchclub"),
+        (dict(isbn=ISBN, jahr=1970, gattung="lexikon"), Status.VERKAUFEN, "isbn_sonst"),
         (dict(isbn=ISBN, merkmale=frozenset({"buchclub"})), Status.SPENDEN, "lexikon_buchclub"),
         (dict(isbn=ISBN, merkmale=frozenset({"beschaedigt"})), Status.SPENDEN, "beschaedigt"),
         # Beschädigtes wird erst angesehen, wenn es alt oder ein Kunstband ist
         (dict(jahr=1950, merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(isbn=ISBN, merkmale=frozenset({"beschaedigt", "kunstband"})), Status.ANTIQUARIAT, "antiquariat"),
+        (dict(isbn=ISBN, gattung="kunstband", merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
         (dict(sprache="ru", jahr=1965, merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "fremdsprachig_ohne_isbn"),
         (dict(jahr=1950, merkmale=frozenset({"beschaedigt", "buchclub"})), Status.SPENDEN, "lexikon_buchclub"),
+        # Beschädigt, neu und ohne ISBN geht zum Spenden
+        (dict(jahr=1970, ohne_isbn=True, merkmale=frozenset({"beschaedigt"})), Status.SPENDEN, "beschaedigt_neu_ohne_isbn"),
+        (dict(sprache="ru", jahr=1990, ohne_isbn=True, merkmale=frozenset({"beschaedigt"})), Status.SPENDEN, "beschaedigt_neu_ohne_isbn"),
+        # Grenzwert 1970: erst davor gilt „alt“, ab da ist eine ISBN wahrscheinlich
+        (dict(jahr=1970, gattung="belletristik"), Status.VERKAUFEN, "belletristik_mit_isbn"),
         (dict(isbn=ISBN, sprache="fr", gattung="belletristik"), Status.VERKAUFEN, "fremdsprachig_mit_isbn"),
         (dict(sprache="ru", jahr=1965), Status.ANTIQUARIAT, "fremdsprachig_ohne_isbn"),
         (dict(sprache="ru", jahr=1990, ohne_isbn=True), Status.ANTIQUARIAT, "fremdsprachig_ohne_isbn"),
-        (dict(isbn=ISBN), Status.VERKAUFEN, "isbn_ohne_gattung"),
+        (dict(isbn=ISBN), Status.VERKAUFEN, "isbn_sonst"),
         (dict(isbn=ISBN, sprache="ger", gattung="sachbuch"), Status.VERKAUFEN, "sachbuch_mit_isbn"),
         (dict(isbn=ISBN, sprache="fre"), Status.VERKAUFEN, "fremdsprachig_mit_isbn"),
     ],
@@ -74,6 +81,10 @@ def test_begruendung_nennt_die_tatsachen_je_buch(verkaufsregeln, schwellen):
         dict(weg="verschenken", wenn=[{"isbn": True}]),
         dict(weg="verkaufen", wenn=[]),
         dict(weg="verkaufen", wenn=[{}]),
+        dict(weg="antiquariat", wenn=[{"jahr_vor": "gibt_es_nicht"}]),
+        dict(weg="spenden", wenn=[{"jahr_ab": "gibt_es_nicht"}]),
+        dict(weg="spenden", wenn=[{"merkmal": ["beschadigt"]}]),
+        dict(weg="spenden", wenn=[{"gattung": ["lexika"]}]),
     ],
 )
 def test_regelleser_weist_fehler_ab(regel):
@@ -93,3 +104,10 @@ def test_unbekannte_schwelle_wird_abgewiesen(schwellen):
                         "wenn": [{"jahr_vor": "gibt_es_nicht"}]}]}
     with pytest.raises(ValueError):
         verkaufsweg(buch(jahr=1900), verkaufsregeln_lesen(daten), schwellen)
+
+
+@pytest.mark.parametrize("groesse", [0, 101])
+def test_blockgroesse_hoechstens_hundert(groesse):
+    daten = {"hauptsprache": "de", "isbn_liste": {"blockgroesse": groesse}, "merkmale": {}, "regel": []}
+    with pytest.raises(ValueError):
+        verkaufsregeln_lesen(daten)

@@ -13,7 +13,7 @@ class Buch:
     jahr: int | None = None
     isbn: str | None = None
     ohne_isbn: bool = False  # nachgesehen: das Buch hat keine
-    gattung: str | None = None  # "belletristik", "sachbuch", "fachbuch"
+    gattung: str | None = None  # `verkaufsregeln.GATTUNGEN`
     merkmale: frozenset[str] = frozenset()  # Namen wie in config/
     themen: tuple[str, ...] = ()
     orte: tuple[str, ...] = ()
