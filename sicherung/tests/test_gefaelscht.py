@@ -97,6 +97,13 @@ def verknuepfung(i):
     i.vermerke(info.name, b"")
 
 
+def ordner_als_eintrag(i):
+    info = tarfile.TarInfo("sammlung/ordner")
+    info.type = tarfile.DIRTYPE
+    i.davor.append((info, b""))
+    i.vermerke(info.name, b"")
+
+
 def duenn_besetzt(i):
     info = tarfile.TarInfo("sammlung/duenn")
     info.pax_headers = {"GNU.sparse.map": "0,5", "GNU.sparse.size": "5000000"}
@@ -151,7 +158,7 @@ def steuerzeichen_im_spaltennamen(i):
 
 FAELLE = [
     falsche_pruefsumme, anderer_inhalt, eintrag_fehlt, verzeichnis_fehlt, doppelter_eintrag,
-    eintrag_nach_dem_verzeichnis, anderes_format, pfad_hinaus, verknuepfung, duenn_besetzt,
+    eintrag_nach_dem_verzeichnis, anderes_format, pfad_hinaus, verknuepfung, ordner_als_eintrag, duenn_besetzt,
     falsche_zeilenzahl, falsche_zahl_der_datenbank, tabelle_nicht_lesbar, datenbank_nicht_lesbar,
     zeile_einer_fremden_sammlung, fremde_tabelle_der_datenbank, steuerzeichen_in_erstellt,
     steuerzeichen_in_programm, steuerzeichen_im_tabellennamen, steuerzeichen_im_spaltennamen,
