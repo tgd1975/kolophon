@@ -10,7 +10,7 @@ from kolophon_core.schwellen import Grenzen
 from kolophon_pipeline import bilder
 from kolophon_pipeline.ablage import OrdnerAblage
 
-from .vorlage import Boden
+from .vorlage import Boden, Gesammelt
 
 _FOTO_KANTE = 1600
 
@@ -24,6 +24,11 @@ body { background: var(--grund); color: var(--text); font: 16px/1.4 system-ui, s
 .foto img { display: block; max-width: 100%; height: auto; }
 .fund { position: absolute; border: 2px solid #ffd000; box-sizing: border-box; }
 .fund b { position: absolute; left: 0; top: 0; background: #ffd000; color: #000000; padding: 0 3px; font-size: 13px; }
+.fremd { border: 1px dashed #ffd000; opacity: .55; }
+.fremd b { font-weight: normal; font-size: 11px; }
+.ruecken { display: flex; align-items: center; gap: .6rem; }
+.ruecken input:checked + img { transform: rotate(180deg); }
+.ruecken span { color: var(--leise); font-size: .85rem; white-space: nowrap; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border-bottom: 1px solid var(--linie); padding: .4rem .6rem; text-align: left; vertical-align: middle; }
 td img { max-width: 32rem; width: 100%; height: auto; }
@@ -36,30 +41,51 @@ def _bild(daten: bytes, alt: str) -> str:
 
 
 def _ruecken(ablage: OrdnerAblage, sammlung: str, sha: str | None) -> str:
+    """Das Rückenbild; der Haken daneben dreht ein kopfstehendes um, ohne Skript."""
     daten = sha and (ablage.lesen(sammlung, f"bilder/gross/{sha}.jpg")
                      or ablage.lesen(sammlung, f"bilder/{sha}.jpg"))
-    return _bild(daten, "Buchrücken") if daten else '<span class="leise">kein Bild</span>'
+    if not daten:
+        return '<span class="leise">kein Bild</span>'
+    return (f'<label class="ruecken"><input type="checkbox">{_bild(daten, "Buchrücken")}'
+            "<span>drehen</span></label>")
 
 
-def _foto(ablage: OrdnerAblage, sammlung: str, boden: Boden, foto: dict, funde: dict,
+def _marke(boden: Boden, fund: dict, nummer: tuple[str, str] | None) -> str:
+    """Der Rahmen um einen Rücken: eigene mit Nummer, die anderer Böden blass mit deren Namen."""
+    lage = (f"left:{fund['x']:.2%};top:{fund['y']:.2%};"
+            f"width:{fund['breite']:.2%};height:{fund['hoehe']:.2%}")
+    name, nr = nummer or (None, "?")
+    if name == boden.name:
+        art, text = "fund", nr
+    else:
+        art, text = "fund fremd", name or "?"
+    return f'<span class="{art}" style="{lage}"><b>{escape(text)}</b></span>'
+
+
+def _foto(ablage: OrdnerAblage, sammlung: str, boden: Boden, foto: dict, alle: Gesammelt,
           grenzen: Grenzen) -> str:
     try:
         bild = bilder.oeffnen(ablage.lesen(sammlung, foto["datei"]) or b"", grenzen.bild_pixel)
     except bilder.BildUnlesbar:
         return '<p class="leise">Ein Foto lässt sich nicht lesen.</p>'
     daten = bilder.jpeg(bilder.verkleinert(bild, _FOTO_KANTE))
-    marken = []
-    for buch in boden.buecher:
-        for z in (funde[f] for f in buch.funde):
-            if z["bild"] != foto["bild"]:
-                continue
-            lage = (f"left:{z['x']:.2%};top:{z['y']:.2%};"
-                    f"width:{z['breite']:.2%};height:{z['hoehe']:.2%}")
-            marken.append(f'<span class="fund" style="{lage}"><b>{escape(buch.zeile["nr"])}</b></span>')
-    return f'<div class="foto">{_bild(daten, "Foto des Regalbodens")}{"".join(marken)}</div>'
+    marken = "".join(_marke(boden, f, alle.nummern.get(kennung))
+                     for kennung, f in alle.funde.items() if f["bild"] == foto["bild"])
+    return f'<div class="foto">{_bild(daten, "Foto des Regalbodens")}{marken}</div>'
 
 
-def schreibe(ziel: Path, boden: Boden, *, ablage: OrdnerAblage, sammlung: str, funde: dict,
+def _hinweise(boden: Boden, alle: Gesammelt) -> str:
+    hinweise = ""
+    if boden.gescheitert:
+        hinweise += (f"<p><b>{boden.gescheitert} Foto(s) von {escape(boden.kasten)} ließen sich nicht "
+                     "verarbeiten.</b> Bücher darauf, die unten fehlen, gelten als übersehen.</p>")
+    elif not boden.buecher and not any(f["bild"] in boden.fotos for f in alle.funde.values()):
+        hinweise += ("<p><b>Auf diesen Fotos wurde kein Buch gefunden.</b> Stehen welche darauf, "
+                     "gelten sie als übersehen.</p>")
+    return hinweise
+
+
+def schreibe(ziel: Path, boden: Boden, alle: Gesammelt, *, ablage: OrdnerAblage, sammlung: str,
              grenzen: Grenzen) -> None:
     zeilen = []
     for buch in boden.buecher:
@@ -69,11 +95,7 @@ def schreibe(ziel: Path, boden: Boden, *, ablage: OrdnerAblage, sammlung: str, f
             f"<td>{z['gelesener_titel']}<br><span class=\"leise\">{z['gelesener_autor']}</span></td>"
             f"<td>{z['bestimmter_titel']}<br><span class=\"leise\">{z['bestimmter_autor']}</span></td>"
             f"<td>{z['sprache']}</td></tr>")
-    hinweis = ""
-    if boden.gescheitert:
-        hinweis = (f"<p><b>{boden.gescheitert} Foto(s) ließen sich nicht verarbeiten.</b> Bücher darauf, "
-                   "die unten fehlen, gelten als übersehen.</p>")
-    fotos = "".join(_foto(ablage, sammlung, boden, f, funde, grenzen) for f in boden.fotos.values())
+    fotos = "".join(_foto(ablage, sammlung, boden, f, alle, grenzen) for f in boden.fotos.values())
     titel = f"Boden {escape(boden.name)}"
     ziel.parent.mkdir(parents=True, exist_ok=True)
     ziel.write_text(
@@ -83,7 +105,9 @@ def schreibe(ziel: Path, boden: Boden, *, ablage: OrdnerAblage, sammlung: str, f
         "content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">"
         f"<title>{titel}</title><style>{_STIL}</style></head><body><h1>{titel}</h1>"
         f"<p>Je Zeile in <b>{escape(boden.name)}.csv</b> ein Kreuz. Die Nummern auf den Fotos sind die "
-        "Spalte nr. Ein Buch ohne Nummer ist eine neue Zeile mit einem Kreuz bei übersehen.</p>"
-        f"{hinweis}{fotos}<table><thead><tr><th>nr</th><th>Rücken</th><th>gelesen</th>"
+        "Spalte nr. Blass mit dem Namen eines Bodens sind Bücher, die auf dessen Blatt stehen; ein ? "
+        "gehört zu keinem Buch. Ein Buch ohne Rahmen ist eine neue Zeile mit einem Kreuz bei "
+        "übersehen.</p>"
+        f"{_hinweise(boden, alle)}{fotos}<table><thead><tr><th>nr</th><th>Rücken</th><th>gelesen</th>"
         f"<th>bestimmt</th><th>Sprache</th></tr></thead><tbody>{''.join(zeilen)}</tbody></table>"
         "</body></html>\n", encoding="utf-8")

@@ -16,7 +16,7 @@ from kolophon_pipeline import cli as pipeline_cli
 from kolophon_pipeline.ablage import OrdnerAblage, schema_name
 from kolophon_pipeline.tabellen import Tabellen
 
-from . import auswerten, einlesen, ordner, schaetzung, seite, vorlage
+from . import auswerten, csvdatei, einlesen, ordner, schaetzung, seite, vorlage
 from .fehler import Abgelehnt
 
 _REPOSITORY = Path(__file__).resolve().parents[3]
@@ -124,7 +124,11 @@ def _bestaetigt(eingabe: Callable) -> bool:
         return False
 
 
-def _zusammenfassung(tabellen: Tabellen, meldungen: dict, sekunden: float) -> None:
+def _buecher(anzahl: int) -> str:
+    return f"{anzahl} {'Buch' if anzahl == 1 else 'Büchern'}"
+
+
+def _zusammenfassung(tabellen: Tabellen, meldungen: dict, sekunden: float, offen: int) -> None:
     auftraege = tabellen.lesen("auftraege")
     for stand, einer, mehrere in (("wartet", "Foto wartet", "Fotos warten"),
                                   ("fehlgeschlagen", "Foto fehlgeschlagen", "Fotos fehlgeschlagen")):
@@ -132,6 +136,9 @@ def _zusammenfassung(tabellen: Tabellen, meldungen: dict, sekunden: float) -> No
         for code, anzahl in sorted(gruende.items(), key=str):
             print(f"{anzahl} {einer if anzahl == 1 else mehrere}: "
                   f"{meldungen.get(code, 'noch nicht verarbeitet')}")
+    if offen:
+        print(f"Bei {_buecher(offen)} wartet das Bestimmen noch (Tageslimit oder Katalog). "
+              "Später denselben Befehl noch einmal.")
     kosten = sum(z["kosten_usd"] or 0.0 for z in tabellen.lesen("ki_antworten"))
     minuten, rest = divmod(round(sekunden), 60)
     print(f"Dauer des Laufs: {minuten} min {rest} s.")
@@ -163,8 +170,11 @@ def _einlesen(args, anschluss, eingabe: Callable) -> int:
     if anschluss.lauf(args.sammlung) != 0:
         print(f"Der Lauf ist abgebrochen; nichts wird doppelt angelegt. {_STAND}", file=sys.stderr)
         return 1
-    _zusammenfassung(Tabellen(anschluss.tabellen(), schema_name(args.sammlung)),
-                     konfig.pipeline["meldungen"], time.monotonic() - beginn)
+    sekunden = time.monotonic() - beginn
+    speicher = anschluss.tabellen()
+    offen_dann = vorlage.offen_beim_bestimmen(speicher, ablage, konfig, args.sammlung)
+    _zusammenfassung(Tabellen(speicher, schema_name(args.sammlung)), konfig.pipeline["meldungen"],
+                     sekunden, len(offen_dann))
     return 0
 
 
@@ -172,36 +182,43 @@ def _vorlage(args, anschluss) -> int:
     konfig, pilot = _konfiguration()
     anschluss = anschluss or Lokal(args.wurzel, konfig.ki["schluessel_variable"])
     ablage, ziel = _orte(anschluss, args.sammlung)
-    if ablage.stand_lesen(args.sammlung) is None or not ablage.dateien(args.sammlung, "eingang"):
+    stand = ablage.stand_lesen(args.sammlung)
+    if stand is None or not ablage.dateien(args.sammlung, "eingang"):
         raise Abgelehnt("Noch nichts verarbeitet: zuerst `kolophon-pilot einlesen`.")
-    tabellen = Tabellen(anschluss.tabellen(), schema_name(args.sammlung))
-    alle = vorlage.sammle(tabellen)
-    if not alle:
+    speicher = anschluss.tabellen()
+    tabellen = Tabellen(speicher, schema_name(args.sammlung))
+    alle = vorlage.sammle(tabellen, ablage, args.sammlung)
+    if not alle.boeden and not alle.wartet:
         raise Abgelehnt("Noch nichts verarbeitet: `kolophon-pilot einlesen` noch einmal.")
-    zurueck = vorlage.aufteilung(ziel, alle, pilot["zurueckgehalten_anteil"])
-    funde = {z["buchruecken"]: z for z in tabellen.lesen("buchruecken")}
-    for boden in alle:
-        if boden.wartet:
-            fotos = "Foto wartet" if boden.wartet == 1 else "Fotos warten"
-            print(f"{boden.name}: {boden.wartet} {fotos} noch, keine Vorlage. "
-                  "Zuerst `einlesen` noch einmal.")
-            continue
-        datei = vorlage.datei(ziel, boden.name, zurueck[boden.name])
-        wie = vorlage.schreibe_csv(datei, boden)
-        if wie == "veraltet":
-            print(f"{datei}: ausgefüllt, passt aber nicht mehr zum letzten Lauf. Die Datei bleibt; "
-                  "für eine neue Vorlage umbenennen oder verschieben.")
-            continue
+    for kasten, anzahl in sorted(alle.wartet.items()):
+        fotos = "Foto wartet" if anzahl == 1 else "Fotos warten"
+        print(f"{kasten}: {anzahl} {fotos} noch, keine Vorlage für diesen Kasten. "
+              "Zuerst `einlesen` noch einmal.")
+    zurueck = vorlage.aufteilung(ziel, alle.boeden, pilot["zurueckgehalten_anteil"])
+    offen = vorlage.offen_beim_bestimmen(speicher, ablage, konfig, args.sammlung)
+    for boden in alle.boeden:
+        datei = csvdatei.datei(ziel, boden.name, zurueck[boden.name])
+        wie, alt = csvdatei.schreibe(datei, boden, ziel)
         blatt = datei.with_suffix(".html")
         # Die Nummern der Seite gehören zur Tabelle: Bleibt diese, bleibt auch die Seite
-        if wie == "neu" or not blatt.exists():
-            seite.schreibe(blatt, boden, ablage=ablage, sammlung=args.sammlung, funde=funde,
+        if wie != "bleibt" or not blatt.exists():
+            seite.schreibe(blatt, boden, alle, ablage=ablage, sammlung=args.sammlung,
                            grenzen=konfig.grenzen)
         zusatz = " (ausgefüllt, bleibt)" if wie == "bleibt" else ""
         if zurueck[boden.name]:
             zusatz += " (zurückgehalten)"
         print(f"{datei}: {len(boden.buecher)} Bücher{zusatz}")
-    vorlage.halte_kosten_fest(ziel, tabellen)
+        if wie == "veraltet":
+            print(f"  Die ausgefüllte Vorlage passt nicht mehr zum letzten Lauf und ist aus dem Ordner "
+                  f"vorlage/ verschoben nach {alt}. Die neue übernimmt die Kreuze bei unveränderten "
+                  "Büchern, geänderte sind leer.")
+        if warten := len(offen & {b.zeile["exemplar"] for b in boden.buecher}):
+            print(f"  Bei {_buecher(warten)} wartet das Bestimmen noch (Tageslimit oder Katalog); der "
+                  "Titel kann sich ändern. Besser zuerst `einlesen` noch einmal.")
+    for name, alt in csvdatei.raeume_auf(ziel, {b.name for b in alle.boeden}, set(alle.wartet)):
+        print(f"Den Boden {name} gibt es nicht mehr: Seine Vorlage ist aus dem Ordner vorlage/ "
+              f"verschoben nach {alt}.")
+    vorlage.halte_fest(ziel, tabellen, stand["stand"], alle)
     print("Je CSV die Seite daneben öffnen und je Zeile ein Kreuz setzen, dann: kolophon-pilot auswerten")
     return 0
 

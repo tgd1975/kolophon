@@ -1,6 +1,7 @@
 """Die CSV-Dateien, so wie ein Tabellenprogramm sie öffnet und wieder speichert."""
 import csv
 import io
+import re
 from pathlib import Path
 
 
@@ -12,9 +13,15 @@ class Zeile(dict):
         self.datei, self.nummer = datei, nummer
 
 
+# Nach einem Trennzeichen begänne beim Öffnen mit dem falschen Trennzeichen eine neue Zelle
+_DARIN = re.compile(r"([,;\t\r\n]\s*)([=+@-])")
+
+
 def entschaerft(wert: str) -> str:
     """Was aus Buch, Katalog oder KI kommt, wird nie als Formel gerechnet."""
-    return f"'{wert}" if wert.startswith(("=", "+", "-", "@", "\t", "\r")) else wert
+    if wert[:1] in ("\t", "\r", "\n") or wert.lstrip()[:1] in ("=", "+", "-", "@"):
+        wert = f"'{wert}"
+    return _DARIN.sub(r"\1'\2", wert)
 
 
 def lies(datei: Path) -> list[Zeile]:

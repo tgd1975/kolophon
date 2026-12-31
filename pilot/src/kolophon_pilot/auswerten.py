@@ -7,7 +7,7 @@ from pathlib import Path
 from kolophon_core.schwellen import Schwellen
 from kolophon_core.vergleich import sprachkuerzel
 
-from . import vorlage
+from . import csvdatei
 from .fehler import Abgelehnt
 from .schaetzung import zahl
 from .tabellendatei import Zeile, lies
@@ -106,7 +106,7 @@ def _tabelle(e: Ergebnis, s: Schwellen) -> tuple[list[str], str]:
 
 def _kosten(ordner: Path) -> str:
     try:
-        werte = json.loads((ordner / "kosten.json").read_text(encoding="utf-8"))
+        werte = json.loads((ordner / "vorlage.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
         return "KI-Kosten: unbekannt, `vorlage` hält sie fest."
     je = zahl(werte["kosten_usd"] / werte["buecher"], 3) if werte["buecher"] else "–"
@@ -133,7 +133,7 @@ def bericht(ordner: Path, schwellen: Schwellen, *, endgueltig: bool) -> tuple[st
     Ohne `endgueltig` werden die zurückgehaltenen Böden nicht einmal gelesen.
     """
     offene = sorted((ordner / "vorlage").glob("*.csv"))
-    zurueck = sorted((ordner / "vorlage" / vorlage.ZURUECKGEHALTEN).glob("*.csv"))
+    zurueck = sorted((ordner / "vorlage" / csvdatei.ZURUECKGEHALTEN).glob("*.csv"))
     dateien = offene + zurueck if endgueltig else offene
     if not dateien:
         raise Abgelehnt("Noch keine Vorlage zum Auswerten: zuerst `kolophon-pilot vorlage` und ausfüllen.")

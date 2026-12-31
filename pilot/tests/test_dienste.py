@@ -4,6 +4,7 @@
 
 Nur Modell und Kataloge sind nachgestellt. Die Sammlung ist eigens angelegt und wird weggeräumt.
 """
+import csv
 import json
 import uuid
 
@@ -78,9 +79,10 @@ def test_einlesen_vorlage_auswerten_in_der_lokalen_umgebung(
         for z in zeilen:
             z["richtig" if z["gelesener_titel"] else "übersehen"] = "x"
             z["sprache"] = z["sprache"] or "de"
-        kopf = list(zeilen[0])
-        datei.write_text("\n".join([";".join(kopf)] + [";".join(z[n] for n in kopf) for z in zeilen]),
-                         encoding="utf-8")
+        with datei.open("w", encoding="utf-8-sig", newline="") as offen:
+            schreiber = csv.DictWriter(offen, list(zeilen[0]), delimiter=";")
+            schreiber.writeheader()
+            schreiber.writerows(zeilen)
     capsys.readouterr()
     assert befehl("auswerten", "--endgueltig") == 0
     text = capsys.readouterr().out
