@@ -104,6 +104,12 @@ def test_die_rechnung():
     assert _rechnen(tabellen) == SOLL
 
 
+def test_kosten_ohne_eine_einzige_angabe_sind_null():
+    tabellen = Tabellen(Speicher(), "probe")
+    tabellen.anhaengen("ki_antworten", [_antwort(1, None), _antwort(2, None)])
+    assert _rechnen(tabellen)["ki_kosten_usd"] == {"gesamt": 0.0}
+
+
 @pytest.mark.dienste
 def test_die_abfragen_in_spark(spark, kolophon_umgebung):  # noqa: F811
     schema = f"t_{uuid.uuid4().hex[:10]}"

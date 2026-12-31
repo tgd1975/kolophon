@@ -134,6 +134,21 @@ def test_anpassen_aendert_nur_mit_ausfuehren_und_unter_der_laufsperre(
     assert ("--ausfuehren" in caplog.text) is not bool(schalter)
 
 
+def test_eigene_listen_ergeben_gruende(start, monkeypatch, tmp_path, kleiner_kasten):
+    """T2: von der Datei bis zur Zeile in `besondere`."""
+    welt = Welt(start.wurzel, kleiner_kasten, sammlung="probe-a")
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in kleiner_kasten for r in b["ruecken"] if r["titel"]})[0]
+    datei = tmp_path / "besondere.toml"
+    datei.write_text(f"[listen]\nthemen = [{json.dumps(titel)}]\n", encoding="utf-8")
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
+    monkeypatch.setattr(cli, "_anschluesse", lambda konfig: (welt.modell, welt.kataloge))
+    assert start() == 0
+    gruende = [z for z in start.speicher.lesen("probe_a", "besondere")
+               if z["art_des_werts"] == "regional_thematisch"]
+    assert gruende and {(z["quelle"], z["titel"]) for z in gruende} == {("regel", titel)}
+
+
 def test_einstellungen_nehmen_regeln_und_prompts_aus_dem_repository():
     e = einstellungen.lesen({"SPARK_REMOTE": "sc://localhost:1", "KOLOPHON_KATALOG": "k",
                              "KOLOPHON_BILDER": "/nirgends"})

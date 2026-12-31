@@ -82,3 +82,12 @@ def test_ein_mensch_schlaegt_die_einordnung():
                          einordnung={"gattung": "sachbuch", "merkmale": []})
     ereignis = Ereignis("v1", "g", T.replace(year=2029), "gattung", "fachbuch")
     assert aktueller_stand(angaben, [ereignis])["gattung"].wert == "fachbuch"
+
+
+def test_eine_fruehere_einordnung_ersetzt_die_geltende_nicht():
+    """Die frühere ordnet sich davor ein: Es gilt die neue, das Bleibende kommt dazu."""
+    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={}, treffer=None,
+                         einordnung={"gattung": None, "merkmale": ["buchclub"]},
+                         fruehere=[{"merkmale": ["sammlung"]}])
+    assert aktueller_stand(angaben, ())["merkmale"].wert == ("buchclub",)
+    assert buch_aus_angaben("e1", angaben, ()).merkmale == {"buchclub", "sammlung"}

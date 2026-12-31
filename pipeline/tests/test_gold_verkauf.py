@@ -2,6 +2,7 @@
 import json
 import uuid
 from dataclasses import replace
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
@@ -12,6 +13,8 @@ from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 import nachgestellt
 from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import bestand, ids, konfiguration, lauf
+from kolophon_pipeline.modell import ModellNichtErreichbar
+from kolophon_pipeline.schritte import gold_verkauf
 
 GOLD = ("verkauf", "isbn_listen", "pakete", "besondere", "kennzahlen")
 HINWEIS = {"art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken sichtbar",
@@ -492,21 +495,29 @@ class Beobachtet(Speicher):
 
 
 def _vor_dem_sperren(ordner, kasten):
-    """Alles geprüft, gescannt und verpackt; danach kommen drei Gründe, nichts mehr zu verkaufen."""
+    """Alles geprüft, gescannt und verpackt; danach kommen fünf Gründe, nichts mehr zu verkaufen.
+
+    Das Buch mit dem offenen Katalog wird erst dann gescannt: Sein Scan bringt die Abfrage.
+    """
     welt = Welt(ordner, kasten, speicher=Beobachtet())
     buecher = _regal(welt)
-    _scannen(welt, buecher)
+    katalog = sorted(buecher)[4]
+    _scannen(welt, buecher, [t for t in buecher if t != katalog])
     for nummer, x in enumerate(sorted(buecher.values())):
         _ereignis(welt, "paket_zugeordnet", {"exemplar": x, "paket": "P1"}, 1 + nummer)
     welt.lauf()
-    hand, ki, offen = sorted(buecher)[:3]
+    hand, ki, offen, regel = sorted(buecher)[:4]
     _ereignis(welt, "vorgemerkt", {"exemplar": buecher[hand], "art_des_werts": "persoenlich",
                                    "grund": None}, 50)
     welt.modell.einordnungen[ki] = _antwort(HINWEIS)
     welt.modell.einordnungen[offen] = {"unsinn": True}
     _korrigieren(welt, buecher[ki], "verlag", "Neu", 51)
     _korrigieren(welt, buecher[offen], "verlag", "Neu", 52)
-    return welt, buecher, [buecher[t] for t in (hand, ki, offen)]
+    welt.modell.einordnungen[regel] = _antwort(merkmale=["erstausgabe_moeglich"])
+    _korrigieren(welt, buecher[regel], "verlag", "Neu", 53)
+    welt.kataloge = _Gestoert(welt.kataloge, katalog)
+    _scannen(welt, buecher, [katalog], 54)
+    return welt, buecher, [buecher[t] for t in (hand, ki, offen, regel, katalog)]
 
 
 def _gueltig_fuer_den_server(welt):
@@ -527,7 +538,8 @@ def _gueltig_fuer_den_server(welt):
 def test_abbruch_bei_jedem_schreiben_laesst_kein_gesperrtes_buch_in_einer_liste(tmp_path, kleiner_kasten):
     welt, buecher, betroffen = _vor_dem_sperren(tmp_path / "ganz", kleiner_kasten)
     frei = set(buecher.values()) - set(betroffen)
-    assert _gelistet(welt) == set(buecher.values()) == _verpackt(welt)
+    assert _verpackt(welt) == set(buecher.values())
+    assert _gelistet(welt) == set(buecher.values()) - {betroffen[-1]}
     welt.speicher.zaehler = 0
     welt.speicher.pruefen = lambda: _gueltig_fuer_den_server(welt)
     welt.lauf()
@@ -630,6 +642,7 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
     datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
     if warum == "bild_fehlt":
         datei.unlink()
+    _korrigieren(welt, x, "verlag", "Ein anderer Verlag", 40)  # auch dann wird noch nicht gefragt
     welt.lauf()
     assert _gelistet(welt) == alle - {x} == _verpackt(welt)
     zeile = _verkauf(welt)[x]
@@ -696,3 +709,132 @@ def test_warum_ein_buch_nicht_eingeordnet_wurde_steht_im_protokoll(welt, caplog)
     meldungen = [r.getMessage() for r in caplog.records if "eingeordnet" in r.getMessage()]
     assert all(any(x in m and "kostenlimit" in m for m in meldungen) for x in buecher.values())
     assert not any(titel in m for titel in buecher for m in meldungen)
+
+
+def test_ein_grund_behaelt_seinen_zeitpunkt(welt):
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = _antwort(merkmale=["erstausgabe_moeglich"])
+    welt.lauf()
+    exemplar = _titel(welt)[titel]
+    davor, = _besondere(welt, exemplar)
+    _korrigieren(welt, exemplar, "verlag", "Ein anderer Verlag", 5)
+    welt.lauf()
+    danach, = _besondere(welt, exemplar)
+    assert danach["zeitpunkt"] == davor["zeitpunkt"]
+
+
+# --- Katalog, Reihenfolge, Ausfälle ---
+
+def test_offener_katalog_nach_fertiger_einordnung_nimmt_das_buch_heraus(welt):
+    """T1: Ein Scan bringt eine neue Abfrage; bis sie beantwortet ist, ist nichts geprüft."""
+    ruecken = next(r for b in welt.kasten for r in b["ruecken"] if r["titel"])
+    titel = ruecken["titel"]
+    lege_buch_ab(welt, [("impressum", seitenbild("Impressum"), seite(
+        titel=titel, autoren=[ruecken["autor"]], verlag="Erfundener Verlag",
+        sprache=ruecken["sprache"], erscheinungsjahr=1998))])
+    welt.lauf()
+    exemplar, = (e["exemplar"] for e in welt.zeilen("exemplare"))
+    assert _verkauf(welt)[exemplar]["hinweis"] != PRUEFUNG_AUSSTEHT and not _besondere(welt, exemplar)
+    gefragt = len(_fragen(welt))
+
+    welt.kataloge = _Gestoert(welt.kataloge, titel)
+    _scannen(welt, {titel: exemplar})
+    welt.lauf()
+    zeile = _verkauf(welt)[exemplar]
+    assert exemplar not in _gelistet(welt)
+    assert (zeile["hinweis"], zeile["zurueckgehalten"]) == (PRUEFUNG_AUSSTEHT, False)
+    assert len(_fragen(welt)) == gefragt
+
+
+def test_die_listen_folgen_dem_standort(welt):
+    """T3: Kasten, Boden (ohne zuerst), Reihe, Platz."""
+    buecher = _regal(welt)
+    orte = [("K02", None, 2, 1), ("K02", "B1", 1, 9), ("K02", "B1", 2, 1), ("K02", "B2", 1, 1),
+            ("K03", None, None, None)]
+    titel = sorted(buecher)[:len(orte)]
+    _scannen(welt, buecher, titel)
+    # In anderer Folge umgeräumt, als die Liste sie nennen muss
+    for minute, i in enumerate((3, 0, 4, 2, 1), start=1):
+        kasten, boden, reihe, position = orte[i]
+        _ereignis(welt, "standort_geaendert", {"exemplar": buecher[titel[i]], "standort": {
+            "kasten": kasten, "boden": boden, "reihe": reihe, "position": position}}, minute)
+    welt.lauf()
+    zeilen = sorted(welt.zeilen("isbn_listen"), key=lambda z: (z["liste"], z["platz"]))
+    assert [(z["exemplar"], z["kasten"], z["boden"], z["reihe"], z["position"]) for z in zeilen] == [
+        (buecher[t], *ort) for t, ort in zip(titel, orte)]
+
+
+def test_fruehere_merkmale_bleiben_wenn_die_neue_antwort_sie_nicht_nennt(welt):
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = _antwort(merkmale=["sammlung", "buchclub"])
+    welt.lauf()
+    exemplar = _titel(welt)[titel]
+    welt.modell.einordnungen.clear()
+    _korrigieren(welt, exemplar, "verlag", "Ein anderer Verlag", 1)
+    welt.lauf()
+    silber, = (e for e in welt.zeilen("exemplare") if e["exemplar"] == exemplar)
+    assert silber["merkmale"] == ["sammlung"]
+
+
+def _neuer_prompt(welt):
+    prompts = dict(welt.konfig.prompts)
+    prompts["buch_einordnen"] = replace(prompts["buch_einordnen"], version="neu")
+    welt.konfig = replace(welt.konfig, prompts=prompts)
+
+
+class _Aus:
+    """Das Modell ist nur für die Einordnung nicht erreichbar, auf Wunsch erst ab dem n-ten Mal."""
+
+    def __init__(self, modell, erst_ab=1):
+        self.modell, self.erst_ab, self.einordnungen = modell, erst_ab, []
+
+    def frage(self, anfrage):
+        if anfrage.aufgabe == "buch_einordnen":
+            self.einordnungen.append(anfrage.text)
+            if len(self.einordnungen) >= self.erst_ab:
+                raise ModellNichtErreichbar("aus", abgerechnet=False)
+        return self.modell.frage(anfrage)
+
+
+def test_neu_lesen_fragt_neu_und_was_ohne_antwort_blieb_zuletzt(welt):
+    buecher = _regal(welt)
+    erste = len(_fragen(welt))
+    welt.lauf(neu=True)
+    assert len(_fragen(welt)) == erste  # nichts Neues: kein Geld
+    _neuer_prompt(welt)
+    welt.lauf()
+    assert len(_fragen(welt)) == erste  # ein neuer Prompt kostet erst mit --neu-lesen
+
+    aus = _Aus(welt.modell)
+    welt.lauf(neu=True, modell=aus)
+    ohne_antwort, = aus.einordnungen
+    davor = len(_fragen(welt))
+    welt.lauf(neu=True)
+    neu = [f.text for f in _fragen(welt)[davor:]]
+    assert len(neu) == erste and neu[-1] == ohne_antwort and buecher
+
+
+def test_ausfall_nur_beim_einordnen_listet_nichts(welt):
+    aus = _Aus(welt.modell)
+    welt.lege_ab()
+    welt.lauf(modell=aus)
+    buecher = _titel(welt)
+    _scannen(welt, buecher)
+    welt.lauf(modell=aus)
+    assert buecher and not _gelistet(welt)
+    assert {_verkauf(welt)[x]["hinweis"] for x in buecher.values()} == {PRUEFUNG_AUSSTEHT}
+    welt.lauf()
+    assert _gelistet(welt) == set(buecher.values())
+
+
+def test_offene_und_fehlerhafte_ereignisse_gelten_nicht_als_verarbeitet():
+    def x(kennung):
+        return SimpleNamespace(kennung=kennung)
+
+    b = SimpleNamespace(
+        ereignisse=[x("gut"), x("offen"), x("fehlerhaft"), x("halb"), x("ohne-ziel")],
+        offene=[x("offen")], abgelehnt=frozenset({"fehlerhaft"}), exemplare={"e1": None},
+        ziele={"gut": {"e1"}, "fehlerhaft": {"e1"}, "halb": {"e1", "e2"}})
+    assert gold_verkauf._beruecksichtigt(b) == {"gut", "ohne-ziel"}
