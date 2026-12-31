@@ -1,0 +1,31 @@
+[project]
+name = "kolophon-pipeline"
+version = "0.1.0"
+description = "Bronze, Silber und Gold von Kolophon, nur über Spark Connect"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "kolophon-contracts",
+    "kolophon-core",
+    "pillow>=11,<13",
+    "pyspark-client==4.1.0",
+]
+
+[project.scripts]
+kolophon-pipeline = "kolophon_pipeline.cli:main"
+
+[tool.uv.sources]
+kolophon-contracts = { path = "../contracts", editable = true }
+kolophon-core = { path = "../core", editable = true }
+kolophon-lokal = { path = "../lokal", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "kolophon-lokal"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht Java, Docker und die lokale Umgebung"]

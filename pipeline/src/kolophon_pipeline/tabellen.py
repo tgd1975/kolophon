@@ -1,0 +1,124 @@
+"""Die Tabellen einer Sammlung aus contracts/tabellen/, gelesen einmal je Lauf.
+
+Geschrieben wird nur nach Schlüssel: Anhängen ohne Dubletten oder Abgleich mit dem Sollstand.
+Was schon so dasteht, wird nicht noch einmal geschrieben; deshalb ändert ein zweiter Lauf nichts.
+"""
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Protocol
+
+import kolophon_contracts as vertrag
+
+
+class Speicher(Protocol):
+    """Anschluss an die Tabellen. Zeilen sind Wörterbücher mit allen Spalten."""
+
+    def anlegen(self, schema: str) -> None: ...
+
+    def lesen(self, schema: str, tabelle: str) -> list[dict]: ...
+
+    def einfuegen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None:
+        """Nur Zeilen mit neuem Schlüssel."""
+
+    def aendern(self, schema: str, tabelle: str, zeilen: list[dict]) -> None:
+        """Nach Schlüssel einfügen oder ersetzen."""
+
+    def loeschen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None: ...
+
+
+_TYPEN = {
+    "STRING": str,
+    "BOOLEAN": bool,
+    "INT": int,
+    "BIGINT": int,
+    "DOUBLE": float,
+    "TIMESTAMP": datetime,
+    "ARRAY<STRING>": list,
+}
+
+
+def zeile(tabelle: str, werte: dict) -> dict:
+    """Alle Spalten in der Reihenfolge des Vertrags, mit geprüften Typen."""
+    spalten = vertrag.tabelle(tabelle)["spalten"]
+    if unbekannt := set(werte) - {s["name"] for s in spalten}:
+        raise ValueError(f"{tabelle}: unbekannte Spalten {sorted(unbekannt)}")
+    ergebnis = {}
+    for spalte in spalten:
+        name, typ = spalte["name"], _TYPEN[spalte["typ"]]
+        wert = werte.get(name)
+        if wert is None:
+            if spalte["pflicht"]:
+                raise ValueError(f"{tabelle}.{name} ist Pflicht")
+        else:
+            if typ is float and type(wert) is int:
+                wert = float(wert)
+            if typ is list:
+                wert = list(wert)
+                if not all(isinstance(x, str) for x in wert):
+                    raise ValueError(f"{tabelle}.{name}: keine Liste von Texten")
+            elif not isinstance(wert, typ) or (typ is int and isinstance(wert, bool)):
+                raise ValueError(f"{tabelle}.{name}: falscher Typ {type(wert).__name__}")
+            if typ is datetime and wert.utcoffset() is None:
+                raise ValueError(f"{tabelle}.{name}: Zeit ohne Zeitzone")
+        ergebnis[name] = wert
+    return ergebnis
+
+
+def schluessel(tabelle: str, werte: dict) -> tuple:
+    return tuple(werte[s] for s in vertrag.tabelle(tabelle)["schluessel"])
+
+
+class Tabellen:
+    """Die Tabellen einer Sammlung während eines Laufs."""
+
+    def __init__(self, speicher: Speicher, schema: str):
+        self.speicher, self.schema = speicher, schema
+        self.geaendert = False
+        self._gelesen: dict[str, dict[tuple, dict]] = {}
+
+    def anlegen(self) -> None:
+        self.speicher.anlegen(self.schema)
+
+    def _stand(self, tabelle: str) -> dict[tuple, dict]:
+        if tabelle not in self._gelesen:
+            zeilen = (zeile(tabelle, z) for z in self.speicher.lesen(self.schema, tabelle))
+            self._gelesen[tabelle] = {schluessel(tabelle, z): z for z in zeilen}
+        return self._gelesen[tabelle]
+
+    def lesen(self, tabelle: str) -> list[dict]:
+        return [dict(z) for z in self._stand(tabelle).values()]
+
+    def anhaengen(self, tabelle: str, zeilen: Iterable[dict]) -> int:
+        stand = self._stand(tabelle)
+        neu: dict[tuple, dict] = {}
+        for werte in zeilen:
+            z = zeile(tabelle, werte)
+            if (s := schluessel(tabelle, z)) not in stand:
+                neu.setdefault(s, z)
+        if neu:
+            self.speicher.einfuegen(self.schema, tabelle, list(neu.values()))
+            stand.update(neu)
+            self.geaendert = True
+        return len(neu)
+
+    def abgleichen(self, tabelle: str, soll: Iterable[dict], *, loeschen: bool = True) -> None:
+        """Danach stehen die Zeilen aus `soll` in der Tabelle, mit `loeschen` nur noch diese."""
+        if vertrag.tabelle(tabelle)["anhaengen"]:
+            raise ValueError(f"{tabelle} wird nur ergänzt")
+        stand = self._stand(tabelle)
+        ziel: dict[tuple, dict] = {}
+        for werte in soll:
+            z = zeile(tabelle, werte)
+            s = schluessel(tabelle, z)
+            if ziel.setdefault(s, z) != z:
+                raise ValueError(f"{tabelle}: zwei verschiedene Zeilen zu einem Schlüssel")
+        anders = [z for s, z in ziel.items() if stand.get(s) != z]
+        weg = [z for s, z in stand.items() if s not in ziel] if loeschen else []
+        if weg:
+            self.speicher.loeschen(self.schema, tabelle, weg)
+            for z in weg:
+                del stand[schluessel(tabelle, z)]
+        if anders:
+            self.speicher.aendern(self.schema, tabelle, anders)
+            stand.update({schluessel(tabelle, z): z for z in anders})
+        self.geaendert = self.geaendert or bool(anders or weg)
