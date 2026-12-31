@@ -8,6 +8,7 @@ import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
+import io.github.tgd1975.kolophon.erfassung.abgleich.Uhrkorrektur
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
@@ -145,7 +146,7 @@ class Speicher(
                 z.entferne(Ablage.BODEN_WARTET + aufnahme)
                 z.schreibe(AblageZeile(Ablage.BODEN + auftrag.bild, aufnahme))
             }
-            haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit)
+            haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit).also { berichtigeNachAbschluss(aufnahme) }
         }
         ersetzt.forEach(::loescheDateien)
     }
@@ -212,9 +213,23 @@ class Speicher(
             val zeile = z.aufnahme(aufnahme) ?: return@withTransaction false
             if (zeile.abgeschlossen != null || z.bilder(aufnahme).isEmpty()) return@withTransaction false
             z.aendere(zeile.copy(abgeschlossen = jetzt))
+            berichtigeNachAbschluss(aufnahme)
             z.entferne(Ablage.BODEN_WARTET + aufnahme)
             true
         }
+    }
+
+    /**
+     * Nur innerhalb einer Transaktion: Ist die Aufnahme abgeschlossen, bekommen ihre Zeiten aus
+     * bekannt falschen Uhren die richtige Zeit.
+     */
+    private suspend fun berichtigeNachAbschluss(aufnahme: String) {
+        val uhren = Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN))
+        val zeile = z.aufnahme(aufnahme)?.takeIf { uhren.isNotEmpty() } ?: return
+        val ende = zeile.abgeschlossen ?: return
+        fun neu(zeit: Zeitstempel) = Uhrkorrektur.nachtraeglich(zeit, uhren)
+        z.aendere(zeile.copy(begonnen = neu(zeile.begonnen), abgeschlossen = neu(ende)))
+        z.bilder(aufnahme).forEach { z.aendere(it.copy(aufgenommen = neu(it.aufgenommen))) }
     }
 
     /** Auf Wunsch des Menschen: Aufnahme samt Fotos löschen. */

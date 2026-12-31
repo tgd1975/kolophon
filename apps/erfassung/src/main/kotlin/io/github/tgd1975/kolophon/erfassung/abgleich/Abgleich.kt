@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung.abgleich
 
+import androidx.room.withTransaction
 import io.github.tgd1975.kolophon.api.Antwort
 import io.github.tgd1975.kolophon.api.ApiKlient
 import io.github.tgd1975.kolophon.api.AufnahmeAbschluss
@@ -95,6 +96,8 @@ object Ablage {
     internal const val SEIT_RUECKMELDUNG = "seit_rueckmeldung"
     internal const val SEIT_AENDERUNG = "seit_aenderung"
     internal const val UHRFEHLER = "uhrfehler"
+    /** Alle falschen Uhren, die je berichtigt wurden, je Zeile eine: für Aufnahmen, die noch offen waren. */
+    internal const val FALSCHE_UHREN = "falsche_uhren"
 }
 
 private const val ZEIT_FALSCH = "zeit_falsch"
@@ -435,31 +438,39 @@ class Abgleich(
     private suspend fun merkeUhrfehler(serverZeit: Long) {
         val jetzt = uhr.jetzt()
         if (jetzt.wand - serverZeit <= Uhrkorrektur.RICHTIG) return
-        schreibe(Ablage.UHRFEHLER, "${jetzt.wand - serverZeit};${jetzt.basis};${jetzt.start}")
+        schreibe(Ablage.UHRFEHLER, Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start).alsText())
         fun betroffen(zeit: Zeitstempel) = Uhrkorrektur.betroffen(zeit, jetzt, serverZeit)
         for (e in z.ereignisse().filter { it.zustand == Zustand.WARTET && it.abweichung == null }) {
             betroffen(e.zeit)?.let { z.aendere(e.copy(abweichung = it)) }
         }
-        for (a in z.aufnahmen().filter { !it.fertig && it.abweichung == null }) {
+        // Offene Aufnahmen werden erst nach dem Abschluss berichtigt.
+        for (a in z.aufnahmen().filter { !it.fertig && it.abgeschlossen != null && it.abweichung == null }) {
             val zeiten = listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
             zeiten.firstNotNullOfOrNull(::betroffen)?.let { z.aendere(a.copy(abweichung = it)) }
         }
     }
 
-    private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.split(';')?.let {
-        Uhrfehler(it[0].toLong(), it[1].toLong(), it[2].toInt())
-    }
+    private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.let(Uhrfehler::lies)
 
     /** Nach dem Richtigstellen: allen noch nicht gespeicherten Zeitpunkten die Abweichung abziehen. */
-    private suspend fun berichtigeUhr(serverZeit: Long) {
+    private suspend fun berichtigeUhr(serverZeit: Long) = db.withTransaction {
+        // Als Ganzes: Ein Abschluss dazwischen sähe die falsche Uhr noch nicht.
         val jetzt = uhr.jetzt()
-        if (!Uhrkorrektur.istRichtig(jetzt, serverZeit)) return
+        if (!Uhrkorrektur.istRichtig(jetzt, serverZeit)) return@withTransaction
         val fehler = uhrfehler()
         val ereignisse = z.ereignisse().filter { it.zustand == Zustand.WARTET }
         val aufnahmen = z.aufnahmen().filter { !it.fertig }
         val anlass = fehler != null || ereignisse.any { it.grund == ZEIT_FALSCH || it.abweichung != null } ||
             aufnahmen.any { it.grund == ZEIT_FALSCH || it.abweichung != null }
-        if (!anlass) return
+        if (!anlass) return@withTransaction
+
+        val zeiten = ereignisse.map { it.zeit } + aufnahmen.flatMap { a ->
+            listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
+        }
+        val uhren = Uhrkorrektur.dazu(
+            Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), Uhrkorrektur.falsche(zeiten, jetzt, fehler),
+        )
+        schreibe(Ablage.FALSCHE_UHREN, uhren.joinToString("\n") { it.alsText() })
 
         fun neu(zeit: Zeitstempel, abweichung: Long?) =
             Zeitstempel(Uhrkorrektur.berichtige(zeit, abweichung, jetzt, fehler), jetzt.basis, jetzt.start)
@@ -469,7 +480,8 @@ class Abgleich(
             if (zeit.wand != e.zeit.wand) schreibe(Ablage.BERICHTIGT + e.kennung, "")
             z.aendere(e.copy(zeit = zeit, abweichung = null, grund = grund))
         }
-        for (a in aufnahmen) {
+        // Eine offene Aufnahme bleibt, wie sie ist: Ihre Zeiten sagen, welches Foto das neuere ist.
+        for (a in aufnahmen.filter { it.abgeschlossen != null }) {
             z.aendere(
                 a.copy(
                     // Was der Server schon gespeichert hat, bleibt.

@@ -20,7 +20,13 @@ fun interface Uhr {
 }
 
 /** Die falsche Uhr, wie sie beim Ablehnen mit zeit_falsch gemessen wurde. */
-data class Uhrfehler(val abweichung: Long, val basis: Long, val start: Int)
+data class Uhrfehler(val abweichung: Long, val basis: Long, val start: Int) {
+    fun alsText() = "$abweichung;$basis;$start"
+
+    companion object {
+        fun lies(text: String) = text.split(';').let { Uhrfehler(it[0].toLong(), it[1].toLong(), it[2].toInt()) }
+    }
+}
 
 /**
  * Regeln des Vertrags zu zeit_falsch: Geht die Uhr wieder richtig, wird von allen Zeitpunkten,
@@ -60,6 +66,26 @@ object Uhrkorrektur {
         if (fehler != null && selbeUhr(zeit, fehler.basis, fehler.start)) return zeit.wand - fehler.abweichung
         return zeit.wand
     }
+
+    /** Falsche Uhren, die sich jetzt benennen lassen: die beim Ablehnen gemessene und alle dieses Starts. */
+    fun falsche(zeiten: List<Zeitstempel>, jetzt: Zeitstempel, fehler: Uhrfehler?): List<Uhrfehler> =
+        listOfNotNull(fehler) + zeiten.filter { it.start == jetzt.start && abs(it.basis - jetzt.basis) > RICHTIG }
+            .map { Uhrfehler(it.basis - jetzt.basis, it.basis, it.start) }
+
+    /** Die bekannten falschen Uhren und die neuen, jede nur einmal. */
+    fun dazu(bekannte: List<Uhrfehler>, neue: List<Uhrfehler>): List<Uhrfehler> = neue.fold(bekannte) { alle, neu ->
+        if (alle.any { it.start == neu.start && abs(it.basis - neu.basis) <= RICHTIG }) alle else alle + neu
+    }
+
+    fun liesUhren(text: String?): List<Uhrfehler> = text.orEmpty().lines().filter { it.isNotEmpty() }.map(Uhrfehler::lies)
+
+    /**
+     * Ein Zeitpunkt, der mit einer dieser Uhren entstand, um deren Abweichung berichtigt. Laufzeit
+     * und Start bleiben, damit sich an der Reihenfolge nichts ändert.
+     */
+    fun nachtraeglich(zeit: Zeitstempel, falsche: List<Uhrfehler>): Zeitstempel =
+        falsche.firstOrNull { selbeUhr(zeit, it.basis, it.start) }
+            ?.let { Zeitstempel(zeit.wand - it.abweichung, zeit.basis - it.abweichung, zeit.start) } ?: zeit
 
     private fun selbeUhr(zeit: Zeitstempel, basis: Long, start: Int) =
         zeit.start == start && abs(zeit.basis - basis) <= RICHTIG
