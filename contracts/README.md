@@ -38,7 +38,7 @@ Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geän
 2. `PUT /v1/captures/{aufnahme}/bilder/{bild}` je Bild, mit `X-Kolophon-SHA256`.
 3. `POST /v1/captures/{aufnahme}/abschluss` mit Reihenfolge und Anzahl. Erst dann wird verarbeitet.
 
-Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
+Bei `zeit_falsch` behält die App die Aufnahme, zeigt die Ursache und sendet sie später erneut. Zeitpunkte, die der Server noch nicht gespeichert hat, darf sie neu setzen, sobald die Uhr stimmt. Jeder Schritt darf wiederholt werden. Nach einem Abbruch nennt `GET /v1/captures/{aufnahme}` die gespeicherten Bilder.
 
 ## Übergabe zwischen Server und Pipeline
 
@@ -89,7 +89,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. `isbn` auf `null` heißt: Das Buch hat keine.
 - **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“ und erzeugt keine Korrektur.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
-- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert.
+- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Die Reihenfolge der Ereignisse des Geräts bleibt dabei erhalten: Der neue Zeitpunkt liegt vor dem jedes später erzeugten Ereignisses.
 
 ## Besondere Bücher und Sperre
 
@@ -119,7 +119,7 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
 **Noch nicht verarbeitet:** Solange zu einem Exemplar ein angenommenes, unverarbeitetes `vorgemerkt`, `entscheidung_besonders` außer `doch_verkaufen`, `status_geaendert` auf anderes als `verkaufen` oder `ankauf_gemeldet` offen ist, lässt der Server es aus Listen, Paketen und Vorschlägen weg. Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch.
 
-Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es abbilden; der Server liest `verarbeitet` vor diesen Tabellen.
+Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen.
 
 `vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes. Ist auf einem verarbeiteten Bild gar kein Buch gefunden, meldet `results` eine offene `vormerkung`; findet sich später eines, sperrt sie es und die Meldung entfällt.
 
