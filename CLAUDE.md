@@ -10,7 +10,7 @@ Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/RE
 
 - `uv run --project lokal kolophon-lokal start` (auch `stop`, `status`) – Testumgebung; `--umgebung echt` für den echten Bestand
 - `uv run --directory lokal pytest` – schnelle Tests ohne Dienste
-- `uv run --directory lokal pytest -m dienste` – Tests mit Diensten, rund 2 Minuten; die Testumgebung muss gestoppt sein
+- `uv run --directory lokal pytest -m dienste` – Tests mit Diensten, einige Minuten; die Testumgebung muss gestoppt sein
 - `uv run --project lokal python -m kolophon_lokal.serverless pipeline/` – findet Aufrufe, die Databricks Serverless nicht kann (sobald es `pipeline/` gibt)
 
 - Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
