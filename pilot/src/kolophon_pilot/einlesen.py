@@ -81,11 +81,13 @@ def schreibe(sammlung: str, ordner: list[Ordner], ablage: OrdnerAblage, grenzen:
         dateien = [_abschluss(sammlung, o, Path(zwischen), grenzen, jetzt) for o in ordner]
         for datei in dateien:
             vertrag.pruefe("ablage/abschluss", datei)
-        for bild in (b for datei in dateien for b in datei["bilder"]):
-            ablage.speichern(sammlung, bild["datei"], (Path(zwischen) / bild["sha256"]).read_bytes())
-    for datei in dateien:
-        ablage.speichern(sammlung, f"eingang/{datei['aufnahme']}.json",
-                         ids.kanonisch(datei).encode())
+        # Die Sperre der Pipeline: Kein Lauf und keine Sicherung sieht eine halb abgelegte Aufnahme
+        with ablage.lauf_sperre(sammlung):
+            for bild in (b for datei in dateien for b in datei["bilder"]):
+                ablage.speichern(sammlung, bild["datei"], (Path(zwischen) / bild["sha256"]).read_bytes())
+            for datei in dateien:
+                ablage.speichern(sammlung, f"eingang/{datei['aufnahme']}.json",
+                                 ids.kanonisch(datei).encode())
 
 
 def _abschluss(sammlung: str, ordner: Ordner, zwischen: Path, grenzen: Grenzen,
