@@ -17,6 +17,12 @@ massstab_abweichung_hoechstens = 0.25
 # der Bildbreite), zeigt vielleicht nur einen Teil des Rückens. Annahme bis zum Pilot.
 bildrand_hoechstens = 0.005
 
+# Regalböden: Zwei Reihen aus Fotos eines Kastens sind derselbe Boden, wenn sie nach den
+# aufaddierten Bewegungsdaten höchstens um diesen Anteil einer Reihenhöhe auseinander liegen.
+# Darüber ist es ein anderer Boden. Ohne Bewegungsdaten zählt, was das Modell meldet.
+# Annahme bis zum Pilot.
+neuer_boden_ab_bewegung = 0.5
+
 # Verkauf: Vor diesem Jahr erschienen gilt als „älter als etwa 1970“. Annahme bis zum Pilot.
 antiquariat_vor_jahr = 1970
 

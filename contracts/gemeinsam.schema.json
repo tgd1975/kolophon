@@ -135,7 +135,7 @@
       }
     },
     "Bewegung": {
-      "description": "Verschiebung zum vorigen Bild als Anteil an Breite (x) und Höhe (y)",
+      "description": "Verschiebung zum vorigen Bild als Anteil an Breite (x) und Höhe (y), positiv nach rechts und nach unten",
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y"],
