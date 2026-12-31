@@ -61,8 +61,8 @@ def pruefstand(
     `bekannt`: Die Regeln haben das Buch gesehen. `katalog_offen`: Abfrage oder Wahl der
     Ausgabe stehen aus. `nachfotos_offen`: Hochgeladene Fotos zu diesem Buch sind noch nicht
     verarbeitet. `foto_gescheitert`: Ein Nachfoto oder eine Seite der Einzelaufnahme ließ sich
-    endgültig nicht lesen; was darauf ist, hat niemand gesehen. `antwort_brauchbar`: None, solange die Antwort zu den jetzigen Angaben
-    aussteht; False, wenn sie nicht brauchbar ist oder keine mehr kommt.
+    endgültig nicht lesen; was darauf ist, hat niemand gesehen. `antwort_brauchbar`: None, solange
+    die Antwort zu den jetzigen Angaben aussteht; False, wenn sie nicht brauchbar ist oder keine mehr kommt.
     """
     if not bekannt or katalog_offen or nachfotos_offen or antwort_brauchbar is None:
         return Pruefstand(False)  # Es kommt noch etwas: kein Hindernis, die App gäbe sonst frei
@@ -153,8 +153,8 @@ def alle_gruende(
     Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
     `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht. `nachfotos_offen`: mit
     hochgeladenen, noch nicht verarbeiteten Fotos. `foto_gescheitert`: mit einem endgültig
-    gescheiterten Nachfoto oder einer solchen Seite der Einzelaufnahme. `ungueltig`: Zu den jetzigen Angaben kam
-    keine Antwort, die passt, und es kommt auch keine mehr.
+    gescheiterten Nachfoto oder einer solchen Seite der Einzelaufnahme. `ungueltig`: Zu den jetzigen
+    Angaben kam keine Antwort, die passt, und es kommt auch keine mehr.
 
     Wann ein Buch geprüft ist, sagt `pruefstand`.
     """
