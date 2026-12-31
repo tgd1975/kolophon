@@ -20,9 +20,10 @@ def zusammenfuehren(funde: Iterable[Fund], schwellen: Schwellen) -> tuple[Ruecke
     mindestens = schwellen.ueberlappung_mindestens
     paare = []
     for a, b in combinations(alle, 2):
-        if a.foto != b.foto and baende_vertraeglich(a, b):
+        if a.foto != b.foto:
             anteil = ueberlappung(a.links, a.rechts, b.links, b.rechts)
-            if anteil >= mindestens:
+            # Die Überlappung zuerst: Sie ist billiger als der Vergleich der Bände
+            if anteil >= mindestens and baende_vertraeglich(a, b):
                 paare.append((-anteil, a.kennung, b.kennung))
 
     gruppe = {f.kennung: [f] for f in alle}

@@ -78,7 +78,7 @@ def _ohne_akzente(text: str) -> str:
     teile, basis_kyrillisch = [], False
     for zeichen in unicodedata.normalize("NFKD", text):
         if not unicodedata.combining(zeichen):
-            basis_kyrillisch = "\u0400" <= zeichen <= "\u052f"
+            basis_kyrillisch = "\u0400" <= zeichen <= "\u052f" and zeichen.isalpha()
         elif not basis_kyrillisch:  # й ist ein eigener Buchstabe, kein и mit Akzent
             continue
         teile.append(zeichen)

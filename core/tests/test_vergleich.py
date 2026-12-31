@@ -75,3 +75,9 @@ def test_vokalzeichen_gehoeren_zum_wort():
     # Devanagari: „ki“ mit kurzem und mit langem i sind verschiedene Wörter
     kurz, lang = vergleichsform("\u0915\u093f"), vergleichsform("\u0915\u0940")
     assert kurz != lang and " " not in kurz + lang
+
+
+@pytest.mark.parametrize("text", ["\u0482\u0483", "a\u0482\u0301\u0483", "\u0482\u0488"])
+def test_tausenderzeichen_bleibt_stabil(text):
+    einmal = vergleichsform(text)
+    assert vergleichsform(einmal) == einmal

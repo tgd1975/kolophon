@@ -239,3 +239,9 @@ def test_verlag_und_schrift_werden_uebernommen(schwellen):
 def test_rahmen_ohne_breite_haelt_nichts_auf(schwellen):
     leer = Fund("a", "f1", 1.0, 1.0, titel="Nebelsee")
     assert len(zusammenfuehren([leer, fund("b", "f2", 1, "Nebelsee")], schwellen)) == 2
+
+
+@pytest.mark.parametrize("feld", ["links", "rechts", "sicherheit", "oben"])
+def test_riesige_zahlen_brechen_nichts_ab(feld):
+    angaben = dict(kennung="f", foto="a", links=0.1, rechts=0.2, sicherheit=0.5)
+    assert not Fund(**{**angaben, feld: 10**400}).gueltig

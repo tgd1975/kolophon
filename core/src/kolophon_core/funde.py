@@ -1,5 +1,5 @@
 """Was auf Fotos eines Regalbodens gesehen wurde und was daraus wird."""
-import math
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -48,7 +48,8 @@ class Fund:
     @property
     def gueltig(self) -> bool:
         zahlen = (self.links, self.rechts, self.oben, self.unten, self.sicherheit)
-        if not all(isinstance(z, (int, float)) and math.isfinite(z) for z in zahlen):
+        # Vergleich statt math.isfinite: Das läuft bei riesigen ganzen Zahlen über
+        if not all(isinstance(z, (int, float)) and abs(z) <= sys.float_info.max for z in zahlen):
             return False
         if not all(isinstance(getattr(self, f), str | None) for f in _TEXTE):
             return False
