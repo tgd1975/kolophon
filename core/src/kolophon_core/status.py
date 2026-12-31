@@ -25,13 +25,14 @@ _IM_UMLAUF = {Status.OFFEN, Status.ZURUECKGEHALTEN, Status.VERKAUFEN, Status.ANT
 _ERLAUBT = {
     # Ohne Status von Hand steht ein Buch über den Weg der Regeln schon in der Liste
     Status.OFFEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    Status.ZURUECKGEHALTEN: _IM_UMLAUF,
+    # Solange die Sperre gilt, verhindert sie das Abgeben, siehe GESPERRT_BIS_ZUR_ENTSCHEIDUNG
+    Status.ZURUECKGEHALTEN: _IM_UMLAUF | {Status.ABGEGEBEN},
     Status.VERKAUFEN: _IM_UMLAUF | {Status.ABGEGEBEN},
     Status.ANTIQUARIAT: _IM_UMLAUF | {Status.ABGEGEBEN},
     Status.SPENDEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    # Wieder zurücklegen oder selbst weitergeben, auch nach einer Entscheidung (contracts/:
-    # Ein jüngerer Status von Hand gilt). Zum Verkaufen führt der Weg über „offen“.
-    Status.ENTNOMMEN: _IM_UMLAUF - {Status.VERKAUFEN} | {Status.ABGEGEBEN},
+    # Zurücklegen, weitergeben oder doch verkaufen, auch nach einer Entscheidung (contracts/: Ein
+    # jüngerer Status von Hand gilt). Die Sperre besonderer Bücher hebt das nicht auf.
+    Status.ENTNOMMEN: _IM_UMLAUF | {Status.ABGEGEBEN},
     # Das Buch ist weg
     Status.ABGEGEBEN: set(),
     Status.VORHANDEN: {Status.ABGEGEBEN},

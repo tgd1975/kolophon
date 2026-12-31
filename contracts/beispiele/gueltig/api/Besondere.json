@@ -27,6 +27,13 @@
         },
         {
           "art_des_werts": "unbestimmt",
+          "grund": "Angabe der KI unbrauchbar",
+          "beleg": "Angabe der KI unbrauchbar",
+          "quelle": "ki",
+          "sicherheit": 0.0
+        },
+        {
+          "art_des_werts": "unbestimmt",
           "grund": null,
           "beleg": null,
           "quelle": "hand",
