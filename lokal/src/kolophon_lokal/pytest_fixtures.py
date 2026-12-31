@@ -3,7 +3,10 @@
     pytest_plugins = ["kolophon_lokal.pytest_fixtures"]
 
 Immer die Umgebung test, nie echt. Läuft sie nicht, wird sie gestartet und am Ende wieder gestoppt.
+Solange die Fixtures gelten, stehen SPARK_REMOTE, das Token, PG* und KOLOPHON_* in os.environ: Der getestete
+Code verbindet sich damit ohne eigene Angaben, so wie in Databricks.
 """
+import contextlib
 import os
 import shutil
 import subprocess
@@ -26,18 +29,26 @@ def _befehl(e, was):
     )
 
 
-@pytest.fixture(scope="session")
-def kolophon_umgebung():
-    e = einstellungen.lade("test")
+@contextlib.contextmanager
+def umgebung_fuer_tests(e):
     lief_schon = prozess.laufend(e.spark_pidfile) is not None or any(
         docker.laeuft(e.container(name)) for name in ("unitycatalog", "postgres")
     )
     try:
         _befehl(e, "start")  # ergänzt nur, was fehlt
-        yield e
+        with pytest.MonkeyPatch.context() as mp:
+            for name, wert in e.umgebungsvariablen().items():
+                mp.setenv(name, wert)
+            yield e
     finally:
         if not lief_schon:
             _befehl(e, "stop")
+
+
+@pytest.fixture(scope="session")
+def kolophon_umgebung():
+    with umgebung_fuer_tests(einstellungen.lade("test")) as e:
+        yield e
 
 
 @pytest.fixture(scope="session")

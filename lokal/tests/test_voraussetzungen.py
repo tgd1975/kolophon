@@ -1,6 +1,8 @@
 import socket
 import subprocess
 
+import pytest
+
 from kolophon_lokal import voraussetzungen as v
 
 
@@ -47,3 +49,21 @@ def test_belegter_port_wird_mit_einstellung_genannt():
         meldung = v.pruefe_port(port, "KOLOPHON_TEST_SPARK_PORT")
     assert str(port) in meldung and "KOLOPHON_TEST_SPARK_PORT" in meldung
     assert v.pruefe_port(port, "KOLOPHON_TEST_SPARK_PORT") is None
+
+
+@pytest.mark.parametrize("version, genuegt", [("27.5.1", False), ("20.10.24", False), ("28.0.0", True), ("29.10.2", True)])
+def test_docker_braucht_version_28(version, genuegt):
+    def info(argumente, **_):
+        return subprocess.CompletedProcess(argumente, 0, version + "\n", "")
+
+    meldung = v.pruefe_docker("/usr/bin/docker", info)
+    assert meldung is None if genuegt else "28" in meldung and version in meldung
+
+
+def test_auch_ein_lauscher_auf_ipv6_belegt_den_port():
+    """Der Spark-Client löst localhost auf und fragt zuerst [::1]: Dort darf niemand Fremdes sitzen."""
+    with socket.socket(socket.AF_INET6) as s:
+        s.bind(("::1", 0))
+        s.listen()
+        meldung = v.pruefe_port(s.getsockname()[1], "KOLOPHON_TEST_SPARK_PORT")
+    assert meldung and "belegt" in meldung

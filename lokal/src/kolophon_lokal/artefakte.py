@@ -15,6 +15,10 @@ class PruefsummenFehler(Exception):
     pass
 
 
+class DownloadFehler(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class Artefakt:
     sha256: str
@@ -52,7 +56,11 @@ def _eines(artefakt, ziel_ordner, holen):
         return ziel
     teil = ziel.with_name(ziel.name + ".teil")
     try:
-        holen(f"{versionen.MAVEN}/{artefakt.pfad}", teil)
+        try:
+            holen(f"{versionen.MAVEN}/{artefakt.pfad}", teil)
+        except OSError as fehler:
+            raise DownloadFehler(f"{artefakt.name} ließ sich nicht laden: {fehler}. "
+                                 "Netz prüfen und noch einmal starten.") from fehler
         if _pruefsumme(teil) != artefakt.sha256:
             raise PruefsummenFehler(f"Prüfsumme von {artefakt.name} stimmt nicht, Download verworfen")
         teil.replace(ziel)

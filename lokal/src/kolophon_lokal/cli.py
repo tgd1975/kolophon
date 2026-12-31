@@ -1,13 +1,12 @@
 """Befehl kolophon-lokal: start, stop, status."""
 import argparse
-import shlex
 import sys
 
 from . import dienste, docker, einstellungen, postgres, spark
-from .artefakte import PruefsummenFehler
+from .artefakte import DownloadFehler, PruefsummenFehler
 
 FEHLER = (dienste.StartFehler, docker.DockerFehler, einstellungen.EinstellungsFehler, postgres.PostgresFehler,
-          spark.SparkFehler, PruefsummenFehler, OSError)
+          spark.SparkFehler, DownloadFehler, PruefsummenFehler, OSError)
 
 
 def _parser():
@@ -45,8 +44,7 @@ def main(argumente=None):
             print(f"Beendet: {', '.join(beendet)}" if beendet else "Es lief nichts, was hier gestartet wurde.")
             return 0
         if args.env:
-            for name, wert in e.verbindung().items():
-                print(f"export {name}={shlex.quote(wert)}")
+            print(e.env_zeilen(), end="")
             return 0
         return _zeige(e)
     except FEHLER as fehler:

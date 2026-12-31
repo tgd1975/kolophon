@@ -1,5 +1,7 @@
 import os
 import socket
+import subprocess
+import sys
 
 from kolophon_lokal import lauschen
 
@@ -33,3 +35,21 @@ def test_findet_die_sockets_eines_prozesses():
         s.listen()
         ports = {x.port for x in lauschen.lauschende_von(os.getpid())}
         assert s.getsockname()[1] in ports
+
+
+def test_nennt_nur_die_sockets_des_gefragten_prozesses():
+    kind_code = ("import socket, sys, time\ns = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen()\n"
+                 "print(s.getsockname()[1], flush=True); time.sleep(60)")
+    kind = subprocess.Popen([sys.executable, "-c", kind_code], stdout=subprocess.PIPE, text=True)
+    try:
+        port_des_kindes = int(kind.stdout.readline())
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            s.listen()
+            eigene = {x.port for x in lauschen.lauschende_von(os.getpid())}
+            seine = {x.port for x in lauschen.lauschende_von(kind.pid)}
+            assert port_des_kindes not in eigene
+            assert seine == {port_des_kindes}
+    finally:
+        kind.kill()
+        kind.wait()

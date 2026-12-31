@@ -1,10 +1,12 @@
 import hashlib
+import re
+import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from kolophon_lokal import artefakte, versionen
+from kolophon_lokal import artefakte, docker, versionen
 
 LOKAL = Path(__file__).resolve().parents[1]
 
@@ -62,3 +64,42 @@ def test_falsche_pruefsumme_bricht_ab_und_behaelt_nichts(tmp_path):
     with pytest.raises(artefakte.PruefsummenFehler, match="a-1.jar"):
         artefakte.beschaffe([_artefakt(b"erwartet")], tmp_path, holen=lambda u, z: z.write_bytes(b"anders"))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_netzausfall_beim_laden_nennt_die_datei_und_behaelt_nichts(tmp_path):
+    def reisst_ab(url, ziel):
+        ziel.write_bytes(b"halb")
+        raise OSError("Network is unreachable")
+
+    with pytest.raises(artefakte.DownloadFehler, match="a-1.jar.*Network is unreachable"):
+        artefakte.beschaffe([_artefakt(b"ganz")], tmp_path, holen=reisst_ab)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("image", [versionen.UNITY_CATALOG_IMAGE, versionen.POSTGRES_IMAGE])
+def test_images_sind_auf_den_inhalt_festgelegt(image):
+    assert re.fullmatch(r"[a-z0-9./-]+:[a-z0-9.-]+@sha256:[0-9a-f]{64}", image)
+
+
+def test_build_werkzeug_ist_genau_festgelegt():
+    (anforderung,) = tomllib.loads((LOKAL / "pyproject.toml").read_text())["build-system"]["requires"]
+    assert re.fullmatch(r"uv_build==\d+\.\d+\.\d+", anforderung)
+
+
+def test_netzausfall_beim_image_wird_gemeldet(tmp_path, falscher_docker):
+    d = falscher_docker()
+    d.scheitert = {"image", "pull"}
+    with pytest.raises(docker.DockerFehler, match="ließ sich nicht laden.*Netz nicht erreichbar"):
+        docker.stelle_image_bereit(versionen.POSTGRES_IMAGE, tmp_path / "leer", d)
+
+
+def test_image_wird_notfalls_mit_leerer_konfiguration_geladen(tmp_path):
+    aufrufe = []
+
+    def docker_mit_kaputtem_helfer(argumente, env=None):
+        aufrufe.append((argumente[0], (env or {}).get("DOCKER_CONFIG")))
+        return subprocess.CompletedProcess(argumente, 0 if env else 1, "", "credential helper fehlt")
+
+    docker.stelle_image_bereit(versionen.POSTGRES_IMAGE, tmp_path / "leer", docker_mit_kaputtem_helfer)
+    assert aufrufe == [("image", None), ("pull", None), ("pull", str(tmp_path / "leer"))]
+    assert list((tmp_path / "leer").iterdir()) == []

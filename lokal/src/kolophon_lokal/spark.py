@@ -5,7 +5,8 @@ import sys
 from importlib import util
 from pathlib import Path
 
-from . import prozess
+from . import geheim, prozess
+from .einstellungen import TOKEN_VARIABLE
 
 LOG4J = """rootLogger.level = warn
 rootLogger.appenderRef.stderr.ref = console
@@ -49,7 +50,11 @@ def befehl(e, jars):
         f"spark.sql.catalog.{e.katalog}": "io.unitycatalog.spark.UCSingleCatalog",
         f"spark.sql.catalog.{e.katalog}.uri": e.uc_url,
         f"spark.sql.catalog.{e.katalog}.token": "ohne-anmeldung",  # der Anschluss verlangt irgendeinen Wert
-        "spark.sql.warehouse.dir": e.datenordner / "warehouse",
+        "spark.sql.warehouse.dir": e.warehouse,
+        # Wie in Databricks: Tabellen ohne Angabe sind Delta. Unity Catalog verlangt für verwaltete Tabellen
+        # außerdem catalogManaged; als Vorgabe hier muss der Code der Pipeline es nicht nennen.
+        "spark.sql.sources.default": "delta",
+        "spark.databricks.delta.properties.defaults.feature.catalogManaged": "supported",
         "spark.sql.session.timeZone": "UTC",
         "spark.sql.ansi.enabled": "true",
         "spark.sql.shuffle.partitions": 4,
@@ -75,6 +80,8 @@ def umgebung(e, java_home, basis=None):
         JAVA_HOME=str(java_home), TZ="UTC", SPARK_LOCAL_IP="127.0.0.1", SPARK_LOCAL_DIRS=str(e.tmp),
         SPARK_CONF_DIR=str(e.laufzeit / "spark-conf"),
     )
+    # Nur über die Umgebung: In der Befehlszeile (--conf) sähe es jeder am Rechner.
+    env[TOKEN_VARIABLE] = geheim.stelle_bereit(e.spark_tokendatei)
     return env
 
 
@@ -101,12 +108,25 @@ def protokoll(e, zeilen=20):
     return "\n".join(datei.read_text(errors="replace").splitlines()[-zeilen:]) if datei.exists() else ""
 
 
-def abfrage(e):
-    """Stellt über Spark Connect eine Frage an den Katalog; scheitert, wenn etwas dazwischen fehlt."""
-    from pyspark.sql import SparkSession
+_FRAGE = """import sys
+from pyspark.sql import SparkSession
+sitzung = SparkSession.builder.getOrCreate()
+sitzung.sql(f"SHOW SCHEMAS IN {sys.argv[1]}").collect()
+sitzung.stop()
+"""
 
-    sitzung = SparkSession.builder.remote(e.spark_remote).create()
-    try:
-        sitzung.sql(f"SHOW SCHEMAS IN {e.katalog}").collect()
-    finally:
-        sitzung.stop()
+
+def abfrage(e):
+    """Stellt über Spark Connect eine Frage an den Katalog; scheitert, wenn etwas dazwischen fehlt.
+
+    In einem eigenen Prozess: so wie Pipeline und Server sich verbinden, mit Frist, und ohne eine Sitzung im
+    Aufrufer zu hinterlassen. Deren Aufräumen kann in pyspark den Aufrufer verklemmen.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SPARK_", "PYSPARK_"))}
+    env["SPARK_REMOTE"] = e.spark_remote
+    env[TOKEN_VARIABLE] = e.spark_tokendatei.read_text()
+    lauf = subprocess.run([sys.executable, "-c", _FRAGE, e.katalog], env=env, capture_output=True, text=True,
+                          timeout=180)
+    if lauf.returncode != 0:
+        zeilen = lauf.stderr.strip().splitlines()
+        raise SparkFehler(zeilen[-1] if zeilen else "Die Abfrage ist ohne Meldung gescheitert")

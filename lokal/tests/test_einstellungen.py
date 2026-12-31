@@ -53,7 +53,7 @@ def test_wurzel_und_ports_sind_waehlbar(tmp_path):
     e = einstellungen.lade("test", env, wurzel=tmp_path / "gewaehlt")
     assert e.wurzel == tmp_path / "gewaehlt"
     assert e.spark_port == 23456
-    assert e.spark_remote == "sc://127.0.0.1:23456"
+    assert e.spark_remote == "sc://localhost:23456", "nur so verbindet der Client mit Token ohne TLS"
     assert einstellungen.lade("echt", env).spark_port != 23456
 
 
@@ -66,3 +66,43 @@ def test_verbindung_fuer_pipeline_und_server_ohne_passwort(e):
     assert (v["PGHOST"], v["PGPORT"], v["PGDATABASE"]) == ("127.0.0.1", str(e.pg_port), e.pg_datenbank)
     assert v["PGPASSFILE"] == str(e.pgpassdatei)
     assert "PGPASSWORD" not in v
+
+    assert "SPARK_CONNECT_AUTHENTICATE_TOKEN" not in v
+
+
+def test_env_zeilen_verweisen_auf_die_tokendatei(e):
+    e.konfig.mkdir(parents=True)
+    e.spark_tokendatei.write_text("geheimnis-fuer-den-test")
+    zeilen = e.env_zeilen()
+    assert "geheimnis-fuer-den-test" not in zeilen
+    assert f'export SPARK_CONNECT_AUTHENTICATE_TOKEN="$(cat {e.spark_tokendatei})"' in zeilen
+    lauf = subprocess.run(["sh", "-c", zeilen + 'printf %s "$SPARK_CONNECT_AUTHENTICATE_TOKEN"'],
+                          capture_output=True, text=True, check=True)
+    assert lauf.stdout == "geheimnis-fuer-den-test"
+
+
+DATENPFADE = ["datenordner", "bilder", "tabellen", "uc_ordner", "pg_ordner", "warehouse", "laufzeit", "spark_pidfile"]
+ANDERE_PFADE = ["logs", "tmp", "pg_passwortdatei", "pgpassdatei", "spark_tokendatei"]
+
+
+def test_kein_pfad_und_kein_name_gehoert_beiden_umgebungen(tmp_path):
+    env = {"KOLOPHON_DATA": str(tmp_path)}
+    test, echt = einstellungen.lade("test", env), einstellungen.lade("echt", env)
+    for name in DATENPFADE + ANDERE_PFADE:
+        assert getattr(test, name) != getattr(echt, name), name
+    for e in (test, echt):
+        for name in DATENPFADE:
+            assert getattr(e, name).is_relative_to(e.datenordner), name
+
+    def namen(e):
+        return {e.container("unitycatalog"), e.container("postgres"), e.netz}
+
+    assert not namen(test) & namen(echt)
+
+
+@pytest.mark.parametrize("name", ["a b", "a:b", "a,b", 'a"b', "a'b", "a\nb", "a\tb"])
+@pytest.mark.parametrize("variable", ["KOLOPHON_DATA", "KOLOPHON_CACHE", "KOLOPHON_CONFIG"])
+def test_pfade_die_docker_oder_java_zerlegen_wuerden_werden_abgelehnt(tmp_path, variable, name):
+    env = {"KOLOPHON_DATA": str(tmp_path), variable: f"{tmp_path}/{name}"}
+    with pytest.raises(einstellungen.EinstellungsFehler, match="Zeichen"):
+        einstellungen.lade("test", env)

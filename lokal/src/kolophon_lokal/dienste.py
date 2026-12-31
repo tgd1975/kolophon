@@ -1,13 +1,12 @@
 """Start, Stopp und Zustand der Dienste einer Umgebung."""
 import contextlib
 import fcntl
-import shlex
 import shutil
 import socket
 import time
 from dataclasses import dataclass
 
-from . import artefakte, docker, postgres, prozess, spark, unity_catalog, versionen
+from . import artefakte, docker, geheim, postgres, prozess, spark, unity_catalog, versionen
 from . import voraussetzungen as v
 
 
@@ -41,16 +40,29 @@ def _einstellung(e, name):
     return f"KOLOPHON_{e.umgebung.upper()}_{name}"
 
 
+def _nur_fuer_den_aufrufer(*ordner):
+    for o in ordner:
+        o.mkdir(parents=True, exist_ok=True)
+        o.chmod(0o700)
+
+
 def _pruefe(e, eigene, spark_laeuft):
     """Sammelt alles, was fehlt, damit nicht jeder Mangel erst beim nächsten Versuch auffällt."""
     java = v.finde_java()
     meldungen = [v.pruefe_docker(shutil.which("docker"))]
-    if not spark_laeuft:
+    if spark_laeuft:
+        # Unser Server hört nur an 127.0.0.1. Wer auf [::1] sitzt, bekäme das Token der Clients.
+        meldungen.append(v.pruefe_port(e.spark_port, _einstellung(e, "SPARK_PORT"), adressen=("::1",)))
+    else:
         meldungen += [
             v.pruefe_java(java), v.pruefe_platz(e.cache), v.pruefe_platz(e.wurzel), v.pruefe_speicher(),
             v.pruefe_port(e.spark_port, _einstellung(e, "SPARK_PORT")),
         ]
     if not meldungen[0]:
+        try:
+            docker.pruefe_netz(e.netz, e.wurzel, e.umgebung)
+        except docker.FremdesNetz as fehler:
+            meldungen.append(str(fehler))
         for dienst, name in ((eigene["unitycatalog"], "UC_PORT"), (eigene["postgres"], "PG_PORT")):
             try:
                 laeuft = docker.laeuft_passend(dienst)
@@ -75,15 +87,37 @@ def _warte(name, fertig, abgestuerzt, protokoll, frist):
 
 def _starte_container(e, dienst, bereit, frist):
     if not docker.laeuft_passend(dienst):
-        docker.entferne(dienst.name, e.wurzel)  # ein eigener, angehaltener oder veralteter Rest
+        docker.entferne(dienst.name, e.wurzel, e.umgebung)  # ein eigener, angehaltener oder veralteter Rest
         docker.starte(dienst)
     _warte(dienst.name, lambda: bereit(e), lambda: not docker.laeuft(dienst.name),
            lambda: docker.protokoll(dienst.name), frist)
 
 
+def _bereit_spark(e, server):
+    """Wartet, bis eine Abfrage über Spark Connect durchläuft. `server` ist None, wenn Spark schon lief."""
+    if server is None:
+        beendet = lambda: prozess.laufend(e.spark_pidfile) is None
+        rat = "'kolophon-lokal stop' und danach 'start' ausführen."
+    else:
+        beendet = lambda: server.poll() is not None
+        rat = "'kolophon-lokal stop' räumt auf."
+    try:
+        _warte("Spark", lambda: _port_offen(e.spark_port), beendet, lambda: spark.protokoll(e), 120)
+        spark.abfrage(e)
+    except BaseException as fehler:
+        if server is not None:
+            prozess.beende(e.spark_pidfile)
+        if isinstance(fehler, StartFehler) or not isinstance(fehler, Exception):
+            raise
+        raise StartFehler(f"Spark antwortet nicht richtig: {fehler}\n{rat} Protokoll: {e.logs / 'spark.log'}") from fehler
+
+
 def start(e, melde=lambda text: None):
     """Startet, was fehlt, und kehrt erst zurück, wenn alles antwortet. Ein zweiter Aufruf ändert nichts."""
+    if meldungen := [m for m in map(v.pruefe_ausgeschlossen, (e.datenordner, e.konfig)) if m]:
+        raise StartFehler("Start nicht möglich:\n" + "\n".join(f"- {m}" for m in meldungen))
     with _sperre(e):
+        _nur_fuer_den_aufrufer(e.datenordner, e.logs)
         uc_jars = artefakte.ordner(e.cache, "uc")
         eigene = {"unitycatalog": unity_catalog.beschreibung(e, uc_jars), "postgres": postgres.beschreibung(e)}
         spark_pid = prozess.laufend(e.spark_pidfile)
@@ -99,7 +133,7 @@ def start(e, melde=lambda text: None):
         e.bilder.mkdir(parents=True, exist_ok=True)
         unity_catalog.bereite_vor(e)
         postgres.bereite_vor(e)
-        docker.stelle_netz_bereit(e.netz, e.umgebung)
+        docker.stelle_netz_bereit(e.netz, e.wurzel, e.umgebung)
 
         melde("Unity Catalog ...")
         _starte_container(e, eigene["unitycatalog"], unity_catalog.antwortet, 90)
@@ -108,22 +142,10 @@ def start(e, melde=lambda text: None):
         _starte_container(e, eigene["postgres"], postgres.antwortet, 90)
 
         melde("Spark Connect ...")
-        if spark_pid is None:
-            server = spark.starte(e, spark_jars, java)
-            try:
-                _warte("Spark", lambda: _port_offen(e.spark_port), lambda: server.poll() is not None,
-                       lambda: spark.protokoll(e), 120)
-                spark.abfrage(e)
-            except BaseException:
-                prozess.beende(e.spark_pidfile)
-                raise
-        else:
-            _warte("Spark", lambda: _port_offen(e.spark_port), lambda: prozess.laufend(e.spark_pidfile) is None,
-                   lambda: spark.protokoll(e), 120)
-            spark.abfrage(e)
+        geheim.stelle_bereit(e.spark_tokendatei)
+        _bereit_spark(e, spark.starte(e, spark_jars, java) if spark_pid is None else None)
 
-        zeilen = (f"export {name}={shlex.quote(wert)}\n" for name, wert in e.verbindung().items())
-        (e.laufzeit / "verbindung.env").write_text("".join(zeilen))
+        (e.laufzeit / "verbindung.env").write_text(e.env_zeilen())
 
 
 def stop(e):
@@ -134,13 +156,17 @@ def stop(e):
     with _sperre(e):
         if prozess.beende(e.spark_pidfile):
             beendet.append("spark")
-        for name in ("postgres", "unitycatalog"):
-            try:
-                if docker.entferne(e.container(name), e.wurzel):
-                    beendet.append(name)
-            except docker.FremderContainer:
-                continue
-        docker.entferne_netz(e.netz)
+        try:
+            for name in ("postgres", "unitycatalog"):
+                try:
+                    if docker.entferne(e.container(name), e.wurzel, e.umgebung):
+                        beendet.append(name)
+                except docker.FremderContainer:
+                    continue
+            docker.entferne_netz(e.netz, e.wurzel, e.umgebung)
+        except docker.DockerFehler as fehler:
+            erledigt = "Spark ist beendet, die Container sind es nicht" if beendet == ["spark"] else "Nicht alles beendet"
+            raise docker.DockerFehler(f"{erledigt}: {fehler}") from fehler
         (e.laufzeit / "verbindung.env").unlink(missing_ok=True)
     return beendet
 
@@ -155,7 +181,7 @@ def status(e):
         hinweis, laeuft = "", False
         if info:
             try:
-                docker.pruefe_eigentum(e.container(name), info, e.wurzel)
+                docker.pruefe_eigentum(e.container(name), info, e.wurzel, e.umgebung)
                 laeuft = info["State"]["Running"] and antwortet(e)
                 if not laeuft:
                     hinweis = "antwortet nicht" if info["State"]["Running"] else "Container angehalten"

@@ -66,22 +66,65 @@ def test_fehlendes_passwort_zu_vorhandener_datenbank_wird_nicht_ersetzt(e):
     assert not e.pg_passwortdatei.exists()
 
 
-def _inspect(wurzel, laeuft=True):
-    return json.dumps([{"Config": {"Labels": {"kolophon.wurzel": str(wurzel)}}, "State": {"Running": laeuft},
-                        "HostConfig": {"PortBindings": {}}}])
+def _inspect(wurzel, laeuft=True, umgebung="test", image="x", bindungen=None):
+    labels = {"kolophon.wurzel": str(wurzel), "kolophon.umgebung": umgebung}
+    return json.dumps([{"Config": {"Labels": labels, "Image": image}, "State": {"Running": laeuft},
+                        "HostConfig": {"PortBindings": bindungen or {}}}])
 
 
-def test_fremder_container_wird_nie_angefasst(e, falscher_docker):
+@pytest.mark.parametrize("fremd, grund", [
+    ({"wurzel": "/woanders"}, "/woanders"),
+    ({"umgebung": "echt"}, "echt"),
+])
+def test_fremder_container_wird_nie_angefasst(e, falscher_docker, fremd, grund):
     name = "kolophon-test-postgres"
-    d = falscher_docker({name: _inspect("/woanders")})
-    with pytest.raises(docker.FremderContainer, match="/woanders"):
-        docker.entferne(name, e.wurzel, d)
+    d = falscher_docker({name: _inspect(**{"wurzel": e.wurzel, **fremd})})
+    with pytest.raises(docker.FremderContainer, match=grund):
+        docker.entferne(name, e.wurzel, "test", d)
     assert [b[:2] for b in d.befehle] == [["container", "inspect"]]
 
 
-def test_eigener_container_wird_entfernt(e, falscher_docker):
+def test_eigener_container_wird_erst_angehalten_dann_entfernt(e, falscher_docker):
     name = "kolophon-test-postgres"
     d = falscher_docker({name: _inspect(e.wurzel)})
-    assert docker.entferne(name, e.wurzel, d) is True
-    assert ["rm", name] in d.befehle
-    assert docker.entferne("kolophon-test-unitycatalog", e.wurzel, d) is False
+    assert docker.entferne(name, e.wurzel, "test", d) is True
+    assert [b for b in d.befehle if b[0] in ("stop", "rm")] == [["stop", "-t", "30", name], ["rm", name]]
+    assert docker.entferne("kolophon-test-unitycatalog", e.wurzel, "test", d) is False
+
+
+@pytest.mark.parametrize("abweichung, passt", [
+    ({}, True),
+    ({"host": "0.0.0.0"}, False),
+    ({"host": ""}, False),
+    ({"image": "postgres:16-alpine"}, False),
+    ({"port": "1"}, False),
+])
+def test_passend_nur_mit_eigenem_image_und_port_an_127_0_0_1(e, falscher_docker, abweichung, passt):
+    dienst = postgres.beschreibung(e)
+    stand = {"host": "127.0.0.1", "port": str(e.pg_port), "image": dienst.image, **abweichung}
+    bindungen = {"5432/tcp": [{"HostIp": stand["host"], "HostPort": stand["port"]}]}
+    d = falscher_docker({dienst.name: _inspect(e.wurzel, image=stand["image"], bindungen=bindungen)})
+    assert docker.laeuft_passend(dienst, d) is passt
+
+
+def test_netz_traegt_datenordner_und_umgebung(e, falscher_docker):
+    d = falscher_docker()
+    docker.stelle_netz_bereit(e.netz, e.wurzel, "test", d)
+    assert d.netze[e.netz] == {"kolophon.wurzel": str(e.wurzel), "kolophon.umgebung": "test"}
+    docker.stelle_netz_bereit(e.netz, e.wurzel, "test", d)
+    docker.entferne_netz(e.netz, e.wurzel, "test", d)
+    assert d.netze == {}
+    docker.entferne_netz(e.netz, e.wurzel, "test", d)
+
+
+@pytest.mark.parametrize("kennzeichen", [
+    {},
+    {"kolophon.umgebung": "test"},
+    {"kolophon.wurzel": "/woanders", "kolophon.umgebung": "test"},
+])
+def test_fremdes_netz_wird_weder_benutzt_noch_geloescht(e, falscher_docker, kennzeichen):
+    d = falscher_docker(netze={e.netz: kennzeichen})
+    with pytest.raises(docker.FremdesNetz, match=e.netz):
+        docker.stelle_netz_bereit(e.netz, e.wurzel, "test", d)
+    docker.entferne_netz(e.netz, e.wurzel, "test", d)
+    assert d.netze == {e.netz: kennzeichen}
