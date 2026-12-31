@@ -150,6 +150,12 @@ fun Paket(modell: AppModell, stand: Stand, buch: Buch, beiEnde: () -> Unit) {
         modell.gib(Eingabe.PaketZugeordnet(buch.exemplar, wert))
         beiEnde()
     }
+    if (buch.vorgemerkt) {
+        Frage("Paket ${buch.paket}", "Aus dem Paket nehmen", beiEnde, { sende(null) }) {
+            Text("Das Buch ist gesperrt und gehört in kein Paket.")
+        }
+        return
+    }
     Frage("Paket", "Zuordnen", beiEnde, { sende(rein) }, jaMoeglich = Werte.CODE.matches(rein)) {
         if (vorhandene.isNotEmpty()) Marken(vorhandene, rein, { it }) { paket = it }
         OutlinedTextField(paket, { paket = it }, label = { Text("Kurzbezeichnung, etwa P1") }, singleLine = true)

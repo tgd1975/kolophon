@@ -18,6 +18,8 @@ import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.daten.zusammengesetzt
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
+import io.github.tgd1975.kolophon.erfassung.fach.Paketinhalt
+import io.github.tgd1975.kolophon.erfassung.fach.pakete
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,7 @@ data class Stand(
     val besondere: List<BesonderesBuch> = emptyList(),
     val vorschlaege: List<VerkaufsVorschlag> = emptyList(),
     val verkaufStand: String? = null,
+    val pakete: List<Paketinhalt> = emptyList(),
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
@@ -60,7 +63,7 @@ private fun baue(
     ablage: List<AblageZeile>,
 ): Stand {
     val werte = ablage.associate { it.name to it.inhalt }
-    val buecher = Sicht.buecher(eintraege, ereignisse)
+    val buecher = Sicht.buecher(eintraege, ereignisse, bilder)
     val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher)
     val listen = lies(werte, Ablage.LISTEN, IsbnListen.serializer())
     val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
@@ -77,6 +80,7 @@ private fun baue(
         besondere = Sicht.besondere(besondere?.buecher.orEmpty().distinctBy { it.exemplar }, ereignisse),
         vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
         verkaufStand = listen?.stand ?: vorschlaege?.stand,
+        pakete = pakete(buecher, ohne),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
     )

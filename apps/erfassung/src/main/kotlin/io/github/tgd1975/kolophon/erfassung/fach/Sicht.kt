@@ -82,7 +82,11 @@ private fun <T> lies(leser: DeserializationStrategy<T>, daten: String): T? =
     runCatching { VertragJson.decodeFromString(leser, daten) }.getOrNull()
 
 object Sicht {
-    fun buecher(eintraege: List<EintragZeile>, ereignisse: List<EreignisZeile>): Map<String, Buch> {
+    fun buecher(
+        eintraege: List<EintragZeile>,
+        ereignisse: List<EreignisZeile>,
+        bilder: List<BildZeile> = emptyList(),
+    ): Map<String, Buch> {
         val ausgaben = eintraege.filter { it.quelle == Quelle.AENDERUNG && it.art == "ausgabe" }
             .mapNotNull { lies(Ausgabe.serializer(), it.daten) }
             .associateBy { it.ausgabe }
@@ -99,7 +103,7 @@ object Sicht {
             val neuer = bisher == null || millis(e.zeitpunkt) >= (gemeldet[x.exemplar] ?: 0)
             buecher[x.exemplar] = mitExemplar(bisher, x, x.ausgabe?.let(ausgaben::get), neuer)
         }
-        for ((zeile, daten) in geltende(ereignisse)) wende(buecher, zeile, daten)
+        for ((zeile, daten) in geltende(ereignisse)) wende(buecher, zeile, daten, bilder)
         return buecher
     }
 
@@ -139,7 +143,12 @@ object Sicht {
         )
     }
 
-    private fun wende(buecher: MutableMap<String, Buch>, zeile: EreignisZeile, daten: JsonObject) {
+    private fun wende(
+        buecher: MutableMap<String, Buch>,
+        zeile: EreignisZeile,
+        daten: JsonObject,
+        bilder: List<BildZeile>,
+    ) {
         fun aendere(exemplar: String?, neu: (Buch) -> Buch) {
             val buch = buecher[exemplar ?: return] ?: return
             buecher[exemplar] = neu(buch).copy(ausstehend = buch.ausstehend || zeile.zustand == Zustand.WARTET)
@@ -155,7 +164,9 @@ object Sicht {
                     gesehen.text("ausgabe")?.let { bestaetige(buch, it) } ?: buch
                 }
             }
-            "vorgemerkt" -> aendere(exemplar) { it.copy(vorgemerkt = true, entscheidung = null) }
+            "vorgemerkt" -> (exemplar?.let(::listOf) ?: imBild(buecher, bilder, daten.text("bild"))).forEach {
+                aendere(it) { buch -> buch.copy(vorgemerkt = true, entscheidung = null) }
+            }
             "entscheidung_besonders" -> aendere(exemplar) {
                 val entscheidung = daten.text("entscheidung")
                 it.copy(entscheidung = entscheidung, vorgemerkt = entscheidung != "doch_verkaufen")
@@ -170,6 +181,15 @@ object Sicht {
             }
             "paket_zugeordnet" -> aendere(exemplar) { it.copy(paket = daten.text("paket")) }
         }
+    }
+
+    /**
+     * Die Bücher einer Vormerkung im Foto. Näherung: Welcher Rücken an der Stelle steht, weiß erst
+     * der Server. Bis dahin trifft sie die ganze Aufnahme; das sperrt eher zu viel.
+     */
+    private fun imBild(buecher: Map<String, Buch>, bilder: List<BildZeile>, bild: String?): List<String> {
+        val aufnahme = bilder.firstOrNull { it.id == bild }?.aufnahme ?: return emptyList()
+        return buecher.values.filter { it.aufnahme == aufnahme }.map { it.exemplar }
     }
 
     private fun bestaetige(buch: Buch, ausgabe: String?): Buch {
@@ -224,12 +244,7 @@ object Sicht {
                 else -> false
             }
             if (!trifft) continue
-            if (exemplar != null) {
-                ohne += exemplar
-            } else {
-                val aufnahme = bilder.firstOrNull { it.id == daten.text("bild") }?.aufnahme ?: continue
-                ohne += buecher.values.filter { it.aufnahme == aufnahme }.map { it.exemplar }
-            }
+            if (exemplar != null) ohne += exemplar else ohne += imBild(buecher, bilder, daten.text("bild"))
         }
         return ohne
     }

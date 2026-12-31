@@ -43,7 +43,6 @@ fun Verkauf(modell: AppModell, stand: Stand) {
     var reiter by rememberSaveable { mutableStateOf(REITER.first()) }
     var entscheiden by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val pakete = stand.buecher.values.filter { it.paket != null }.groupBy { it.paket!! }.toSortedMap()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -101,9 +100,25 @@ fun Verkauf(modell: AppModell, stand: Stand) {
                 }
             }
             "Pakete" -> {
-                if (pakete.isEmpty()) item { Text("Noch keine Pakete. Die Zuordnung steht beim Buch.") }
-                for ((paket, buecher) in pakete) {
-                    item(key = "paket-$paket") { Ueberschrift("Paket $paket · ${anzahl(buecher.size, "Buch", "Bücher")}") }
+                if (stand.pakete.isEmpty()) item { Text("Noch keine Pakete. Die Zuordnung steht beim Buch.") }
+                for ((paket, buecher, gesperrt) in stand.pakete) {
+                    item(key = "paket-$paket") {
+                        Column {
+                            Ueberschrift("Paket $paket · ${anzahl(buecher.size, "Buch", "Bücher")}")
+                            if (gesperrt.isNotEmpty()) {
+                                Warnung(
+                                    anzahl(
+                                        gesperrt.size, "Buch ist gesperrt und zählt", "Bücher sind gesperrt und zählen",
+                                    ) + " nicht zum Paket. Bitte herausnehmen.",
+                                )
+                                for (buch in gesperrt) {
+                                    TextButton({ modell.oeffne(Seite.Buch(buch.exemplar)) }) {
+                                        Text("${buch.titel ?: "Titel unlesbar"} · ${ortText(buch.standort)}")
+                                    }
+                                }
+                            }
+                        }
+                    }
                     items(buecher, key = { "p-${it.exemplar}" }) { BuchKarte(modell, it) }
                 }
             }

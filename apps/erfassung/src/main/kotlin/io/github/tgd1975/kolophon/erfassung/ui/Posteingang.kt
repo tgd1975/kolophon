@@ -263,7 +263,11 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
                 OutlinedButton({ dialog = BuchDialog.VORMERKEN }) { Text("Vormerken") }
                 OutlinedButton({ dialog = BuchDialog.STATUS }) { Text("Status") }
                 if (zumAufloesen) {
-                    OutlinedButton({ dialog = BuchDialog.PAKET }, enabled = !buch.vorgemerkt) { Text("Paket") }
+                    OutlinedButton(
+                        { dialog = BuchDialog.PAKET },
+                        // Aus einem Paket nehmen geht auch bei gesperrten Büchern.
+                        enabled = !buch.vorgemerkt || buch.paket != null,
+                    ) { Text("Paket") }
                 }
                 OutlinedButton({ modell.oeffne(Seite.Einzelbuch(exemplar)) }) { Text("Nachscannen") }
             }

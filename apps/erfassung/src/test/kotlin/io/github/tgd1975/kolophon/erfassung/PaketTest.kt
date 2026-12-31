@@ -1,0 +1,121 @@
+package io.github.tgd1975.kolophon.erfassung
+
+import io.github.tgd1975.kolophon.api.Eingabe
+import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.erfassung.ui.Stand
+import io.github.tgd1975.kolophon.erfassung.ui.beobachte
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+private fun id(n: Int) = "00000000-0000-4000-8000-%012d".format(n)
+
+/** contracts/README.md, „Besondere Bücher und Sperre": ein gesperrtes Buch ist in keinem Paket. */
+@RunWith(RobolectricTestRunner::class)
+class PaketTest {
+    private val u = Umgebung()
+    private val server = u.server
+
+    @After fun ende() = u.ende()
+
+    private fun gib(e: Eingabe) = runBlocking { u.speicher.gib(e) }
+
+    private fun stand(): Stand = runBlocking { beobachte(u.db).first() }
+
+    private fun buch(n: Int, aufnahme: String? = null): JsonObject {
+        val daten = """{"exemplar":"${id(n)}","aufnahme":${aufnahme?.let { "\"$it\"" } ?: "null"},
+            "standort":{"kasten":"K03"},"erkennung":"sicher","bestaetigt":false,"autor":null,"titel":null,
+            "verlag":null,"sprache":null,"schrift":null,"ausgabe":null,"vorschlaege":[],"vorgemerkt":false,
+            "ruecken_bild":null}"""
+        return JsonObject(
+            mapOf(
+                "nummer" to JsonPrimitive(n), "zeitpunkt" to JsonPrimitive(Zeit.text(1_700_000_000_000)),
+                "art" to JsonPrimitive("buch"), "kennung" to JsonPrimitive(id(n)),
+                "geloescht" to JsonPrimitive(false), "daten" to Json.parseToJsonElement(daten),
+            ),
+        )
+    }
+
+    private fun inhalt() = stand().pakete.associate { p -> p.paket to p.buecher.map { it.exemplar } }
+
+    private fun gesperrt() = stand().pakete.flatMap { p -> p.gesperrt.map { it.exemplar } }
+
+    private fun inPaket(vararg n: Int) = n.forEach { gib(Eingabe.PaketZugeordnet(id(it), "P1")) }
+
+    @Test
+    fun vorgemerktesStehtNichtMehrImPaketUndWirdZumHerausnehmenGenannt() {
+        server.rueckmeldungen += listOf(buch(1), buch(2))
+        u.laufe()
+        inPaket(1, 2)
+        gib(Eingabe.Vorgemerkt(exemplar = id(1)))
+        assertEquals(mapOf("P1" to listOf(id(2))), inhalt())
+        assertEquals(listOf(id(1)), gesperrt())
+    }
+
+    @Test
+    fun vormerkungImFotoSperrtAlleBuecherDesFotos() {
+        val aufnahme = u.aufnahme()
+        server.rueckmeldungen += listOf(buch(1, aufnahme), buch(2))
+        u.laufe()
+        inPaket(1, 2)
+        gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme).single().id))
+        assertTrue(stand().buecher.getValue(id(1)).vorgemerkt)
+        assertEquals(mapOf("P1" to listOf(id(2))), inhalt())
+        assertEquals(listOf(id(1)), gesperrt())
+    }
+
+    @Test
+    fun abgegebenEntnommenUndZurueckgehaltenZaehlenNicht() {
+        server.rueckmeldungen += (1..5).map { buch(it) }
+        u.laufe()
+        inPaket(1, 2, 3, 4, 5)
+        gib(Eingabe.StatusGeaendert(id(1), "abgegeben"))
+        gib(Eingabe.StatusGeaendert(id(2), "entnommen"))
+        gib(Eingabe.StatusGeaendert(id(3), "zurueckgehalten"))
+        gib(Eingabe.StatusGeaendert(id(4), "verkaufen"))
+        assertEquals(mapOf("P1" to listOf(id(4), id(5))), inhalt())
+    }
+
+    /** Auch wenn der Stand vom Server kommt und keine eigene Eingabe mehr offen ist. */
+    @Test
+    fun abgegebenesVomServerZaehltNicht() {
+        server.aenderungen += listOf(exemplar(1, "abgegeben"), exemplar(2, "verkaufen"))
+        u.laufe()
+        assertEquals(mapOf("P1" to listOf(id(2))), inhalt())
+    }
+
+    private fun exemplar(n: Int, status: String): JsonObject {
+        val daten = """{"exemplar":"${id(n)}","ausgabe":null,"aufnahme":null,"standort":{"kasten":"K03"},
+            "status":"$status","erkennung":"sicher","bestaetigt":false,
+            "gelesen":{"autor":null,"titel":null,"verlag":null,"sprache":null},"zustand":null,"signiert":null,
+            "widmung":null,"isbn_gescannt":null,"vorgemerkt":false,"entscheidung":null,"paket":"P1",
+            "angenommen":null,"ruecken_bild":null}"""
+        return JsonObject(
+            mapOf(
+                "nummer" to JsonPrimitive(n), "zeitpunkt" to JsonPrimitive(Zeit.text(1_700_000_000_000)),
+                "art" to JsonPrimitive("exemplar"), "kennung" to JsonPrimitive(id(n)),
+                "geloescht" to JsonPrimitive(false), "daten" to Json.parseToJsonElement(daten),
+            ),
+        )
+    }
+
+    @Test
+    fun ausDemPaketNehmenGehtAuchBeiGesperrtenBuechern() {
+        server.rueckmeldungen += buch(1)
+        u.laufe()
+        inPaket(1)
+        gib(Eingabe.Vorgemerkt(exemplar = id(1)))
+        u.uhr.vergehe(1_000)
+        gib(Eingabe.PaketZugeordnet(id(1), null))
+        assertEquals(emptyList<String>(), gesperrt())
+        assertEquals(emptyMap<String, List<String>>(), inhalt())
+    }
+}
