@@ -1,0 +1,31 @@
+{
+  "name": "verkauf",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Ein Eintrag je Buch: Verkaufsweg, Sperre und was der Server dazu anzeigt.",
+  "schluessel": [
+    "exemplar"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "titel", "typ": "STRING", "pflicht": false, "beschreibung": "Titel"},
+    {"name": "autoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Autoren, auch leer"},
+    {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
+    {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
+    {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden"},
+    {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "1 ist vorn"},
+    {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
+    {"name": "paket", "typ": "STRING", "pflicht": false, "beschreibung": "Paket"},
+    {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "Rückenbild"},
+    {"name": "bilder", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Fotos, auf denen das Buch zu sehen ist"},
+    {"name": "status", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/Status"},
+    {"name": "weg", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Verkaufsweg; leer, wenn zurückgehalten, weg oder ohne Regel"},
+    {"name": "hinweis", "typ": "STRING", "pflicht": false, "beschreibung": "was zu tun ist, aus der Regel"},
+    {"name": "begruendung", "typ": "STRING", "pflicht": true, "beschreibung": "Regel und Grund"},
+    {"name": "isbn", "typ": "STRING", "pflicht": false, "beschreibung": "ISBN-13"},
+    {"name": "isbn_aus_scan", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "isbn stammt vom Barcode"},
+    {"name": "gruppe", "typ": "STRING", "pflicht": false, "beschreibung": "Gruppe für die Ankaufsquote"},
+    {"name": "zurueckgehalten", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "gesperrt: in keiner Liste und keinem Paket"},
+    {"name": "angenommen", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "vom Ankäufer genommen"}
+  ]
+}

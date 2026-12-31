@@ -81,7 +81,7 @@ Phase 1 läuft ohne Databricks, aber mit denselben offenen Bausteinen. Alles, wa
 | Serverless-Rechenleistung | Apache Spark am eigenen Rechner, angesprochen über Spark Connect | keine Kontingente, andere Laufzeiten |
 | Tabellen in Unity Catalog | [Unity Catalog](https://github.com/unitycatalog/unitycatalog) als Container mit Delta Lake, gleiche dreiteilige Namen | Anmeldung abgeschaltet; die Schnittstellen gelten laut Projekt noch nicht als stabil |
 | Volume für Bilder | Ordner mit gleichem Aufbau, Wurzelpfad aus der Konfiguration | keine Rechteprüfung |
-| Jobs | kleines Startprogramm, das dieselben Schritte in derselben Reihenfolge aufruft | kein Zeitplan, kein Auslöser bei neuen Dateien |
+| Jobs | kleines Startprogramm, das dieselben Schritte in derselben Reihenfolge aufruft; der Server stößt es an | kein Zeitplan |
 | Databricks App | dasselbe FastAPI-Programm als lokaler Prozess | Geräteschlüssel statt OAuth, kein 24-Stunden-Stopp. Einen Schalter „ohne Anmeldung“ gibt es nicht: Fehlt die Angabe, startet das Programm nicht |
 | Lakebase (PostgreSQL) | PostgreSQL als Container | eigenes Passwort statt Databricks-Anmeldung |
 | Geheimnisspeicher | Datei außerhalb des Repositorys | nur die Quelle |
@@ -242,6 +242,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
 | 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
 | 14 | MVP zuerst lokal, dann Übertragung in die Cloud | schnell und ohne Kontingente entwickeln, derselbe Code im Ziel | gleich in der Cloud, Databricks Connect, lokal nur SQLite oder DuckDB |
+| 15 | Server übergibt an die Pipeline über Dateien, zurück über Tabellen; vorerst kein schneller Weg | gleich in beiden Umgebungen, nur eine Stelle rechnet | schneller Weg im Server, Zugriff auf die Server-Datenbank, Server schreibt Bronze |
 
 ## Risiken
 

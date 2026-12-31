@@ -1,0 +1,24 @@
+{
+  "buchruecken": [
+    {
+      "rahmen": {
+        "x": 120,
+        "y": 0.1,
+        "breite": 0.04,
+        "hoehe": 0.8
+      },
+      "winkel": 0,
+      "boden": 1
+    },
+    {
+      "rahmen": {
+        "x": 0.1,
+        "y": 0.12,
+        "breite": 0.05,
+        "hoehe": 0.7
+      },
+      "winkel": -12.5,
+      "boden": 1
+    }
+  ]
+}

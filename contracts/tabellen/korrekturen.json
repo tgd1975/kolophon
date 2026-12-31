@@ -1,0 +1,19 @@
+{
+  "name": "korrekturen",
+  "schicht": "silber",
+  "beschreibung": "Bestätigte Angaben; sie schlagen immer die KI. Je Feld gilt die jüngste.",
+  "schluessel": [
+    "ereignis",
+    "exemplar",
+    "feld"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Ereignis"},
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "feld", "typ": "STRING", "pflicht": true, "beschreibung": "Feld aus angabe_korrigiert, oder ausgabe"},
+    {"name": "wert", "typ": "STRING", "pflicht": false, "beschreibung": "Wert als JSON; leer heißt leer"},
+    {"name": "geraet", "typ": "STRING", "pflicht": true, "beschreibung": "Gerät"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Gerät"}
+  ]
+}

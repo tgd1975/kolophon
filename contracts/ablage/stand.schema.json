@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stand der Sammlung",
+  "description": "stand.json, schreibt die Pipeline",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["datenbestand", "stand", "letzte_aenderung", "letzte_rueckmeldung"],
+  "properties": {
+    "datenbestand": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+    "stand": {
+      "description": "letzte Verarbeitung; null, solange noch nie ein Lauf war",
+      "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }]
+    },
+    "letzte_aenderung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+    "letzte_rueckmeldung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" }
+  }
+}

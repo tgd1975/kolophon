@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gemeinsame Typen",
+  "$defs": {
+    "Uuid": {
+      "description": "UUID in Kleinschreibung",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "Zeit": {
+      "description": "Zeitpunkt nach ISO 8601 in UTC, immer mit Z",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
+    },
+    "Sha256": {
+      "description": "SHA-256 der Datei, 64 Zeichen in Kleinschreibung",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Nummer": {
+      "description": "Laufende Nummer, BIGINT. 0 heißt: noch nichts",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "Anzahl": { "type": "integer", "minimum": 0 },
+    "Text": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "TextOderLeer": {
+      "description": "Unbekanntes und Unlesbares ist null, nie eine leere Zeichenkette",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "LangerTextOderLeer": {
+      "description": "Widmung und Notiz",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "Isbn13": {
+      "description": "ISBN immer 13-stellig ohne Trennzeichen. Die Prüfziffer prüft das Programm",
+      "type": "string",
+      "pattern": "^97[89][0-9]{10}$"
+    },
+    "Sprache": {
+      "description": "Sprachkennung nach ISO 639, zum Beispiel de, en, ru",
+      "type": "string",
+      "pattern": "^[a-z]{2,3}$"
+    },
+    "Schrift": {
+      "description": "Schriftkennung nach ISO 15924, zum Beispiel Latn, Cyrl",
+      "type": "string",
+      "pattern": "^[A-Z][a-z]{3}$"
+    },
+    "SammlungKennung": {
+      "description": "Kleinbuchstaben, Ziffern und Bindestrich. Das Schema im Katalog heißt gleich, mit _ statt -",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "Code": {
+      "description": "Kurzbezeichnung auf Etiketten, etwa K03 oder B2",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
+    },
+    "Version": {
+      "description": "Versionsnummer wie 1.2.3",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "Zweck": { "enum": ["aufloesen", "bibliothek"] },
+    "Standort": {
+      "description": "Das QR-Etikett lautet sammlung/kasten/boden, je Kasten sammlung/kasten",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kasten"],
+      "properties": {
+        "raum": { "$ref": "#/$defs/TextOderLeer" },
+        "kasten": { "$ref": "#/$defs/Code" },
+        "boden": {
+          "description": "null beim ganzen Kasten; erkennt die Pipeline die Böden, heißen sie B1, B2, … von oben",
+          "anyOf": [{ "$ref": "#/$defs/Code" }, { "type": "null" }]
+        },
+        "reihe": { "description": "1 ist die vordere Reihe", "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+        "position": { "description": "Platz am Boden, von links ab 1", "type": ["integer", "null"], "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "Status": {
+      "description": "Sammlung zum Auflösen: offen bis abgegeben. Bibliothek: vorhanden, abgegeben",
+      "enum": [
+        "offen",
+        "zurueckgehalten",
+        "verkaufen",
+        "antiquariat",
+        "spenden",
+        "entnommen",
+        "abgegeben",
+        "vorhanden"
+      ]
+    },
+    "WertArt": {
+      "description": "Art des Werts eines besonderen Buchs; unbestimmt: von Hand vorgemerkt ohne Angabe",
+      "enum": [
+        "persoenlich",
+        "bibliophil",
+        "historisch",
+        "regional_thematisch",
+        "selten",
+        "zusammenhang",
+        "geld",
+        "unbestimmt"
+      ]
+    },
+    "Verkaufsweg": {
+      "description": "Weg aus den Regeln; die Werte sind zugleich Status",
+      "enum": ["verkaufen", "antiquariat", "spenden"]
+    },
+    "Gattung": { "enum": ["belletristik", "sachbuch", "fachbuch", "kunstband", "lexikon", "sonstiges"] },
+    "Merkmal": { "enum": ["sammlung", "erstausgabe_moeglich", "buchclub", "beschaedigt"] },
+    "Jahr": { "type": ["integer", "null"], "minimum": 1000, "maximum": 2100 },
+    "Entscheidung": {
+      "description": "behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen",
+      "enum": ["behalten", "familie", "antiquariat", "archiv_bibliothek", "doch_verkaufen"]
+    },
+    "Erkennung": { "enum": ["sicher", "unsicher", "unlesbar"] },
+    "Aufnahmeart": { "enum": ["kasten", "regalfoto", "buch"] },
+    "Seite": { "enum": ["vorderseite", "ruecken", "rueckseite", "impressum"] },
+    "Punkt": {
+      "description": "Stelle im Bild, 0 bis 1 von links oben",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "Bewegung": {
+      "description": "Verschiebung zum vorigen Bild als Anteil an Breite (x) und Höhe (y)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "Barcode": {
+      "description": "Gelesene Ziffern, wie sie sind; ob es eine ISBN ist, entscheidet die Pipeline",
+      "type": "string",
+      "pattern": "^[0-9]{8,14}$"
+    }
+  }
+}

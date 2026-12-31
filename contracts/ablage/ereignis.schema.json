@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ereignisdatei",
+  "description": "ereignisse/<kennung>.json, je angenommenem Ereignis",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["empfangen", "ereignis"],
+  "properties": {
+    "empfangen": { "description": "Zeit des Servers beim ersten Empfang", "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+    "ereignis": { "$ref": "../ereignisse/ereignis.schema.json" }
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ereignis",
+  "description": "Eine Änderung aus der App. Die Kennung zählt nur einmal; je Feld gilt die jüngste Änderung.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kennung", "geraet", "zeitpunkt", "sammlung", "art", "daten"],
+  "properties": {
+    "kennung": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+    "geraet": {
+      "description": "Kennung, die die App beim ersten Start selbst erzeugt und behält",
+      "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
+    },
+    "zeitpunkt": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+    "sammlung": { "$ref": "../gemeinsam.schema.json#/$defs/SammlungKennung" },
+    "art": {
+      "enum": [
+        "ausgabe_bestaetigt",
+        "angabe_korrigiert",
+        "isbn_gescannt",
+        "freigegeben",
+        "vorgemerkt",
+        "entscheidung_besonders",
+        "status_geaendert",
+        "standort_geaendert",
+        "ankauf_gemeldet",
+        "paket_zugeordnet"
+      ]
+    },
+    "daten": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "art": { "const": "ausgabe_bestaetigt" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/ausgabe_bestaetigt" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "angabe_korrigiert" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/angabe_korrigiert" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "isbn_gescannt" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/isbn_gescannt" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "freigegeben" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/freigegeben" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "vorgemerkt" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/vorgemerkt" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "entscheidung_besonders" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/entscheidung_besonders" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "status_geaendert" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/status_geaendert" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "standort_geaendert" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/standort_geaendert" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "ankauf_gemeldet" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/ankauf_gemeldet" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "paket_zugeordnet" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/paket_zugeordnet" } } }
+    }
+  ],
+  "$defs": {
+    "ausgabe_bestaetigt": {
+      "description": "Ein Vorschlag aus dem Posteingang oder die bestimmte Ausgabe stimmt",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "ausgabe"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "ausgabe": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }
+      }
+    },
+    "angabe_korrigiert": {
+      "description": "Je Ereignis ein Feld. null heißt: die Angabe ist leer. Listen sind leer statt null",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "feld", "wert"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "feld": {
+          "enum": [
+            "titel",
+            "autoren",
+            "uebersetzer",
+            "illustratoren",
+            "originaltitel",
+            "originalsprache",
+            "reihe",
+            "band",
+            "verlag",
+            "auflage",
+            "erscheinungsjahr",
+            "druckjahr",
+            "isbn",
+            "sprache",
+            "zustand",
+            "signiert",
+            "widmung"
+          ]
+        },
+        "wert": {}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "feld": { "enum": ["titel", "originaltitel", "reihe", "band", "verlag", "auflage", "zustand"] }
+            }
+          },
+          "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" } } }
+        },
+        {
+          "if": { "properties": { "feld": { "const": "widmung" } } },
+          "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" } } }
+        },
+        {
+          "if": { "properties": { "feld": { "enum": ["autoren", "uebersetzer", "illustratoren"] } } },
+          "then": {
+            "properties": {
+              "wert": { "type": "array", "maxItems": 100, "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "feld": { "enum": ["erscheinungsjahr", "druckjahr"] } } },
+          "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" } } }
+        },
+        {
+          "if": { "properties": { "feld": { "const": "isbn" } } },
+          "then": {
+            "properties": {
+              "wert": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "feld": { "enum": ["sprache", "originalsprache"] } } },
+          "then": {
+            "properties": {
+              "wert": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "feld": { "const": "signiert" } } },
+          "then": { "properties": { "wert": { "type": ["boolean", "null"] } } }
+        }
+      ]
+    },
+    "isbn_gescannt": {
+      "description": "Mit exemplar: Scan zu einem erfassten Buch. Nur mit standort: die Pipeline ordnet zu oder legt an",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["isbn"],
+      "anyOf": [{ "required": ["exemplar"] }, { "required": ["standort"] }],
+      "properties": {
+        "isbn": { "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" },
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" }
+      }
+    },
+    "freigegeben": {
+      "description": "Kasten oder Boden mit einem Tipp freigeben. Es gilt nur für die genannten, also gesehenen Bücher",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kasten", "boden", "exemplare"],
+      "properties": {
+        "kasten": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+        "boden": {
+          "description": "null: der ganze Kasten",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }]
+        },
+        "exemplare": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["exemplar", "ausgabe"],
+            "properties": {
+              "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+              "ausgabe": {
+                "description": "die angezeigte Ausgabe; null: nur gesehen, keine Korrektur",
+                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+              }
+            }
+          }
+        }
+      }
+    },
+    "vorgemerkt": {
+      "description": "Von Hand vorgemerkt: entweder ein Exemplar oder, beim Fotografieren, ein Bild. Mit punkt das Buch an dieser Stelle, ohne punkt alle Bücher des Bildes",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["art_des_werts", "grund"],
+      "oneOf": [{ "required": ["exemplar"] }, { "required": ["bild"] }],
+      "dependentRequired": { "punkt": ["bild"] },
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "punkt": { "$ref": "../gemeinsam.schema.json#/$defs/Punkt" },
+        "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
+        "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+      }
+    },
+    "entscheidung_besonders": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "entscheidung"],
+      "if": { "properties": { "entscheidung": { "const": "doch_verkaufen" } } },
+      "then": { "required": ["arten"] },
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "entscheidung": { "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" },
+        "arten": {
+          "description": "die Arten der Gründe, die der Mensch beim Entscheiden gesehen hat; bei doch_verkaufen Pflicht",
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }
+        },
+        "notiz": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" }
+      }
+    },
+    "status_geaendert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "status"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "status": { "$ref": "../gemeinsam.schema.json#/$defs/Status" }
+      }
+    },
+    "standort_geaendert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "standort"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" }
+      }
+    },
+    "ankauf_gemeldet": {
+      "description": "Ob der Ankäufer das Buch nimmt. Ohne Käufer und Preis",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "angenommen"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "angenommen": { "type": "boolean" }
+      }
+    },
+    "paket_zugeordnet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exemplar", "paket"],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "paket": {
+          "description": "null nimmt das Buch aus seinem Paket",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }]
+        }
+      }
+    }
+  }
+}

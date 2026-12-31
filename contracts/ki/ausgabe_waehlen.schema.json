@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ausgabe_waehlen",
+  "description": "Wahl aus einer geschlossenen Liste von Ausgaben",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["index", "begruendung"],
+  "properties": {
+    "index": {
+      "description": "Platz in der vorgelegten Liste ab 0, oder null, wenn keine passt",
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "begruendung": { "type": ["string", "null"], "maxLength": 500 }
+  }
+}

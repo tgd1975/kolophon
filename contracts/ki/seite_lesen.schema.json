@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "seite_lesen",
+  "description": "Was auf Vorderseite, Rückseite oder Impressum steht. Unlesbares ist leer, nichts wird ergänzt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "titel",
+    "autoren",
+    "verlag",
+    "auflage",
+    "erscheinungsjahr",
+    "druckjahr",
+    "isbn_text",
+    "widmung_handschriftlich",
+    "sprache"
+  ],
+  "properties": {
+    "titel": { "type": ["string", "null"], "maxLength": 500 },
+    "autoren": { "type": "array", "items": { "type": "string", "maxLength": 500 } },
+    "verlag": { "type": ["string", "null"], "maxLength": 500 },
+    "auflage": { "type": ["string", "null"], "maxLength": 500 },
+    "erscheinungsjahr": { "type": ["integer", "null"] },
+    "druckjahr": { "type": ["integer", "null"] },
+    "isbn_text": { "description": "gedruckte ISBN, wie sie dasteht", "type": ["string", "null"], "maxLength": 500 },
+    "widmung_handschriftlich": { "description": "handschriftliche Widmung zu sehen", "type": ["boolean", "null"] },
+    "sprache": { "description": "ISO 639-1, etwa de", "type": ["string", "null"], "maxLength": 500 }
+  }
+}

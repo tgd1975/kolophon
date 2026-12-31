@@ -1,0 +1,14 @@
+{
+  "gattung": "belletristik",
+  "merkmale": [
+    "erstausgabe_moeglich"
+  ],
+  "hinweise": [
+    {
+      "art": "geld",
+      "grund": "Erstausgabe möglich",
+      "beleg": "Jahr und Verlag auf dem Rücken",
+      "sicherheit": 0.4
+    }
+  ]
+}

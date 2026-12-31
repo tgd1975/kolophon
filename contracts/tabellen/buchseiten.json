@@ -1,0 +1,16 @@
+{
+  "name": "buchseiten",
+  "schicht": "bronze",
+  "beschreibung": "Seiten eines einzeln aufgenommenen Buchs. Die Lesung steht in ki_antworten unter der Prüfsumme.",
+  "schluessel": [
+    "bild"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "bild", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Bilds"},
+    {"name": "aufnahme", "typ": "STRING", "pflicht": true, "beschreibung": "Aufnahme"},
+    {"name": "seite", "typ": "STRING", "pflicht": true, "beschreibung": "vorderseite, ruecken, rueckseite, impressum"},
+    {"name": "sha256", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme"},
+    {"name": "barcode", "typ": "STRING", "pflicht": false, "beschreibung": "am Handy gelesene Ziffern"}
+  ]
+}

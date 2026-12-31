@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "buchruecken_finden",
+  "description": "Alle Buchrücken eines Fotos",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["buchruecken"],
+  "properties": {
+    "buchruecken": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rahmen", "winkel", "boden"],
+        "properties": {
+          "rahmen": {
+            "description": "Achsenparalleles Rechteck um den Rücken, Anteile 0 bis 1 von links oben",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "breite", "hoehe"],
+            "properties": {
+              "x": { "type": "number", "minimum": 0, "maximum": 1 },
+              "y": { "type": "number", "minimum": 0, "maximum": 1 },
+              "breite": { "type": "number", "minimum": 0, "maximum": 1 },
+              "hoehe": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          },
+          "winkel": {
+            "description": "Neigung der Längsachse gegen die Senkrechte in Grad, im Uhrzeigersinn positiv; 0 steht, 90 liegt",
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "boden": { "description": "Regalboden im Foto, von oben ab 1", "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}
