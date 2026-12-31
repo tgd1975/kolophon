@@ -36,6 +36,9 @@ object Uhrkorrektur {
     /** Weiter in der Zukunft lehnt der Server ab. */
     const val SPIELRAUM = 5 * 60_000L
 
+    /** Steht so an einer Aufnahme statt der Abweichung: Beim Abschluss wurde schon berichtigt. */
+    const val SCHON_BERICHTIGT = 0L
+
     /** So nah an der Uhr des Servers gilt die Uhr wieder als richtig. */
     const val RICHTIG = BuildConfig.UHR_RICHTIG_SEKUNDEN * 1_000L
 
@@ -62,7 +65,7 @@ object Uhrkorrektur {
             val gestellt = zeit.basis - jetzt.basis
             return if (abs(gestellt) > RICHTIG) zeit.wand - gestellt else zeit.wand
         }
-        if (abweichung != null) return zeit.wand - abweichung
+        if (abweichung != null && abweichung != SCHON_BERICHTIGT) return zeit.wand - abweichung
         if (fehler != null && selbeUhr(zeit, fehler.basis, fehler.start)) return zeit.wand - fehler.abweichung
         return zeit.wand
     }
@@ -77,6 +80,14 @@ object Uhrkorrektur {
         if (alle.any { it.start == neu.start && abs(it.basis - neu.basis) <= RICHTIG }) alle else alle + neu
     }
 
+    /**
+     * Die jetzige Uhr wurde mit dieser Abweichung gemessen und seither nicht gestellt. Dann geht sie
+     * noch falsch, oder die Uhr des Servers ging nach: Wer von beiden, ist erst entschieden, wenn die
+     * Uhr wieder als richtig gilt. Bis dahin wird mit dieser Abweichung nichts verschoben.
+     */
+    fun unentschieden(abweichung: Long, falsche: List<Uhrfehler>, jetzt: Zeitstempel): Boolean =
+        falsche.any { selbeUhr(jetzt, it.basis, it.start) && abs(it.abweichung - abweichung) <= RICHTIG }
+
     fun liesUhren(text: String?): List<Uhrfehler> = text.orEmpty().lines().filter { it.isNotEmpty() }.map(Uhrfehler::lies)
 
     /**
@@ -84,8 +95,12 @@ object Uhrkorrektur {
      * und Start bleiben, damit sich an der Reihenfolge nichts ändert.
      */
     fun nachtraeglich(zeit: Zeitstempel, falsche: List<Uhrfehler>): Zeitstempel =
-        falsche.firstOrNull { selbeUhr(zeit, it.basis, it.start) }
+        uhrVon(zeit, falsche)
             ?.let { Zeitstempel(zeit.wand - it.abweichung, zeit.basis - it.abweichung, zeit.start) } ?: zeit
+
+    /** Die falsche Uhr, mit der dieser Zeitpunkt entstand, oder null. */
+    fun uhrVon(zeit: Zeitstempel, falsche: List<Uhrfehler>): Uhrfehler? =
+        falsche.firstOrNull { selbeUhr(zeit, it.basis, it.start) }
 
     private fun selbeUhr(zeit: Zeitstempel, basis: Long, start: Int) =
         zeit.start == start && abs(zeit.basis - basis) <= RICHTIG

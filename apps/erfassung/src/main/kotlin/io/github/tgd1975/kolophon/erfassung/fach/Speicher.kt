@@ -228,15 +228,30 @@ class Speicher(
 
     /**
      * Nur innerhalb einer Transaktion: Ist die Aufnahme abgeschlossen, bekommen ihre Zeiten aus
-     * bekannt falschen Uhren die richtige Zeit.
+     * bekannt falschen Uhren die richtige Zeit. Wo noch unentschieden ist, ob die Uhr falsch ging,
+     * bleiben sie, und die Abweichung steht an der Aufnahme, bis die Uhr wieder als richtig gilt.
      */
     private suspend fun berichtigeNachAbschluss(aufnahme: String) {
         val uhren = Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN))
         val zeile = z.aufnahme(aufnahme)?.takeIf { uhren.isNotEmpty() } ?: return
         val ende = zeile.abgeschlossen ?: return
-        fun neu(zeit: Zeitstempel) = Uhrkorrektur.nachtraeglich(zeit, uhren)
-        z.aendere(zeile.copy(begonnen = neu(zeile.begonnen), abgeschlossen = neu(ende)))
-        z.bilder(aufnahme).forEach { z.aendere(it.copy(aufgenommen = neu(it.aufgenommen))) }
+        val jetzt = uhr.jetzt()
+        val (offen, sicher) = uhren.partition { Uhrkorrektur.unentschieden(it.abweichung, uhren, jetzt) }
+        val bilder = z.bilder(aufnahme)
+        val zeiten = listOf(zeile.begonnen, ende) + bilder.map { it.aufgenommen }
+        fun neu(zeit: Zeitstempel) = Uhrkorrektur.nachtraeglich(zeit, sicher)
+        val abweichung = if (zeiten.any { neu(it) != it }) {
+            Uhrkorrektur.SCHON_BERICHTIGT
+        } else {
+            zeiten.firstNotNullOfOrNull { Uhrkorrektur.uhrVon(it, offen) }?.abweichung
+        }
+        z.aendere(
+            zeile.copy(
+                begonnen = neu(zeile.begonnen), abgeschlossen = neu(ende),
+                abweichung = zeile.abweichung ?: abweichung,
+            ),
+        )
+        bilder.forEach { z.aendere(it.copy(aufgenommen = neu(it.aufgenommen))) }
     }
 
     /** Auf Wunsch des Menschen: Aufnahme samt Fotos löschen. */

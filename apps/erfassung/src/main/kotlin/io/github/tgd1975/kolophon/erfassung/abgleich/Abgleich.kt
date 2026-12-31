@@ -440,9 +440,13 @@ class Abgleich(
         if (jetzt.wand - serverZeit <= Uhrkorrektur.RICHTIG) return
         val fehler = Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start)
         schreibe(Ablage.UHRFEHLER, fehler.alsText())
-        // Gleich auch für später: Eine zweite falsche Uhr überschreibt die erste.
-        merkeFalscheUhren(listOf(fehler))
         fun betroffen(zeit: Zeitstempel) = Uhrkorrektur.betroffen(zeit, jetzt, serverZeit)
+        // Offene Aufnahmen können aus einem früheren Start stammen: auch deren Uhr merken.
+        val fruehere = z.aufnahmen().filter { it.abgeschlossen == null }
+            .flatMap { a -> listOf(a.begonnen) + z.bilder(a.id).map { it.aufgenommen } }
+            .mapNotNull { zeit -> betroffen(zeit)?.let { Uhrfehler(it, zeit.basis, zeit.start) } }
+        // Gleich auch für später: Eine zweite falsche Uhr überschreibt die erste.
+        merkeFalscheUhren(listOf(fehler) + fruehere)
         for (e in z.ereignisse().filter { it.zustand == Zustand.WARTET && it.abweichung == null }) {
             betroffen(e.zeit)?.let { z.aendere(e.copy(abweichung = it)) }
         }
@@ -453,10 +457,11 @@ class Abgleich(
         }
     }
 
-    private suspend fun merkeFalscheUhren(neue: List<Uhrfehler>) {
-        val uhren = Uhrkorrektur.dazu(Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), neue)
+    private suspend fun merkeFalscheUhren(neue: List<Uhrfehler>) =
+        schreibeUhren(Uhrkorrektur.dazu(Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), neue))
+
+    private suspend fun schreibeUhren(uhren: List<Uhrfehler>) =
         schreibe(Ablage.FALSCHE_UHREN, uhren.joinToString("\n") { it.alsText() })
-    }
 
     private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.let(Uhrfehler::lies)
 
@@ -475,10 +480,19 @@ class Abgleich(
         val zeiten = ereignisse.map { it.zeit } + aufnahmen.flatMap { a ->
             listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
         }
-        merkeFalscheUhren(Uhrkorrektur.falsche(zeiten, jetzt, fehler))
+        val bekannte = Uhrkorrektur.dazu(
+            Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), Uhrkorrektur.falsche(zeiten, jetzt, fehler),
+        )
+        // Steht die Uhr von jetzt selbst darunter und ist sie richtig, ging die des Servers nach:
+        // Was mit derselben Abweichung als falsch gilt, war es nie.
+        fun irrtum(abweichung: Long) = Uhrkorrektur.unentschieden(abweichung, bekannte, jetzt)
+        schreibeUhren(bekannte.filterNot { irrtum(it.abweichung) })
+        val gemessen = fehler?.takeUnless { irrtum(it.abweichung) }
 
-        fun neu(zeit: Zeitstempel, abweichung: Long?) =
-            Zeitstempel(Uhrkorrektur.berichtige(zeit, abweichung, jetzt, fehler), jetzt.basis, jetzt.start)
+        fun neu(zeit: Zeitstempel, abweichung: Long?) = Zeitstempel(
+            Uhrkorrektur.berichtige(zeit, abweichung?.takeUnless(::irrtum), jetzt, gemessen),
+            jetzt.basis, jetzt.start,
+        )
         for (e in ereignisse) {
             val grund = e.grund.takeIf { it != ZEIT_FALSCH }
             val zeit = neu(e.zeit, e.abweichung)

@@ -263,6 +263,108 @@ class FalscheUhrTest {
         pruefeZeiten(buch, wahr, wahr, wahrZu)
     }
 
+    /** Die Uhr einer offenen Aufnahme kann aus einem früheren Start stammen. */
+    @Test
+    fun offeneAufnahmeAusEinemFrueherenStartWirdBerichtigt() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        u.uhr.neustart()
+        vergehe(60_000)
+        gib("entnommen")
+        assertEquals("zeit_falsch", u.laufe().ursache)
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
+    /** Abgeschlossen, solange die Uhr noch falsch geht, und gestellt, bevor wieder gesendet wurde. */
+    @Test
+    fun abschlussMitNochFalscherUhrWirdNachDemStellenBerichtigt() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        u.uhr.neustart()
+        vergehe(60_000)
+        gib("entnommen")
+        u.laufe()
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
+    /** Zwei verschieden falsche Uhren: Was beim Abschluss berichtigt wurde, wird nicht noch einmal verschoben. */
+    @Test
+    fun zweiFalscheUhrenUndAbschlussMitDerZweitenVerschiebenNichtsDoppelt() {
+        u.uhr.vorlauf = STUNDE
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        gib("entnommen")
+        u.laufe()
+        u.uhr.neustart()
+        u.uhr.vorlauf = 2 * STUNDE
+        vergehe(60_000)
+        gib("zurueckgehalten")
+        u.laufe()
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertEquals("zeit_falsch", u.laufe().ursache)
+        u.uhr.vorlauf = 0
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
+    /** Ging die Uhr des Servers nach, war die des Handys nie falsch, auch nicht vor dem Neustart. */
+    @Test
+    fun ginDieServeruhrNachBleibenDieZeitenDesHandys() {
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        gib("entnommen")
+        u.uhr.neustart()
+        vergehe(60_000)
+        gib("zurueckgehalten")
+        server.jetzt -= STUNDE
+        assertEquals("zeit_falsch", u.laufe().ursache)
+        server.jetzt += STUNDE
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        val gesendet = zeiten().sorted()
+        assertEquals(wahr.toDouble(), gesendet[0].toDouble(), 1_500.0)
+        assertEquals((wahr + 60_000).toDouble(), gesendet[1].toDouble(), 1_500.0)
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
+    /** Auch ein Abschluss, während der Server noch nachgeht, verschiebt die richtigen Zeiten nicht. */
+    @Test
+    fun abschlussWaehrendDieServeruhrNachgehtVerschiebtNichts() {
+        val wahr = u.uhr.wahr
+        val buch = buchMitAlterVorderseite()
+        u.uhr.neustart()
+        vergehe(60_000)
+        gib("entnommen")
+        server.jetzt -= STUNDE
+        u.laufe()
+        vergehe(60_000)
+        val wahrZu = u.uhr.wahr
+        schliesse(buch)
+        assertEquals("zeit_falsch", u.laufe().ursache)
+        server.jetzt += STUNDE
+        vergehe(60_000)
+        assertNull(u.laufe().ursache)
+        pruefeZeiten(buch, wahr, wahr, wahrZu)
+    }
+
     /** G9: Ein Regalfoto, das erst nach der Berichtigung eingetragen wird, hat trotzdem die richtige Zeit. */
     @Test
     fun einSpaeterEingetragenesRegalfotoBekommtDieRichtigeZeit() {
