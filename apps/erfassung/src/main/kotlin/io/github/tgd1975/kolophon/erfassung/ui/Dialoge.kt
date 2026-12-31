@@ -14,6 +14,7 @@ import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Isbn
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.bereinigt
+import io.github.tgd1975.kolophon.erfassung.fach.gesperrteStatus
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -126,17 +127,16 @@ fun Vormerken(modell: AppModell, exemplar: String, beiEnde: () -> Unit) {
 fun Status(modell: AppModell, buch: Buch, zumAufloesen: Boolean, beiEnde: () -> Unit) {
     var status by remember { mutableStateOf(buch.status) }
     val werte = if (zumAufloesen) Werte.STATUS - "vorhanden" else listOf("vorhanden", "abgegeben")
-    // Dieselbe Tabelle wie beim Server, damit niemand etwas wählt, das er ablehnt.
-    val gesperrt = when {
-        !buch.vorgemerkt -> emptySet()
-        buch.entscheidung == null -> setOf("verkaufen", "spenden", "antiquariat", "abgegeben")
-        else -> setOf("verkaufen")
-    }
+    val gesperrt = gesperrteStatus(buch, zumAufloesen)
     Frage("Status", "Speichern", beiEnde, {
         status?.let { modell.gib(Eingabe.StatusGeaendert(buch.exemplar, it)) }
         beiEnde()
     }, jaMoeglich = status != null && status != buch.status) {
-        if (gesperrt.isNotEmpty()) Hinweis("Vorgemerkt: Manches geht erst nach der Entscheidung.")
+        if (zumAufloesen && buch.status == "abgegeben") {
+            Hinweis("Abgegeben: Zurück geht nur auf „Offen“.")
+        } else if (gesperrt.isNotEmpty()) {
+            Hinweis("Vorgemerkt: Manches geht erst nach der Entscheidung.")
+        }
         Auswahl(werte, status, ::statusText, gesperrt) { status = it }
     }
 }

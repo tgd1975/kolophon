@@ -6,6 +6,7 @@ import io.github.tgd1975.kolophon.api.IsbnListe
 import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.ListenEintrag
 import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.Wertgrund
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.api.test.Vertrag
@@ -18,6 +19,7 @@ import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 import io.github.tgd1975.kolophon.erfassung.fach.ausgabeZurFreigabe
+import io.github.tgd1975.kolophon.erfassung.fach.gesperrteStatus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -58,6 +60,14 @@ class SichtTest {
         assertEquals("Autor laut Katalog", buch.autor)
         assertEquals("9783000000010", buch.isbn)
         assertTrue(buch.bestaetigt && buch.ausstehend)
+    }
+
+    @Test
+    fun abgegebenesGehtNurZurueckAufOffen() {
+        val zurueck = eingabe(1, Eingabe.StatusGeaendert(id(1), "abgegeben"), 2_000)
+        val buch = Sicht.buecher(listOf(buchEintrag(1)), listOf(zurueck)).getValue(id(1))
+        assertEquals(Werte.STATUS - "offen", Werte.STATUS.filter { it in gesperrteStatus(buch, zumAufloesen = true) })
+        assertEquals(emptySet<String>(), gesperrteStatus(buch, zumAufloesen = false))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung.fach
 
+import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.Ausgabe
 import io.github.tgd1975.kolophon.api.BesonderesBuch
 import io.github.tgd1975.kolophon.api.BuchMeldung
@@ -260,4 +261,14 @@ object Sicht {
             }
         }
     }
+}
+
+/** Stände, die der Status-Dialog ausgraut: dieselbe Tabelle wie beim Server, damit niemand etwas wählt, das er ablehnt. */
+fun gesperrteStatus(buch: Buch, zumAufloesen: Boolean): Set<String> = when {
+    // Abgegeben nimmt nur ein Mensch zurück, und nur auf offen.
+    // Eine Bibliothek kennt nur vorhanden und abgegeben, dort bleibt der Weg zurück offen.
+    zumAufloesen && buch.status == "abgegeben" -> Werte.STATUS.toSet() - "offen"
+    !buch.vorgemerkt -> emptySet()
+    buch.entscheidung == null -> setOf("verkaufen", "spenden", "antiquariat", "abgegeben")
+    else -> setOf("verkaufen")
 }
