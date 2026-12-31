@@ -1,0 +1,72 @@
+# Regeln für den Verkaufsweg nach docs/konzept.md, Abschnitt „Verkauf“.
+#
+# Die erste passende Regel gewinnt. „wenn“ ist eine Liste von Alternativen; in einer
+# Alternative müssen alle Bedingungen gelten. Bedingungen: isbn (wahrscheinlich ja/nein),
+# fremdsprachig, gattung, merkmal (eines davon genügt), jahr_vor (Name aus schwellen.toml).
+
+hauptsprache = "de"
+
+[isbn_liste]
+blockgroesse = 100
+
+# Bezeichnungen für die Begründung
+[merkmale]
+altes_lexikon = "altes Lexikon"
+buchclub = "Buchclub-Ausgabe"
+beschaedigt = "sichtbar beschädigt"
+kunstband = "Kunstband"
+sammlung = "Sammlung"
+erstausgabe_moeglich = "Erstausgabe möglich"
+
+# Steht vor dem Antiquariat, sonst käme ein altes Lexikon nie hier an.
+[[regel]]
+name = "lexikon_buchclub_beschaedigt"
+weg = "spenden"
+hinweis = "spenden oder Altpapier"
+begruendung = "Altes Lexikon, Buchclub-Ausgabe oder sichtbar beschädigt"
+wenn = [{ merkmal = ["altes_lexikon", "buchclub", "beschaedigt"] }]
+
+[[regel]]
+name = "fremdsprachig_ohne_isbn"
+weg = "antiquariat"
+hinweis = "Antiquariat mit passendem Schwerpunkt, sonst spenden"
+begruendung = "Fremdsprachig ohne ISBN"
+wenn = [{ fremdsprachig = true, isbn = false }]
+
+[[regel]]
+name = "antiquariat"
+weg = "antiquariat"
+hinweis = "Antiquariat ansehen lassen"
+begruendung = "Älter als etwa 1970, Kunstband, Sammlung oder Erstausgabe möglich"
+wenn = [
+  { jahr_vor = "antiquariat_vor_jahr" },
+  { merkmal = ["kunstband", "sammlung", "erstausgabe_moeglich"] },
+]
+
+[[regel]]
+name = "fremdsprachig_mit_isbn"
+weg = "verkaufen"
+hinweis = "wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen"
+begruendung = "Fremdsprachig mit ISBN"
+wenn = [{ fremdsprachig = true, isbn = true }]
+
+[[regel]]
+name = "sachbuch_mit_isbn"
+weg = "verkaufen"
+hinweis = "scannen, dann momox, rebuy oder Studibuch"
+begruendung = "ISBN wahrscheinlich, neueres Sach- oder Fachbuch"
+wenn = [{ isbn = true, gattung = ["sachbuch", "fachbuch"] }]
+
+[[regel]]
+name = "belletristik_mit_isbn"
+weg = "verkaufen"
+hinweis = "scannen; bei schwachem Preis Bookbot"
+begruendung = "ISBN wahrscheinlich, Belletristik"
+wenn = [{ isbn = true, gattung = ["belletristik"] }]
+
+[[regel]]
+name = "isbn_ohne_gattung"
+weg = "verkaufen"
+hinweis = "scannen"
+begruendung = "ISBN wahrscheinlich, Gattung unbekannt"
+wenn = [{ isbn = true }]
