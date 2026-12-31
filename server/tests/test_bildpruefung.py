@@ -214,6 +214,15 @@ def test_iptc_ueber_zwei_abschnitte():
     assert grund(jpeg(segmente=teile)) == "ortsdaten_enthalten"
 
 
+def test_harmloser_iptc_block_ueber_zwei_abschnitte_ist_erlaubt():
+    """Bildprogramme teilen einen großen Block, jede Grenze ist möglich: auch mitten im Kopf."""
+    ganz = irb((0x0404, iim((2, 25, b"Buecher"), (2, 120, b"Ein Regal"))))
+    kopf = b"Photoshop 3.0\x00"
+    for grenze in range(1, len(ganz)):
+        teile = [(0xED, kopf + ganz[:grenze]), (0xED, kopf + ganz[grenze:])]
+        assert pruefe_bild(jpeg(segmente=teile), PIXEL), grenze
+
+
 def test_ort_in_anderen_photoshop_ressourcen():
     for ressource in [(0x0422, tiff(gps=GPS)), (0x0424, ORT_XMP.encode()),
                       (0x040c, b"\x00" * 28 + jpeg(8, 8, exif=tiff(gps=GPS)))]:
