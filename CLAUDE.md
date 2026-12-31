@@ -9,13 +9,15 @@ Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehl
 - Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
 - Vertrag testen (Schemas, Beispiele, OpenAPI): `uv run --directory contracts pytest 2>&1 | cat`
 - Fachlogik testen: `uv run --directory core pytest 2>&1 | cat`
+- Pipeline testen, ohne Dienste: `uv run --directory pipeline pytest 2>&1 | cat`
+- Pipeline gegen die lokale Testumgebung: `uv run --directory pipeline pytest -m dienste 2>&1 | cat` – rund 7 Minuten
 
 Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/README.md`):
 
 - `uv run --project lokal kolophon-lokal start` (auch `stop`, `status`) – Testumgebung; `--umgebung echt` für den echten Bestand
 - `uv run --directory lokal pytest` – schnelle Tests ohne Dienste
 - `uv run --directory lokal pytest -m dienste` – Tests mit Diensten, einige Minuten; die Testumgebung muss gestoppt sein
-- `uv run --project lokal python -m kolophon_lokal.serverless pipeline/` – findet Aufrufe, die Databricks Serverless nicht kann (sobald es `pipeline/` gibt)
+- `uv run --project lokal python -m kolophon_lokal.serverless pipeline/` – findet Aufrufe, die Databricks Serverless nicht kann
 
 ## Regeln
 

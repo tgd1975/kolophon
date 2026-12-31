@@ -1,0 +1,69 @@
+# Pipeline
+
+Macht aus den Aufnahmen und Ereignissen einer Sammlung Bronze und Silber und die Einträge für die Apps. Lokal wie in
+Databricks derselbe Code, nur über Spark Connect. Vertrag: [contracts/README.md](../contracts/README.md), Fachlogik:
+`core/`.
+
+## Ein Lauf
+
+```sh
+uv run --project lokal kolophon-lokal start
+eval "$(uv run --project lokal kolophon-lokal status --env)"
+uv run --project pipeline kolophon-pipeline lauf --sammlung <kennung> --zweck aufloesen
+```
+
+| Option | Bedeutung |
+| --- | --- |
+| `--sammlung`, `--zweck` | Pflicht; `aufloesen` oder `bibliothek` |
+| `--schema` | Vorgabe und einzig erlaubter Wert: die Kennung mit `_` statt `-` |
+| `--wurzel` | Wurzel der Bilder, sonst `KOLOPHON_BILDER` |
+| `--neu-lesen` | mit aktuellem Prompt und Modell neu fragen, auch Gelesenes. Kostet |
+
+Der Server ruft das auf, mit diesem Eintrag in seiner Konfiguration (`config/server.toml`, `[pipeline]`):
+
+```toml
+befehl = ["uv", "run", "--project", "pipeline", "kolophon-pipeline", "lauf", "--sammlung", "{sammlung}",
+          "--schema", "{schema}", "--zweck", "{zweck}", "--wurzel", "{wurzel}"]
+```
+
+Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
+nötig, `KOLOPHON_REGELN` und `KOLOPHON_PROMPTS`. Ohne Schlüssel wartet, was das Modell bräuchte.
+
+Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang). Exit 1:
+abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
+läuft auf einem Rechner nur ein Lauf, ein zweiter wartet.
+
+## Schritte
+
+In dieser Reihenfolge, jeder wiederholbar:
+
+| Schritt | Ergebnis |
+| --- | --- |
+| `eingang`, `ereignisse` | `aufnahmen`, `fotos`, `buchseiten`, `ereignisse` |
+| `finden`, `lesen`, `seiten` | `ki_antworten`, `buchruecken` und die Ausschnitte |
+| `katalog`, `waehlen` | `katalogantworten`; das Modell wählt nur aus den Treffern |
+| `silber` | `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
+| `gold_verkauf` | noch leer (#8), deshalb steht noch nichts in `verarbeitet` |
+| `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
+
+Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
+einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
+
+## Kosten
+
+`config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
+nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
+
+## Kataloge
+
+DNB, BnF und Open Library (`config/kataloge.toml`). SBN fehlt: Dort ist nur Z39.50 dokumentiert.
+
+## Tests
+
+```sh
+uv run --directory pipeline pytest            # ohne Netz und ohne Dienste
+uv run --directory pipeline pytest -m dienste # gegen die lokale Testumgebung
+```
+
+Modell und Kataloge sind in den Tests nachgestellt (`kolophon_pipeline.nachgestellt`), die Fotos sind der künstliche
+Testkasten aus `lokal/`.
