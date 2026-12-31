@@ -149,7 +149,8 @@ def neuer_schluessel(sammlung: str) -> str:
 def antworten(server) -> dict:
     """Was die App sieht."""
     aus = {}
-    for pfad in ("/v1/info", "/v1/changes?since=0", "/v1/results?since=0"):
+    verkauf = [f"/v1/verkauf/{name}" for name in ("vorschlaege", "listen", "besondere", "kennzahlen")]
+    for pfad in ("/v1/info", "/v1/changes?since=0", "/v1/results?since=0", *verkauf):
         antwort = server.get(pfad)
         assert antwort.status_code == 200, (pfad, antwort.text)
         aus[pfad] = antwort.json()
@@ -225,6 +226,7 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
             for name, zeilen in vorher["tabellen"][sammlung].items():
                 assert jetzt[name] == zeilen, (sammlung, name)
             assert not any(jetzt[n] for n in set(jetzt) - set(vorher["tabellen"][sammlung]))
+        assert _fehlende_spalten(b, voll.replace("-", "_")) == {}  # nichts mehr anzupassen
         assert b.inhalt_datenbank() == vorher["datenbank"]
         assert b.dateien() == vorher["dateien"]
         assert b.orte.besondere.read_text() == EIGENE
@@ -275,9 +277,19 @@ def _baue_bestand(a: Umgebung, probe: str, voll: str, kasten) -> dict:
     tabellen = {s: a.inhalt_tabellen(s) for s in (probe, voll)}
     tabellen[voll]["fotos"] = _vergleichbar([z | {"boden": None} for z in ohne_boden])
     assert set(tabellen[probe]) == set(vertrag.tabellen())
+    # Gefüllt von der Pipeline selbst, nicht nur von Hand
+    assert all(tabellen[probe][name] for name in ("verkauf", "kennzahlen", "exemplare"))
     assert all(len(z) == 3 for z in tabellen[voll].values()) and weg not in tabellen[voll]
+    assert _fehlende_spalten(a, schema) == {"fotos": ["boden"]}
     return {"tabellen": tabellen, "datenbank": a.inhalt_datenbank(), "dateien": a.dateien(),
             "antworten": gesehen, "stand": welt.stand(), "schluessel": schluessel}
+
+
+def _fehlende_spalten(u: Umgebung, schema: str) -> dict:
+    """Was `kolophon-pipeline anpassen` nennt."""
+    from kolophon_pipeline.speicher_spark import SparkSpeicher
+
+    return SparkSpeicher(u.spark, u.e.katalog).anpassen(schema)
 
 
 def _altstand_wie_vor_anpassen(a: Umgebung, schema: str) -> list[dict]:
