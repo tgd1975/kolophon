@@ -104,6 +104,35 @@ def test_das_protokoll_nennt_nur_die_anzahl_der_eigenen_eintraege(start, monkeyp
     assert "Geheim" not in caplog.text and "eines" not in caplog.text
 
 
+@pytest.mark.parametrize("inhalt, abschnitt", [
+    ('themen = ["Geheimes Thema"]\n', "listen"),
+    ('[Geheimort]\nnamen = ["x"]\n', "listen"),
+    ('[listen]\nverlage = "Geheimverlag"\n', "verlage"),
+])
+def test_unbrauchbare_eigene_listen_nennen_nur_den_abschnitt(
+        start, monkeypatch, capsys, caplog, tmp_path, inhalt, abschnitt):
+    """G2"""
+    datei = tmp_path / "besondere.toml"
+    datei.write_text(inhalt, encoding="utf-8")
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
+    assert start() == 2
+    meldung = capsys.readouterr().err + caplog.text
+    assert abschnitt in meldung and "Geheim" not in meldung
+    assert not start.speicher.daten
+
+
+@pytest.mark.parametrize("inhalt", ["", "[listen]\nthemen = []\n"])
+def test_eigene_listen_ohne_eintraege_warnen(start, monkeypatch, caplog, tmp_path, inhalt):
+    """G2: Die Datei ist da, wirkt aber nicht."""
+    datei = tmp_path / "besondere.toml"
+    datei.write_text(inhalt, encoding="utf-8")
+    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
+    assert start() == 0
+    warnung, = (r.getMessage() for r in caplog.records
+                if r.levelname == "WARNING" and "Eigene Listen" in r.getMessage())
+    assert "0 Einträge" in warnung
+
+
 class _Anpassbar:
     """Merkt sich den Aufruf und ob dabei die Laufsperre gehalten wurde."""
 

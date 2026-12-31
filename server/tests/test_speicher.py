@@ -97,6 +97,23 @@ def test_abschluss(speicher):
     assert speicher.aufnahme("probe-a", K1) == replace(gemerkt, fertig=True)
 
 
+def test_nachfotos(speicher):
+    """Abgeschlossene Aufnahmen zu einem erfassten Buch, je Sammlung."""
+    nachscan = {"art": "buch", "exemplar": K1}
+    for sammlung, aufnahme, inhalt, fertig in (
+            ("probe-a", "n2", nachscan, True), ("probe-a", "n1", nachscan, True),
+            ("probe-a", "offen", nachscan, False), ("probe-a", "kasten", {"art": "kasten"}, True),
+            ("probe-b", "n3", nachscan, True)):
+        speicher.aufnahme_anlegen(sammlung, aufnahme, inhalt)
+        if fertig:
+            speicher.abschluss_vormerken(sammlung, aufnahme, {"anzahl": 1})
+            speicher.abschluss_fertig(sammlung, aufnahme)
+    # Nur vorgemerkt: Die Abschlussdatei liegt nicht, die Pipeline sieht die Aufnahme nie
+    speicher.aufnahme_anlegen("probe-a", "halb", nachscan)
+    speicher.abschluss_vormerken("probe-a", "halb", {"anzahl": 1})
+    assert speicher.nachfotos("probe-a") == [("n1", K1), ("n2", K1)]
+
+
 def test_ereignisse(speicher):
     zwei = Ereignis(K2, {"art": "vorgemerkt", "daten": {"x": 0.5}}, "2030-01-01T12:00:00Z")
     eins = Ereignis(K1, {"art": "status_geaendert"}, "2030-01-01T12:00:00Z")

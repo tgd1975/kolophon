@@ -65,8 +65,8 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   beim Beenden des Servers bekommt er Strg+C.
 - **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
-- **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt,
-  steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
+- **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt
+  (offene Ereignisse und abgeschlossene Nachfotos), steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
 - **Parameter in Spark:** Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter, weil der Parser von
   Delta sie fallen lässt. `tabellen/spark.py` gibt die Werte deshalb als Tabelle mit; im SQL-Text stehen sie nie.
 - **Noch offen:** `databricks-sql-connector` und die Anmeldung der Databricks App. Eine Sicherung vor `migrieren`

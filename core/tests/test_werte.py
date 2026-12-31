@@ -59,6 +59,13 @@ def test_arten_und_textlaenge_der_ki():
     assert hinweise._HOECHSTENS_ZEICHEN == defs("Text")["maxLength"]
 
 
+def test_hindernisse(verkaufsregeln):
+    """Eine App erkennt ein Hindernis am Text: Er steht im Vertrag, und keine Regel sagt ihn."""
+    hindernisse = vertrag("api/schema.json")["$defs"]["Hindernis"]["enum"]
+    assert [hinweise.TITEL_FEHLT, hinweise.VON_HAND] == hindernisse
+    assert not {r.hinweis for r in verkaufsregeln.regeln} & set(hindernisse)
+
+
 def test_blockgroesse():
     listen = vertrag("api/schema.json")["$defs"]["IsbnListen"]["properties"]["listen"]
     assert HOECHSTE_BLOCKGROESSE == listen["items"]["properties"]["eintraege"]["maxItems"]

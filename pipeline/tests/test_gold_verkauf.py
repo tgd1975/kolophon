@@ -15,6 +15,7 @@ from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbi
 from kolophon_pipeline import bestand, ids, konfiguration, lauf
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.schritte import gold_verkauf
+from kolophon_pipeline.vorbereiten import fuer_modell
 
 GOLD = ("verkauf", "isbn_listen", "pakete", "besondere", "kennzahlen")
 HINWEIS = {"art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken sichtbar",
@@ -584,10 +585,62 @@ def test_ohne_lesbares_rueckenbild_wird_nicht_gefragt(welt, caplog, schaden):
         lauf.lauf(k, beschaedigen)
     exemplar, = betroffen
     assert titel not in {json.loads(f.text).get("titel") for f in _fragen(welt)}
-    assert _verkauf(welt)[exemplar]["hinweis"] == PRUEFUNG_AUSSTEHT
+    # Fehlt die Datei, kann sie noch kommen; eine kaputte bleibt kaputt (G3)
+    assert _verkauf(welt)[exemplar]["hinweis"] == (PRUEFUNG_AUSSTEHT if schaden is None else VON_HAND)
     meldungen = [r.getMessage() for r in caplog.records if exemplar in r.getMessage()]
     assert meldungen and all(titel not in r.getMessage() for r in caplog.records)
     assert len(_fragen(welt)) == len(welt.zeilen("exemplare")) - 1
+
+
+def test_ein_dauerhaft_unlesbares_rueckenbild_gibt_ein_mensch_frei(welt):
+    """G3"""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    k = welt.kontext()
+
+    def beschaedigen(schritt):
+        if schritt == "bestimmen":
+            e, = (e for e in k.bestand.exemplare.values() if e.gelesen.get("titel") == titel)
+            (welt.ablage.ordner(welt.sammlung) / "bilder" / f"{e.ruecken_sha256}.jpg").write_bytes(b"kein Bild")
+
+    lauf.lauf(k, beschaedigen)
+    x = _titel(welt)[titel]
+    _scannen(welt, _titel(welt), [titel])
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"
+
+
+@pytest.mark.parametrize("schaden", ["ki_antwort_ungueltig", "bild_unlesbar", "abgelegt"])
+def test_ein_endgueltig_gescheitertes_nachfoto_entscheidet_ein_mensch(welt, schaden):
+    """G4: Was auf ihm zu sehen war, hat niemand gesehen."""
+    buecher = _regal(welt)
+    x = buecher[sorted(buecher)[0]]
+    _scannen(welt, buecher)
+    _ereignis(welt, "paket_zugeordnet", {"exemplar": x, "paket": "P1"}, 1)
+    welt.lauf()
+    assert x in _gelistet(welt) and x in _verpackt(welt)
+    _doch(welt, x, 5)  # vor dem Nachfoto: galt nicht für das, was darauf ist
+
+    bild = b"kein Bild" if schaden == "bild_unlesbar" else seitenbild("Nachfoto")
+    antwort = {"ki_antwort_ungueltig": {"unsinn": True}, "bild_unlesbar": None, "abgelegt": seite()}[schaden]
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, antwort)], exemplar=x, zeit="2026-11-02T10:20:00Z")
+    if schaden == "abgelegt":  # Prüfsumme falsch: Die Aufnahme wandert nach abgelegt/
+        (welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg").write_bytes(b"anders")
+    welt.lauf()
+    zeile = _verkauf(welt)[x]
+    assert x not in _gelistet(welt) and x not in _verpackt(welt)
+    assert (zeile["hinweis"], zeile["weg"], zeile["zurueckgehalten"]) == (VON_HAND, None, False)
+    assert aufnahme in {z["ereignis"] for z in welt.zeilen("verarbeitet")}  # G5: nicht weiter verstecken
+
+    _doch(welt, x, 40)
+    welt.lauf()
+    assert x in _gelistet(welt) and x in _verpackt(welt)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor
 
 
 # --- Grenzen der Frage ---
@@ -639,7 +692,8 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
     if warum == "tageslimit":
         welt.konfig = _zu_teuer(konfig, "seite_lesen")
     bild = seitenbild("Nachfoto")
-    lege_buch_ab(welt, [("vorderseite", bild, seite(titel=titel))], exemplar=x, zeit="2026-11-02T12:00:00Z")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite(titel=titel))], exemplar=x,
+                            zeit="2026-11-02T12:00:00Z")
     datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
     if warum == "bild_fehlt":
         datei.unlink()
@@ -652,11 +706,13 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
         PRUEFUNG_AUSSTEHT, None, None, False)
     assert _fuer_app(welt, x)["paket"] is None
     assert len(_fragen(welt)) == gefragt  # erst wenn alles gelesen ist
+    assert aufnahme not in {z["ereignis"] for z in welt.zeilen("verarbeitet")}  # G5
 
     welt.konfig = konfig
     datei.write_bytes(bild)
     welt.lauf()
     assert _gelistet(welt) == alle == _verpackt(welt)
+    assert aufnahme in {z["ereignis"] for z in welt.zeilen("verarbeitet")}
 
 
 def _ohne_titel(welt) -> str:
@@ -687,6 +743,25 @@ def test_ohne_titel_wartet_ein_buch_auf_einen_menschen(welt, ausweg):
     assert x in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] != TITEL_FEHLT
 
 
+def test_solange_die_ki_noch_antwortet_gibt_auch_ein_mensch_nichts_frei(welt):
+    """G1: Ohne Titel, aber mit Rücken: Das Modell wird gefragt, nur heute nicht mehr."""
+    konfig = welt.konfig
+    welt.konfig = _zu_teuer(konfig, "buch_einordnen")
+    lege_buch_ab(welt, [("ruecken", seitenbild("Rücken ohne Schrift"), seite()),
+                        ("rueckseite", seitenbild("Rueckseite ohne alles"), seite())],
+                 barcode=nachgestellt.isbn_zu("Gibt es nirgends"))
+    welt.lauf()
+    x, = (e["exemplar"] for e in welt.zeilen("exemplare") if not e["buchruecken"])
+    _doch(welt, x, 1)
+    welt.lauf()
+    # Kein Hindernis, solange die Antwort aussteht: Die App böte sonst die Freigabe an
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == PRUEFUNG_AUSSTEHT
+
+    welt.konfig = konfig  # Die Antwort ist da: Jetzt entscheidet der Mensch
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
 def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
     welt.lege_ab()
     titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
@@ -701,6 +776,43 @@ def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
               {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 1)
     welt.lauf()
     assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"
+
+
+def _doch(welt, exemplar, minute, *arten):
+    _ereignis(welt, "entscheidung_besonders",
+              {"exemplar": exemplar, "entscheidung": "doch_verkaufen", "arten": list(arten)}, minute)
+
+
+def test_eine_alte_entscheidung_ersetzt_keine_neue_pruefung(welt):
+    """G1: KI-Grund entschieden, dann eine Korrektur, und die neue Einordnung ist unbrauchbar."""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = _antwort(HINWEIS)
+    welt.lauf()
+    x = _titel(welt)[titel]
+    _scannen(welt, _titel(welt), [titel])
+    _doch(welt, x, 1, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    _korrigieren(welt, x, "verlag", "Ein anderer Verlag", 5)
+    welt.lauf()
+    zeile = _verkauf(welt)[x]
+    assert x not in _gelistet(welt) and (zeile["hinweis"], zeile["weg"]) == (VON_HAND, None)
+
+    _doch(welt, x, 9, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+    # Auch ein neues Foto ist eine Änderung, selbst wenn die Frage dieselbe bleibt
+    lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite(titel=titel))], exemplar=x,
+                 zeit="2026-11-02T10:30:00Z")
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 40, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
 
 
 def test_warum_ein_buch_nicht_eingeordnet_wurde_steht_im_protokoll(welt, caplog):
@@ -840,3 +952,242 @@ def test_offene_und_fehlerhafte_ereignisse_gelten_nicht_als_verarbeitet():
         offene=[x("offen")], abgelehnt=frozenset({"fehlerhaft"}), exemplare={"e1": None},
         ziele={"gut": {"e1"}, "fehlerhaft": {"e1"}, "halb": {"e1", "e2"}})
     assert gold_verkauf._beruecksichtigt(b) == {"gut", "ohne-ziel"}
+
+
+# --- Was eine Freigabe aufhebt ---
+
+def _freigegeben_ohne_brauchbare_antwort(welt) -> tuple[str, str]:
+    """Ein Buch, zu dem nie eine brauchbare Einordnung kommt, von Hand freigegeben."""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    welt.lauf()
+    x = _titel(welt)[titel]
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert _verkauf(welt)[x]["hinweis"] != VON_HAND
+    return x, titel
+
+
+def test_der_erste_scan_nach_der_freigabe_bringt_das_buch_in_die_liste(welt):
+    """N5"""
+    x, titel = _freigegeben_ohne_brauchbare_antwort(welt)
+    _scannen(welt, _titel(welt), [titel], minute=2)
+    welt.lauf()
+    assert x in _gelistet(welt)
+    _ereignis(welt, "isbn_gescannt", {"exemplar": x, "isbn": nachgestellt.isbn_zu("Gibt es nirgends")}, 3)
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+
+
+def test_die_erste_bestaetigte_ausgabe_hebt_die_freigabe_nicht_auf(welt):
+    """N5"""
+    x, titel = _freigegeben_ohne_brauchbare_antwort(welt)
+    _scannen(welt, _titel(welt), [titel], minute=2)
+    welt.lauf()
+    zweiter = sorted(t for t in _titel(welt) if t != titel)[0]
+    welt.modell.einordnungen[zweiter] = {"unsinn": True}
+    je = {z["titel"]: z["ausgabe"] for z in welt.zeilen("ausgaben")}
+    for minute, ausgabe in ((3, je[titel]), (4, je[titel])):
+        _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": x, "ausgabe": ausgabe}, minute)
+        welt.lauf()
+        assert x in _gelistet(welt), minute
+    _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": x, "ausgabe": je[zweiter]}, 5)
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+
+
+# --- Fotos zu einem Buch ---
+
+def _verarbeitet(welt) -> set[str]:
+    return {z["ereignis"] for z in welt.zeilen("verarbeitet")}
+
+
+def _regal_mit_scans(welt) -> str:
+    buecher = _regal(welt)
+    _scannen(welt, buecher)
+    welt.lauf()
+    return buecher[sorted(buecher)[0]]
+
+
+def _zwei_bilder(welt, x, *antworten):
+    return lege_buch_ab(welt, [("vorderseite", seitenbild("Vorne"), antworten[0]),
+                               ("impressum", seitenbild("Hinten"), antworten[1])],
+                        exemplar=x, zeit="2026-11-02T10:20:00Z")
+
+
+def _bilddatei(welt, bild: bytes):
+    return welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
+
+
+def test_ein_gescheitertes_von_zwei_bildern_genuegt(welt):
+    x = _regal_mit_scans(welt)
+    aufnahme = _zwei_bilder(welt, x, seite(), {"unsinn": True})
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    assert aufnahme in _verarbeitet(welt)
+
+
+class _EinBildFehlt:
+    """Das Modell ist nur für dieses Bild nicht erreichbar."""
+
+    def __init__(self, modell, sha256):
+        self.modell, self.sha256 = modell, sha256
+
+    def __getattr__(self, name):
+        return getattr(self.modell, name)
+
+    def frage(self, anfrage):
+        if anfrage.aufgabe == "seite_lesen" and ids.sha256(anfrage.bild) == self.sha256:
+            raise ModellNichtErreichbar("aus", abgerechnet=False)
+        return self.modell.frage(anfrage)
+
+
+def test_ein_halb_gelesenes_nachfoto_ist_nicht_verarbeitet(welt):
+    x = _regal_mit_scans(welt)
+    aufnahme = _zwei_bilder(welt, x, seite(), seite())
+    echt = welt.modell
+    welt.modell = _EinBildFehlt(echt, ids.sha256(fuer_modell(seitenbild("Hinten"), welt.konfig)))
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == PRUEFUNG_AUSSTEHT
+    assert aufnahme not in _verarbeitet(welt)
+    welt.modell = echt
+    welt.lauf()
+    assert x in _gelistet(welt) and aufnahme in _verarbeitet(welt)
+
+
+def test_ein_abgelegtes_nachfoto_das_noch_einmal_kommt_wird_gelesen(welt):
+    x = _regal_mit_scans(welt)
+    bild = seitenbild("Nachfoto")
+
+    def hochladen():
+        return lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=x, zeit="2026-11-02T10:20:00Z")
+
+    hochladen()
+    _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert x not in _gelistet(welt)
+    _bilddatei(welt, bild).unlink()
+    hochladen()
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+def test_ein_abgelegtes_nachfoto_zu_einem_unbekannten_buch_bleibt_offen(welt):
+    _regal_mit_scans(welt)
+    bild = seitenbild("Nachfoto")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=str(uuid.uuid4()),
+                            zeit="2026-11-02T10:20:00Z")
+    _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert aufnahme not in _verarbeitet(welt)
+
+
+def _nur_gescannt(welt) -> str:
+    """Ein Buch, das es nur durch einen Scan am Regal gibt."""
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    _ereignis(welt, "isbn_gescannt", {"isbn": nachgestellt.isbn_zu(titel),
+                                      "standort": {"raum": None, "kasten": "K01", "boden": None}})
+    welt.lauf()
+    exemplar, = (e["exemplar"] for e in welt.zeilen("exemplare"))
+    return exemplar
+
+
+@pytest.mark.parametrize("abgelegt", [False, True], ids=["gelesen", "abgelegt"])
+def test_ein_nachfoto_zu_einem_nur_gescannten_buch_wird_verarbeitet(welt, abgelegt):
+    """A-B1: Sonst blendet der Server das Buch für immer aus."""
+    x = _nur_gescannt(welt)
+    bild = seitenbild("Nachfoto")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=x, zeit="2026-11-02T10:20:00Z")
+    if abgelegt:
+        _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert aufnahme in _verarbeitet(welt)
+    assert [e["exemplar"] for e in welt.zeilen("exemplare")] == [x]
+    hinweis = _verkauf(welt)[x]["hinweis"]
+    assert hinweis == VON_HAND if abgelegt else hinweis not in (VON_HAND, PRUEFUNG_AUSSTEHT)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor
+
+
+def test_eine_gescheiterte_seite_der_ersten_einzelaufnahme_entscheidet_ein_mensch(welt):
+    """N1: Was auf ihr zu sehen war, hat niemand gesehen."""
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("Vorne"), seite(titel=titel)),
+                                   ("rueckseite", seitenbild("Hinten"), {"unsinn": True})],
+                            barcode=nachgestellt.isbn_zu(titel))
+    welt.lauf()
+    x, = (e["exemplar"] for e in welt.zeilen("exemplare"))
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    assert aufnahme not in _verarbeitet(welt)  # dort stehen nur Nachfotos
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+# --- Abgelegte Aufnahmen ---
+
+def _abgelegtes_nachfoto(welt, x, aendern):
+    aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite())], exemplar=x,
+                            zeit="2026-11-02T10:20:00Z")
+    datei = welt.ablage.ordner(welt.sammlung) / "eingang" / f"{aufnahme}.json"
+    inhalt = json.loads(datei.read_text())
+    aendern(inhalt)
+    datei.write_text(json.dumps(inhalt))
+    return datei
+
+
+def test_ohne_lesbaren_abschluss_zaehlt_die_zeit_der_aufnahme(welt):
+    x = _regal_mit_scans(welt)
+    _doch(welt, x, 5)  # vor dem Nachfoto
+    _abgelegtes_nachfoto(welt, x, lambda a: a.update(abgeschlossen="unlesbar"))
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 40)
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+@pytest.mark.parametrize("vermerkt", [True, False], ids=["vermerkt", "ohne_vermerk"])
+def test_ohne_jede_lesbare_zeit_braucht_es_eine_entscheidung_nach_dem_ablegen(welt, vermerkt):
+    """`ohne_vermerk`: Die Datei lag schon in abgelegt/, ohne dass jemand notiert hat, seit wann."""
+    x = _regal_mit_scans(welt)
+    _doch(welt, x, 5)
+
+    def alle_zeiten_kaputt(a):
+        a.update(abgeschlossen=None, begonnen="unlesbar")
+        for bild in a["bilder"]:
+            bild["aufgenommen"] = 7
+
+    datei = _abgelegtes_nachfoto(welt, x, alle_zeiten_kaputt)
+    if not vermerkt:
+        ziel = welt.ablage.ordner(welt.sammlung) / "abgelegt" / datei.name
+        ziel.parent.mkdir(exist_ok=True)
+        datei.rename(ziel)
+    welt.lauf()
+    assert x not in _gelistet(welt)
+    welt.uhr.weiter(days=1)  # Es zählt, wann abgelegt wurde, nicht die Uhr dieses Laufs
+    _ereignis(welt, "entscheidung_besonders",
+              {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 40)
+    welt.lauf()
+    assert x not in _gelistet(welt)  # getroffen, bevor abgelegt wurde
+    welt.ereignis("entscheidung_besonders", {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []},
+                  zeit="2026-11-03T13:00:00Z")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+@pytest.mark.parametrize("inhalt", [b"\x00kaputt", b"{}", b"[1]"])
+def test_eine_ganz_unlesbare_aufnahme_blendet_ihr_buch_nicht_fuer_immer_aus(welt, inhalt):
+    """N4: Welches Buch es war, weiß nur der Server; die Kennung steht im Dateinamen."""
+    aufnahme, ereignis = str(uuid.uuid4()), str(uuid.uuid4())
+    welt.ablage.speichern(welt.sammlung, f"eingang/{aufnahme}.json", inhalt)
+    welt.ablage.speichern(welt.sammlung, f"ereignisse/{ereignis}.json", inhalt)
+    welt.lauf()
+    welt.lauf()
+    # Ein unlesbares Ereignis bleibt offen: Es könnte eine Vormerkung sein
+    assert aufnahme in _verarbeitet(welt) and ereignis not in _verarbeitet(welt)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor

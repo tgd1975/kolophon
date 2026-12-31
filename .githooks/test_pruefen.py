@@ -84,6 +84,17 @@ class Commit(Basis):
             with self.subTest(pfad):
                 self.blockiert(pfad, "künstlich", "laut .gitignore")
 
+    def test_kopien_von_env_dateien(self):
+        for pfad in ("server/prod.env.bak", "prod.env.old", ".env~", "server/kolophon.env~",
+                     "server/.env (Kopie)", ".env (copy)", ".env-old", ".env_backup", ".envrc",
+                     "prod.env (Kopie)", "prod.env-old", "prod.env_backup", "prod.env 2",
+                     "server/.ENV", ".Env.bak", "PROD.ENV", "prod.Env-old"):
+            with self.subTest(pfad):
+                self.blockiert(pfad, "künstlich", "laut .gitignore")
+        for pfad in (".env.example", "server/.env.example"):
+            with self.subTest(pfad):
+                self.erlaubt(pfad, "MISTRAL_API_KEY=\n")
+
     def test_umbenannte_fotos_und_datenbanken(self):
         for name, inhalt in FORMATE.items():
             with self.subTest(name):

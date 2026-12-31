@@ -1,5 +1,6 @@
 """Noch nicht verarbeitet (contracts/): was der Server aus Listen, Paketen und Vorschlägen
-weglässt, solange die Pipeline ein angenommenes Ereignis nicht berücksichtigt hat.
+weglässt, solange die Pipeline ein angenommenes Ereignis oder ein abgeschlossenes Nachfoto nicht
+berücksichtigt hat.
 
 Die Regel steht nur hier. Was beim Annehmen abgelehnt wird, entscheidet dagegen core/.
 """
@@ -35,11 +36,14 @@ def haelt_zurueck(ereignis: dict) -> bool:
 def lies(dienste: Dienste, sammlung: str) -> Ausstehend:
     """Vor den Gold-Tabellen aufrufen: Sie berücksichtigen, was in `verarbeitet` steht."""
     ereignisse = [e.inhalt for e in dienste.speicher.ereignisse(sammlung, _ARTEN)]
+    nachfotos = dienste.speicher.nachfotos(sammlung)
     verarbeitet = lesen.verarbeitet(dienste.tabellen, sammlung)
     neu = [e for e in ereignisse if e["kennung"] not in verarbeitet]
     offen = [e["daten"] for e in neu if haelt_zurueck(e)]
     return Ausstehend(
-        frozenset(d["exemplar"] for d in offen if "exemplar" in d),
+        frozenset(d["exemplar"] for d in offen if "exemplar" in d)
+        # Auf den neuen Fotos kann stehen, was das Buch besonders macht
+        | {exemplar for aufnahme, exemplar in nachfotos if aufnahme not in verarbeitet},
         frozenset(d["bild"] for d in offen if "bild" in d),
         frozenset(e["daten"]["exemplar"] for e in neu
                   if e["art"] == "angabe_korrigiert" and e["daten"]["feld"] == "isbn"))

@@ -150,6 +150,13 @@ class SpeicherInPostgres:
         self._schreibe("UPDATE aufnahmen SET fertig = true WHERE sammlung = %s AND aufnahme = %s",
                        sammlung, aufnahme)
 
+    def nachfotos(self, sammlung):
+        zeilen = self._zeilen("SELECT aufnahme, inhalt FROM aufnahmen "
+                              'WHERE sammlung = %s AND fertig ORDER BY aufnahme COLLATE "C"',
+                              sammlung)
+        return [(z["aufnahme"], exemplar) for z in zeilen
+                if (exemplar := json.loads(z["inhalt"]).get("exemplar"))]
+
     # --- Ereignisse ---
 
     def ereignis(self, sammlung, kennung):

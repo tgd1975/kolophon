@@ -7,17 +7,19 @@ an einer Stelle, was gefragt wird.
 """
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import gescannte_isbn
 
-from . import bewerten, regale, scanzuordnung
+from . import bewerten, ids, regale, scanzuordnung
 from .auswerten import ausgabe_bestimmen, auswerten
 from .bildstand import bildstand
 from .exemplar import Exemplar
 from .herkunft import buch_exemplare, regal_exemplare
 from .kontext import Kontext
+from .schritte.dateien import abgelegte_nachfotos, abschluesse
 from .vorbereiten import fund_kennung
 
 
@@ -38,6 +40,9 @@ class Bestand:
     ziele: dict[str, set[str]] = field(default_factory=dict)  # je Ereignis die Exemplare
     abgelehnt: frozenset[str] = frozenset()  # fehlerhafte Ereignisse
     nachfotos_offen: set[str] = field(default_factory=set)  # Exemplare, deren Fotos noch warten
+    fotos_gescheitert: set[str] = field(default_factory=set)  # Exemplare, ein Foto ganz unlesbar
+    nachfotos_verarbeitet: set[str] = field(default_factory=set)  # Aufnahmen, über die Gold Bescheid weiß
+    abgelegt_um: dict[str, datetime] = field(default_factory=dict)  # je Exemplar das jüngste abgelegte
 
     def katalog_offen(self) -> set[str]:
         """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
@@ -105,6 +110,36 @@ def _grundlage(k: Kontext) -> tuple[Bestand, list[dict]]:
     return b, fertige
 
 
+def _fotos(k: Kontext, b: Bestand) -> None:
+    """Sobald alle Exemplare feststehen, auch die nur gescannten: was aus den Fotos geworden ist,
+    die nur ein Buch zeigen."""
+    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
+    for a in b.aufnahmen:
+        if a["art"] != "buch":
+            continue
+        kennung = a["exemplar"] or ids.kennung("exemplar", "aufnahme", a["aufnahme"])
+        e = b.exemplare.get(kennung)
+        # Nur was eingerechnet ist: Es ist ganz gelesen oder endgültig gescheitert
+        if e is None or a["aufnahme"] not in e.aufnahmen:
+            continue
+        if a["exemplar"]:
+            b.nachfotos_verarbeitet.add(a["aufnahme"])
+        if any(bild in b.gescheitert for bild in a["bilder"]):
+            b.fotos_gescheitert.add(kennung)
+    # Eine abgelegte Aufnahme wird nie mehr gelesen, außer der Server schreibt sie noch einmal
+    noch = {a["aufnahme"] for a in b.aufnahmen} | {d["aufnahme"] for d in abschluesse(k)}
+    for aufnahme, exemplar, wann in abgelegte_nachfotos(k):
+        if aufnahme in noch:
+            continue
+        if exemplar is None:
+            # Welches Buch, weiß nur der Server: Er soll es nicht für immer ausblenden
+            b.nachfotos_verarbeitet.add(aufnahme)
+        elif exemplar in b.exemplare:
+            b.nachfotos_verarbeitet.add(aufnahme)
+            b.fotos_gescheitert.add(exemplar)
+            b.abgelegt_um[exemplar] = max(wann, b.abgelegt_um.get(exemplar, wann))
+
+
 def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     hole = hole or k.kataloge.gespeichert
     waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
@@ -112,7 +147,6 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     ereignisse = b.ereignisse = app_ereignisse(k)
     regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
-    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
@@ -126,6 +160,7 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     # Die Bibliothek verkauft nichts: Ihre Bücher sind von Anfang an vorhanden
     start = Status.VORHANDEN if k.zweck == "bibliothek" else Status.OFFEN
     ereignisse = scanzuordnung.zuordnen(k, b, ereignisse, korrekturen, start, hole, waehle)
+    _fotos(k, b)
 
     zuordnung = je_exemplar(ereignisse, b.regale.rahmen, b.ausgaben)
     b.offene = list(zuordnung.offen)

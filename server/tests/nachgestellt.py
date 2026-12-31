@@ -107,6 +107,10 @@ class SpeicherImSpeicher:
             alt = self._aufnahmen[(sammlung, aufnahme)]
             self._aufnahmen[(sammlung, aufnahme)] = replace(alt, fertig=True)
 
+    def nachfotos(self, sammlung):
+        return [(a.aufnahme, a.inhalt["exemplar"]) for (s, _), a in sorted(self._aufnahmen.items())
+                if s == sammlung and a.fertig and a.inhalt.get("exemplar")]
+
     def ereignis(self, sammlung, kennung):
         return self._ereignisse.get((sammlung, kennung))
 
