@@ -165,7 +165,9 @@ def test_das_zweite_exemplar_wartet_auf_die_pruefung_des_ersten(welt):
     assert neu not in _gelistet(welt) | _verpackt(welt)
     assert zeile["hinweis"] == PRUEFUNG_AUSSTEHT and zeile["weg"] is None
     assert not zeile["zurueckgehalten"] and not _besondere(welt, neu)  # nur ein Warten
-    _unveraendert(welt)
+    stand = _tabellen(welt)
+    welt.lauf()  # Ohne Modell kommt nur der gescheiterte Versuch in `ki_antworten` dazu
+    assert _tabellen(welt) == stand
 
     welt.modell = echt
     welt.lauf()

@@ -12,7 +12,9 @@ from kolophon_core.hinweise import Einordnung, alle_gruende, vereinigt
 from kolophon_core.isbn import isbn13
 from kolophon_core.korrekturen import aktueller_stand
 from kolophon_core.vertragsfelder import buch_aus_angaben
-from kolophon_core.zweitexemplar import Regalbuch, zweitexemplar_gruende
+from kolophon_core.zweitexemplar import (
+    Regalbuch, wartende_zweitexemplare, zweitexemplar_gruende,
+)
 
 from . import ids
 from .auswerten import angaben_der_ki, geltende_isbn
@@ -111,24 +113,29 @@ def bewerten(k: Kontext, b) -> None:
 
     for n in b.exemplare:
         bewerte(n)
-    # Erst jetzt steht fest, welche Bücher gesperrt sind
-    for n, gruende in _zweitexemplare(b).items():
+    # Erst jetzt steht fest, welche Bücher gesperrt sind. Zweitexemplare legt nur ein Scan am Regal an
+    vom_scan = [n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)]
+    if not vom_scan:
+        return
+    buecher = _regalbuecher(b, pruefungen)
+    for n, gruende in zweitexemplar_gruende(buecher, vom_scan).items():
         pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
+        bewerte(n)
+        buecher[n] = replace(buecher[n], angaben=b.exemplare[n].angaben)
+    for n in wartende_zweitexemplare(buecher, vom_scan):
+        pruefungen[n] = replace(pruefungen[n], geprueft=False, hindernis=None)
         bewerte(n)
 
 
-def _zweitexemplare(b) -> dict[str, tuple[Grund, ...]]:
-    """Gründe für Exemplare, die ein Scan am Regal angelegt hat."""
-    vom_scan = [n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)]
-    if not vom_scan:
-        return {}
+def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
     buecher = {}
     for n, e in b.exemplare.items():
         isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt))
         ort = e.standort
         buecher[n] = Regalbuch(
-            e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit)
-    return zweitexemplar_gruende(buecher, vom_scan)
+            e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit,
+            pruefung_offen=not (pruefungen[n].geprueft or pruefungen[n].hindernis))
+    return buecher
 
 
 def _bisher(k: Kontext) -> dict[str, list[Grund]]:
