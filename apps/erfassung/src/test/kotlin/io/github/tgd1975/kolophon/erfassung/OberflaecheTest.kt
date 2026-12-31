@@ -743,6 +743,31 @@ class OberflaecheTest {
         assertNotEquals(a, modell.fotografiere("buch", "vorderseite"))
     }
 
+    /** G10: Was noch offen ist, ist nicht gesendet. */
+    private fun startZeigt(offen: String?, vorbereitet: suspend () -> Unit) {
+        modell(vorbereitet)
+        regel.waitForIdle()
+        if (offen == null) {
+            zeige("Alles gesendet")
+        } else {
+            zeige(offen)
+            regel.onNodeWithText("Alles gesendet").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun beiEinemOffenenBuchIstNichtAllesGesendet() = startZeigt("Noch offen: 1 Buch") { buchMitVorderseite() }
+
+    @Test
+    fun beiEinemOffenenKastenIstNichtAllesGesendet() = startZeigt("Noch offen: 1 Kasten") { kasten(false) }
+
+    @Test
+    fun beiEinemWartendenFotoIstNichtAllesGesendet() =
+        startZeigt("Noch offen: 1 Foto") { rohbildLiegt("regalfoto") }
+
+    @Test
+    fun ohneOffenesIstAllesGesendet() = startZeigt(null) {}
+
     @Test
     fun zweiSchnelleFotosImKastenGehoerenZusammen() {
         val modell = modell()
