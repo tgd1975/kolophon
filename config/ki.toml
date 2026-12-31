@@ -10,8 +10,9 @@ zeitlimit_sekunden = 240
 preis_eingabe_usd_je_million = 0.70
 preis_ausgabe_usd_je_million = 2.10
 
-# Tageslimit je Sammlung in US-Dollar (Tag nach UTC). Annahme; erhöhen nur mit Freigabe.
-tageslimit_usd = 2.0
+# Eigenes Tageslimit je Sammlung in US-Dollar (Tag nach UTC). `inf`: keines, es gilt das
+# Ausgabenlimit, das beim Anbieter eingestellt ist. Eine Zahl schaltet es ein, 0 hält alles an.
+tageslimit_usd = inf
 
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
 ungueltige_antworten_hoechstens = 2
@@ -20,7 +21,7 @@ ungueltige_antworten_hoechstens = 2
 # geantwortet hat, liegt es wohl an der Anfrage: Die Aufgabe wartet bis zum nächsten Lauf.
 abgelehnte_eingaben_bis_halt = 2
 
-# Grenzen je Aufruf. Vor jedem Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
+# Grenzen je Aufruf. Gegen ein eigenes Tageslimit zählt vor jedem Aufruf der teuerste Fall.
 # Die Zahl der Eingabe-Token ist eine vorsichtige Schätzung. Das Modell denkt vor jeder Antwort
 # nach, abschalten lässt sich das nicht; wie lange, steht als `nachdenken` beim Prompt. Auch das
 # zählt als Ausgabe: Ein Buchrücken brauchte mit `medium` im Mittel 1500, höchstens 3000 Token,

@@ -1,7 +1,7 @@
 """Jeder KI-Aufruf: gespeicherte Antworten wiederverwenden, sonst fragen, prüfen, festhalten.
 
 Jede Antwort steht in `ki_antworten`, auch eine ungültige. Nur eine gültige gilt. Vor jedem
-Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
+Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eines gesetzt ist.
 """
 import json
 import logging
