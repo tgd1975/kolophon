@@ -147,6 +147,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 - `ausgabe_waehlen`: `index` ist kleiner als die Länge der Liste.
 - `buch_einordnen`: Geldbeträge in `grund` und `beleg` werden gestrichen.
 - Jahre außerhalb von 1000 bis 2100 aus Katalog oder KI gelten als leer.
+- Die Zeilenschemas der Tabellen (`tabellen/<Name>`) prüfen nur Spalten und Typen; erlaubte Werte und Kennungen prüft die Pipeline.
 
 ## Tabellen
 
