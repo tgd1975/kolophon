@@ -53,3 +53,25 @@ def test_form_ist_stabil_ohne_weiteren_artikel(titel, sprache):
     form = vergleichsform(titel, sprache)
     assert form == form.strip()
     assert vergleichsform(form) == form
+
+
+@pytest.mark.parametrize(
+    "titel, erwartet",
+    [
+        ("\u01fd", "ae"),  # ǽ zerfällt erst in æ
+        ("\U0001d6e2", "\u03b1"),  # mathematisches großes Alpha
+        ("\U0001d4d0", "a"),  # mathematisches Schreibschrift-A
+        ("\u0438\u0301\u043c\u044f", "имя"),  # Betonungszeichen trennt das Wort nicht
+        # Zwischen zwei Hangul-Zeichen fällt ein Akzent weg, dann setzen sie sich zusammen
+        ("\u314b\u0301\uffd3", "\ucfe0"),
+    ],
+)
+def test_form_bleibt_beim_zweiten_mal_gleich(titel, erwartet):
+    assert vergleichsform(titel) == erwartet
+    assert vergleichsform(erwartet) == erwartet
+
+
+def test_vokalzeichen_gehoeren_zum_wort():
+    # Devanagari: „ki“ mit kurzem und mit langem i sind verschiedene Wörter
+    kurz, lang = vergleichsform("\u0915\u093f"), vergleichsform("\u0915\u0940")
+    assert kurz != lang and " " not in kurz + lang

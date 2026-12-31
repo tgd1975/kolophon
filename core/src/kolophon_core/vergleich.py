@@ -31,12 +31,25 @@ def sprachkuerzel(sprache: str | None) -> str:
     return _DREISTELLIG.get(kurz, kurz)
 
 
+def lesbar(wert: str | None) -> str | None:
+    """Nur Leerzeichen, Striche oder Fragezeichen: nicht gelesen, also leer."""
+    return wert if wert and any(z.isalnum() for z in wert) else None
+
+
 def vergleichsform(titel: str, sprache: str | None = None) -> str:
     """Kleingeschrieben, ohne führenden Artikel der Sprache, ohne Akzente und Satzzeichen."""
-    text = unicodedata.normalize("NFC", titel).casefold()
+    # Erst zerlegen (NFKC), dann ersetzen: Sonst ändert ein zweiter Lauf das Ergebnis
+    text = unicodedata.normalize("NFKC", titel).casefold()
     text = _ohne_artikel(text, sprachkuerzel(sprache))
-    text = _ohne_akzente(text.translate(_EIGENE_BUCHSTABEN)).translate(_OHNE_ERSATZ)
-    return " ".join("".join(z if z.isalnum() else " " for z in text).split())
+    text = _ohne_akzente(text).casefold()
+    text = text.translate(_EIGENE_BUCHSTABEN).translate(_OHNE_ERSATZ)
+    # Übrig gebliebene Akzente, etwa Betonungsstriche im Kyrillischen, fallen weg
+    text = "".join(z for z in text if not "\u0300" <= z <= "\u036f")
+    text = unicodedata.normalize("NFC", text)
+    # Andere Zeichen ohne eigene Breite gehören zum Wort, etwa Vokale indischer Schriften
+    return " ".join("".join(
+        z if z.isalnum() or unicodedata.category(z).startswith("M") else " " for z in text
+    ).split())
 
 
 def suchformen(text: str, sprache: str | None = None) -> frozenset[str]:
