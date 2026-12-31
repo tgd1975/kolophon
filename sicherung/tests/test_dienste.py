@@ -6,6 +6,7 @@ Zwei eigene Umgebungen unter ~/.cache/kolophon/sicherung-tests/: In A entsteht �
 Pipeline ein erfundener Bestand und wird gesichert, in die leere B wird er wiederhergestellt.
 Nur Modell und Kataloge sind nachgestellt. Die Testumgebung muss gestoppt sein.
 """
+import io
 import json
 import os
 import shutil
@@ -31,10 +32,35 @@ WURZEL = Path(__file__).resolve().parents[2]
 ZEIT = "2026-11-01T10:00:00Z"
 GERAET = "00000000-0000-4000-8000-0000000000d1"
 EIGENE = "# erfundene eigene Liste\n"
+# Von Hand aufgez채hlt und an jedem Teil des Werkzeugs vorbei gelesen: Tabelle -> Spalte der Sammlung
+SERVER_TABELLEN = {"sammlungen": "kennung", "aufnahmen": "sammlung", "bilder": "sammlung",
+                   "ereignisse": "sammlung"}
 
 
 def neue_kennung() -> str:
     return str(uuid.uuid4())
+
+
+def datenbank_direkt() -> dict[str, list[dict]]:
+    """Jede Zeile jeder Datentabelle des Servers, direkt mit SELECT *."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    with psycopg.connect(row_factory=dict_row) as db:
+        da = {z["table_name"] for z in db.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = current_schema()").fetchall()}
+        if not da:
+            return {t: [] for t in SERVER_TABELLEN}
+        # Eine neue Tabelle des Servers soll hier auffallen
+        assert da == {*SERVER_TABELLEN, "schluessel", "migrationen"}
+        return {t: sorted(db.execute(f"SELECT * FROM {t}").fetchall(), key=repr)
+                for t in SERVER_TABELLEN}
+
+
+def ohne_sammlung(zeilen: dict[str, list[dict]], sammlung: str) -> dict[str, list[dict]]:
+    return {t: [z for z in zeilen[t] if z[spalte] != sammlung]
+            for t, spalte in SERVER_TABELLEN.items()}
 
 
 @pytest.fixture(scope="module")
@@ -77,13 +103,6 @@ class Umgebung:
         schema = sammlung.replace("-", "_")
         return {name: _vergleichbar(self.tabellen.lesen(schema, name).to_pylist())
                 for name in self.tabellen.vorhandene(schema)}
-
-    def inhalt_datenbank(self) -> dict:
-        from kolophon_sicherung.datenbank import TABELLEN
-
-        with self.datenbank.gesperrt() as stand:
-            return {s: {t: sorted(map(repr, stand.zeilen(s)[t])) for t in TABELLEN}
-                    for s in stand.sammlungen()}
 
     def dateien(self) -> dict:
         ergebnis = {}
@@ -160,8 +179,8 @@ def antworten(server) -> dict:
     return aus
 
 
-def erfasse(server, sammlung: str, kasten: list[dict]) -> None:
-    """Eine Aufnahme und ein Ereignis 체ber die API."""
+def erfasse(server, sammlung: str, kasten: list[dict]) -> list[str]:
+    """Eine Aufnahme und ein Ereignis 체ber die API. Liefert ihre Kennungen."""
     import hashlib
 
     aufnahme = neue_kennung()
@@ -179,14 +198,17 @@ def erfasse(server, sammlung: str, kasten: list[dict]) -> None:
     antwort = server.post(f"/v1/captures/{aufnahme}/abschluss",
                           json={"anzahl": len(angaben), "abgeschlossen": ZEIT, "bilder": angaben})
     assert antwort.status_code == 200, antwort.text
-    sende(server, sammlung, "isbn_gescannt", {"isbn": "9783000000010", "standort": standort})
+    ereignis = sende(server, sammlung, "isbn_gescannt",
+                     {"isbn": "9783000000010", "standort": standort})
+    return [aufnahme, *(a["bild"] for a in angaben), ereignis]
 
 
-def sende(server, sammlung: str, art: str, daten: dict, zeitpunkt=ZEIT) -> None:
+def sende(server, sammlung: str, art: str, daten: dict, zeitpunkt=ZEIT) -> str:
     ereignis = {"kennung": neue_kennung(), "geraet": GERAET, "zeitpunkt": zeitpunkt,
                 "sammlung": sammlung, "art": art, "daten": daten}
     antwort = server.post("/v1/events", json={"ereignisse": [ereignis]})
     assert antwort.json()["ergebnisse"][0]["ergebnis"] == "angenommen", antwort.text
+    return ereignis["kennung"]
 
 
 def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, monkeypatch):
@@ -205,16 +227,18 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
         dateien = sorted(ziel.iterdir(), key=lambda p: p.name.startswith("q-"), reverse=True)
         assert len(dateien) == 2 and all(p.name.endswith(".sicherung.gpg") for p in dateien)
         _ohne_geraeteschluessel(dateien, vorher["schluessel"])
+        _nichts_von_der_anderen_sammlung(dateien, vorher["fremd"], vorher["eigene_kennungen"])
 
         # In die volle Umgebung geht nichts, und es 채ndert sich nichts
         lauf = a.werkzeug("wiederherstellen", *dateien)
         assert lauf.returncode == 1 and "leere Umgebung" in lauf.stderr
-        assert a.dateien() == vorher["dateien"] and a.inhalt_datenbank() == vorher["datenbank"]
+        assert a.dateien() == vorher["alle_dateien"] and datenbank_direkt() == vorher["alle_zeilen"]
 
     with umgebung(basis, "b") as b:
         lauf = b.werkzeug("wiederherstellen", *dateien, passwort="nur f체r den Test: verkehrt 8")
         assert lauf.returncode == 1 and "falsches Passwort" in lauf.stderr
         assert not b.dateien() and not b.tabellen.belegt() and not b.datenbank.belegt()
+        _abbruch_vor_dem_abschluss_nimmt_alles_zurueck(b, vorher["datenbank"])
 
         lauf = b.werkzeug("wiederherstellen", *dateien)
         assert lauf.returncode == 0, lauf.stdout + lauf.stderr
@@ -227,7 +251,7 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
                 assert jetzt[name] == zeilen, (sammlung, name)
             assert not any(jetzt[n] for n in set(jetzt) - set(vorher["tabellen"][sammlung]))
         assert _fehlende_spalten(b, voll.replace("-", "_")) == {}  # nichts mehr anzupassen
-        assert b.inhalt_datenbank() == vorher["datenbank"]
+        assert datenbank_direkt() == vorher["datenbank"]
         assert b.dateien() == vorher["dateien"]
         assert b.orte.besondere.read_text() == EIGENE
         assert b.datenbank.belegt() and "schluessel" not in b.datenbank.belegt()
@@ -236,6 +260,7 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
         assert lauf.returncode == 1 and "leere Umgebung" in lauf.stderr
 
         _app_merkt_nichts_und_die_pipeline_laeuft_weiter(b, probe, kasten, vorher)
+        assert "schluessel" in b.datenbank.belegt()  # ein neuer Schl체ssel z채hlt als belegt
         _migration_sichert_vorher(b, tmp_path, monkeypatch)
 
 
@@ -253,10 +278,17 @@ def _baue_bestand(a: Umgebung, probe: str, voll: str, kasten) -> dict:
     welt = a.welt(probe, kasten)
     welt.lauf()  # legt Tabellen und stand.json an
     with a.server(schluessel) as server:
-        erfasse(server, probe, kasten)
+        eigene_kennungen = erfasse(server, probe, kasten)
         welt.lauf()
         gesehen = antworten(server)
     assert gesehen["/v1/changes?since=0"]["eintraege"] and gesehen["/v1/info"]["datenbestand"]
+
+    # Eine zweite Sammlung im Server, mit eigener Aufnahme: Sie wird nicht gesichert
+    fremd = f"f-{uuid.uuid4().hex[:8]}"
+    verwaltung.lege_sammlung_an(speicher, Ablage(a.e.bilder), fremd, "Andere", "aufloesen")
+    fremder_schluessel = neuer_schluessel(fremd)
+    with a.server(fremder_schluessel) as server:
+        fremde_kennungen = [fremd, fremd.replace("-", "_"), *erfasse(server, fremd, kasten)]
 
     # Eine Sammlung wie beim Pilot: nicht im Server, daf체r jede Tabelle mit jedem Spaltentyp
     schema = voll.replace("-", "_")
@@ -281,8 +313,17 @@ def _baue_bestand(a: Umgebung, probe: str, voll: str, kasten) -> dict:
     assert all(tabellen[probe][name] for name in ("verkauf", "kennzahlen", "exemplare"))
     assert all(len(z) == 3 for z in tabellen[voll].values()) and weg not in tabellen[voll]
     assert _fehlende_spalten(a, schema) == {"fotos": ["boden"]}
-    return {"tabellen": tabellen, "datenbank": a.inhalt_datenbank(), "dateien": a.dateien(),
-            "antworten": gesehen, "stand": welt.stand(), "schluessel": schluessel}
+    alle_zeilen, alle_dateien = datenbank_direkt(), a.dateien()
+    erwartet = ohne_sammlung(alle_zeilen, fremd)
+    assert all(erwartet.values()) and all(
+        len(alle_zeilen[t]) > len(erwartet[t]) for t in SERVER_TABELLEN)
+    ordner_fremd = f"bilder/{fremd.replace('-', '_')}/"
+    dateien = {name: inhalt for name, inhalt in alle_dateien.items() if not name.startswith(ordner_fremd)}
+    assert len(dateien) < len(alle_dateien)
+    return {"tabellen": tabellen, "datenbank": erwartet, "alle_zeilen": alle_zeilen,
+            "dateien": dateien, "alle_dateien": alle_dateien, "antworten": gesehen,
+            "stand": welt.stand(), "schluessel": [schluessel, fremder_schluessel],
+            "fremd": fremde_kennungen, "eigene_kennungen": eigene_kennungen}
 
 
 def _fehlende_spalten(u: Umgebung, schema: str) -> dict:
@@ -318,19 +359,55 @@ def _server_schreibt_waehrend_der_sicherung_nicht(a: Umgebung, sammlung: str) ->
         assert stand.zeilen(sammlung)["ereignisse"]
 
 
-def _ohne_geraeteschluessel(dateien: list[Path], klartext: str) -> None:
-    import psycopg
-
+def _eintraege(datei: Path) -> dict[str, bytes]:
     from kolophon_sicherung import archiv
 
+    eintraege = {}
+    archiv.lies(datei, PASSWORT, eintraege.__setitem__)
+    return eintraege
+
+
+def _ohne_geraeteschluessel(dateien: list[Path], klartexte: list[str]) -> None:
+    import psycopg
+
     with psycopg.connect() as db:
-        (hashwert,), = db.execute("SELECT hash FROM schluessel").fetchall()
+        hashwerte = [h for h, in db.execute("SELECT hash FROM schluessel").fetchall()]
+    assert len(hashwerte) == len(klartexte) == 2
     for datei in dateien:
-        eintraege = {}
-        archiv.lies(datei, PASSWORT, eintraege.__setitem__)
+        eintraege = _eintraege(datei)
         assert not [n for n in eintraege if "schluessel" in n]
         alles = b"".join(eintraege.values())
-        assert klartext.encode() not in alles and hashwert.encode() not in alles
+        for geheim in (*klartexte, *hashwerte):
+            assert geheim.encode() not in alles
+
+
+def _nichts_von_der_anderen_sammlung(dateien: list[Path], fremde: list[str],
+                                     eigene: list[str]) -> None:
+    """In keinem Eintrag steht eine Kennung der nicht gesicherten Sammlung, auch nicht in Parquet."""
+    import pyarrow.parquet
+
+    texte = []
+    for datei in dateien:
+        for name, inhalt in _eintraege(datei).items():
+            if name.endswith(".parquet"):
+                inhalt = repr(pyarrow.parquet.read_table(io.BytesIO(inhalt)).to_pylist()).encode()
+            texte += [name.encode(), inhalt]
+    alles = b"\n".join(texte)
+    assert all(k.encode() in alles for k in eigene)  # die Suche findet, was da ist
+    assert not [k for k in fremde if k.encode() in alles]
+
+
+def _abbruch_vor_dem_abschluss_nimmt_alles_zurueck(b: Umgebung, zeilen: dict) -> None:
+    """Eine echte Transaktion: Schema und Zeilen sind weg, wenn `vor_abschluss` scheitert."""
+    class Abbruch(Exception):
+        pass
+
+    def bricht_ab():
+        raise Abbruch
+
+    with pytest.raises(Abbruch):
+        b.datenbank.einspielen(zeilen, ["0001_anfang.sql"], bricht_ab)
+    assert not b.datenbank.belegt() and not b.datenbank.migrationen()
 
 
 def _app_merkt_nichts_und_die_pipeline_laeuft_weiter(b: Umgebung, probe: str, kasten, vorher) -> None:
@@ -362,8 +439,6 @@ def _app_merkt_nichts_und_die_pipeline_laeuft_weiter(b: Umgebung, probe: str, ka
 
 def _migration_sichert_vorher(b: Umgebung, tmp_path: Path, monkeypatch) -> None:
     """Zuletzt: Danach hat die Datenbank dieser Wegwerf-Umgebung eine Spalte mehr."""
-    import io
-
     import psycopg
     from kolophon_server import cli as server_cli
     from kolophon_server.speicher import postgres
