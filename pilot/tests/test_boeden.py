@@ -34,3 +34,12 @@ def test_gespeicherte_zuteilung_gilt_auch_wenn_neu_gerechnet_anderes_herauskaeme
     assert any(frisch[n] != fortgesetzt[n] for n in erste)
     alt = boeden.aufteilung(tmp_path / "c.json", erste, 0.3)
     assert all(fortgesetzt[n] == alt[n] for n in erste)
+
+
+def test_die_zuteilung_bleibt_auch_nach_mehrmaligem_nachlegen(tmp_path):
+    namen, bisher = [], {}
+    for runde in range(6):
+        namen += [f"R{runde}-{i}.B1" for i in range(5)]
+        jetzt = boeden.aufteilung(tmp_path / "a.json", namen, 0.3)
+        assert all(jetzt[n] == war for n, war in bisher.items())
+        bisher = jetzt

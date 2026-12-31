@@ -403,3 +403,22 @@ def test_was_keine_aufnahme_ist_haelt_keinen_kasten_zurueck(gelaufen, capsys):
     assert "K07: 2 Fotos warten" in text
     assert not any(k in text for k in ("K 9", "K09", "K08"))
     assert set(vorlagen(gelaufen)) == {"K01.B1", "K01.B2"}
+
+
+def test_mehrmals_veraltete_vorlagen_bleiben_alle_erhalten(gelaufen):
+    gelaufen.befehl("vorlage")
+    ausgefuellt = {name: [] for name in vorlagen(gelaufen)}
+    for runde in (1, 2):
+        for name, datei in vorlagen(gelaufen).items():
+            eintraege = zeilen(datei)
+            for z in eintraege:
+                z["richtig"], z["richtiger_titel"] = "x", f"Runde {runde}"
+            schreibe_zeilen(datei, eintraege)
+            ausgefuellt[name].append(datei.read_bytes())
+        for e in gelaufen.speicher.daten[(SAMMLUNG, "exemplare")].values():
+            e["gelesen_titel"] = f"Neu gelesen {runde}"
+        gelaufen.befehl("vorlage")
+    for name, datei in vorlagen(gelaufen).items():
+        # Zurückgehaltenes bleibt auch dort getrennt
+        ordner = gelaufen.pilot / "veraltet" / datei.parent.relative_to(gelaufen.pilot / "vorlage")
+        assert [p.read_bytes() for p in sorted(ordner.glob(f"{name}-*.csv"))] == ausgefuellt[name]
