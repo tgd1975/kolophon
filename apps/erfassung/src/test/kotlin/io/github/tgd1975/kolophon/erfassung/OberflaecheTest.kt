@@ -8,7 +8,9 @@ import org.junit.Assert.assertNotEquals
 import androidx.compose.ui.test.onLast
 import android.Manifest
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -186,6 +188,37 @@ class OberflaecheTest {
         regel.waitForIdle()
         assertEquals(Seite.Regalfoto, modell.seite)
         assertEquals(Standort("K07", "B4"), modell.verbindung.standort)
+    }
+
+    /** G12: Zahl, Kopieren und Teilen einer Liste sind ohne das Buch, dessen Nachfoto noch wartet. */
+    @Test
+    fun eineListeZaehltKopiertUndTeiltOhneDasBuchMitWartendemNachfoto() {
+        val eintraege = listOf(1 to "9783000000010", 2 to "9783000000027").joinToString(",") { (n, isbn) ->
+            """{"exemplar":"${id(n)}","isbn":"$isbn","titel":null,"standort":{"kasten":"K03"},"paket":null}"""
+        }
+        val modell = modell {
+            db.schreibeLang(
+                Ablage.LISTEN, """{"stand":null,"listen":[{"liste":1,"weg":"verkaufen","eintraege":[$eintraege]}]}""",
+            )
+            val speicher = app.behaelter.speicher(sammlung)
+            val aufnahme = speicher.beginne("buch", Standort("K03"), exemplar = id(1))
+            speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer(), "vorderseite")
+            speicher.schliesse(aufnahme)
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Verkauf) }
+        zeige("ISBN-Listen")
+        regel.onNodeWithText("ISBN-Listen").performClick()
+        zeige("· 1 ISBN")
+        regel.onNodeWithText("Kopieren").performClick()
+        regel.waitForIdle()
+        val ablage = app.getSystemService(ClipboardManager::class.java)
+        assertEquals("9783000000027", ablage.primaryClip!!.getItemAt(0).text.toString())
+        regel.onNodeWithText("Teilen").performClick()
+        regel.waitForIdle()
+        val wahl = shadowOf(app as Application).nextStartedActivity
+        @Suppress("DEPRECATION")
+        val senden = wahl.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        assertEquals("9783000000027", senden.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     private fun besonders(n: Int) = runBlocking {

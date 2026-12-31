@@ -22,7 +22,6 @@ import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.OffenesRohbild
 import io.github.tgd1975.kolophon.erfassung.fach.Paketinhalt
 import io.github.tgd1975.kolophon.erfassung.fach.bodenstand
-import io.github.tgd1975.kolophon.erfassung.fach.mitNachfotoUnterwegs
 import io.github.tgd1975.kolophon.erfassung.fach.pakete
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
@@ -100,7 +99,9 @@ private fun baue(
     val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
     val besondere = lies(werte, Ablage.BESONDERE, Besondere.serializer())
     val buecher = Sicht.buecher(eintraege, ereignisse, bilder, besondere?.buecher.orEmpty())
-    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher)
+    // Was wegen eigener Eingaben oder Nachfotos gerade fehlt, für Listen, Vorschläge und Pakete.
+    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher) +
+        Sicht.mitNachfotoUnterwegs(aufnahmen, bilder, eintraege)
     // Antworten, die da sind, sich aber nicht lesen lassen, zählen wie einzelne Einträge.
     val verloren = listOf(
         Ablage.LISTEN to listen, Ablage.VORSCHLAEGE to vorschlaege, Ablage.BESONDERE to besondere,
@@ -124,7 +125,7 @@ private fun baue(
         bodenwechsel = werte.filterKeys { it.startsWith(Ablage.BODEN) }.mapKeys { it.key.removePrefix(Ablage.BODEN) },
         bodenWartet = werte.keys.filter { it.startsWith(Ablage.BODEN_WARTET) }
             .map { it.removePrefix(Ablage.BODEN_WARTET) }.toSet(),
-        pakete = pakete(buecher, ohne + mitNachfotoUnterwegs(aufnahmen, bilder, eintraege)),
+        pakete = pakete(buecher, ohne),
         markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),

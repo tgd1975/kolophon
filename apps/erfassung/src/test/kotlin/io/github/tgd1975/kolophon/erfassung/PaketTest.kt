@@ -199,6 +199,50 @@ class PaketTest {
         u.laufe()
     }
 
+    /** Am Handy liegen beide Bücher in einer ISBN-Liste und bei den Vorschlägen. */
+    private fun verkaufsstandVomServer() {
+        val liste = (1..2).joinToString(",") {
+            """{"exemplar":"${id(it)}","isbn":"9783000000010","titel":null,"standort":{"kasten":"K03"},"paket":null}"""
+        }
+        server.listen = """{"stand":null,"listen":[{"liste":1,"weg":"verkaufen","eintraege":[$liste]}]}"""
+        val vorschlaege = (1..2).joinToString(",") {
+            """{"exemplar":"${id(it)}","standort":{"kasten":"K03"},"titel":null,"autoren":[],"ruecken_bild":null,
+            "weg":"verkaufen","hinweis":null,"begruendung":"Erfunden","zurueckgehalten":false,"isbn":null,
+            "isbn_aus_scan":false,"status":"verkaufen"}"""
+        }
+        server.vorschlaege = """{"stand":null,"eintraege":[$vorschlaege],"weiter":null}"""
+    }
+
+    private fun inListen() = stand().listen.flatMap { l -> l.eintraege.map { it.exemplar } }
+
+    private fun vorgeschlagen() = stand().vorschlaege.map { it.exemplar }
+
+    private fun inListenUndVorschlaegen(vararg n: Int) {
+        assertEquals(n.map(::id), inListen())
+        assertEquals(n.map(::id), vorgeschlagen())
+    }
+
+    /** G12: Dieselbe Regel für die am Handy gespeicherten ISBN-Listen und Vorschläge. */
+    @Test
+    fun nachfotoNimmtDasBuchAuchAusListenUndVorschlaegenBisEsVerarbeitetIst() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        inListenUndVorschlaegen(2)
+        u.laufe()
+        inListenUndVorschlaegen(2)
+        meldet(3, aufnahme, 0, "verarbeitet")
+        inListenUndVorschlaegen(1, 2)
+    }
+
+    @Test
+    fun einGescheitertesNachfotoVerstecktNichtsAusListenUndVorschlaegen() {
+        verkaufsstandVomServer()
+        val aufnahme = nachfoto()
+        u.laufe()
+        meldet(3, aufnahme, 0, "fehlgeschlagen")
+        inListenUndVorschlaegen(1, 2)
+    }
+
     private val beide = mapOf("P1" to listOf(id(1), id(2)))
     private val ohneEins = mapOf("P1" to listOf(id(2)))
 

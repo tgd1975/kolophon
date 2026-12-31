@@ -350,6 +350,27 @@ object Sicht {
         return ohne
     }
 
+    /**
+     * Bücher mit einem abgeschlossenen Nachfoto, das der Server noch nicht verarbeitet hat; so lange
+     * fehlen sie in ISBN-Listen, Vorschlägen und Paketen. Verarbeitet ist es, wenn er zu jedem Bild
+     * „verarbeitet“ oder „fehlgeschlagen“ meldet. Dass sein Stand jünger ist, genügt nicht: Ein Foto
+     * kann über Läufe warten. Ein Nachfoto, das er gar nicht nimmt, wartet auf den Menschen und
+     * versteckt nichts.
+     */
+    fun mitNachfotoUnterwegs(
+        aufnahmen: List<AufnahmeZeile>,
+        bilder: List<BildZeile>,
+        eintraege: List<EintragZeile>,
+    ): Set<String> {
+        val gemeldet = eintraege.filter { it.quelle == Quelle.RUECKMELDUNG && it.art == "foto" }
+            .mapNotNull { lies(FotoMeldung.serializer(), it.daten) }
+            .filter { it.stand != "wartet" }
+            .mapTo(mutableSetOf()) { it.bild }
+        val offen = bilder.filter { it.id !in gemeldet }.mapTo(mutableSetOf()) { it.aufnahme }
+        return aufnahmen.filter { it.abgeschlossen != null && !it.endgueltig && it.id in offen }
+            .mapNotNullTo(mutableSetOf()) { it.exemplar }
+    }
+
     /** Eine eigene, nicht abgelehnte Freigabe genau dieses Bodens oder, ohne Boden, des ganzen Kastens. */
     fun freigegeben(ereignisse: List<EreignisZeile>, kasten: String, boden: String?): Boolean =
         geltende(ereignisse).any { (zeile, daten) ->
