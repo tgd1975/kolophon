@@ -87,7 +87,7 @@ def main(argumente=None) -> int:
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # auch dann wird aufgeräumt
     pruefung = Pruefung(lambda text: print(text, flush=True))
     t = Test(ordner, pruefung, umgebung, Server(ordner))
-    t.melde(f"Funktionstest, rund 25 Minuten. Arbeitsordner: {ordner}")
+    t.melde(f"Funktionstest, rund 20 Minuten. Arbeitsordner: {ordner}")
     daten.erzeuge(ordner)
     try:
         _ablauf(t)
