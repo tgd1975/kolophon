@@ -19,11 +19,15 @@ def pruefung(funde_hoechstens: int, ueberstand: float):
     """Was das Schema nicht sagt: Rahmen im Bild und nicht zu viele, sonst gilt nichts davon.
 
     Das Modell misst nicht genau: Um `ueberstand` darf ein Rahmen hinausragen, er wird gestutzt."""
-    rand = 1 + ueberstand + 1e-9
+
+    def innen(anfang: float, laenge: float) -> bool:
+        ende = anfang + laenge
+        # Am Rand selbst bliebe nach dem Stutzen nichts übrig
+        return ende <= 1 + 1e-9 or (anfang < 1 and ende <= 1 + ueberstand + 1e-9)
 
     def passt(daten: dict) -> bool:
         return len(daten["buchruecken"]) <= funde_hoechstens and all(
-            r["x"] + r["breite"] <= rand and r["y"] + r["hoehe"] <= rand
+            innen(r["x"], r["breite"]) and innen(r["y"], r["hoehe"])
             for r in (f["rahmen"] for f in daten["buchruecken"])
         )
 

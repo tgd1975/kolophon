@@ -13,6 +13,7 @@ from kolophon_pipeline import bestand
 from kolophon_pipeline.ki import KiDienst
 from kolophon_pipeline.mistral import Mistral
 from kolophon_pipeline.modell import Antwort, ModellLehntAb, ModellNichtErreichbar
+from kolophon_pipeline.schritte import finden
 from kolophon_pipeline.tabellen import Tabellen
 
 
@@ -406,6 +407,12 @@ def test_ein_wenig_ueberstehender_rahmen_endet_am_bildrand(welt, ueberstand, gil
     assert {s for s, _ in _staende(welt)} == ({"verarbeitet"} if gilt else {"fehlgeschlagen"})
     welt.lauf()
     assert welt.zeilen("buchruecken") == funde
+
+
+@pytest.mark.parametrize("x, breite, gilt", [(0.99, 0.03, True), (1, 0.03, False), (1, 0, True)])
+def test_nach_dem_stutzen_bleibt_von_einem_rahmen_etwas_uebrig(x, breite, gilt):
+    rahmen = {"x": x, "y": 0, "breite": breite, "hoehe": 1}
+    assert finden.pruefung(80, 0.05)({"buchruecken": [{"rahmen": rahmen}]}) is gilt
 
 
 def test_die_denkstufe_steht_beim_prompt_und_geht_ans_modell(welt):

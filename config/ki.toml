@@ -4,7 +4,8 @@ modell = "mistral-large-4-0"
 adresse = "https://api.mistral.ai/v1/chat/completions"
 # Der Schlüssel steht nur in dieser Umgebungsvariable, nie in einer Datei des Repositorys.
 schluessel_variable = "MISTRAL_API_KEY"
-zeitlimit_sekunden = 120
+# Gemessen: rund 100 Ausgabe-Token je Sekunde, die größte Grenze unten braucht also bis drei Minuten.
+zeitlimit_sekunden = 240
 
 preis_eingabe_usd_je_million = 0.70
 preis_ausgabe_usd_je_million = 2.10
