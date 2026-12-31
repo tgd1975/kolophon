@@ -34,6 +34,7 @@ class Hinweis:
     grund: str
     beleg: str
     sicherheit: float
+    regel: str = ""  # feste Kennung, damit ein neuer Text keinen zweiten Grund ergibt
 
     def __post_init__(self):
         object.__setattr__(self, "art", Art(self.art))
@@ -72,6 +73,7 @@ _LISTEN = {
 
 @dataclass(frozen=True)
 class Merkmalregel:
+    kennung: str
     art: Art
     merkmale: tuple[str, ...]
     grund: str
@@ -101,6 +103,9 @@ def besondere_regeln_lesen(daten: Mapping, eigene: Mapping | None = None) -> Bes
     unbekannt = {m for r in daten["merkmalregel"] for m in r["merkmale"]} - set(daten["merkmale"])
     if unbekannt:
         raise ValueError(f"unbekannte Merkmale: {sorted(unbekannt)}")
+    kennungen = [r["kennung"] for r in daten["merkmalregel"]]
+    if len(set(kennungen)) < len(kennungen) or not all(kennungen):
+        raise ValueError(f"Kennungen der Regeln fehlen oder sind doppelt: {kennungen}")
     schwellen = {f.name for f in fields(Schwellen)}
     for name in (daten["alter"]["jahr_vor"], daten["selten"]["hoechstens_treffer"]):
         if name not in schwellen:
@@ -108,7 +113,7 @@ def besondere_regeln_lesen(daten: Mapping, eigene: Mapping | None = None) -> Bes
     return BesondereRegeln(
         merkmale=dict(daten["merkmale"]),
         merkmalregeln=tuple(
-            Merkmalregel(Art(r["art"]), tuple(r["merkmale"]), r["grund"], r["sicherheit"])
+            Merkmalregel(r["kennung"], Art(r["art"]), tuple(r["merkmale"]), r["grund"], r["sicherheit"])
             for r in daten["merkmalregel"]
         ),
         jahr_vor=daten["alter"]["jahr_vor"],
@@ -128,16 +133,16 @@ def besondere_hinweise(
     for regel in regeln.merkmalregeln:
         if treffer := [regeln.merkmale.get(m, m) for m in regel.merkmale if m in buch.merkmale]:
             hinweise.append(Hinweis(regel.art, regel.grund, f"Merkmal: {', '.join(treffer)}",
-                                    regel.sicherheit))
+                                    regel.sicherheit, regel.kennung))
     grenze = int(schwellen.wert(regeln.jahr_vor))
     if buch.jahr is not None and buch.jahr < grenze:
         hinweise.append(Hinweis(Art.HISTORISCH, f"Erschienen vor {grenze}",
-                                f"Jahr: {buch.jahr}", regeln.sicherheit_alter))
+                                f"Jahr: {buch.jahr}", regeln.sicherheit_alter, "alter"))
     hoechstens = schwellen.wert(regeln.hoechstens_treffer)
     if buch.katalogtreffer is not None and buch.katalogtreffer <= hoechstens:
         hinweise.append(Hinweis(
             Art.SELTEN, "Wenige oder keine Treffer in den Katalogen, auch ein Lesefehler möglich",
-            f"Katalogtreffer: {buch.katalogtreffer}", regeln.sicherheit_selten,
+            f"Katalogtreffer: {buch.katalogtreffer}", regeln.sicherheit_selten, "selten",
         ))
     hinweise.extend(_aus_listen(buch, regeln))
     return tuple(hinweise)
@@ -159,7 +164,8 @@ def _aus_listen(buch: Buch, regeln: BesondereRegeln) -> Iterable[Hinweis]:
                 # Ganze Wörter, in Originalschrift oder Umschrift
                 if any(f" {g} " in f" {form} " for g in gesucht for form in formen[text]):
                     # Eine Übereinstimmung in einer eigenen Liste ist sicher
-                    yield Hinweis(art, f"{grund}: {eintrag}", f"{feld.capitalize()}: {text}", 1.0)
+                    yield Hinweis(art, f"{grund}: {eintrag}", f"{feld.capitalize()}: {text}", 1.0,
+                                  f"{name}/{eintrag}")
                     break
 
 
@@ -186,6 +192,6 @@ def reihen_hinweise(buecher: Iterable[Buch], regeln: BesondereRegeln) -> dict[st
             for buch in baende:
                 hinweise[buch.exemplar] = Hinweis(
                     Art.ZUSAMMENHANG, "Vollständige Reihe",
-                    f"Alle {gesamt} Bände vorhanden: {buch.reihe}", regeln.sicherheit_reihe,
+                    f"Alle {gesamt} Bände vorhanden: {buch.reihe}", regeln.sicherheit_reihe, "reihe",
                 )
     return hinweise

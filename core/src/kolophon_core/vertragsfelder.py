@@ -55,7 +55,7 @@ def buch_aus_angaben(
     if wert("zustand") == "beschaedigt":
         merkmale.add("beschaedigt")
 
-    gescannt = gescannte_isbn(stand)
+    gescannt = gescannte_isbn(ereignisse)
     gattung = wert("gattung")
     return Buch(
         exemplar,
@@ -80,17 +80,24 @@ def buch_aus_angaben(
     )
 
 
-def gescannte_isbn(stand: Mapping[str, Angabe]) -> str | None:
+def gescannte_isbn(ereignisse: Iterable[Ereignis]) -> str | None:
     """Vom Barcode, außer ein Mensch hat die ISBN danach geleert oder anders korrigiert.
 
-    Eine bestätigte Ausgabe verwirft den Scan nicht: Sie nennt oft die ISBN einer anderen Auflage.
+    Eine bestätigte Ausgabe zählt nicht als Korrektur, egal ob vorher oder nachher: Sie nennt
+    oft die ISBN einer anderen Auflage. Sie kommt als mehrere Angaben mit einer Kennung.
     """
-    scan, isbn = stand.get("isbn_gescannt"), stand.get("isbn")
-    if not scan or not scan.bestaetigt:
+    ereignisse = list(ereignisse)
+    ausgaben = {e.kennung for e in ereignisse if e.feld == "ausgabe"}
+
+    def juengstes(feld):
+        passend = [e for e in ereignisse if e.feld == feld and e.kennung not in ausgaben]
+        return max(passend, key=lambda e: (e.zeitpunkt, e.kennung), default=None)
+
+    scan, korrektur = juengstes("isbn_gescannt"), juengstes("isbn")
+    if scan is None:
         return None
-    ausgabe = stand.get("ausgabe")
-    korrigiert = isbn is not None and isbn.bestaetigt and not (ausgabe and ausgabe.kennung == isbn.kennung)
-    if korrigiert and isbn.wert != scan.wert and (isbn.zeitpunkt, isbn.kennung) > (scan.zeitpunkt, scan.kennung):
+    if korrektur and korrektur.wert != scan.wert \
+            and (korrektur.zeitpunkt, korrektur.kennung) > (scan.zeitpunkt, scan.kennung):
         return None
     return scan.wert
 

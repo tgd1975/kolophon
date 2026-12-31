@@ -76,5 +76,5 @@ def bewerte_exemplar(
         angaben=angaben,
         status=status,
         freigabe=verkaufsfreigabe(angaben),
-        isbn_gescannt=gescannte_isbn(stand),
+        isbn_gescannt=gescannte_isbn(ereignisse),
     )

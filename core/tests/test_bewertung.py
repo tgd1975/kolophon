@@ -249,6 +249,15 @@ def test_eine_andere_isbn_von_hand_verwirft_den_scan_eine_bestaetigte_ausgabe_ni
     assert bewerte(sachbuch, [scan, *ausgabe, danach]).isbn_gescannt is None
 
 
+@pytest.mark.parametrize("korrigiert", [None, "9783000000034"])
+def test_eine_spaetere_ausgabe_holt_den_verworfenen_scan_nicht_zurueck(bewerte, korrigiert):
+    ausgabe = [Ereignis("m-ausgabe", "g", T + timedelta(minutes=3), feld, wert)
+               for feld, wert in (("ausgabe", "a1"), ("isbn", "9783000000027"))]
+    ergebnis = bewerte([ki("gattung", "sachbuch")],
+                       [von_hand("isbn_gescannt", ISBN, 1), von_hand("isbn", korrigiert, 2), *ausgabe])
+    assert ergebnis.isbn_gescannt is None and liste(ergebnis) == ()
+
+
 def test_unhashbare_merkmale_brechen_nichts_ab():
     buch = buch_aus_angaben("e1", [ki("merkmale", [["x"], {"a": 1}, "sammlung"]), ki("merkmale", [], 5)], [])
     assert buch.merkmale == {"sammlung"}

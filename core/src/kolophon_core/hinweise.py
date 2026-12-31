@@ -1,6 +1,6 @@
 """Die Gründe eines Bestands: Regeln, Reihen, eigene Listen, KI und Vormerkungen von Hand."""
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -96,12 +96,17 @@ def alle_gruende(
     *,
     zeitpunkte: Mapping[str, datetime],
     bisher: Mapping[str, Sequence[Grund]],
+    katalog_offen: Collection[str] = (),
 ) -> dict[str, Pruefung]:
     """Je Exemplar die Zeilen für `besondere`. Keine bisherige geht verloren.
 
     `buecher`: der ganze Bestand wegen der Reihen. `ki`: je Exemplar die Antworten.
     `ereignisse`: `ereignisse.je_exemplar`. `zeitpunkte`: je Buch die Zeit der jüngsten
     Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
+    `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht.
+
+    Geprüft ist ein Buch erst, wenn die Regeln es gesehen haben, die Kataloge geantwortet
+    haben und die jüngste KI-Antwort brauchbar ist.
     """
     buecher = {buch.exemplar: buch for buch in buecher}
     reihen = reihen_hinweise(buecher.values(), regeln)
@@ -113,7 +118,7 @@ def alle_gruende(
             aus_regeln += (reihen[exemplar],) if exemplar in reihen else ()
             neu += [
                 # Die Art gehört zum Schlüssel: Eine andere ist ein neuer Grund
-                Grund(h.art, zeitpunkte[exemplar], "regel", f"{h.art}/{h.grund}",
+                Grund(h.art, zeitpunkte[exemplar], "regel", f"{h.art}/{h.regel}",
                       h.grund, h.beleg, h.sicherheit)
                 for h in aus_regeln
             ]
@@ -127,6 +132,7 @@ def alle_gruende(
                       h.grund, h.beleg, h.sicherheit)
                 for platz, h in enumerate(gelesen) if h is not None
             ]
+        geprueft = geprueft and exemplar in buecher and exemplar not in katalog_offen
         neu += gruende_von_hand(ereignisse.get(exemplar, ()))
         ergebnis[exemplar] = Pruefung(vereinigt(bisher.get(exemplar, ()), neu), geprueft)
     return ergebnis

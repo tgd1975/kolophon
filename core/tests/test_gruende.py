@@ -150,3 +150,31 @@ def test_alle_gruende_eines_bestands(schwellen):
 def test_die_bisherigen_zeilen_duerfen_nicht_vergessen_werden(besondere_regeln, schwellen):
     with pytest.raises(TypeError):
         alle_gruende([], {}, {}, besondere_regeln, schwellen, zeitpunkte={})
+
+
+def test_ein_neuer_text_derselben_regel_ergibt_keinen_zweiten_grund(pruefe):
+    daten = lade("besondere.toml")
+    regel = daten["merkmalregel"][0]
+    buch = Buch("e1", merkmale=frozenset({regel["merkmale"][0]}))
+    erster = pruefe(buch)
+    regel["grund"] = "Neuer Wortlaut"
+    (grund,) = pruefe(buch, bisher=erster.gruende, regeln=besondere_regeln_lesen(daten)).gruende
+    assert grund.grund == "Neuer Wortlaut"
+
+
+@pytest.mark.parametrize("kennung", ["", "bibliophiles_merkmal"])
+def test_kennungen_der_regeln_sind_eindeutig(kennung):
+    daten = lade("besondere.toml")
+    daten["merkmalregel"][0]["kennung"] = kennung
+    with pytest.raises(ValueError, match="Kennungen"):
+        besondere_regeln_lesen(daten)
+
+
+def test_geprueft_erst_nach_regeln_und_katalog(besondere_regeln, schwellen):
+    def geprueft(buecher, **offen):
+        return alle_gruende(buecher, {"e1": [antwort()]}, {}, besondere_regeln, schwellen,
+                            zeitpunkte={"e1": T}, bisher={}, **offen)["e1"].geprueft
+
+    assert geprueft([Buch("e1")])
+    assert not geprueft([])
+    assert not geprueft([Buch("e1")], katalog_offen={"e1"})
