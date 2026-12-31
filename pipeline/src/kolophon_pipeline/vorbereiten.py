@@ -64,6 +64,9 @@ def lesung(k: Kontext, sha: str, hole) -> Lesung:
             return aufrecht
         zweite = hole(eingabe, bild) or zweite
     if zweite is None:
+        # Die gedrehte Lesung fehlt noch: Bis dahin gilt, was früher zu lesen war
+        if frueher := [a for a in k.ki.alle("ruecken_lesen", sha) if not _leer(a.daten)]:
+            return Lesung(True, frueher[-1].daten, sha, frueher[-1].zeile)
         fertig = k.ki.einmal_aufgegeben("ruecken_lesen", eingabe)
         return Lesung(fertig, erste.daten, sha, erste.zeile)
     if _leer(zweite.daten) or (bild := _gedreht(k, sha)) is None:

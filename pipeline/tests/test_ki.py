@@ -5,6 +5,8 @@ from dataclasses import replace
 import pytest
 
 from hilfen import Speicher
+import nachgestellt
+from kolophon_pipeline import bestand
 from kolophon_pipeline.ki import KiDienst
 from kolophon_pipeline.modell import Antwort, ModellLehntAb, ModellNichtErreichbar
 from kolophon_pipeline.tabellen import Tabellen
@@ -193,6 +195,42 @@ def test_antwort_darf_keine_eigenen_felder_setzen(welt):
     ungueltig = [z for z in welt.zeilen("ki_antworten") if not z["gueltig"]]
     assert len(ungueltig) == 2 and {z["eingabe"] for z in ungueltig} == {sha}
     assert {e["status"] for e in welt.zeilen("exemplare")} == {"offen"}
+
+
+def test_neue_leere_lesung_gilt_erst_mit_der_gedrehten(welt):
+    """Beim Neu-Lesen reicht das Limit nur für die aufrechte Lesung: Kein Titel geht verloren."""
+    # Ein einzelnes Foto: Kein zweites hält den Titel
+    nachgestellt.lege_ab(welt.ablage, welt.sammlung, welt.kasten[:1])
+    welt.lauf()
+
+    def titel():
+        """Was ein Lauf jetzt aus den Rohdaten rechnet; Silber allein würde nichts verraten."""
+        b = bestand.zusammensetzen(welt.kontext())
+        return sorted(e.gelesen.get("titel") or "" for e in b.exemplare.values())
+
+    vorher = titel()
+    prompts = dict(welt.konfig.prompts)
+    prompts["ruecken_lesen"] = replace(prompts["ruecken_lesen"], version="2")
+    welt.konfig = replace(welt.konfig, prompts=prompts)
+    grenzen = welt.konfig.ki["aufgaben"]["ruecken_lesen"]
+    reserve = (grenzen["eingabe_token_hoechstens"] * 0.70
+               + grenzen["ausgabe_token_hoechstens"] * 2.10) / 1e6
+    leer = {"autor": None, "titel": None, "verlag": None, "sprache": None, "schrift": None,
+            "selbsteinschaetzung": 0.1}
+    welt.uhr.weiter(days=1)
+    limit = welt.konfig.ki["tageslimit_usd"]
+    _mit_limit(welt, reserve)  # genau ein Aufruf
+    _ersatz(welt, "ruecken_lesen", [json.dumps(leer)])
+    aufrufe = len(welt.modell.aufrufe)
+    welt.lauf(neu=True)
+    assert len(welt.modell.aufrufe) == aufrufe + 1
+    assert titel() == vorher
+
+    # Mit der gedrehten Lesung gilt wieder das Neue
+    _mit_limit(welt, limit)
+    _ersatz(welt, "ruecken_lesen", [json.dumps(leer | {"titel": "Neu gelesen"})])
+    welt.lauf()
+    assert "Neu gelesen" in titel() and len(titel()) == len(vorher)
 
 
 def test_neuer_prompt_kostet_erst_mit_neu_lesen(welt):
