@@ -1043,11 +1043,12 @@ class _EinBildFehlt:
         return self.modell.frage(anfrage)
 
 
-def test_ein_halb_gelesenes_nachfoto_ist_nicht_verarbeitet(welt):
+@pytest.mark.parametrize("fehlt", ["Vorne", "Hinten"])
+def test_ein_halb_gelesenes_nachfoto_ist_nicht_verarbeitet(welt, fehlt):
     x = _regal_mit_scans(welt)
     aufnahme = _zwei_bilder(welt, x, seite(), seite())
     echt = welt.modell
-    welt.modell = _EinBildFehlt(echt, ids.sha256(fuer_modell(seitenbild("Hinten"), welt.konfig)))
+    welt.modell = _EinBildFehlt(echt, ids.sha256(fuer_modell(seitenbild(fehlt), welt.konfig)))
     welt.lauf()
     assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == PRUEFUNG_AUSSTEHT
     assert aufnahme not in _verarbeitet(welt)
@@ -1191,3 +1192,54 @@ def test_eine_ganz_unlesbare_aufnahme_blendet_ihr_buch_nicht_fuer_immer_aus(welt
     davor = welt.abzug()
     welt.lauf()
     assert welt.abzug() == davor
+
+
+def test_ohne_lesbaren_abschluss_zaehlt_die_spaeteste_zeit(welt):
+    x = _regal_mit_scans(welt)
+    _doch(welt, x, 15)  # nach dem Beginn, vor dem letzten Bild
+
+    def aendern(a):
+        a.update(abgeschlossen="unlesbar", begonnen="2026-11-02T10:10:00Z")
+        a["bilder"][0]["aufgenommen"] = "2026-11-02T10:20:00Z"
+
+    _abgelegtes_nachfoto(welt, x, aendern)
+    welt.lauf()
+    assert x not in _gelistet(welt)
+
+
+def test_ein_lesbarer_abschluss_geht_jeder_anderen_zeit_vor(welt):
+    x = _regal_mit_scans(welt)
+
+    def aendern(a):  # Abschluss lesbar, sonst unbrauchbar
+        a.update(anzahl=7, begonnen="2026-11-02T10:10:00Z", abgeschlossen="2026-11-02T10:20:00Z")
+        a["bilder"][0]["aufgenommen"] = "2026-11-02T10:15:00Z"
+
+    _abgelegtes_nachfoto(welt, x, aendern)
+    _doch(welt, x, 17)
+    welt.lauf()
+    assert x not in _gelistet(welt)
+    _doch(welt, x, 25)  # vor dem Ablegen (Uhr des Laufs), nach dem Abschluss
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+def test_auch_eine_zweite_abgelegte_datei_nennt_ihre_aufnahme(welt):
+    """Liegt in abgelegt/ schon eine andere Datei des Namens, bekommt die zweite eine Vorsilbe."""
+    x = _regal_mit_scans(welt)
+    datei = _abgelegtes_nachfoto(welt, x, lambda a: a.update(anzahl=7))
+    ordner = welt.ablage.ordner(welt.sammlung) / "abgelegt"
+    ordner.mkdir(exist_ok=True)
+    (ordner / datei.name).write_bytes(b"kaputt")
+    welt.lauf()
+    assert len(list(ordner.glob(f"*-{datei.name}"))) == 2  # Vermerk und zweite Datei
+    assert datei.stem in _verarbeitet(welt)
+    assert _verkauf(welt)[x]["hinweis"] == VON_HAND and x not in _gelistet(welt)
+
+
+@pytest.mark.parametrize("aufnahme", [None, "00000000-0000-4000-8000-0000000000aa"], ids=["fehlt", "fremd"])
+def test_die_kennung_einer_abgelegten_aufnahme_kommt_aus_dem_dateinamen(welt, aufnahme):
+    x = _regal_mit_scans(welt)
+    datei = _abgelegtes_nachfoto(welt, x, lambda a: a.update(aufnahme=aufnahme))
+    welt.lauf()
+    assert datei.stem in _verarbeitet(welt) and aufnahme not in _verarbeitet(welt)
+    assert _verkauf(welt)[x]["hinweis"] == VON_HAND and x not in _gelistet(welt)
