@@ -18,11 +18,14 @@ from datetime import UTC, datetime, timedelta
 
 import kolophon_contracts as vertrag
 import pytest
+from kolophon_core.hinweise import VON_HAND
 from kolophon_lokal.pytest_fixtures import kolophon_umgebung, spark  # noqa: F401
 
 import nachgestellt
-from hilfen import WURZEL, Welt
+from hilfen import WURZEL, Welt, seite, seitenbild
+from kolophon_pipeline import ids
 from kolophon_pipeline.speicher_spark import SparkSpeicher
+from kolophon_pipeline.vorbereiten import fuer_modell
 
 pytestmark = pytest.mark.dienste
 
@@ -74,11 +77,14 @@ def _server(tmp_path, welt):
                 [*befehl, "start", "--anmeldung", "geraeteschluessel", "--port", str(port)],
                 env=env, stdout=ziel, stderr=ziel)
 
-        def ruf(weg: str, daten: dict | None = None) -> dict:
+        def ruf(weg: str, daten: dict | None = None, *, bild: bytes | None = None) -> dict:
+            kopf = {"X-Kolophon-Geraet": klartext, "Content-Type": "application/json"}
+            if bild is not None:
+                kopf |= {"Content-Type": "image/jpeg", "X-Kolophon-SHA256": ids.sha256(bild)}
             anfrage = urllib.request.Request(
                 f"http://127.0.0.1:{port}{weg}",
-                data=None if daten is None else json.dumps(daten).encode(),
-                headers={"X-Kolophon-Geraet": klartext, "Content-Type": "application/json"})
+                data=bild if daten is None else json.dumps(daten).encode(),
+                method="PUT" if bild is not None else None, headers=kopf)
             try:
                 with urllib.request.urlopen(anfrage, timeout=60) as antwort:
                     return json.loads(antwort.read())
@@ -167,9 +173,12 @@ def test_der_server_liest_das_ergebnis_richtig(
 
         # Eine Vormerkung über den Server: sofort aus der Liste, nach dem Lauf in der Tabelle
         ziel = min(frei)
-        zeit = (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        def vor(sekunden):
+            return (datetime.now(UTC) - timedelta(seconds=sekunden)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        geraet, zeit = str(uuid.uuid4()), vor(5)
         ereignis = {
-            "kennung": str(uuid.uuid4()), "geraet": str(uuid.uuid4()), "zeitpunkt": zeit,
+            "kennung": str(uuid.uuid4()), "geraet": geraet, "zeitpunkt": zeit,
             "sammlung": sammlung, "art": "vorgemerkt",
             "daten": {"exemplar": ziel, "art_des_werts": "geld", "grund": None}}
         ergebnis, = ruf("/v1/events", {"ereignisse": [ereignis]})["ergebnisse"]
@@ -180,3 +189,35 @@ def test_der_server_liest_das_ergebnis_richtig(
         assert {x["exemplar"] for x in in_listen()} == frei - {ziel}
         buecher_ = hole("/v1/verkauf/besondere", "Besondere")["buecher"]
         assert {b["exemplar"] for b in buecher_} == {gesperrt, ziel}
+
+        # Ein Nachfoto (G5): sofort aus der Liste, noch bevor die Pipeline es kennt
+        nachscan = max(frei)
+        aufnahme, nummer, bild = str(uuid.uuid4()), str(uuid.uuid4()), seitenbild("Nachfoto")
+        welt.modell.seiten[ids.sha256(fuer_modell(bild, welt.konfig))] = {"unsinn": True}
+        ruf("/v1/captures", {
+            "aufnahme": aufnahme, "sammlung": sammlung, "geraet": geraet, "art": "buch", "exemplar": nachscan,
+            "standort": {"raum": "Keller", "kasten": "K01", "boden": None}, "begonnen": vor(90)})
+        ruf(f"/v1/captures/{aufnahme}/bilder/{nummer}", bild=bild)
+        ruf(f"/v1/captures/{aufnahme}/abschluss", {"anzahl": 1, "abgeschlossen": vor(60), "bilder": [
+            {"bild": nummer, "sha256": ids.sha256(bild), "aufgenommen": vor(70), "seite": "vorderseite"}]})
+
+        def vorschlag():
+            alle_ = hole("/v1/verkauf/vorschlaege?limit=500", "VerkaufsVorschlaege")["eintraege"]
+            return next((v for v in alle_ if v["exemplar"] == nachscan), None)
+
+        assert nachscan not in {x["exemplar"] for x in in_listen()} and vorschlag() is None
+
+        # Endgültig gescheitert (G4): Der Server versteckt es nicht mehr, die Tabellen halten es zurück
+        welt.lauf()
+        assert aufnahme in {z["ereignis"] for z in welt.zeilen("verarbeitet")}
+        assert nachscan not in {x["exemplar"] for x in in_listen()}
+        assert (vorschlag()["weg"], vorschlag()["hinweis"]) == (None, VON_HAND)
+
+        entscheidung = {
+            "kennung": str(uuid.uuid4()), "geraet": geraet, "zeitpunkt": vor(5), "sammlung": sammlung,
+            "art": "entscheidung_besonders",
+            "daten": {"exemplar": nachscan, "entscheidung": "doch_verkaufen", "arten": []}}
+        ergebnis, = ruf("/v1/events", {"ereignisse": [entscheidung]})["ergebnisse"]
+        assert ergebnis["ergebnis"] == "angenommen", ergebnis
+        welt.lauf()
+        assert nachscan in {x["exemplar"] for x in in_listen()}
