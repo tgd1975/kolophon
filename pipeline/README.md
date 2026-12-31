@@ -105,7 +105,7 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
 - **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
   hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“. Fand erst eine
   lockerere Suche etwas, zählen nur die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (`core`,
-  `suchtreffer`): gleicher Titel samt Teiltitel, gleiche Autoren, soweit beide welche nennen, derselbe Band. Wählt das
+  `suchtreffer`): gleicher Titel samt Teiltitel, gleiche Autoren, derselbe Band (nennt ein anderer Treffer keinen Autor, widerspricht das nicht). Wählt das
   Modell keine (auch endgültig unbrauchbar), sind es 0. Solange die Wahl aussteht, bleibt die Zahl leer.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
