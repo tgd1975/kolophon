@@ -27,6 +27,9 @@ data class Zeitstempel(
     val start: Int,
 )
 
+/** Was früher war, nach Start und Laufzeit: Eine verstellte Uhr dreht nichts um. */
+val ZEITFOLGE: Comparator<Zeitstempel> = compareBy({ it.start }, { it.wand - it.basis })
+
 @Entity(tableName = "aufnahme")
 data class AufnahmeZeile(
     @PrimaryKey val id: String,

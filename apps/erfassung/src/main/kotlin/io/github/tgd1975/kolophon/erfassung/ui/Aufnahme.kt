@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Isbn
 import io.github.tgd1975.kolophon.api.Punkt
@@ -166,8 +167,8 @@ fun Kasten(modell: AppModell, stand: Stand) {
     val kasten = offen?.let { modell.standortVon(it.standort).kasten } ?: modell.verbindung.standort?.kasten ?: return
     // Die Grenze kommt vom Server und liegt seit dem Verbinden am Handy.
     val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme
-    val voll = hoechstens != null && bilder.size + modell.inArbeit >= hoechstens
-    val wartend = stand.wartendeRohbilder("kasten", null)
+    val wartend = stand.wartendeRohbilder(offen?.id, "kasten", null, Standort(kasten))
+    val voll = hoechstens != null && bilder.size + maxOf(wartend.size, modell.inArbeit) >= hoechstens
     // Solange ein Foto unterwegs ist, stünde nicht fest, zu welchem Boden es gehört.
     val ruhig = !modell.loestAus && modell.inArbeit == 0 && wartend.isEmpty()
     Kameraseite(ausloeser) {
@@ -209,16 +210,17 @@ fun Kasten(modell: AppModell, stand: Stand) {
         Reihe {
             Button(
                 { offen?.let { modell.schliesse(it.id) { modell.zurueck() } } },
-                enabled = bilder.isNotEmpty() && modell.inArbeit == 0 && wartend.isEmpty(),
+                enabled = bilder.isNotEmpty() && !modell.loestAus && modell.inArbeit == 0 && wartend.isEmpty(),
             ) { Text("Kasten abschließen") }
-            TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
+            TextButton({ verwerfen = true }, enabled = offen != null && !modell.loestAus && modell.inArbeit == 0) {
+                Text("Verwerfen")
+            }
         }
     }
     if (verwerfen && offen != null) {
         Frage("Kasten verwerfen?", "Verwerfen", { verwerfen = false }, {
-            modell.verwerfe(offen.id)
             verwerfen = false
-            modell.zurueck()
+            if (modell.verwerfe(offen.id)) modell.zurueck()
         }) {
             Text("${anzahl(bilder.size + wartend.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.")
             VormerkungsWarnung(stand, bilder)
@@ -233,10 +235,13 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
     var barcode by rememberSaveable { mutableStateOf<String?>(null) }
     var eingeben by remember { mutableStateOf(false) }
     var verwerfen by remember { mutableStateOf(false) }
-    val offen = stand.aufnahmen.lastOrNull { it.art == "buch" && it.abgeschlossen == null && it.exemplar == exemplar }
+    val offen = stand.offene("buch", exemplar)
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
-    val wartend = stand.wartendeRohbilder("buch", exemplar)
+    val ort = offen?.let { modell.standortVon(it.standort) }
+        ?: exemplar?.let { stand.buecher[it]?.standort }
+        ?: modell.verbindung.standort
+    val wartend = stand.wartendeRohbilder(offen?.id, "buch", exemplar, ort)
 
     // Der Barcode liegt sofort am Handy, nicht erst beim Abschluss; ein ersetztes Foto bekommt ihn wieder.
     val gespeichert = bilder.firstNotNullOfOrNull { it.barcode }
@@ -256,9 +261,6 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         if (Werte.BARCODE.matches(code) && (barcode == null || Isbn.lese(code) != null)) barcode = code
     }) {
         if (exemplar != null) Hinweis("Nachscan: ${stand.buecher[exemplar]?.titel ?: "erfasstes Buch"}")
-        val ort = offen?.let { modell.standortVon(it.standort) }
-            ?: exemplar?.let { stand.buecher[it]?.standort }
-            ?: modell.verbindung.standort
         ort?.let { Text(ortText(it)) }
         Marken(Werte.SEITEN, seite, { if (it in fertigeSeiten) "✓ ${seiteText(it)}" else seiteText(it) }) { seite = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,9 +280,11 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         Reihe {
             Button(
                 { offen?.let { modell.schliesse(it.id, barcode) { modell.zurueck() } } },
-                enabled = bilder.isNotEmpty() && modell.inArbeit == 0 && wartend.isEmpty(),
+                enabled = bilder.isNotEmpty() && !modell.loestAus && modell.inArbeit == 0 && wartend.isEmpty(),
             ) { Text("Buch fertig") }
-            TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
+            TextButton({ verwerfen = true }, enabled = offen != null && !modell.loestAus && modell.inArbeit == 0) {
+                Text("Verwerfen")
+            }
         }
         Hinweis("Fehlende Seiten lassen sich weglassen. Das Impressum hilft bei Büchern ohne ISBN.")
     }
@@ -296,10 +300,11 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
     }
     if (verwerfen && offen != null) {
         Frage("Buch verwerfen?", "Verwerfen", { verwerfen = false }, {
-            modell.verwerfe(offen.id)
             verwerfen = false
-            barcode = null
-            seite = "vorderseite"
+            if (modell.verwerfe(offen.id)) {
+                barcode = null
+                seite = "vorderseite"
+            }
         }) {
             Text("Die Fotos dieses Buchs werden vom Handy gelöscht.")
             VormerkungsWarnung(stand, bilder)

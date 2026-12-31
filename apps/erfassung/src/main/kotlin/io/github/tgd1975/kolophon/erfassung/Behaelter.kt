@@ -90,8 +90,8 @@ class Behaelter(
         val rohbilder = rohbilder(sammlung)
         val offene = withContext(Dispatchers.IO) { rohbilder.liste() }
         var alle = true
-        // Im Kasten sagt die Reihenfolge, was auf welchem Boden steht: Die Folgenden warten.
-        var kastenWartet = false
+        // Im Kasten sagt die Reihenfolge, was auf welchem Boden steht: Seine folgenden Fotos warten.
+        val wartendeKaesten = HashSet<String>()
         for (offen in offene) {
             val auftrag = offen.auftrag
             if (auftrag == null) {
@@ -100,9 +100,9 @@ class Behaelter(
                 continue
             }
             val kasten = auftrag.art == "kasten"
-            if (kasten && kastenWartet) continue
+            if (kasten && auftrag.aufnahme in wartendeKaesten) continue
             if (!offen.lesbar) {
-                if (kasten) kastenWartet = true
+                if (kasten) wartendeKaesten += auftrag.aufnahme
                 continue
             }
             val gelungen = try {
@@ -117,7 +117,7 @@ class Behaelter(
                 false
             }
             if (!gelungen) {
-                if (kasten) kastenWartet = true
+                if (kasten) wartendeKaesten += auftrag.aufnahme
                 if (rohbilder.liste().any { it.bild == offen.bild && it.lesbar }) alle = false
             }
         }
@@ -141,8 +141,7 @@ class Behaelter(
         val zeile = datenbank(sammlung).zugriff().aufnahme(aufnahme) ?: return@withLock
         if (zeile.abgeschlossen == null) {
             val rohbilder = rohbilder(sammlung)
-            rohbilder.offene().filter { it.art == zeile.art && it.exemplar == zeile.exemplar }
-                .forEach { rohbilder.verwerfe(it.bild) }
+            rohbilder.offene().filter { it.aufnahme == aufnahme }.forEach { rohbilder.verwerfe(it.bild) }
         }
         speicher(sammlung).verwerfe(aufnahme)
     }
@@ -153,7 +152,7 @@ class Behaelter(
         val folgende = rohbilder.offene().dropWhile { it.bild != bild }
         // Begann mit dem Bild ein Boden, beginnt er mit dem nächsten wartenden; sonst wartet das Zeichen weiter.
         if (folgende.firstOrNull()?.naechsterBoden == true) {
-            folgende.drop(1).firstOrNull { it.art == "kasten" }?.let(rohbilder::beginntBoden)
+            folgende.drop(1).firstOrNull { it.aufnahme == folgende.first().aufnahme }?.let(rohbilder::beginntBoden)
         }
         rohbilder.verwerfe(bild)
     }

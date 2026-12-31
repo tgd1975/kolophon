@@ -13,6 +13,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Dateien
 import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
+import io.github.tgd1975.kolophon.erfassung.daten.ZEITFOLGE
 import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.kamera.FertigesBild
 import java.io.File
@@ -53,7 +54,10 @@ class Speicher(
         )
     }
 
-    /** Nach dem Auslösen: Das Rohbild liegt dauerhaft. Wartet ein Bodenwechsel, gehört er zu diesem Bild. */
+    /**
+     * Nach dem Auslösen: Das Rohbild liegt dauerhaft, und sein Auftrag hält fest, zu welcher
+     * Aufnahme es gehört. Wartet dort ein Bodenwechsel, gehört er zu diesem Bild.
+     */
     suspend fun merkeRohbild(
         rohbilder: Rohbilder,
         jpeg: ByteArray,
@@ -63,9 +67,34 @@ class Speicher(
         seite: String?,
         exemplar: String?,
     ): String {
+        // Erst die Aufträge lesen: Wird einer inzwischen eingetragen, findet ihn die Datenbank,
+        // und ein vergebenes Zeichen ist dann auch aus dem Merker.
+        val wartend = rohbilder.offene()
+        val ziel = if (art == "regalfoto") null else zielaufnahme(wartend, art, standort, exemplar)
         // Das Zeichen geht im selben Schreibvorgang mit wie das Bild: Nichts dazwischen verliert es.
-        val wechsel = art == "kasten" && bodenwechselOffen(rohbilder)
-        return rohbilder.merke(jpeg, drehung, art, standort, seite, exemplar, wechsel)
+        val wechsel = art == "kasten" && ziel != null && z.lies(Ablage.BODEN_WARTET + ziel.aufnahme) != null &&
+            wartend.none { it.aufnahme == ziel.aufnahme && it.naechsterBoden }
+        return rohbilder.merke(
+            jpeg, drehung, art, ziel?.standort ?: standort, seite, exemplar, wechsel, ziel?.aufnahme,
+        )
+    }
+
+    private class Ziel(val aufnahme: String, val standort: Standort, val begonnen: Zeitstempel)
+
+    /**
+     * Wohin ein Foto jetzt gehört: in die zuletzt begonnene offene Aufnahme oder in eine, die am
+     * selben Ort erst aus wartenden Fotos entsteht; null heißt, eine neue.
+     */
+    private suspend fun zielaufnahme(wartend: List<Auftrag>, art: String, standort: Standort, exemplar: String?): Ziel? {
+        val offene = z.aufnahmen()
+            .filter { it.art == art && it.exemplar == exemplar && it.abgeschlossen == null }
+            .map { Ziel(it.id, VertragJson.decodeFromString(Standort.serializer(), it.standort), it.begonnen) }
+        val entstehende = wartend
+            .filter { it.art == art && it.exemplar == exemplar }
+            .filter { exemplar != null || gleicherOrt(art, it.standort, standort) }
+            .filter { z.aufnahme(it.aufnahme) == null }
+            .map { Ziel(it.aufnahme, it.standort, Zeitstempel(it.wand, it.basis, it.start)) }
+        return (offene + entstehende).sortedWith(compareBy(ZEITFOLGE) { it.begonnen }).lastOrNull()
     }
 
     /** Das nächste Foto dieses Kastens beginnt den Boden darunter. */
@@ -73,13 +102,6 @@ class Speicher(
 
     /** Solange der neue Boden noch kein Foto hat. */
     suspend fun nimmBodenwechselZurueck(aufnahme: String) = z.entferne(Ablage.BODEN_WARTET + aufnahme)
-
-    private suspend fun bodenwechselOffen(rohbilder: Rohbilder): Boolean {
-        // Erst die Aufträge lesen: Wird einer inzwischen eingetragen, ist auch der Merker schon weg.
-        val vergeben = rohbilder.offene().any { it.art == "kasten" && it.naechsterBoden }
-        val offen = z.aufnahmen().lastOrNull { it.art == "kasten" && it.abgeschlossen == null }
-        return !vergeben && offen != null && z.lies(Ablage.BODEN_WARTET + offen.id) != null
-    }
 
     suspend fun kennt(bild: String): Boolean = z.bild(bild) != null
 
@@ -92,13 +114,17 @@ class Speicher(
         schreibeDateien(auftrag.bild, bild)
         val ersetzt = db.withTransaction {
             val regalfoto = auftrag.art == "regalfoto"
-            val offen = z.aufnahmen().lastOrNull {
-                !regalfoto && it.art == auftrag.art && it.abgeschlossen == null && it.exemplar == auftrag.exemplar
+            val ziel = z.aufnahme(auftrag.aufnahme)
+            // Schon abgeschlossen: Dann kommt das Foto in keine andere Aufnahme, sondern in eine eigene.
+            val zuSpaet = ziel?.abgeschlossen != null
+            val aufnahme = if (ziel != null && !zuSpaet) {
+                ziel.id
+            } else {
+                (if (zuSpaet) neueKennung() else auftrag.aufnahme).also {
+                    lege(it, auftrag.art, auftrag.standort, auftrag.exemplar, zeit, zeit.takeIf { regalfoto || zuSpaet })
+                }
             }
-            val aufnahme = offen?.id ?: auftrag.aufnahme.also {
-                lege(it, auftrag.art, auftrag.standort, auftrag.exemplar, zeit, zeit.takeIf { regalfoto })
-            }
-            if (auftrag.naechsterBoden) {
+            if (auftrag.naechsterBoden && !zuSpaet) {
                 z.entferne(Ablage.BODEN_WARTET + aufnahme)
                 z.schreibe(AblageZeile(Ablage.BODEN + auftrag.bild, aufnahme))
             }
@@ -107,7 +133,7 @@ class Speicher(
         ersetzt.forEach(::loescheDateien)
     }
 
-    /** Mit seite ersetzt das neue Bild ein früheres derselben Seite. */
+    /** Mit seite ersetzt das neuere Bild ein älteres derselben Seite, gleich welches zuerst da war. */
     suspend fun fuegeHinzu(aufnahme: String, bild: FertigesBild, seite: String? = null): String {
         val id = neueKennung()
         val aufgenommen = uhr.jetzt()
@@ -126,7 +152,7 @@ class Speicher(
         dateien.schreibe(dateien.vorschau(id), bild.vorschau)
     }
 
-    /** Nur innerhalb einer Transaktion; liefert die ersetzten Bilder, deren Dateien weg dürfen. */
+    /** Nur innerhalb einer Transaktion; liefert die ersetzten oder überholten Bilder, deren Dateien weg dürfen. */
     private suspend fun haengeAn(
         aufnahme: String,
         id: String,
@@ -135,18 +161,21 @@ class Speicher(
         aufgenommen: Zeitstempel,
     ): List<BildZeile> {
         val vorhanden = z.bilder(aufnahme)
+        val neu = BildZeile(
+            id, aufnahme, (vorhanden.maxOfOrNull { it.stelle } ?: 0) + 1,
+            dateien.original(id).path, dateien.vorschau(id).path, Dateien.sha256(bild.jpeg),
+            aufgenommen, seite,
+        )
+        // Ein nachgeholtes älteres Foto ist durch das neuere schon ersetzt.
+        val ueberholt = seite != null &&
+            vorhanden.any { it.seite == seite && ZEITFOLGE.compare(it.aufgenommen, aufgenommen) > 0 }
+        if (ueberholt) return listOf(neu)
         // Ein Foto mit Vormerkung bleibt und geht mit, sonst ginge sie verloren.
         val (markiert, alte) = vorhanden.filter { seite != null && it.seite == seite }
             .partition { z.lies(Ablage.MARKIERT + it.id) != null }
         markiert.forEach { z.aendere(it.copy(seite = null, barcode = null)) }
         alte.forEach { z.loescheBild(it.id) }
-        z.neu(
-            BildZeile(
-                id, aufnahme, (vorhanden.maxOfOrNull { it.stelle } ?: 0) + 1,
-                dateien.original(id).path, dateien.vorschau(id).path, Dateien.sha256(bild.jpeg),
-                aufgenommen, seite,
-            ),
-        )
+        z.neu(neu)
         return alte
     }
 

@@ -1,5 +1,8 @@
 package io.github.tgd1975.kolophon.erfassung.ui
 
+import io.github.tgd1975.kolophon.erfassung.fach.gleicherOrt
+import io.github.tgd1975.kolophon.erfassung.daten.ZEITFOLGE
+import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.BesonderesBuch
 import io.github.tgd1975.kolophon.api.Besondere
 import io.github.tgd1975.kolophon.api.Info
@@ -60,9 +63,13 @@ data class Stand(
     /** Fotos, die auf einen Menschen warten, weil sie sich nicht eintragen lassen. */
     val unlesbareRohbilder get() = rohbilder.filter { !it.lesbar }
 
-    /** Noch nicht eingetragene Fotos einer offenen Aufnahme dieser Art. */
-    fun wartendeRohbilder(art: String, exemplar: String?) =
-        rohbilder.filter { it.auftrag?.art == art && it.auftrag.exemplar == exemplar }
+    /** Noch nicht eingetragene Fotos der gezeigten Aufnahme; solange es sie nicht gibt, die von diesem Ort. */
+    fun wartendeRohbilder(offen: String?, art: String, exemplar: String?, ort: Standort?) = rohbilder.filter { roh ->
+        val auftrag = roh.auftrag ?: return@filter false
+        if (offen != null) return@filter auftrag.aufnahme == offen
+        auftrag.art == art && auftrag.exemplar == exemplar &&
+            (exemplar != null || (ort != null && gleicherOrt(art, auftrag.standort, ort)))
+    }
 
     fun bilderVon(aufnahme: String) = bilder.filter { it.aufnahme == aufnahme }
 
@@ -70,7 +77,11 @@ data class Stand(
         bilderVon(aufnahme).map { it.id }, bodenwechsel.filterValues { it == aufnahme }.keys, aufnahme in bodenWartet,
     )
 
-    fun offene(art: String) = aufnahmen.lastOrNull { it.art == art && it.abgeschlossen == null }
+    /** Die zuletzt begonnene offene Aufnahme, auch wenn eine ältere erst später eingetragen wurde. */
+    fun offene(art: String, exemplar: String? = null) = aufnahmen
+        .filter { it.art == art && it.exemplar == exemplar && it.abgeschlossen == null }
+        .sortedWith(compareBy(ZEITFOLGE) { it.begonnen })
+        .lastOrNull()
 
     val wartendeAufnahmen get() = aufnahmen.filter { it.abgeschlossen != null && !it.fertig }
     /** Aufnahmen, die ohne den Menschen nicht weiterkommen. */

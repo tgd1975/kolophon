@@ -22,6 +22,7 @@ import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
 import io.github.tgd1975.kolophon.erfassung.daten.schreibeLang
@@ -33,6 +34,8 @@ import io.github.tgd1975.kolophon.kamera.Kamerabild
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -417,5 +420,140 @@ class OberflaecheTest {
         regel.onNodeWithText("Pakete").performClick()
         zeige("Paket P1")
         regel.onNodeWithText("Erfundenes Buch 1").assertExists()
+    }
+
+    private fun warte() = repeat(3) {
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(200)
+    }
+
+    private fun zeile(aufnahme: String) = runBlocking { db.zugriff().aufnahme(aufnahme) }
+
+    /** B1: Während die Kamera auslöst, bleibt die Aufnahme, wie sie ist: auf der Seite und im Modell. */
+    private fun waehrendDesAusloesensBleibtDieAufnahme(
+        seite: Seite,
+        art: String,
+        abschluss: String,
+        vorbereitet: suspend () -> String,
+    ) {
+        var aufnahme = ""
+        val modell = modell { aufnahme = vorbereitet() }
+        regel.runOnUiThread { modell.oeffne(seite) }
+        zeige(abschluss)
+        regel.onNodeWithText(abschluss).assertIsEnabled()
+        regel.onNodeWithText("Verwerfen").assertIsEnabled()
+        val kamera = CompletableDeferred<Kamerabild>()
+        regel.runOnUiThread { modell.nimmAuf({ kamera.await() }, art) {} }
+        regel.waitForIdle()
+        regel.onNodeWithText(abschluss).assertIsNotEnabled()
+        regel.onNodeWithText("Verwerfen").assertIsNotEnabled()
+        regel.runOnUiThread { modell.schliesse(aufnahme) {} }
+        warte()
+        assertNull("nicht abgeschlossen", zeile(aufnahme)!!.abgeschlossen)
+        regel.runOnUiThread { modell.verwerfe(aufnahme) }
+        warte()
+        assertNotNull("nicht verworfen", zeile(aufnahme))
+        kamera.completeExceptionally(IllegalStateException())
+    }
+
+    @Test
+    fun waehrendDesAusloesensBleibtDerKasten() =
+        waehrendDesAusloesensBleibtDieAufnahme(Seite.Kasten, "kasten", "Kasten abschließen") { kasten(false).first }
+
+    private suspend fun buchMitVorderseite(): String {
+        val speicher = speicher()
+        val aufnahme = speicher.beginne("buch", Standort("K03", "B2"))
+        speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer(), "vorderseite")
+        return aufnahme
+    }
+
+    @Test
+    fun waehrendDesAusloesensBleibtDasBuch() =
+        waehrendDesAusloesensBleibtDieAufnahme(Seite.Einzelbuch(null), "buch", "Buch fertig") { buchMitVorderseite() }
+
+    /** B1: Ein Auslösen gleich nach dem Abschluss oder Verwerfen wartet, bis das gespeichert ist. */
+    private fun ausloesenWartet(danachGilt: (AufnahmeZeile?) -> Boolean, tun: AppModell.(String) -> Unit) {
+        var aufnahme = ""
+        val modell = modell { aufnahme = buchMitVorderseite() }
+        regel.runOnUiThread { modell.oeffne(Seite.Einzelbuch(null)) }
+        zeige("Buch fertig")
+        var gesehen: Boolean? = null
+        regel.runOnUiThread {
+            modell.tun(aufnahme)
+            modell.nimmAuf({
+                gesehen = danachGilt(db.zugriff().aufnahme(aufnahme))
+                error("keine Kamera")
+            }, "buch") {}
+        }
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            gesehen != null
+        }
+        assertEquals(true, gesehen)
+    }
+
+    @Test
+    fun ausloesenNachDemAbschlussWartetAufIhn() = ausloesenWartet({ it?.abgeschlossen != null }) { schliesse(it) {} }
+
+    @Test
+    fun ausloesenNachDemVerwerfenWartetDarauf() = ausloesenWartet({ it == null }) { verwerfe(it) }
+
+    /** B1: Bricht die Kamera ab, weil man die Seite verlassen hat, erfährt man es dort, wo man ist. */
+    @Test
+    fun eineBeimVerlassenAbgebrocheneAufnahmeWirdGemeldet() {
+        val modell = modell()
+        regel.runOnUiThread { modell.oeffne(Seite.Regalfoto) }
+        regel.waitForIdle()
+        val kamera = CompletableDeferred<Kamerabild>()
+        regel.runOnUiThread { modell.nimmAuf({ kamera.await() }, "regalfoto") {} }
+        regel.runOnUiThread { modell.zurueck() }
+        regel.waitForIdle()
+        regel.runOnUiThread { kamera.completeExceptionally(IllegalStateException("Kamera zu")) }
+        zeige("Das Foto ist nicht gelungen. Bitte noch einmal.")
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        regel.waitForIdle()
+        regel.onNodeWithText("Das Foto ist nicht gelungen. Bitte noch einmal.").assertDoesNotExist()
+    }
+
+    /** B3: Ein wartendes Foto von K03 hält den Abschluss von K04 nicht auf. */
+    @Test
+    fun einWartendesFotoEinesAnderenKastensSperrtNicht() {
+        var k04 = ""
+        app.getSharedPreferences("einstellungen", Context.MODE_PRIVATE).edit()
+            .putString("standort", VertragJson.encodeToString(Standort.serializer(), Standort("K04")))
+            .commit()
+        val modell = modell {
+            rohbildLiegt()
+            val speicher = speicher()
+            k04 = speicher.beginne("kasten", Standort("K04"))
+            speicher.fuegeHinzu(k04, Umgebung.bildOhneServer())
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Kasten) }
+        zeige("Kasten K04 · 1 Foto")
+        regel.onNodeWithText("noch nicht eingetragen", substring = true).assertDoesNotExist()
+        regel.onNodeWithText("Kasten abschließen").assertIsEnabled()
+        regel.runOnUiThread { modell.schliesse(k04) {} }
+        regel.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            zeile(k04)!!.abgeschlossen != null
+        }
+    }
+
+    /** Wartende Rohbilder zählen zur Grenze je Aufnahme. */
+    @Test
+    fun wartendeFotosZaehlenZurGrenze() {
+        modell {
+            db.schreibeLang(
+                Ablage.INFO,
+                """{"backend":"lokal","version":"0.1.0","api":"v1","mindestversion_app":"0.1.0","faehigkeiten":[],
+                "sammlung":{"kennung":"$sammlung","name":"$NAME","zweck":"aufloesen"},"stand":null,
+                "datenbestand":"00000000-0000-4000-8000-0000000000d1","letzte_aenderung":0,"letzte_rueckmeldung":0,
+                "grenzen":{"bild_bytes":5000000,"bild_pixel":16000000,"bilder_je_aufnahme":2,"json_bytes":1000000}}""",
+            )
+            kasten(false)
+            rohbildLiegt()
+        }.let(::oeffneKasten)
+        zeige("Mehr als 2 Fotos")
+        regel.onNodeWithText("Foto aufnehmen").assertIsNotEnabled()
     }
 }

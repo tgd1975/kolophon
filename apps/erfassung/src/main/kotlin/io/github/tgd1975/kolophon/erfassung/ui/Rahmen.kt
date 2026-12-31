@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tgd1975.kolophon.gestaltung.Sammlungsband
 
@@ -131,22 +133,27 @@ fun Rahmen(modell: AppModell) {
             }
         },
     ) { rand ->
-        Box(Modifier.fillMaxSize().padding(rand).consumeWindowInsets(rand).imePadding()) {
-            gespeichert.SaveableStateProvider(seite.toString()) {
-                when (seite) {
-                    Seite.Aufnehmen -> Aufnehmen(modell, stand, lauf)
-                    Seite.Posteingang -> Posteingang(modell, stand)
-                    Seite.Verkauf -> Verkauf(modell, stand)
-                    Seite.Einrichtung -> Einrichtung(modell, stand)
-                    Seite.Warteschlange -> Warteschlange(modell, stand, lauf)
-                    Seite.StandortScan -> StandortScan(modell)
-                    Seite.Regalfoto -> Regalfoto(modell, stand)
-                    Seite.Kasten -> Kasten(modell, stand)
-                    is Seite.Einzelbuch -> Einzelbuch(modell, stand, seite.exemplar)
-                    is Seite.Markieren -> Markieren(modell, stand, seite.bild)
-                    is Seite.Buch -> BuchSeite(modell, stand, seite.exemplar)
-                    is Seite.Boden -> BodenSeite(modell, stand, seite)
-                    is Seite.Isbn -> IsbnScan(modell, stand, seite.exemplar)
+        Column(Modifier.fillMaxSize().padding(rand).consumeWindowInsets(rand).imePadding()) {
+            modell.verpasst?.let {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Warnung(it) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                gespeichert.SaveableStateProvider(seite.toString()) {
+                    when (seite) {
+                        Seite.Aufnehmen -> Aufnehmen(modell, stand, lauf)
+                        Seite.Posteingang -> Posteingang(modell, stand)
+                        Seite.Verkauf -> Verkauf(modell, stand)
+                        Seite.Einrichtung -> Einrichtung(modell, stand)
+                        Seite.Warteschlange -> Warteschlange(modell, stand, lauf)
+                        Seite.StandortScan -> StandortScan(modell)
+                        Seite.Regalfoto -> Regalfoto(modell, stand)
+                        Seite.Kasten -> Kasten(modell, stand)
+                        is Seite.Einzelbuch -> Einzelbuch(modell, stand, seite.exemplar)
+                        is Seite.Markieren -> Markieren(modell, stand, seite.bild)
+                        is Seite.Buch -> BuchSeite(modell, stand, seite.exemplar)
+                        is Seite.Boden -> BodenSeite(modell, stand, seite)
+                        is Seite.Isbn -> IsbnScan(modell, stand, seite.exemplar)
+                    }
                 }
             }
         }

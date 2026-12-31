@@ -21,7 +21,7 @@ class RohbilderTest {
     @After fun ende() = u.ende()
 
     private fun merke(art: String = "regalfoto", standort: Standort = Standort("K03", "B2"), seite: String? = null) =
-        roh.merke(byteArrayOf(1, 2, 3), 90, art, standort, seite, null)
+        runBlocking { u.speicher.merkeRohbild(roh, byteArrayOf(1, 2, 3), 90, art, standort, seite, null) }
 
     private fun verarbeite(bereite: (ByteArray, Int) -> FertigesBild = { _, _ -> u.bild() }) = runBlocking {
         for (auftrag in roh.offene()) roh.verarbeite(u.speicher, auftrag, bereite)

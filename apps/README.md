@@ -51,6 +51,6 @@ Jede Aufnahme liegt in einer Warteschlange, bis der Server sie bestätigt hat. S
 
 Nach der Bestätigung geht das Originalfoto. Am Handy bleiben eine verkleinerte Vorschau je Foto (zum Antippen beim Vormerken), die vom Server geholten Buchrücken und die letzten Rückmeldungen. Sie liegen im privaten Speicher der App und werden nicht in die Cloud gesichert. Was ein Abbruch verwaist liegen ließ, räumt die App beim nächsten Start weg.
 
-Bis ein Foto eingetragen ist, liegt es im privaten Speicher so, wie die Kamera es geliefert hat, samt Metadaten; hochgeladen wird nur die bereinigte Fassung. Lässt sich ein Foto auch nach einigen Versuchen nicht lesen, zeigt es die Warteschlange. Gelöscht wird es nur, wenn du es verwirfst.
+Bis ein Foto eingetragen ist, liegt es im privaten Speicher so, wie die Kamera es geliefert hat, samt Metadaten; hochgeladen wird nur die bereinigte Fassung. Lässt sich ein Foto auch nach einigen Versuchen nicht lesen, zeigt es die Warteschlange. Gelöscht wird es nur, wenn du es verwirfst. Jedes Foto merkt sich beim Auslösen, zu welcher Aufnahme es gehört: Wird es erst später eingetragen, landet es in keiner anderen und ersetzt kein neueres derselben Seite.
 
 Die Schwellen für die Hinweise „unscharf“ und „dunkel“ und der Takt des Abgleichs stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.

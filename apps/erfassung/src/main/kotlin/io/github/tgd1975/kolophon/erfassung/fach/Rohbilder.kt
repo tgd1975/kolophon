@@ -13,7 +13,7 @@ import java.util.UUID
 @Serializable
 data class Auftrag(
     val bild: String,
-    /** Kennung, falls dafür eine neue Aufnahme entsteht. */
+    /** Die Aufnahme, zu der das Bild gehört; gibt es sie noch nicht, entsteht sie mit dieser Kennung. */
     val aufnahme: String,
     val art: String,
     val standort: Standort,
@@ -52,10 +52,11 @@ class Rohbilder(
         seite: String?,
         exemplar: String?,
         naechsterBoden: Boolean = false,
+        aufnahme: String? = null,
     ): String {
         val zeit = uhr.jetzt()
         val auftrag = Auftrag(
-            UUID.randomUUID().toString(), UUID.randomUUID().toString(), art, standort, drehung, seite, exemplar,
+            UUID.randomUUID().toString(), aufnahme ?: UUID.randomUUID().toString(), art, standort, drehung, seite, exemplar,
             zeit.wand, zeit.basis, zeit.start, naechsterBoden,
         )
         dateien.schreibe(dateien.rohbild(auftrag.bild), jpeg)

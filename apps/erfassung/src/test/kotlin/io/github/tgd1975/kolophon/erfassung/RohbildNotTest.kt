@@ -175,4 +175,111 @@ class RohbildNotTest {
         val drei = runBlocking { db.zugriff().bilder(kasten) }.last().id
         assertEquals(kasten, runBlocking { db.zugriff().lies(Ablage.BODEN + drei) })
     }
+
+    private fun merkeSeite(inhalt: String, seite: String = "vorderseite", ort: Standort = Standort("K03", "B2")) =
+        runBlocking {
+            uhr.vergehe(1_000)
+            behaelter.speicher(sammlung).merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "buch", ort, seite, null)
+        }
+
+    private fun merkeKasten(inhalt: String, kasten: String) = runBlocking {
+        uhr.vergehe(1_000)
+        behaelter.speicher(sammlung)
+            .merkeRohbild(rohbilder, inhalt.toByteArray(), 0, "kasten", Standort(kasten), null, null)
+    }
+
+    /** Die Fotos je Aufnahme, die Aufnahmen in der Reihenfolge, in der sie entstanden sind. */
+    private fun jeAufnahme() = runBlocking {
+        aufnahmen().map { a ->
+            db.zugriff().bilder(a.id).map { File(it.datei!!).readText().drop(2).dropLast(2) }
+        }
+    }
+
+    private fun klemmt(vararg inhalte: String) {
+        fehler = { if (it in inhalte) IllegalStateException() else null }
+    }
+
+    /** B2: Ein nachgeholtes altes Foto ersetzt kein neueres, auch nicht nach verstellter Uhr. */
+    @Test
+    fun einNachgeholtesAltesFotoErsetztKeinNeueres() {
+        klemmt("alt")
+        merkeSeite("alt")
+        verarbeite()
+        uhr.vorlauf = -3_600_000
+        merkeSeite("neu")
+        verarbeite()
+        klemmt()
+        verarbeite()
+        assertEquals(listOf(listOf("neu")), jeAufnahme())
+        assertEquals(emptyList<Any>(), liste())
+        val dateien = behaelter.dateien(sammlung)
+        val ordner = dateien.original("x").parentFile!!
+        assertEquals("vom alten bleibt keine Datei", 1, ordner.listFiles()!!.size)
+    }
+
+    /** B3 */
+    @Test
+    fun einWartendesFotoVonK03NimmtK04NichtMit() {
+        klemmt("k03")
+        merkeKasten("k03", "K03")
+        verarbeite()
+        merkeKasten("k04", "K04")
+        verarbeite()
+        assertEquals("K04 wartet nicht auf K03", listOf(listOf("k04")), jeAufnahme())
+        klemmt()
+        verarbeite()
+        assertEquals(listOf(listOf("k04"), listOf("k03")).toSet(), jeAufnahme().toSet())
+        // Das Nachgeholte ist älter: Weiter geht es mit dem zuletzt begonnenen Kasten.
+        merkeKasten("k04 weiter", "K04")
+        verarbeite()
+        assertEquals(setOf(listOf("k04", "k04 weiter"), listOf("k03")), jeAufnahme().toSet())
+    }
+
+    @Test
+    fun verwerfenDesKastensLaesstDasWartendeFotoDesAnderen() {
+        klemmt("k03")
+        merkeKasten("k03", "K03")
+        verarbeite()
+        merkeKasten("k04", "K04")
+        verarbeite()
+        val k04 = aufnahmen().single { it.standort.contains("K04") }.id
+        runBlocking { behaelter.verwerfe(sammlung, k04) }
+        assertEquals(1, liste().size)
+        klemmt()
+        verarbeite()
+        assertEquals(listOf(listOf("k03")), jeAufnahme())
+    }
+
+    @Test
+    fun einWartendesFotoVonBuchALandetNichtInBuchB() {
+        klemmt("a")
+        merkeSeite("a", ort = Standort("K03", "B1"))
+        verarbeite()
+        merkeSeite("b", ort = Standort("K03", "B2"))
+        verarbeite()
+        klemmt()
+        verarbeite()
+        assertEquals(setOf(listOf("a"), listOf("b")), jeAufnahme().toSet())
+        merkeSeite("b hinten", "rueckseite", Standort("K03", "B2"))
+        verarbeite()
+        assertEquals(setOf(listOf("a"), listOf("b", "b hinten")), jeAufnahme().toSet())
+    }
+
+    /** Selbst wenn Buch A schon abgeschlossen ist, bevor sein letztes Foto eingetragen wird. */
+    @Test
+    fun einNachzueglerNachDemAbschlussBekommtEineEigeneAufnahme() {
+        merkeSeite("a1")
+        verarbeite()
+        val a = aufnahmen().single().id
+        klemmt("a2")
+        merkeSeite("a2", "rueckseite")
+        verarbeite()
+        runBlocking { behaelter.speicher(sammlung).schliesse(a) }
+        merkeSeite("b1")
+        verarbeite()
+        klemmt()
+        verarbeite()
+        assertEquals(setOf(listOf("a1"), listOf("a2"), listOf("b1")), jeAufnahme().toSet())
+        assertEquals("nur B ist offen", 1, aufnahmen().count { it.abgeschlossen == null })
+    }
 }

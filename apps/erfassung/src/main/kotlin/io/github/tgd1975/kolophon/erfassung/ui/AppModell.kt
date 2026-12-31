@@ -90,8 +90,20 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     /** Die Kamera löst gerade aus. */
     val loestAus: Boolean get() = ausloesungen > 0
 
-    /** Der zuletzt gedrückte Bodenwechsel; das nächste Auslösen wartet, bis er gespeichert ist. */
-    private var bodenwechsel: Job? = null
+    /** Was zuletzt gedrückt wurde und gespeichert sein muss, bevor das nächste Foto kommt. */
+    private var davor: Job? = null
+
+    /** Ein Foto, das nicht gelang, weil die Seite schon verlassen war; gilt bis zum nächsten Seitenwechsel. */
+    var verpasst by mutableStateOf<String?>(null)
+        private set
+
+    private fun nacheinander(bereich: CoroutineScope = speichern, tun: suspend () -> Unit) {
+        val vorher = davor
+        davor = bereich.launch {
+            vorher?.join()
+            tun()
+        }
+    }
 
     var zuletzt by mutableStateOf<Zuletzt?>(null)
         private set
@@ -129,10 +141,12 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
             if (seite != Seite.Aufnehmen) seiten.add(Seite.Aufnehmen)
         }
         zuletzt = null
+        verpasst = null
         seiten.add(seite)
     }
 
     fun zurueck() {
+        verpasst = null
         if (seiten.size > 1) seiten.removeAt(seiten.lastIndex) else if (seite != Seite.Aufnehmen) oeffne(Seite.Aufnehmen)
     }
 
@@ -217,11 +231,15 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         danach: (gelungen: Boolean) -> Unit,
     ) {
         ausloesungen++
+        // Was beim Drücken galt: die Seite, der Standort und das, was noch zu speichern ist.
+        val hier = seiten.last()
+        val aktiv = ort ?: einstellungen.standort
+        val vorher = davor
         viewModelScope.launch {
             val bild = try {
-                bodenwechsel?.join()
+                vorher?.join()
                 val kamerabild = loeseAus()
-                val standort = requireNotNull(ort ?: einstellungen.standort)
+                val standort = requireNotNull(aktiv)
                 val rohbilder = behaelter.rohbilder(requireNotNull(sammlung.value))
                 withContext(Dispatchers.IO + NonCancellable) {
                     speicher().merkeRohbild(
@@ -231,7 +249,9 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                meldung = "Das Foto ist nicht gelungen. Bitte noch einmal."
+                val text = "Das Foto ist nicht gelungen. Bitte noch einmal."
+                // Wer die Seite inzwischen verlassen hat, erfährt es dort, wo er jetzt ist.
+                if (seiten.last() == hier) meldung = text else verpasst = text
                 danach(false)
                 return@launch
             } finally {
@@ -278,10 +298,12 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     }
 
     fun schliesse(aufnahme: String, barcode: String? = null, danach: () -> Unit) {
-        viewModelScope.launch {
+        // Während die Kamera auslöst, steht nicht fest, ob das Foto noch dazugehört.
+        if (loestAus) return
+        nacheinander(viewModelScope) {
             val speicher = speicher()
             // Ein Foto, das noch nicht eingetragen ist, gehört noch dazu.
-            if (fehltEinFoto(aufnahme)) return@launch
+            if (fehltEinFoto(aufnahme)) return@nacheinander
             barcode?.let { speicher.setzeBarcode(aufnahme, it) }
             if (speicher.schliesse(aufnahme)) {
                 gleicheAb()
@@ -293,17 +315,15 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
 
     private suspend fun fehltEinFoto(aufnahme: String): Boolean {
         val kennung = sammlung.value ?: return false
-        val zeile = behaelter.datenbank(kennung).zugriff().aufnahme(aufnahme) ?: return false
-        return withContext(Dispatchers.IO) { behaelter.rohbilder(kennung).offene() }
-            .any { it.art == zeile.art && it.exemplar == zeile.exemplar }
+        return withContext(Dispatchers.IO) { behaelter.rohbilder(kennung).offene() }.any { it.aufnahme == aufnahme }
     }
 
     fun naechsterBoden(aufnahme: String) {
-        bodenwechsel = speichern.launch { speicher().naechsterBoden(aufnahme) }
+        nacheinander { speicher().naechsterBoden(aufnahme) }
     }
 
     fun nimmBodenwechselZurueck(aufnahme: String) {
-        bodenwechsel = speichern.launch { speicher().nimmBodenwechselZurueck(aufnahme) }
+        nacheinander { speicher().nimmBodenwechselZurueck(aufnahme) }
     }
 
     /** Noch einmal versuchen, was am Handy liegt. */
@@ -344,10 +364,13 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         )
     }
 
-    fun verwerfe(aufnahme: String) {
-        val kennung = sammlung.value ?: return
-        speichern.launch { behaelter.verwerfe(kennung, aufnahme) }
+    /** false, solange die Kamera auslöst: Das Foto gehörte vielleicht dazu. */
+    fun verwerfe(aufnahme: String): Boolean {
+        if (loestAus) return false
+        val kennung = sammlung.value ?: return false
+        nacheinander { behaelter.verwerfe(kennung, aufnahme) }
         zuletzt = null
+        return true
     }
 
     fun erneut(aufnahme: String) {
