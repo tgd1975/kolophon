@@ -31,7 +31,7 @@
             "minimum": -90,
             "maximum": 90
           },
-          "boden": { "description": "Regalboden im Foto, von oben ab 1", "type": "integer", "minimum": 1 }
+          "boden": { "description": "Regalboden im Foto, von oben ab 1", "type": "integer", "minimum": 1, "maximum": 50 }
         }
       }
     }
