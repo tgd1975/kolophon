@@ -233,6 +233,24 @@ def test_neue_leere_lesung_gilt_erst_mit_der_gedrehten(welt):
     assert "Neu gelesen" in titel() and len(titel()) == len(vorher)
 
 
+def test_ohne_neue_wahl_gilt_die_aeltere(welt):
+    """Beim Neu-Lesen reicht das Limit nicht: Kein Buch verliert solange seine Ausgabe."""
+    welt.lege_ab()
+
+    def ausgaben(**anders):
+        return {n: e.ausgabe for n, e in welt.lauf(**anders).bestand.exemplare.items()}
+
+    vorher = ausgaben()
+    assert any(a.aufgabe == "ausgabe_waehlen" for a in welt.modell.aufrufe)
+    prompts = dict(welt.konfig.prompts)
+    prompts["ausgabe_waehlen"] = replace(prompts["ausgabe_waehlen"], version="2")
+    welt.konfig = replace(welt.konfig, prompts=prompts)
+    _mit_limit(welt, 0.0)
+    aufrufe = len(welt.modell.aufrufe)
+    assert ausgaben(neu=True) == vorher
+    assert len(welt.modell.aufrufe) == aufrufe
+
+
 def test_neuer_prompt_kostet_erst_mit_neu_lesen(welt):
     welt.lege_ab()
     welt.lauf()
