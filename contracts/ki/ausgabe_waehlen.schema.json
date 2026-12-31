@@ -11,6 +11,6 @@
       "type": ["integer", "null"],
       "minimum": 0
     },
-    "begruendung": { "type": ["string", "null"] }
+    "begruendung": { "type": ["string", "null"], "maxLength": 500 }
   }
 }

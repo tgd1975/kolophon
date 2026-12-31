@@ -116,22 +116,26 @@
         {
           "if": {
             "properties": {
-              "feld": { "enum": ["titel", "originaltitel", "reihe", "band", "verlag", "auflage", "widmung", "zustand"] }
+              "feld": { "enum": ["titel", "originaltitel", "reihe", "band", "verlag", "auflage", "zustand"] }
             }
           },
           "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" } } }
         },
         {
+          "if": { "properties": { "feld": { "const": "widmung" } } },
+          "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" } } }
+        },
+        {
           "if": { "properties": { "feld": { "enum": ["autoren", "uebersetzer", "illustratoren"] } } },
           "then": {
             "properties": {
-              "wert": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } }
+              "wert": { "type": "array", "maxItems": 100, "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } }
             }
           }
         },
         {
           "if": { "properties": { "feld": { "enum": ["erscheinungsjahr", "druckjahr"] } } },
-          "then": { "properties": { "wert": { "type": ["integer", "null"] } } }
+          "then": { "properties": { "wert": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" } } }
         },
         {
           "if": { "properties": { "feld": { "const": "isbn" } } },
@@ -168,7 +172,7 @@
       }
     },
     "freigegeben": {
-      "description": "Kasten oder Boden mit einem Tipp freigeben. Es gilt nur für die genannten, also gesehenen Exemplare",
+      "description": "Kasten oder Boden mit einem Tipp freigeben. Es gilt nur für die genannten, also gesehenen Bücher",
       "type": "object",
       "additionalProperties": false,
       "required": ["kasten", "boden", "exemplare"],
@@ -180,8 +184,19 @@
         },
         "exemplare": {
           "type": "array",
-          "uniqueItems": true,
-          "items": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["exemplar", "ausgabe"],
+            "properties": {
+              "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+              "ausgabe": {
+                "description": "die angezeigte Ausgabe; null: gesehen, keine Ausgabe behauptet",
+                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+              }
+            }
+          }
         }
       }
     },
@@ -196,7 +211,7 @@
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "punkt": { "$ref": "../gemeinsam.schema.json#/$defs/Punkt" },
-        "art_des_werts": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }, { "type": "null" }] },
+        "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
         "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
       }
     },
@@ -207,7 +222,15 @@
       "properties": {
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "entscheidung": { "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" },
-        "notiz": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+        "arten": {
+          "description": "die Arten der Gründe, die der Mensch beim Entscheiden gesehen hat",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" }
+        },
+        "notiz": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" }
       }
     },
     "status_geaendert": {

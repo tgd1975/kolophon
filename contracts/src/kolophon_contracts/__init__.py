@@ -5,7 +5,7 @@ Namen der Schemas:
     api/<Name>          Körper der API, $defs in api/schema.json
     ereignisse/ereignis ein Ereignis
     ki/<Aufgabe>        Antwort des Modells, in sich geschlossen
-    ablage/abschluss    Abschlussdatei, die der Server für die Pipeline schreibt
+    ablage/<Name>       Dateien zwischen Server und Pipeline
     tabellen/<Tabelle>  eine Zeile, aus der Tabellendefinition abgeleitet
     tabelle             Aufbau einer Tabellendefinition
     gemeinsam/<Name>    gemeinsame Typen
@@ -113,7 +113,10 @@ def validator(name: str) -> Draft202012Validator:
 
 
 def pruefe(name: str, daten: object) -> None:
-    """Wirft jsonschema.ValidationError, wenn die Daten nicht zum Schema passen."""
+    """Wirft jsonschema.ValidationError, wenn die Daten nicht zum Schema passen.
+
+    Der Fehler enthält die geprüften Daten: weder protokollieren noch zurückschicken.
+    """
     validator(name).validate(daten)
 
 

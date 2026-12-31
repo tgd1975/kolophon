@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["name", "schicht", "beschreibung", "schluessel", "anhaengen", "spalten"],
   "properties": {
-    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$(?![\\s\\S])" },
     "schicht": { "enum": ["bronze", "silber", "gold_verkauf", "technik"] },
     "beschreibung": { "type": "string", "minLength": 1 },
     "schluessel": {
@@ -27,7 +27,7 @@
         "additionalProperties": false,
         "required": ["name", "typ", "pflicht", "beschreibung"],
         "properties": {
-          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$(?![\\s\\S])" },
           "typ": {
             "description": "Spark-SQL-Typ",
             "enum": ["STRING", "BOOLEAN", "INT", "BIGINT", "DOUBLE", "TIMESTAMP", "ARRAY<STRING>"]
