@@ -17,13 +17,14 @@ from .speicher import Sammlung, schema_name
 class Pipelinestart:
     def __init__(self, befehl: Sequence[str], wurzel: Path, protokoll: str | None = None, *,
                  umgebung: Mapping[str, str] | None = None, zeitgrenze: float | None = None,
-                 ordner: Path | None = None):
+                 ordner: Path | None = None, nachfrist: float = 30):
         self.befehl = tuple(befehl)
         self.wurzel = Path(wurzel).resolve()
         self.ausgabe = protokoll  # Datei für die Ausgabe des Laufs, sonst verworfen
         self.umgebung = dict(umgebung or {})  # zusätzlich zur eigenen Umgebung
         self.zeitgrenze = zeitgrenze  # Sekunden; danach gilt ein Lauf als hängend
         self.ordner = ordner  # Arbeitsverzeichnis des Befehls, sonst das eigene
+        self.nachfrist = nachfrist  # so lange darf ein Lauf nach Strg+C aufräumen, dann SIGKILL
         self._offen: dict[str, Sammlung] = {}
         self._faden: threading.Thread | None = None
         self._sperre = threading.Lock()
@@ -58,16 +59,18 @@ class Pipelinestart:
         return self._faden is None
 
     def abbrechen(self) -> None:
-        """Beim Ende des Servers: wartende Läufe verfallen, ein laufender bekommt Strg+C.
+        """Beim Ende des Servers: wartende Läufe verfallen, ein laufender wird beendet. Kehrt erst
+        zurück, wenn er zu Ende ist.
 
-        Von selbst erreicht es ihn in seiner eigenen Prozessgruppe nicht. Was liegen bleibt,
+        Von selbst erreicht ihn in seiner eigenen Prozessgruppe kein Signal. Was liegen bleibt,
         holt der nächste Start nach.
         """
         with self._sperre:
             self._beendet = True
             self._offen.clear()
-            if self._lauf is not None:
-                _an_die_gruppe(self._lauf, signal.SIGINT)
+            lauf = self._lauf
+        if lauf is not None:
+            self._beende(lauf)
 
     def fuehre_aus(self, sammlung: Sammlung) -> bool:
         """Ein Lauf, auf den gewartet wird. Ein Fehlschlag steht nur im Protokoll."""
@@ -83,6 +86,8 @@ class Pipelinestart:
         try:
             with self._oeffne_ausgabe() as ziel:
                 ergebnis = self._starte_und_warte(befehl, ziel)
+            if ergebnis is None:
+                return False  # der Server beendet sich gerade
         except subprocess.TimeoutExpired:
             protokoll.log.error("Pipeline für %s nach %d Sekunden abgebrochen", sammlung.kennung,
                                 self.zeitgrenze)
@@ -94,9 +99,11 @@ class Pipelinestart:
             protokoll.log.error("Pipeline für %s endete mit %d", sammlung.kennung, ergebnis)
         return ergebnis == 0
 
-    def _starte_und_warte(self, befehl: list[str], ziel) -> int:
+    def _starte_und_warte(self, befehl: list[str], ziel) -> int | None:
         # Eigene Prozessgruppe: `uv run` startet die Pipeline als Unterprozess, der mit enden muss
         with self._sperre:
+            if self._beendet:  # unter derselben Sperre wie der Start: Sonst bliebe er übrig
+                return None
             lauf = self._lauf = subprocess.Popen(
                 befehl, env=os.environ | self.umgebung, stdin=subprocess.DEVNULL, stdout=ziel,
                 stderr=ziel, cwd=self.ordner, start_new_session=True)
@@ -104,10 +111,25 @@ class Pipelinestart:
             try:
                 return lauf.wait(self.zeitgrenze)
             except BaseException:  # auch Zeitgrenze und Strg+C bei `sammlung-anlegen`
-                _an_die_gruppe(lauf, signal.SIGKILL)
+                self._beende(lauf)
                 raise
             finally:
                 self._lauf = None
+
+    def _beende(self, lauf: subprocess.Popen) -> None:
+        """Erst Strg+C, damit die Pipeline Bezahltes noch festhält, nach der Nachfrist SIGKILL."""
+        if lauf.returncode is not None:
+            return  # sonst kann die Kennung schon jemand anderem gehören
+        _an_die_gruppe(lauf.pid, signal.SIGINT)
+        try:
+            lauf.wait(self.nachfrist)
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            # Auch ein Unterprozess, der Strg+C überhört hat. Solange einer lebt, bleibt die
+            # Kennung der Gruppe vergeben
+            _an_die_gruppe(lauf.pid, signal.SIGKILL)
+        lauf.wait()
 
     def _oeffne_ausgabe(self):
         if not self.ausgabe:
@@ -117,9 +139,8 @@ class Pipelinestart:
         return os.fdopen(griff, "ab")
 
 
-def _an_die_gruppe(lauf: subprocess.Popen, zeichen: signal.Signals) -> None:
-    if lauf.returncode is None:  # sonst kann die Kennung schon jemand anderem gehören
-        try:
-            os.killpg(lauf.pid, zeichen)
-        except ProcessLookupError:
-            pass
+def _an_die_gruppe(gruppe: int, zeichen: signal.Signals) -> None:
+    try:
+        os.killpg(gruppe, zeichen)
+    except ProcessLookupError:
+        pass

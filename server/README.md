@@ -61,8 +61,9 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
 - **Läufe der Pipeline:** beim Start je Sammlung einer, dann nach jedem Abschluss und nach angenommenen Ereignissen.
   Ein Server startet nie zwei zugleich; wird während eines Laufs angestoßen, folgt genau ein weiterer. Gegen einen
   Lauf daneben (`sammlung-anlegen`, ein Lauf von vor dem Neustart) sichert sich die Pipeline selbst. Der Lauf bekommt
-  `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe: Nach der Zeitgrenze endet er samt Unterprozessen,
-  beim Beenden des Servers bekommt er Strg+C.
+  `KOLOPHON_KATALOG` des Servers und eine eigene Prozessgruppe. Nach der Zeitgrenze und wenn der Server endet
+  (SIGTERM, Strg+C), bekommt er Strg+C und nach `nachfrist_sekunden` SIGKILL, samt Unterprozessen; der Server
+  wartet darauf.
 - **Ohne Spark:** Ist sein Port zu, antwortet der Server binnen Sekunden mit 503; antwortet er nicht, nach
   `tabellen_zeitgrenze_sekunden`. Aufnahmen und Bilder nimmt er weiter an.
 - **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Stockt ein Körper länger als

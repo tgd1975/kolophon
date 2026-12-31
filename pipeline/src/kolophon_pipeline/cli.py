@@ -7,13 +7,15 @@
 `anpassen` nennt die fehlenden freiwilligen Spalten vorhandener Tabellen; erst `--ausfuehren` ergänzt
 sie. Ein Lauf tut das nie selbst.
 
-Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg. Protokolliert werden
+Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg, 130 nach Strg+C. Protokolliert werden
 Kennungen, Codes und Stellen im Programm, nie Werte: keine Titel, ISBNs oder Schlüssel.
 """
 import argparse
 import logging
 import os
+import signal
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -125,8 +127,14 @@ def main(argumente=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         stream=sys.stderr)
     logging.getLogger("pyspark").setLevel(logging.WARNING)
+    # Der Server beendet Läufe mit Strg+C. Aus einem Hintergrundprozess geerbt wäre es abgestellt
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
         return _ausfuehren(args)
+    except KeyboardInterrupt:
+        protokoll.warning("Lauf beendet (Strg+C). Der nächste holt nach, was fehlt")
+        return 130
     except Exception as fehler:
         # Die Meldung eines Fehlers enthält oft die Werte; die Stellen im Programm nicht
         stellen = "".join(traceback.format_tb(fehler.__traceback__))

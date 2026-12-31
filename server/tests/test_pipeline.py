@@ -2,6 +2,7 @@
 import logging
 import os
 import sys
+import threading
 import time
 
 import pytest
@@ -171,3 +172,91 @@ def test_protokoll_der_laeufe_liest_nur_der_besitzer(tmp_path, vorher):
     pipeline = Pipelinestart([sys.executable, "-c", "print('x')"], tmp_path, protokoll=str(ziel))
     assert pipeline.fuehre_aus(A)
     assert ziel.stat().st_mode & 0o777 == 0o600 and ziel.read_text() == "x\n"
+
+
+# --- Beenden: erst Strg+C, dann SIGKILL ---
+
+# Räumt nach Strg+C noch kurz auf und vermerkt das
+RAEUMT_AUF = """
+import os, pathlib, signal, sys, time
+signal.signal(signal.SIGINT, signal.default_int_handler)
+wurzel = pathlib.Path(sys.argv[1])
+(wurzel / "pid").write_text(str(os.getpid()))
+try:
+    time.sleep(60)
+except KeyboardInterrupt:
+    time.sleep(0.3)
+    (wurzel / "sauber").touch()
+"""
+UEBERHOERT = """
+import os, pathlib, signal, sys, time
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+(pathlib.Path(sys.argv[1]) / "pid").write_text(str(os.getpid()))
+time.sleep(60)
+"""
+# Der direkte Lauf hört auf Strg+C, sein Unterprozess nicht
+UNTERPROZESS_UEBERHOERT = """
+import pathlib, signal, subprocess, sys, time
+signal.signal(signal.SIGINT, signal.default_int_handler)
+kind = subprocess.Popen([sys.executable, "-c", "import os, pathlib, signal, sys, time;"
+    "signal.signal(signal.SIGINT, signal.SIG_IGN);"
+    "pathlib.Path(sys.argv[1], 'pid').write_text(str(os.getpid())); time.sleep(60)", sys.argv[1]])
+try:
+    time.sleep(60)
+except KeyboardInterrupt:
+    pass
+"""
+
+
+def beendet(pid) -> bool:
+    """Auch ein Prozess, den noch niemand abgeholt hat, ist beendet."""
+    try:
+        return "State:\tZ" in open(f"/proc/{pid}/status").read()
+    except FileNotFoundError:
+        return True
+
+
+def pid_aus(wurzel) -> int:
+    bis(lambda: (wurzel / "pid").exists() and (wurzel / "pid").read_text())
+    return int((wurzel / "pid").read_text())
+
+
+def lauf_von(skript, wurzel, **werte):
+    return Pipelinestart([sys.executable, "-c", skript, "{wurzel}"], wurzel, **werte)
+
+
+def test_nach_der_zeitgrenze_kommt_erst_strg_c(tmp_path):
+    assert not lauf_von(RAEUMT_AUF, tmp_path, zeitgrenze=1, nachfrist=10).fuehre_aus(A)
+    assert (tmp_path / "sauber").exists()
+
+
+@pytest.mark.parametrize("skript", [UEBERHOERT, UNTERPROZESS_UEBERHOERT],
+                         ids=["lauf", "unterprozess"])
+def test_wer_strg_c_ueberhoert_wird_beendet(tmp_path, skript):
+    beginn = time.monotonic()
+    assert not lauf_von(skript, tmp_path, zeitgrenze=1, nachfrist=0.5).fuehre_aus(A)
+    assert time.monotonic() - beginn < 15
+    pid = pid_aus(tmp_path)
+    bis(lambda: beendet(pid))
+
+
+@pytest.mark.parametrize("skript", [RAEUMT_AUF, UEBERHOERT], ids=["raeumt_auf", "ueberhoert"])
+def test_abbrechen_kehrt_erst_nach_dem_ende_des_laufs_zurueck(tmp_path, skript):
+    pipeline = lauf_von(skript, tmp_path, nachfrist=1)
+    pipeline.anstossen(A)
+    pid = pid_aus(tmp_path)
+    pipeline.abbrechen()
+    assert beendet(pid)
+    assert (tmp_path / "sauber").exists() == (skript is RAEUMT_AUF)
+    assert pipeline.warte(10)
+
+
+def test_nach_dem_abbrechen_startet_nichts_mehr(tmp_path):
+    """Auch nicht, wenn der Faden seine Sammlung schon geholt hatte."""
+    pipeline = lauf_von(UEBERHOERT, tmp_path, nachfrist=0.5)
+    pipeline.abbrechen()
+    ergebnis = []
+    faden = threading.Thread(target=lambda: ergebnis.append(pipeline.fuehre_aus(A)), daemon=True)
+    faden.start()
+    faden.join(5)
+    assert ergebnis == [False] and not (tmp_path / "pid").exists()

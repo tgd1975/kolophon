@@ -24,4 +24,6 @@ befehl = ["uv", "run", "--project", "pipeline", "--frozen", "kolophon-pipeline",
           "--wurzel", "{wurzel}"]
 # Ein Lauf, der länger dauert, gilt als hängend und wird abgebrochen
 zeitgrenze_sekunden = 21_600
+# Danach und beim Beenden des Servers bekommt er Strg+C; läuft er nach dieser Zeit noch, SIGKILL
+nachfrist_sekunden = 30
 # protokoll = "absoluter Pfad einer Datei für die Ausgabe der Läufe"

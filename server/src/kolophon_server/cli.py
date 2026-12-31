@@ -2,6 +2,7 @@
 import argparse
 import ipaddress
 import os
+import signal
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +22,7 @@ from .tabellen.spark import TabellenInSpark
 from .verwaltung import Verwaltungsfehler
 
 WURZEL = Path(__file__).resolve().parents[3]  # das Repository
+_ENDE = (signal.SIGTERM, signal.SIGINT)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -79,7 +81,7 @@ def baue_dienste(args: argparse.Namespace) -> Dienste:
         werte.pipeline_befehl, bilder, werte.pipeline_protokoll,
         # Der Lauf schreibt in denselben Katalog, aus dem der Server liest, auch bei --katalog
         umgebung={"KOLOPHON_KATALOG": katalog}, zeitgrenze=werte.pipeline_zeitgrenze_sekunden,
-        ordner=WURZEL)
+        nachfrist=werte.pipeline_nachfrist_sekunden, ordner=WURZEL)
     return Dienste(
         speicher=baue_speicher(), ablage=Ablage(bilder, werte.mindestens_frei_bytes),
         tabellen=TabellenInSpark(katalog, werte.tabellen_zeitgrenze_sekunden), pipeline=pipeline, grenzen=hoechstens,
@@ -120,17 +122,30 @@ def _start(args: argparse.Namespace) -> int:
                                 "--tls-schluessel.")
     protokoll.richte_ein()
     dienste = baue_dienste(args)
-    bereite_start_vor(dienste)
-    protokoll.log.info("Kolophon-Server auf %s, Port %d, %s TLS", args.adresse, args.port,
-                       "mit" if all(tls) else "ohne")
-    # Kein Zugriffsprotokoll des Webservers: Es enthielte Pfade und Abfragewerte
+    # uvicorn gibt SIGTERM und Strg+C nach seinem Ende weiter. Ohne eigene Antwort darauf endete
+    # der Prozess dort, und der Lauf der Pipeline liefe allein weiter
+    vorher = {z: signal.signal(z, _geordnet_beenden) for z in _ENDE}
     try:
+        bereite_start_vor(dienste)
+        protokoll.log.info("Kolophon-Server auf %s, Port %d, %s TLS", args.adresse, args.port,
+                           "mit" if all(tls) else "ohne")
+        # Kein Zugriffsprotokoll des Webservers: Es enthielte Pfade und Abfragewerte
         uvicorn.run(create_app(dienste, anmeldung=anmeldung), host=args.adresse, port=args.port,
                     ssl_certfile=args.tls_zertifikat, ssl_keyfile=args.tls_schluessel,
                     access_log=False, server_header=False, proxy_headers=False, log_config=None)
     finally:
-        dienste.pipeline.abbrechen()
+        for zeichen in _ENDE:  # ein zweites Signal bricht das Aufräumen nicht ab
+            signal.signal(zeichen, signal.SIG_IGN)
+        try:
+            dienste.pipeline.abbrechen()
+        finally:
+            for zeichen, antwort in vorher.items():
+                signal.signal(zeichen, antwort or signal.SIG_DFL)
     return 0
+
+
+def _geordnet_beenden(nummer, rahmen) -> None:
+    raise SystemExit(0)
 
 
 def _sammlung_anlegen(args: argparse.Namespace) -> int:
