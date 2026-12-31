@@ -422,6 +422,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         if (loestAus) return false
         val kennung = sammlung.value ?: return false
         nacheinander { behaelter.verwerfe(kennung, aufnahme) }
+        // Keine Seite fotografiert mehr in diese Aufnahme.
+        ziele.filterValues { it == aufnahme }.keys.toList().forEach(ziele::remove)
         zuletzt = null
         return true
     }

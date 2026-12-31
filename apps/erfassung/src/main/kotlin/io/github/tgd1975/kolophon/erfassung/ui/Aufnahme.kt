@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +54,16 @@ import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
 import io.github.tgd1975.kolophon.kamera.Kameravorschau
 
+/** Die Vorschau der Aufnahmeseiten; ein Test setzt eine ein, die Codes von Hand liefert. */
+internal val LocalVorschau =
+    staticCompositionLocalOf<@Composable (Ausloeser?, Codeart?, (String) -> Unit, () -> Unit) -> Unit> {
+        { ausloeser, codes, beiCode, beiFehler ->
+            MitKamera(Modifier.fillMaxSize()) {
+                Kameravorschau(Modifier.fillMaxSize(), ausloeser, codes, beiCode, beiFehler)
+            }
+        }
+    }
+
 /** Vorschau oben, Bedienung unten; die Bedienung scrollt, wenn die Schrift groß ist. */
 @Composable
 private fun Kameraseite(
@@ -65,9 +76,8 @@ private fun Kameraseite(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val hoechstens = maxHeight * 0.55f
         Column(Modifier.fillMaxSize()) {
-            MitKamera(Modifier.weight(1f).fillMaxWidth()) {
-                Kameravorschau(Modifier.fillMaxSize(), ausloeser, codes, beiCode) { ohneKamera = true }
-            }
+            val vorschau = LocalVorschau.current
+            Box(Modifier.weight(1f).fillMaxWidth()) { vorschau(ausloeser, codes, beiCode) { ohneKamera = true } }
             Column(
                 Modifier.heightIn(max = hoechstens).verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -272,12 +282,13 @@ fun Kasten(modell: AppModell, stand: Stand) {
 fun Einzelbuch(modell: AppModell, stand: Stand, hier: Seite.Einzelbuch) {
     val exemplar = hier.exemplar
     val ausloeser = remember { Ausloeser() }
-    var seite by rememberSaveable { mutableStateOf("vorderseite") }
-    var barcode by rememberSaveable { mutableStateOf<String?>(null) }
     var eingeben by remember { mutableStateOf(false) }
     var verwerfen by remember { mutableStateOf(false) }
     val frage = waehleBeimOeffnen(modell, stand, hier)
     val ziel = modell.ziel(hier)
+    // Beides gehört zu einem Buch: Mit einer anderen Wahl beginnt es leer, ein Drehen ändert nichts.
+    var seite by rememberSaveable(ziel) { mutableStateOf("vorderseite") }
+    var barcode by rememberSaveable(ziel) { mutableStateOf<String?>(null) }
     val offen = stand.aufnahmen.firstOrNull { it.id == ziel && it.abgeschlossen == null }
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
@@ -289,8 +300,8 @@ fun Einzelbuch(modell: AppModell, stand: Stand, hier: Seite.Einzelbuch) {
 
     // Der Barcode liegt sofort am Handy, nicht erst beim Abschluss; ein ersetztes Foto bekommt ihn wieder.
     val gespeichert = bilder.firstNotNullOfOrNull { it.barcode }
-    LaunchedEffect(gespeichert) { if (barcode == null) barcode = gespeichert }
-    LaunchedEffect(barcode, bilder.map { it.id }) {
+    LaunchedEffect(ziel, gespeichert) { if (barcode == null) barcode = gespeichert }
+    LaunchedEffect(ziel, barcode, bilder.map { it.id }) {
         val neu = barcode
         if (neu != null && offen != null && bilder.isNotEmpty()) modell.merkeBarcode(offen.id, neu)
     }
@@ -351,11 +362,7 @@ fun Einzelbuch(modell: AppModell, stand: Stand, hier: Seite.Einzelbuch) {
     if (verwerfen && offen != null) {
         Frage("Buch verwerfen?", "Verwerfen", { verwerfen = false }, {
             verwerfen = false
-            if (modell.verwerfe(offen.id)) {
-                modell.neueAufnahme(hier)
-                barcode = null
-                seite = "vorderseite"
-            }
+            if (modell.verwerfe(offen.id)) modell.neueAufnahme(hier)
         }) {
             Text("Die Fotos dieses Buchs werden vom Handy gelöscht.")
             VormerkungsWarnung(stand, bilder)
