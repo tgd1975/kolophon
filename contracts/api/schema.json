@@ -604,7 +604,7 @@
       }
     },
     "Hindernis": {
-      "description": "die Texte in VerkaufsVorschlag.hinweis, an denen eine App ein Hindernis erkennt, das sich nicht durch Warten löst",
+      "description": "Ist VerkaufsVorschlag.hinweis genau einer dieser Texte, ist es ein Hindernis: Es löst sich nicht durch Warten",
       "enum": ["Titel eintragen", "Von Hand prüfen"]
     },
     "VerkaufsVorschlag": {
@@ -633,7 +633,7 @@
           "description": "null: zurückgehalten, nicht mehr im Verkauf oder keine Regel passt",
           "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Verkaufsweg" }, { "type": "null" }]
         },
-        "hinweis": { "description": "was zu tun ist: aus der Regel, oder damit die Prüfung auf besondere Bücher möglich wird. Freier Text; steht genau ein Wert aus #/$defs/Hindernis darin, ist es ein Hindernis", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "hinweis": { "description": "was zu tun ist: aus der Regel, oder damit die Prüfung auf besondere Bücher möglich wird. Freier Text; ist er genau ein Wert aus #/$defs/Hindernis, ist es ein Hindernis. Leer, wenn zum Buch eine andere Entscheidung als doch_verkaufen gilt", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "begruendung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
         "zurueckgehalten": { "type": "boolean" },
         "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
