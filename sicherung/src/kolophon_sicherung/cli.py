@@ -65,12 +65,20 @@ def _pruefe_spark() -> None:
         raise Abgelehnt("Spark antwortet nicht. Läuft die lokale Umgebung?") from None
 
 
-def anschluesse(melde):
-    """Orte, Tabellen und Datenbank der Umgebung. Sagt, welche es ist."""
+def _einstellungen(befehl: str) -> einstellungen.Einstellungen:
+    env = dict(os.environ)
+    if befehl == "wiederherstellen":
+        # Die genannte Datei steckt in der Sicherung und darf erst dabei entstehen
+        env.pop("KOLOPHON_BESONDERE", None)
     try:
-        umgebung = einstellungen.lesen()
+        return einstellungen.lesen(env)
     except einstellungen.Fehlt as fehler:
         raise Abgelehnt(f"Umgebung unvollständig, {fehler}. {_UMGEBUNG}") from None
+
+
+def anschluesse(befehl: str, melde):
+    """Orte, Tabellen und Datenbank der Umgebung. Sagt, welche es ist."""
+    umgebung = _einstellungen(befehl)
     _pruefe_spark()
     from kolophon_pipeline.speicher_spark import ohne_werte_im_protokoll
     from pyspark.sql import SparkSession
@@ -99,7 +107,7 @@ def _ausfuehren(args) -> int:
                    f"{'mit' if 'eigene/besondere.toml' in verzeichnis['eintraege'] else 'ohne'} "
                    "eigene Listen.")
         return 0
-    orte, tabellen, datenbank = anschluesse(_sagen)
+    orte, tabellen, datenbank = anschluesse(args.befehl, _sagen)
     if args.befehl == "sichern":
         sichern.pruefe_ziel(args.ziel.resolve())  # vor der Frage nach dem Passwort
         datei = sichern.sichere(args.sammlung, orte, tabellen, datenbank, args.ziel, _passwort(neu=True),
@@ -126,8 +134,9 @@ def main(argumente=None) -> int:
     except Abgelehnt as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
     except Unvollstaendig as fehler:
-        print(f"Fehler: Die Sammlung {fehler} ist nur zum Teil wiederhergestellt. "
-              f"{wiederherstellen.HALB}", file=sys.stderr)
+        print(f"Fehler: Die Sammlung {fehler} trägt noch die Marke einer Wiederherstellung. Sagte diese "
+              "„Eingespielt und geprüft ist alles“, die Marke löschen; sonst in einer neuen, leeren "
+              "Umgebung noch einmal wiederherstellen (sicherung/README.md).", file=sys.stderr)
     except psycopg.OperationalError:
         print("Fehler: PostgreSQL ist nicht erreichbar (lokal/README.md).", file=sys.stderr)
     except KeyboardInterrupt:

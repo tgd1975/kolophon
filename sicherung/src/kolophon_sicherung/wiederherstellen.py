@@ -2,11 +2,13 @@
 
 Erst wird alles geprüft: jede Datei vollständig, die Spalten gegen den Vertrag, die Umgebung
 leer. Dann die Marke der Pipeline, die Dateien, die Tabellen und zuletzt in einer Transaktion die
-Datenbank des Servers samt `stand.json`. Bricht es dazwischen ab, bleibt die Marke liegen: Die
-Sammlung gilt nirgends als vollständig.
+Datenbank des Servers samt `stand.json`. Bricht es vor dieser Transaktion ab, bleibt die Marke
+liegen und der Server kennt die Sammlung nicht. Danach ist alles da; bliebe nur die Marke
+liegen, sagt das eine eigene Meldung.
 """
 import contextlib
 import os
+import tempfile
 from pathlib import Path
 
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, schema_name
@@ -20,6 +22,8 @@ from .sicherung import (Sicherung, anzeige, fehlende_spalten, pflichtspalten, pr
 
 HALB = ("Die Wiederherstellung ist unvollständig abgebrochen. Nichts davon verwenden: in einer "
         "neuen, leeren Umgebung noch einmal wiederherstellen (sicherung/README.md).")
+MARKE_BLIEB = ("Eingespielt und geprüft ist alles, nur die Marke ließ sich nicht entfernen: {}. Solange "
+               "sie liegt, läuft die Pipeline nicht; die Datei von Hand löschen.")
 
 
 def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, passwort: str,
@@ -57,8 +61,12 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
         except BaseException:
             melde(HALB)
             raise
-        for marke in marken:
-            marke.unlink()
+        try:
+            for marke in marken:
+                marke.unlink()
+        except BaseException:
+            melde(MARKE_BLIEB.format(", ".join(str(m) for m in marken if m.exists())))
+            raise
     # Was das Programm seit der Sicherung dazubekommen hat
     if offen := datenbank.migriere():
         melde(f"Datenbank nachgezogen: {', '.join(offen)}")
@@ -96,6 +104,12 @@ def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
     for s in gesichert:
         _pruefe_spalten(s, melde)
 
+    _pruefe_schreibbar(orte.bilder)
+    if any(n.startswith("pilot/") for s in gesichert for n in s.verzeichnis["eintraege"]):
+        _pruefe_schreibbar(orte.pilot_wurzel)
+    if any(s.eigene is not None for s in gesichert) and not orte.besondere.exists():
+        _pruefe_schreibbar(orte.besondere.parent)
+
     belegt = [*wo.belegt(orte), *(f"Tabelle {t}" for t in tabellen.belegt()),
               *(f"Datenbank {t}" for t in datenbank.belegt())]
     if belegt:
@@ -124,6 +138,13 @@ def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
     return eigene
 
 
+def _pruefe_schreibbar(ordner: Path) -> None:
+    """Vor dem ersten Schreiben: Sonst bräche es mittendrin ab, und die Umgebung wäre verbraucht."""
+    da = next(p for p in (ordner, *ordner.parents) if p.exists())
+    if not da.is_dir() or not os.access(da, os.W_OK | os.X_OK):
+        raise Abgelehnt(f"Nach {ordner} lässt sich nicht schreiben. Nichts geschrieben.")
+
+
 def _eigene_listen(eigene: bytes | None, ziel: Path, melde) -> None:
     """Abweichendes hat `_pruefe_ziel` schon ausgeschlossen."""
     if eigene is None:
@@ -141,8 +162,9 @@ def _lege_ab(ziel: Path, inhalt: bytes) -> None:
     if ziel.exists():
         raise Abgelehnt(f"{ziel} gibt es schon und wird nicht überschrieben.")
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    halb = ziel.with_name(f".{ziel.name}.tmp")
-    with open(halb, "wb") as datei:
+    # Neu angelegt (O_EXCL) und nur für den Besitzer lesbar (0600)
+    griff, halb = tempfile.mkstemp(prefix=f".{ziel.name}.", dir=ziel.parent)
+    with os.fdopen(griff, "wb") as datei:
         datei.write(inhalt)
         datei.flush()
         os.fsync(datei.fileno())

@@ -1,4 +1,6 @@
 """Nur vollständig Geprüftes, nur in eine leere Umgebung, und ein Abbruch bleibt erkennbar."""
+from pathlib import Path
+import os
 import io
 import subprocess
 import tarfile
@@ -9,6 +11,7 @@ import pytest
 from conftest import PASSWORT, fuelle, schreibe
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, Unvollstaendig
 from kolophon_sicherung import wiederherstellen
+from kolophon_sicherung.orte import Orte
 from kolophon_sicherung.fehler import Abgelehnt
 
 
@@ -272,3 +275,66 @@ def test_sagt_beim_einspielen_was_mit_den_eigenen_listen_geschieht(quelle, neu, 
     meldungen = []
     zurueck(neu, quelle.sichere(), melde=meldungen.append)
     assert any(meldung.format(neu.orte.besondere) in m for m in meldungen), meldungen
+
+
+def test_eingespielte_dateien_liest_nur_der_besitzer(quelle, neu):
+    datei = quelle.sichere()
+    vorher = os.umask(0)
+    try:
+        zurueck(neu, datei)
+    finally:
+        os.umask(vorher)
+    wurzel = neu.orte.bilder.parents[1]
+    rechte = {p.relative_to(wurzel).as_posix(): p.stat().st_mode & 0o777
+              for p in wurzel.rglob("*") if p.is_file() and not p.name.startswith(".")}
+    assert rechte and set(rechte.values()) == {0o600}, rechte
+
+
+def _listen_ort_ist_nicht_schreibbar(u, tmp_path):
+    (tmp_path / "datei").write_text("")
+    u.orte = Orte(u.orte.bilder, tmp_path / "datei" / "besondere.toml")
+
+
+def _pilot_ort_ist_eine_datei(u, tmp_path):
+    u.orte.pilot_wurzel.write_text("")
+
+
+def _pilot_ort_ohne_schreibrecht(u, tmp_path):
+    u.orte.pilot_wurzel.mkdir()
+    u.orte.pilot_wurzel.chmod(0o500)
+
+
+@pytest.mark.parametrize("hindernis", [
+    _listen_ort_ist_nicht_schreibbar, _pilot_ort_ist_eine_datei, _pilot_ort_ohne_schreibrecht])
+def test_was_sich_nicht_schreiben_laesst_faellt_vorher_auf(quelle, neu, tmp_path, hindernis):
+    datei = quelle.sichere()
+    hindernis(neu, tmp_path)
+    try:
+        with pytest.raises(Abgelehnt, match="nicht schreiben"):
+            zurueck(neu, datei)
+        assert not neu.tabellen.schemas and not neu.datenbank.belegt()
+        assert list(neu.orte.bilder.iterdir()) == []
+    finally:
+        if neu.orte.pilot_wurzel.is_dir():
+            neu.orte.pilot_wurzel.chmod(0o700)
+
+
+@pytest.mark.parametrize("fehler", [KeyboardInterrupt, OSError])
+def test_abbruch_nach_dem_abschluss_sagt_dass_alles_da_ist(quelle, neu, monkeypatch, fehler):
+    """Die Datenbank ist festgeschrieben, nur die Marke liegt noch."""
+    datei = quelle.sichere()
+    echt = Path.unlink
+
+    def unlink(pfad, *args, **kwargs):
+        if pfad.name == UNVOLLSTAENDIG:
+            raise fehler
+        echt(pfad, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    meldungen = []
+    with pytest.raises(fehler):
+        zurueck(neu, datei, melde=meldungen.append)
+    assert neu.datenbank.belegt()
+    marke = str(neu.orte.sammlung("probe-a") / UNVOLLSTAENDIG)
+    assert any("Eingespielt und geprüft ist alles" in m and marke in m for m in meldungen), meldungen
+    assert wiederherstellen.HALB not in meldungen

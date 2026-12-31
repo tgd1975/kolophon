@@ -5,6 +5,7 @@ import pytest
 
 from conftest import MARKE, PASSWORT
 from kolophon_sicherung import cli
+from kolophon_sicherung.fehler import Abgelehnt
 
 
 def eingabe(monkeypatch, text):
@@ -42,3 +43,18 @@ def test_ohne_umgebung(monkeypatch, capsys, tmp_path):
         monkeypatch.delenv(name, raising=False)
     assert cli.main(["sichern", "probe-a", "--ziel", str(tmp_path)]) == 1
     assert "kolophon-lokal status" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("befehl, geht", [("wiederherstellen", True), ("sichern", False),
+                                          ("migrieren", False)])
+def test_genannte_listendatei_darf_nur_beim_einspielen_fehlen(tmp_path, monkeypatch, befehl, geht):
+    """Sie steckt in der Sicherung und entsteht erst dabei."""
+    for name, wert in {"SPARK_REMOTE": "sc://localhost:1", "KOLOPHON_KATALOG": "k",
+                       "KOLOPHON_BILDER": str(tmp_path / "bilder"),
+                       "KOLOPHON_BESONDERE": str(tmp_path / "fehlt.toml")}.items():
+        monkeypatch.setenv(name, wert)
+    if geht:
+        assert cli._einstellungen(befehl).katalog == "k"
+    else:
+        with pytest.raises(Abgelehnt, match="KOLOPHON_BESONDERE"):
+            cli._einstellungen(befehl)
