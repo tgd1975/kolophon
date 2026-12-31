@@ -154,7 +154,7 @@ ANFRAGE = Anfrage(aufgabe="ruecken_lesen", modell="erfunden-1", prompt="Lies den
 
 
 class _Netz:
-    """Statt `urlopen`: merkt sich die Sendung und liefert, was vorgegeben ist."""
+    """Statt der Verbindung: merkt sich die Sendung und liefert, was vorgegeben ist."""
 
     def __init__(self, antwort):
         self.antwort, self.sendungen = antwort, []
@@ -173,7 +173,7 @@ def _mistral():
 def test_mistral_schickt_schema_bild_und_auftrag_getrennt(monkeypatch):
     netz_ersatz = _Netz(json.dumps({"choices": [{"message": {"content": '{"a":1}'}}],
                                     "usage": {"prompt_tokens": 11, "completion_tokens": 3}}).encode())
-    monkeypatch.setattr(urllib.request, "urlopen", netz_ersatz)
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", netz_ersatz)
     antwort = _mistral().frage(ANFRAGE)
     assert (antwort.inhalt, antwort.eingabe_token, antwort.ausgabe_token) == ('{"a":1}', 11, 3)
     (sendung,) = netz_ersatz.sendungen
@@ -205,7 +205,7 @@ def _http(code):
     (urllib.error.URLError("weg"), ModellNichtErreichbar, False),
 ])
 def test_mistral_fehler_nennen_keine_inhalte(monkeypatch, fehler, erwartet, abgerechnet):
-    monkeypatch.setattr(urllib.request, "urlopen", _Netz(fehler))
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", _Netz(fehler))
     with pytest.raises(erwartet) as gefangen:
         _mistral().frage(ANFRAGE)
     assert "testwert" not in str(gefangen.value)

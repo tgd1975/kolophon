@@ -58,8 +58,9 @@ def _anschluesse(konfig):
 def _speicher(katalog: str):
     from pyspark.sql import SparkSession
 
-    from .speicher_spark import SparkSpeicher
+    from .speicher_spark import SparkSpeicher, ohne_werte_im_protokoll
 
+    ohne_werte_im_protokoll()  # schon der Aufbau der Sitzung kann protokollieren
     # Eine Sitzung je Programm, siehe lokal/README.md
     return SparkSpeicher(SparkSession.builder.getOrCreate(), katalog)
 

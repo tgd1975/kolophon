@@ -83,8 +83,17 @@ def test_ausfall_des_modells_laesst_warten_und_holt_nach(welt):
 
 
 def test_abgelehnte_anfrage_endet_nach_zwei_versuchen(welt):
+    """Gilt, sobald Modell und Prompt schon einmal eine brauchbare Antwort gegeben haben."""
     welt.lege_ab()
-    _ersatz(welt, "buchruecken_finden", [ModellLehntAb("HTTP 400")] * 2)
+    echtes, aufrufe = welt.modell.frage, []
+
+    def das_zweite_bild_wird_abgelehnt(anfrage):
+        aufrufe.append(anfrage.aufgabe)
+        if anfrage.aufgabe == "buchruecken_finden" and aufrufe.count(anfrage.aufgabe) in (2, 3):
+            raise ModellLehntAb("HTTP 400")
+        return echtes(anfrage)
+
+    welt.modell.frage = das_zweite_bild_wird_abgelehnt
     welt.lauf()
     assert _staende(welt).count(("fehlgeschlagen", "ki_antwort_ungueltig")) == 1
 

@@ -4,7 +4,10 @@ also auch ohne Ortsdaten; die Originale bleiben, wie sie sind.
 import io
 import math
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
+
+# Ein JPEG fasst 65 535 Pixel je Kante. So bleibt auch ein gedrehter Ausschnitt (Diagonale) darunter.
+_KANTE_HOECHSTENS = 32_000
 
 
 class BildUnlesbar(Exception):
@@ -15,10 +18,12 @@ def oeffnen(daten: bytes, pixel_hoechstens: int) -> Image.Image:
     """Richtig herum (EXIF-Ausrichtung angewandt), in RGB und ohne Metadaten."""
     try:
         bild = Image.open(io.BytesIO(daten), formats=("JPEG", "PNG", "WEBP"))
-        if bild.width * bild.height > pixel_hoechstens:
-            raise BildUnlesbar("zu viele Pixel")
+        if bild.width * bild.height > pixel_hoechstens or max(bild.size) > _KANTE_HOECHSTENS:
+            raise BildUnlesbar("zu groß")
         bild = ImageOps.exif_transpose(bild).convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as fehler:
+    except BildUnlesbar:
+        raise
+    except Exception as fehler:  # Kaputte Metadaten werfen auch SyntaxError oder struct.error
         raise BildUnlesbar(type(fehler).__name__) from None
     bild.info.clear()
     return bild

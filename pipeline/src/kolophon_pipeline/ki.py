@@ -40,11 +40,23 @@ def _ohne_leere(wert):
     return None if isinstance(wert, str) and not wert.strip() else wert
 
 
+def _keine_konstante(name: str):
+    raise ValueError("NaN und Infinity sind kein JSON")
+
+
+def _ganz(text: str):
+    """1.0 gilt laut Schema als ganze Zahl; hier wird es auch eine."""
+    zahl = float(text)
+    return int(zahl) if zahl.is_integer() and abs(zahl) < 2**53 else zahl
+
+
 def auslesen(aufgabe: str, inhalt: str | None,
              pruefung: Callable[[dict], bool] | None = None) -> dict | None:
     """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None."""
     try:
-        daten = json.loads(inhalt or "")
+        daten = json.loads(inhalt or "", parse_constant=_keine_konstante, parse_float=_ganz)
+        # Einzelne Surrogate lassen sich nicht speichern
+        json.dumps(daten, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         return None
     if not vertrag.ist_gueltig(f"ki/{aufgabe}", daten):
@@ -117,6 +129,13 @@ class KiDienst:
         )
         return any(n >= self.konfig.ki["ungueltige_antworten_hoechstens"] for n in unbrauchbar.values())
 
+    def _je_brauchbar(self, aufgabe: str) -> bool:
+        """Ob es mit diesem Modell und Prompt schon eine gültige Antwort zur Aufgabe gab."""
+        return any(
+            z["gueltig"] and self._ist_aktuell(z)
+            for (name, _), zeilen in self._je_eingabe().items() if name == aufgabe for z in zeilen
+        )
+
     def versuche(self, aufgabe: str, eingabe: str) -> int:
         return max((z["versuch"] for z in self._je_eingabe().get((aufgabe, eingabe), ())), default=0)
 
@@ -173,6 +192,11 @@ class KiDienst:
                 self._festhalten(zeile, None, False, kosten=reserve if fehler.abgerechnet else 0.0)
                 return Offen(NICHT_ERREICHBAR)
             except ModellLehntAb:
+                if not self._je_brauchbar(aufgabe):
+                    # Vielleicht passt die Form der Anfrage nicht: kein Foto deswegen aufgeben
+                    self._ausgefallen = True
+                    self._festhalten(zeile, None, False, kosten=0.0)
+                    return Offen(NICHT_ERREICHBAR)
                 self._festhalten(zeile, "", False, kosten=0.0)
                 continue
             gueltig = auslesen(aufgabe, antwort.inhalt, pruefung) is not None
@@ -181,7 +205,7 @@ class KiDienst:
             else:
                 kosten = self._kosten(antwort.eingabe_token, antwort.ausgabe_token)
             zeile = self._festhalten(
-                zeile, antwort.inhalt or "", gueltig, kosten=kosten,
+                zeile, (antwort.inhalt or "").encode("utf-8", "replace").decode(), gueltig, kosten=kosten,
                 eingabe_token=antwort.eingabe_token, ausgabe_token=antwort.ausgabe_token,
             )
             if gueltig:

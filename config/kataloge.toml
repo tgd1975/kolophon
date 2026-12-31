@@ -3,6 +3,8 @@
 # Der italienische Verbundkatalog SBN fehlt: Für Programme ist nur Z39.50 dokumentiert.
 
 treffer_hoechstens = 5
+# Meiste Versuche je Abfrage und Tag (UTC), wenn ein Katalog nicht oder mit Fehlern antwortet
+versuche_je_tag = 3
 zeitlimit_sekunden = 30
 # Neutral, ohne Angaben zum Benutzer oder Projekt
 kennung = "catalog-client/1.0"

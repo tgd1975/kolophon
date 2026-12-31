@@ -12,7 +12,7 @@ _EPOCHE = datetime(1970, 1, 1, tzinfo=UTC)
 
 # pyspark schreibt bei einem Fehler Meldung, Abfrage, Plan und damit Werte ins Protokoll
 _PROTOKOLLE_MIT_WERTEN = (
-    "SQLQueryContextLogger", "DataFrameQueryContextLogger", "pyspark.sql.connect.client.logging",
+    "SQLQueryContextLogger", "DataFrameQueryContextLogger", "pyspark.sql.connect.logging",
 )
 
 

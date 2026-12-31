@@ -39,6 +39,23 @@ def von_hand(exemplar: str, werte: dict) -> dict:
     return {"ausgabe": ids.kennung("ausgabe", "hand", exemplar), **ergebnis}
 
 
+def _kurz(wert, zeichen: int):
+    return wert[:zeichen] if isinstance(wert, str) else wert
+
+
+def _auswahltext(buch: dict, kandidaten: tuple[dict, ...]) -> str:
+    """Gekürzt, damit auch die längsten Angaben unter der Token-Grenze für die Wahl bleiben."""
+    grenzen = {"autor": 150, "autoren": 60, "titel": 150, "verlag": 80, "auflage": 40}
+    ausgaben = []
+    for z in kandidaten:
+        eintrag = {n: _kurz(z[n], grenzen.get(n, 20)) for n in (
+            "autoren", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn", "sprache")}
+        eintrag["autoren"] = [_kurz(a, grenzen["autoren"]) for a in z["autoren"][:4]]
+        ausgaben.append(eintrag)
+    return ids.kanonisch(
+        {"buch": {n: _kurz(w, grenzen.get(n, 20)) for n, w in buch.items()}, "ausgaben": ausgaben})
+
+
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
               isbn_herkunft: str = "gescannten ISBN") -> Wahl:
@@ -68,14 +85,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
         return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
-    text = ids.kanonisch({
-        "buch": {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn},
-        "ausgaben": [
-            {n: z[n] for n in ("autoren", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn",
-                               "sprache")}
-            for z in kandidaten
-        ],
-    })
+    text = _auswahltext(
+        {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
     if antwort is None or antwort.daten["index"] is None:
         return Wahl(**wahl, begruendung=antwort and antwort.daten["begruendung"])

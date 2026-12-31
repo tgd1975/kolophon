@@ -42,7 +42,8 @@ def text(wert: object, hoechstens: int = 500) -> str | None:
     if not isinstance(wert, str):
         return None
     # DNB klammert Artikel mit unsichtbaren Zeichen
-    sauber = "".join(z for z in wert if unicodedata.category(z) != "Cc" or z in "\n\t")
+    # Einzelne Surrogate lassen sich nicht speichern
+    sauber = "".join(z for z in wert if unicodedata.category(z) not in ("Cc", "Cs") or z in "\n\t")
     return lesbar(" ".join(sauber.split())[:hoechstens].strip())
 
 

@@ -1,0 +1,311 @@
+"""Was von außen kommt, bricht keinen Lauf ab und bringt Schlüssel und Werte nicht weiter."""
+import email.message
+import http.client
+import io
+import json
+import os
+import struct
+import subprocess
+import sys
+import urllib.request
+import urllib.response
+
+import pytest
+from PIL import Image
+
+from hilfen import CONFIG, WURZEL, Speicher, Uhr, lege_buch_ab
+from kolophon_pipeline import ausgaben, bilder, cli, konfiguration
+from kolophon_pipeline.kataloge import KatalogDienst, netz
+from kolophon_pipeline.kataloge.basis import Suche, text
+from kolophon_pipeline.kataloge.bnf import Bnf
+from kolophon_pipeline.mistral import Mistral, lies_antwort
+from kolophon_pipeline.modell import Anfrage, Antwort, ModellLehntAb, ModellNichtErreichbar
+from kolophon_pipeline.tabellen import Tabellen
+
+ANFRAGE = Anfrage(aufgabe="ruecken_lesen", modell="erfunden-1", prompt="Lies.",
+                  schema={}, ausgabe_token_hoechstens=10)
+
+
+def _konfig():
+    return konfiguration.laden(CONFIG, WURZEL / "prompts")
+
+
+# --- Weiterleitungen ---
+
+def _leitet_weiter(monkeypatch, ziel: str, gesehen: list) -> None:
+    """Jede Verbindung wird mit 302 beantwortet; `gesehen` nennt Adresse und Köpfe."""
+
+    def https_open(self, sendung):
+        gesehen.append((sendung.full_url, {**sendung.headers, **sendung.unredirected_hdrs}))
+        kopf = email.message.Message()
+        kopf["Location"] = ziel
+        code = 302 if len(gesehen) == 1 else 200
+        antwort = urllib.response.addinfourl(io.BytesIO(b"{}"), kopf, sendung.full_url, code)
+        antwort.msg = "Found"
+        return antwort
+
+    monkeypatch.setattr(urllib.request.HTTPSHandler, "https_open", https_open)
+
+
+@pytest.mark.parametrize("ziel", [
+    "https://anderswo.example.invalid/x", "http://api.example.invalid/x", "https://api.example.invalid/x",
+])
+def test_mistral_folgt_keiner_weiterleitung(monkeypatch, ziel):
+    gesehen = []
+    _leitet_weiter(monkeypatch, ziel, gesehen)
+    with pytest.raises(ModellNichtErreichbar):
+        Mistral("https://api.example.invalid/v1", "nur-ein-testwert", 5).frage(ANFRAGE)
+    assert [adresse for adresse, _ in gesehen] == ["https://api.example.invalid/v1"]
+
+
+@pytest.mark.parametrize("ziel", ["https://anderswo.example.invalid/x", "http://katalog.example.invalid/x"])
+def test_katalog_folgt_keiner_weiterleitung_hinaus(monkeypatch, ziel):
+    gesehen = []
+    _leitet_weiter(monkeypatch, ziel, gesehen)
+    assert netz.abrufer("test/1", 5)("https://katalog.example.invalid/a") == (302, "")
+    assert len(gesehen) == 1
+
+
+def test_katalog_folgt_auf_demselben_rechner(monkeypatch):
+    gesehen = []
+    _leitet_weiter(monkeypatch, "https://katalog.example.invalid/b", gesehen)
+    assert netz.abrufer("test/1", 5)("https://katalog.example.invalid/a") == (200, "{}")
+    assert [a for a, _ in gesehen][-1] == "https://katalog.example.invalid/b"
+
+
+# --- Abgerissene und unsinnige Antworten ---
+
+class _Abgerissen(io.BytesIO):
+    status = 200
+
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"")
+
+
+def test_abgerissene_antwort_gilt_als_abgerechnet(monkeypatch):
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", lambda *a, **kw: _Abgerissen())
+    with pytest.raises(ModellNichtErreichbar) as gefangen:
+        Mistral("https://api.example.invalid/v1", "x", 5).frage(ANFRAGE)
+    assert gefangen.value.abgerechnet
+    with pytest.raises(netz.KatalogNichtErreichbar):
+        netz.abrufer("test/1", 5)("https://katalog.example.invalid/a")
+
+
+@pytest.mark.parametrize("token", ['"viele"', "-5", "1.5", "true", "1" + "0" * 30, "null"])
+def test_token_die_keine_sind(token):
+    roh = ('{"choices": [{"message": {"content": "{}"}}], "usage": '
+           f'{{"prompt_tokens": {token}, "completion_tokens": 3}}}}').encode()
+    antwort = lies_antwort(roh)
+    assert (antwort.inhalt, antwort.eingabe_token, antwort.ausgabe_token) == ("{}", None, 3)
+
+
+def test_tief_verschachtelte_antwort_ist_leer():
+    assert lies_antwort(b"[" * 100_000).inhalt is None
+
+
+# --- Formal gültige Antworten ---
+
+@pytest.mark.parametrize("aufgabe, alt, neu", [
+    ("buchruecken_finden", '"boden": 1', '"boden": 1000000000000'),
+    ("buchruecken_finden", '"winkel": 0', '"winkel": NaN'),
+    ("buchruecken_finden", '"winkel": 0', '"winkel": Infinity'),
+    ("buchruecken_finden", '"boden": 1', '"boden": 1.0'),
+    ("ruecken_lesen", '"verlag": null', '"verlag": "\\ud800"'),
+    ("ruecken_lesen", '"verlag": null', '"verlag": "\ud800"'),
+], ids=["boden-riesig", "nan", "unendlich", "boden-1.0", "surrogat-im-wert", "surrogat-roh"])
+def test_seltsame_antwort_haelt_keinen_lauf_auf(welt, aufgabe, alt, neu):
+    welt.lege_ab()
+    echtes, offen = welt.modell.frage, [True]
+
+    def frage(anfrage):
+        antwort = echtes(anfrage)
+        if anfrage.aufgabe != aufgabe or not offen:
+            return antwort
+        offen.pop()
+        assert alt in antwort.inhalt
+        return Antwort(antwort.inhalt.replace(alt, neu), 1000, 100)
+
+    welt.modell.frage = frage
+    welt.lauf()
+    welt.lauf()
+    assert not offen
+    for z in welt.zeilen("ki_antworten"):
+        (z["rohantwort"] or "").encode()  # alles lässt sich speichern
+    assert welt.zeilen("exemplare")
+    for z in welt.zeilen("exemplare"):
+        repr(z).encode()
+
+
+def test_index_als_kommazahl_waehlt_die_ausgabe(welt):
+    welt.lege_ab()
+    echtes = welt.modell.frage
+
+    def frage(anfrage):
+        antwort = echtes(anfrage)
+        if anfrage.aufgabe != "ausgabe_waehlen":
+            return antwort
+        return Antwort(antwort.inhalt.replace('"index": 0', '"index": 0.0'), 1000, 100)
+
+    welt.modell.frage = frage
+    welt.lauf()
+    welt.lauf()
+    assert welt.zeilen("exemplare")
+
+
+def test_surrogat_aus_einem_katalog_wird_entfernt():
+    assert text("Er\ud800funden") == "Erfunden"
+
+
+# --- Bilder ---
+
+def _jpeg_mit_exif() -> bytes:
+    """Gedrehtes JFIF, dessen Ausrichtung sich nicht zurückschreiben lässt (struct.error)."""
+    eintraege = [struct.pack(">HHI", 0x0112, 3, 1) + b"\x00\x06\x00\x00",
+                 struct.pack(">HHI", 0x0100, 2, 4) + b"abc\x00"]
+    exif = (b"Exif\x00\x00MM\x00*\x00\x00\x00\x08" + struct.pack(">H", len(eintraege))
+            + b"".join(eintraege) + bytes(4))
+    ablage = io.BytesIO()
+    Image.new("RGB", (40, 30)).save(ablage, "JPEG", exif=exif)
+    return ablage.getvalue()
+
+
+def _png(stelle: int, ersatz: bytes) -> bytes:
+    ablage = io.BytesIO()
+    Image.new("RGB", (40, 30), (200, 10, 10)).save(ablage, "PNG")
+    daten = bytearray(ablage.getvalue())
+    start = daten.find(b"IDAT") + stelle
+    daten[start:start + len(ersatz)] = ersatz
+    return bytes(daten)
+
+
+def _breit() -> bytes:
+    ablage = io.BytesIO()
+    Image.new("L", (40_000, 2)).save(ablage, "PNG")
+    return ablage.getvalue()
+
+
+@pytest.mark.parametrize("inhalt", [
+    _jpeg_mit_exif(), _png(-4, struct.pack(">I", 5)), _png(8, b"\xff\xff"), _breit(),
+], ids=["exif", "png-laenge", "png-daten", "zu-breit"])
+def test_kaputtes_bild_ist_unlesbar_und_haelt_nichts_auf(welt, inhalt):
+    with pytest.raises(bilder.BildUnlesbar):
+        bilder.oeffnen(inhalt, 60_000_000)
+    lege_buch_ab(welt, [("vorderseite", inhalt, None)])
+    welt.lauf()
+    welt.lauf()
+    assert [(z["stand"], z["fehler"]) for z in welt.zeilen("auftraege")] == [
+        ("fehlgeschlagen", "bild_unlesbar")]
+
+
+# --- Kataloge ---
+
+def test_bnf_klammern_brauchen_keine_quadratische_zeit():
+    eintrag = f"Name{' ' * 200_000}x"
+    antwort = (
+        '<r:searchRetrieveResponse xmlns:r="http://www.loc.gov/zing/srw/" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/"><r:recordData>'
+        f"<dc:publisher>{eintrag}</dc:publisher><dc:title>T (1)</dc:title>"
+        "</r:recordData></r:searchRetrieveResponse>")
+    (satz,) = Bnf().lies(antwort)  # mit dem quadratischen Ausdruck Minuten
+    assert satz["verlag"].startswith("Name")
+
+
+def test_hoechstens_so_viele_treffer_wie_erbeten():
+    docs = [{"title": f"T{i}", "editions": {"docs": [{"key": f"/books/OL{i}M", "title": f"T{i}"}]}}
+            for i in range(40)]
+    konfig = _konfig()
+    dienst = KatalogDienst(Tabellen(Speicher(), "probe"), konfig.kataloge,
+                           lambda url: (200, json.dumps({"docs": docs})), Uhr(), schlaf=lambda s: None)
+    treffer = dienst.frage("openlibrary", Suche(titel="T"))
+    assert len(treffer.saetze) == konfig.kataloge["treffer_hoechstens"]
+
+
+def test_text_fuer_die_wahl_bleibt_unter_der_token_grenze():
+    konfig = _konfig()
+    lang = "ü" * 500
+    kandidaten = tuple(
+        {"autoren": [lang] * 100, "titel": lang, "verlag": lang, "auflage": lang,
+         "erscheinungsjahr": 1999, "isbn": "9783000000010", "sprache": "de", "ausgabe": str(i)}
+        for i in range(konfig.kataloge["treffer_hoechstens"]))
+    text_ = ausgaben._auswahltext(
+        {"titel": lang, "autor": lang, "verlag": lang, "sprache": "de", "isbn": None}, kandidaten)
+    grenze = konfig.ki["aufgaben"]["ausgabe_waehlen"]["eingabe_token_hoechstens"]
+    assert len(text_) + len(konfig.prompts["ausgabe_waehlen"].text) < grenze
+
+
+def test_fehlschlaege_zaehlen_je_tag():
+    speicher, abrufe, uhr = Speicher(), [], Uhr()
+    konfig = _konfig()
+
+    def kaputt(url):
+        abrufe.append(url)
+        return 503, ""
+
+    def lauf():
+        dienst = KatalogDienst(Tabellen(speicher, "probe"), konfig.kataloge, kaputt, uhr,
+                               schlaf=lambda s: None)
+        dienst.frage("openlibrary", Suche(titel="a"))
+        dienst.spuelen()
+
+    for _ in range(5):
+        lauf()
+    assert len(abrufe) == konfig.kataloge["versuche_je_tag"]
+    uhr.weiter(days=1)
+    lauf()
+    assert len(abrufe) == konfig.kataloge["versuche_je_tag"] + 2  # mit einer Wiederholung
+    nummern = [z["katalogantwort"] for z in speicher.lesen("probe", "katalogantworten")]
+    assert len(set(nummern)) == len(nummern) == len(abrufe)
+
+
+# --- Abgelehnte Form ---
+
+def test_abgelehnte_form_gibt_kein_foto_auf(welt):
+    """Lehnt das Modell schon die Anfrage an sich ab, warten die Fotos, statt zu scheitern."""
+    welt.lege_ab()
+    echtes, aufrufe = welt.modell.frage, []
+
+    def lehnt_ab(anfrage):
+        aufrufe.append(anfrage)
+        raise ModellLehntAb("HTTP 422")
+
+    welt.modell.frage = lehnt_ab
+    for _ in range(3):
+        welt.lauf()
+        welt.uhr.weiter(minutes=1)
+    assert len(aufrufe) == 3, "je Lauf ein Versuch, dann Ruhe"
+    assert {(z["stand"], z["fehler"]) for z in welt.zeilen("auftraege")} == {
+        ("wartet", "ki_nicht_erreichbar")}
+    welt.modell.frage = echtes
+    welt.lauf()
+    assert {z["stand"] for z in welt.zeilen("auftraege")} == {"verarbeitet"}
+
+
+# --- Protokoll von pyspark ---
+
+PRUEFUNG = """
+import logging
+from kolophon_pipeline.speicher_spark import ohne_werte_im_protokoll
+ohne_werte_im_protokoll()
+from pyspark.sql.connect.logging import logger
+print(logger.isEnabledFor(logging.CRITICAL))
+"""
+
+
+def test_pyspark_protokolliert_auch_mit_stufe_keine_werte():
+    umgebung = os.environ | {"SPARK_CONNECT_LOG_LEVEL": "debug"}
+    lauf = subprocess.run([sys.executable, "-c", PRUEFUNG], env=umgebung, capture_output=True,
+                          text=True)
+    assert lauf.stdout.strip() == "False", lauf.stderr[-2000:]
+
+
+def test_protokoll_ist_vor_dem_aufbau_der_sitzung_aus(monkeypatch):
+    from pyspark.logger import PySparkLogger
+    from pyspark.sql import SparkSession
+
+    logger = PySparkLogger.getLogger("pyspark.sql.connect.logging")
+    monkeypatch.setattr(logger, "disabled", False)
+    beim_aufbau = []
+    monkeypatch.setattr(type(SparkSession.builder), "getOrCreate",
+                        lambda self: beim_aufbau.append(logger.disabled))
+    cli._speicher("kolophon_test")
+    assert beim_aufbau == [True]

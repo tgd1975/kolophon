@@ -43,6 +43,8 @@ In dieser Reihenfolge, jeder wiederholbar:
 | `gold_verkauf` | noch leer (#8), deshalb steht noch nichts in `verarbeitet` |
 | `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
 
+`stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
+
 Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
 einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
 
@@ -55,9 +57,13 @@ bleibt ein Scan offen, der zu keinem Buch dort passt.
 `config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
 nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
 
+Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, liegt es
+vermutlich an der Form: Der Lauf fragt nicht weiter und nichts wird aufgegeben. Weiterleitungen folgt der Aufruf nie.
+
 ## Kataloge
 
-DNB, BnF und Open Library (`config/kataloge.toml`). SBN fehlt: Dort ist nur Z39.50 dokumentiert.
+DNB, BnF und Open Library (`config/kataloge.toml`). SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
+Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
 
 ## Tests
 

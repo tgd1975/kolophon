@@ -13,9 +13,6 @@ from .dnb import Dnb
 from .netz import KatalogNichtErreichbar
 from .openlibrary import OpenLibrary
 
-VERSUCHE_HOECHSTENS = 3  # je Abfrage, über alle Läufe
-
-
 def vorhandene() -> dict[str, Katalog]:
     return {k.name: k for k in (Dnb(), Bnf(), OpenLibrary())}
 
@@ -62,6 +59,7 @@ class KatalogDienst:
                     saetze = self.kataloge[quelle].lies(z["rohantwort"] or "")
                 except ValueError:
                     continue
+                saetze = saetze[:self.konfig["treffer_hoechstens"]]  # Manche liefern mehr
                 self._treffer[schluessel] = Treffer(tuple(saetze), z["katalogantwort"])
                 return self._treffer[schluessel]
         return None
@@ -73,7 +71,9 @@ class KatalogDienst:
                 return da
             url = self._url(quelle, suche)
             bisher = self._je_abfrage().get((quelle, url), [])
-            if self.abruf is None or quelle in self._ausgefallen or len(bisher) >= VERSUCHE_HOECHSTENS:
+            heute = self.uhr().date()
+            if (self.abruf is None or quelle in self._ausgefallen
+                    or sum(z["zeitpunkt"].date() == heute for z in bisher) >= self.konfig["versuche_je_tag"]):
                 return None
             self._warten(quelle)
             try:

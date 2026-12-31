@@ -1,5 +1,6 @@
 """Mistral über die Chat-Completions-Schnittstelle, mit festem Antwortschema."""
 import base64
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -9,11 +10,19 @@ from .modell import Anfrage, Antwort, ModellLehntAb, ModellNichtErreichbar
 _HOECHSTENS_BYTES = 2_000_000
 
 
+class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
+    """Der Schlüssel geht an keine andere Adresse: Eine Weiterleitung bleibt ein Fehler."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class Mistral:
     def __init__(self, adresse: str, schluessel: str, zeitlimit: float):
         if not adresse.startswith("https://"):
             raise ValueError("Der Schlüssel geht nur über https")
         self.adresse, self._schluessel, self.zeitlimit = adresse, schluessel, zeitlimit
+        self._oeffner = urllib.request.build_opener(_KeineWeiterleitung)
 
     def koerper(self, anfrage: Anfrage) -> dict:
         teile = []
@@ -41,21 +50,30 @@ class Mistral:
         sendung = urllib.request.Request(
             self.adresse,
             data=json.dumps(self.koerper(anfrage)).encode(),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._schluessel}"},
+            headers={"Content-Type": "application/json"},
         )
+        sendung.add_unredirected_header("Authorization", f"Bearer {self._schluessel}")
         try:
-            with urllib.request.urlopen(sendung, timeout=self.zeitlimit) as antwort:
+            with self._oeffner.open(sendung, timeout=self.zeitlimit) as antwort:
                 roh = antwort.read(_HOECHSTENS_BYTES)
         except urllib.error.HTTPError as fehler:
             # Nur der Status: Körper und Köpfe gehören nicht ins Protokoll
-            if fehler.code in (401, 403, 408, 429) or fehler.code >= 500:
+            if 300 <= fehler.code < 400 or fehler.code in (401, 403, 408, 429) or fehler.code >= 500:
                 raise ModellNichtErreichbar(f"HTTP {fehler.code}") from None
             raise ModellLehntAb(f"HTTP {fehler.code}") from None
         except TimeoutError:
             raise ModellNichtErreichbar("Zeitlimit", abgerechnet=True) from None
+        except http.client.HTTPException as fehler:
+            # Abgerissen, nachdem die Anfrage draußen war: Das kann Geld gekostet haben
+            raise ModellNichtErreichbar(type(fehler).__name__, abgerechnet=True) from None
         except OSError as fehler:
             raise ModellNichtErreichbar(type(fehler).__name__) from None
         return lies_antwort(roh)
+
+
+def _token(wert: object) -> int | None:
+    """Sonst gilt die Reserve: Was keine Zahl ist, sagt nichts über die Kosten."""
+    return wert if type(wert) is int and 0 <= wert < 2**31 else None
 
 
 def lies_antwort(roh: bytes) -> Antwort:
@@ -66,6 +84,9 @@ def lies_antwort(roh: bytes) -> Antwort:
         inhalt = daten["choices"][0]["message"]["content"]
         if isinstance(inhalt, list):  # Modelle mit Nachdenkschritt liefern Teile
             inhalt = "".join(t.get("text", "") for t in inhalt if t.get("type") == "text")
-        return Antwort(inhalt, verbrauch.get("prompt_tokens"), verbrauch.get("completion_tokens"))
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        if inhalt is not None and not isinstance(inhalt, str):
+            inhalt = None
+        return Antwort(
+            inhalt, _token(verbrauch.get("prompt_tokens")), _token(verbrauch.get("completion_tokens")))
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         return Antwort(None)

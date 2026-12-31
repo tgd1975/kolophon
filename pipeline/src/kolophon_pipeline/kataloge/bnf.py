@@ -6,7 +6,8 @@ from .basis import Suche, satz, suchtext, xml
 
 _SRW = "{http://www.loc.gov/zing/srw/}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
-_KLAMMER = re.compile(r"\s*\([^()]*\)")
+# Nur am Anfang einer Folge von Leerzeichen ansetzen, sonst wächst die Zeit mit ihrem Quadrat
+_KLAMMER = re.compile(r"(?<!\s)\s*+\([^()]*\)")
 _ROLLEN = {"auteur du texte": "autoren", "traducteur": "uebersetzer", "illustrateur": "illustratoren"}
 
 
