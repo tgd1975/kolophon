@@ -157,6 +157,17 @@ uv run --directory lokal pytest -m dienste   # startet und stoppt die Testumgebu
 Die Dienste-Tests brauchen eine gestoppte Testumgebung, sonst scheitern sie, und legen ihre Daten unter
 `~/.cache/kolophon/dienste-tests/` ab.
 
+## Funktionstest
+
+```sh
+uv run --project server --frozen python -m kolophon_lokal.funktionstest   # Testumgebung muss gestoppt sein
+```
+
+Der Gesamtlauf für Phase 1: künstlicher Kasten, echter Server, echtes Spark, Unity Catalog und PostgreSQL in der
+Testumgebung, Modell und Kataloge nachgestellt. Er läuft in der Umgebung des Servers, weil er dessen Pakete braucht.
+Die Nachstellung hängt nur er an (`funktionstest/haken/`), und sie greift nur im Testkatalog. Anleitung samt Test mit
+Handy und Regal: [docs/funktionstest.md](../docs/funktionstest.md).
+
 ## Versionen ändern
 
 Versionen stehen in `src/kolophon_lokal/versionen.py` (dazu `pyspark` in `pyproject.toml`), Images mit dem Digest
