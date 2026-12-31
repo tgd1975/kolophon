@@ -11,7 +11,7 @@ Bisher gibt es die Erfassungs-App. Sie hält sich an den Vertrag in `contracts/`
 
 ## Stand der ersten Version
 
-Fotografiert wird von Hand, je Foto ein Tipp. Ein ganzer Kasten geht von oben nach unten, je Foto ein Boden; „Nächster Boden“ sagt, dass das nächste Foto tiefer liegt. Selbstauslösen beim Abfahren eines Kastens, Führung am Handy mit Lückenwarnung und die Buch-Automatik aus `docs/konzept.md` fehlen noch. Gebaut wird nur ein Debug-Paket; mit echter Kamera, HTTPS und dem Schlüsselspeicher eines Handys ist die App noch nicht erprobt.
+Fotografiert wird von Hand, je Foto ein Tipp. Ein ganzer Kasten geht von oben nach unten, Boden für Boden, auf jedem Foto nur ein Boden. „Nächster Boden“ sagt, dass das nächste Foto tiefer liegt, und lässt sich zurücknehmen, solange dazu noch kein Foto da ist. Selbstauslösen beim Abfahren eines Kastens, Führung am Handy mit Lückenwarnung und die Buch-Automatik aus `docs/konzept.md` fehlen noch. Gebaut wird nur ein Debug-Paket; mit echter Kamera, HTTPS und dem Schlüsselspeicher eines Handys ist die App noch nicht erprobt.
 
 ## Voraussetzungen
 
@@ -50,5 +50,7 @@ Der Schlüssel liegt verschlüsselt am Handy und gilt nur für die eingestellte 
 Jede Aufnahme liegt in einer Warteschlange, bis der Server sie bestätigt hat. Sie übersteht Netzausfall und Neustart. Deinstallieren löscht auch das noch nicht Gesendete.
 
 Nach der Bestätigung geht das Originalfoto. Am Handy bleiben eine verkleinerte Vorschau je Foto (zum Antippen beim Vormerken), die vom Server geholten Buchrücken und die letzten Rückmeldungen. Sie liegen im privaten Speicher der App und werden nicht in die Cloud gesichert. Was ein Abbruch verwaist liegen ließ, räumt die App beim nächsten Start weg.
+
+Bis ein Foto eingetragen ist, liegt es im privaten Speicher so, wie die Kamera es geliefert hat, samt Metadaten; hochgeladen wird nur die bereinigte Fassung. Lässt sich ein Foto auch nach einigen Versuchen nicht lesen, zeigt es die Warteschlange. Gelöscht wird es nur, wenn du es verwirfst.
 
 Die Schwellen für die Hinweise „unscharf“ und „dunkel“ und der Takt des Abgleichs stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.

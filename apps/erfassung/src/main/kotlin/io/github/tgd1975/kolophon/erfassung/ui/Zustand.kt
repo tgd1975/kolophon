@@ -18,6 +18,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.daten.zusammengesetzt
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
+import io.github.tgd1975.kolophon.erfassung.fach.OffenesRohbild
 import io.github.tgd1975.kolophon.erfassung.fach.Paketinhalt
 import io.github.tgd1975.kolophon.erfassung.fach.bodenstand
 import io.github.tgd1975.kolophon.erfassung.fach.pakete
@@ -51,9 +52,18 @@ data class Stand(
     val bodenWartet: Set<String> = emptySet(),
     /** Was vom Server kam, sich aber nicht lesen lässt. */
     val unlesbar: Int = 0,
+    /** Bilder der Kamera, die noch nicht eingetragen sind. */
+    val rohbilder: List<OffenesRohbild> = emptyList(),
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
+    /** Fotos, die auf einen Menschen warten, weil sie sich nicht eintragen lassen. */
+    val unlesbareRohbilder get() = rohbilder.filter { !it.lesbar }
+
+    /** Noch nicht eingetragene Fotos einer offenen Aufnahme dieser Art. */
+    fun wartendeRohbilder(art: String, exemplar: String?) =
+        rohbilder.filter { it.auftrag?.art == art && it.auftrag.exemplar == exemplar }
+
     fun bilderVon(aufnahme: String) = bilder.filter { it.aufnahme == aufnahme }
 
     fun bodenstand(aufnahme: String) = bodenstand(

@@ -7,6 +7,9 @@ import io.github.tgd1975.kolophon.erfassung.ui.Stand
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonNull
+import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,6 +55,28 @@ class PaketTest {
     private fun gesperrt() = stand().pakete.flatMap { p -> p.gesperrt.map { it.exemplar } }
 
     private fun inPaket(vararg n: Int) = n.forEach { gib(Eingabe.PaketZugeordnet(id(it), "P1")) }
+
+    /** TN8: Der Stand zeigt die ISBN-Listen ohne das, was eine eigene Eingabe herausnimmt. */
+    @Test
+    fun eigeneEingabenNehmenBuecherAusDenListenDesStands() {
+        val eintraege = (1..3).joinToString(",") {
+            """{"exemplar":"${id(it)}","isbn":"9783000000010","titel":null,"standort":{"kasten":"K03"},"paket":null}"""
+        }
+        server.listen = """{"stand":null,"listen":[{"liste":1,"weg":"verkaufen","eintraege":[$eintraege]}]}"""
+        u.laufe()
+        fun inListe() = stand().listen.flatMap { l -> l.eintraege.map { it.exemplar } }
+        assertEquals(listOf(id(1), id(2), id(3)), inListe())
+        gib(Eingabe.Vorgemerkt(exemplar = id(1)))
+        gib(Eingabe.AngabeKorrigiert(id(2), "isbn", JsonNull))
+        assertEquals(listOf(id(3)), inListe())
+    }
+
+    /** TN9: Auch eine ganze Antwort, die sich nicht lesen lässt, wird gemeldet. */
+    @Test
+    fun unlesbareAntwortZaehltImStand() {
+        runBlocking { u.zugriff.schreibe(AblageZeile(Ablage.LISTEN, "{halb")) }
+        assertEquals(1, stand().unlesbar)
+    }
 
     @Test
     fun vorgemerktesStehtNichtMehrImPaketUndWirdZumHerausnehmenGenannt() {

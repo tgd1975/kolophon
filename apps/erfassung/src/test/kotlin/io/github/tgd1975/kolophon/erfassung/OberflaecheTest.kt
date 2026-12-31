@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.os.Looper
@@ -27,6 +28,9 @@ import io.github.tgd1975.kolophon.erfassung.daten.schreibeLang
 import io.github.tgd1975.kolophon.erfassung.ui.AppModell
 import io.github.tgd1975.kolophon.erfassung.ui.Rahmen
 import io.github.tgd1975.kolophon.erfassung.ui.Seite
+import io.github.tgd1975.kolophon.erfassung.ui.StandortScan
+import io.github.tgd1975.kolophon.kamera.Kamerabild
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -147,7 +151,7 @@ class OberflaecheTest {
             val zeile = db.zugriff().aufnahme(aufnahme)!!
             db.zugriff().aendere(zeile.copy(endgueltig = true, grund = "zu_gross"))
         }
-        zeige("1 Aufnahme braucht dich")
+        zeige("1 Aufnahme wartet auf dich")
         regel.onNodeWithText("Wartet: 1 Aufnahme", substring = true).assertDoesNotExist()
     }
 
@@ -249,20 +253,169 @@ class OberflaecheTest {
         zeige("Die Uhr des Handys weicht von der des Servers ab.")
     }
 
-    /** R1: Der Knopf beginnt den nächsten Boden, die Anzeige zählt mit. */
+    private fun speicher() = app.behaelter.speicher(sammlung)
+
+    /** Ein Kasten mit einem Foto je Eintrag; true: mit diesem Foto beginnt ein Boden. */
+    private suspend fun kasten(vararg beginnt: Boolean): Pair<String, List<String>> {
+        val speicher = speicher()
+        val aufnahme = speicher.beginne("kasten", Standort("K03"))
+        val bilder = beginnt.map { wechsel ->
+            speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer()).also {
+                if (wechsel) db.zugriff().schreibe(AblageZeile(Ablage.BODEN + it, aufnahme))
+            }
+        }
+        return aufnahme to bilder
+    }
+
+    private fun oeffneKasten(modell: AppModell) {
+        regel.runOnUiThread { modell.oeffne(Seite.Kasten) }
+        zeige("Kasten K03 ·")
+    }
+
+    /** Ein Rohbild, das liegen bleibt: Die Datenbank kennt die Grenzen nicht, und es ist kein Bild. */
+    private suspend fun rohbildLiegt(art: String = "kasten") = speicher().merkeRohbild(
+        app.behaelter.rohbilder(sammlung), "kein Bild".toByteArray(), 0, art, Standort("K03"), null, null,
+    )
+
+    /** R1, A-43: Der Knopf beginnt den nächsten Boden, die Anzeige zählt mit, ein Hinweis erklärt es. */
     @Test
     fun naechsterBodenImGanzenKasten() {
-        var aufnahme = ""
-        val modell = modell {
-            val speicher = app.behaelter.speicher(sammlung)
-            aufnahme = speicher.beginne("kasten", Standort("K03"))
-            speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer())
-        }
-        regel.runOnUiThread { modell.oeffne(Seite.Kasten) }
+        val modell = modell { kasten(false) }
+        oeffneKasten(modell)
         zeige("Boden 1 · 1 Foto")
-        regel.onNodeWithText("Von oben nach unten, je Foto ein Boden.").assertExists()
+        regel.onNodeWithText(
+            "Von oben nach unten, Boden für Boden. Auf jedem Foto nur ein Boden, die Fotos überlappen sich.",
+        ).assertExists()
         regel.onNodeWithText("Nächster Boden").performScrollTo().performClick()
         zeige("Boden 2 · 0 Fotos")
+        regel.onNodeWithText("Nächster Boden").assertDoesNotExist()
+        // A-42
+        regel.onNodeWithText("Zurücknehmen").performScrollTo().performClick()
+        zeige("Boden 1 · 1 Foto")
+        regel.onNodeWithText("Nächster Boden").assertIsEnabled()
+    }
+
+    /** N1, N4: Solange ein Foto nicht eingetragen ist, weder nächster Boden noch Abschluss. */
+    @Test
+    fun einOffenesRohbildSperrtBodenUndAbschluss() {
+        var aufnahme = ""
+        val modell = modell {
+            aufnahme = kasten(false).first
+            rohbildLiegt()
+        }
+        oeffneKasten(modell)
+        zeige("Ein Foto ist noch nicht eingetragen.")
         regel.onNodeWithText("Nächster Boden").assertIsNotEnabled()
+        regel.onNodeWithText("Kasten abschließen").assertIsNotEnabled()
+        regel.runOnUiThread { modell.schliesse(aufnahme) {} }
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(500)
+        assertEquals(null, runBlocking { db.zugriff().aufnahme(aufnahme) }!!.abgeschlossen)
+    }
+
+    /** N1: Auch während die Kamera noch auslöst. */
+    @Test
+    fun waehrendDesAusloesensIstDerNaechsteBodenGesperrt() {
+        val modell = modell { kasten(false) }
+        oeffneKasten(modell)
+        zeige("Boden 1 · 1 Foto")
+        regel.onNodeWithText("Nächster Boden").assertIsEnabled()
+        val kamera = CompletableDeferred<Kamerabild>()
+        regel.runOnUiThread { modell.nimmAuf({ kamera.await() }, "kasten") {} }
+        regel.waitForIdle()
+        regel.onNodeWithText("Nächster Boden").assertIsNotEnabled()
+    }
+
+    /** N2 */
+    private fun ohneFoto(welches: Int, vararg beginnt: Boolean) {
+        val modell = modell {
+            val (aufnahme, bilder) = kasten(*beginnt)
+            speicher().schliesse(aufnahme)
+            db.zugriff().aendere(db.zugriff().aufnahme(aufnahme)!!.copy(endgueltig = true, grund = "zu_gross"))
+            db.zugriff().schreibe(AblageZeile(Ablage.ABGELEHNTES_BILD + aufnahme, bilder[welches]))
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        zeige("Ohne dieses Foto abschließen")
+        regel.onNodeWithText("Ohne dieses Foto abschließen").performScrollTo().performClick()
+        regel.onNodeWithText("Das Foto wird vom Handy gelöscht", substring = true).assertExists()
+    }
+
+    private val bodenFehlt =
+        "Damit fehlt ein Boden, die Böden darunter rücken auf. Besser den Kasten neu aufnehmen."
+
+    @Test
+    fun weglassenDesEinzigenFotosEinesBodensWarnt() {
+        ohneFoto(0, false, true, false)
+        regel.onNodeWithText(bodenFehlt).assertExists()
+    }
+
+    @Test
+    fun weglassenEinesVonZweiFotosEinesBodensWarntNicht() {
+        ohneFoto(2, false, true, false)
+        regel.onNodeWithText(bodenFehlt).assertDoesNotExist()
+    }
+
+    /** SN1 */
+    @Test
+    fun einNichtLesbaresFotoWirdGezeigtUndBewusstVerworfen() {
+        val dateien = app.behaelter.dateien(sammlung)
+        val modell = modell {
+            dateien.schreibe(dateien.rohbild("kaputt"), "foto".toByteArray())
+            dateien.schreibe(dateien.auftrag("kaputt"), "{halb".toByteArray())
+        }
+        zeige("1 Foto lässt sich nicht lesen")
+        regel.runOnUiThread { modell.oeffne(Seite.Warteschlange) }
+        zeige("Dieses Foto lässt sich nicht lesen.")
+        regel.onNodeWithText("Verwerfen").performScrollTo().performClick()
+        regel.onNodeWithText("Foto verwerfen?").assertExists()
+        regel.onAllNodes(hasText("Verwerfen"))[1].performClick()
+        regel.waitUntil(5_000) { !dateien.rohbild("kaputt").exists() }
+    }
+
+    /** TN6: Ein Etikett einer anderen Sammlung setzt den Standort erst mit Zustimmung. */
+    @Test
+    fun fremdesEtikettNurMitZustimmung() {
+        // Ohne das Recht käme statt der Vorschau die Bitte darum.
+        shadowOf(app as Application).grantPermissions(Manifest.permission.CAMERA)
+        var lies: (String) -> Unit = {}
+        val modell = AppModell(app)
+        regel.setContent { StandortScan(modell) { beiCode, _ -> lies = beiCode } }
+        val vorher = Standort("K03", "B2")
+        regel.runOnIdle { lies("andere-probe/K07/B1") }
+        regel.onNodeWithText("Andere Sammlung").assertExists()
+        assertEquals(vorher, modell.verbindung.standort)
+        regel.onNodeWithText("Abbrechen").performClick()
+        regel.runOnIdle { lies("andere-probe/K07/B1") }
+        assertEquals(vorher, modell.verbindung.standort)
+        regel.runOnIdle { lies("andere-probe/K08/B1") }
+        regel.onNodeWithText("Trotzdem verwenden").performClick()
+        regel.waitForIdle()
+        assertEquals(Standort("K08", "B1"), modell.verbindung.standort)
+    }
+
+    /** TN7 */
+    @Test
+    fun verwerfenDesKastensWarntVorVerlorenerVormerkung() {
+        val modell = modell {
+            val (_, bilder) = kasten(false)
+            db.zugriff().schreibe(AblageZeile(Ablage.MARKIERT + bilder.single(), ""))
+        }
+        oeffneKasten(modell)
+        regel.onNodeWithText("Verwerfen").performScrollTo().performClick()
+        regel.onNodeWithText("In einem dieser Fotos ist ein Buch vorgemerkt.", substring = true).assertExists()
+    }
+
+    /** TN9 */
+    @Test
+    fun einPaketZeigtSeineBuecher() {
+        val modell = modell {
+            buch(1)
+            speicher().gib(Eingabe.PaketZugeordnet(id(1), "P1"))
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Verkauf) }
+        zeige("Pakete")
+        regel.onNodeWithText("Pakete").performClick()
+        zeige("Paket P1")
+        regel.onNodeWithText("Erfundenes Buch 1").assertExists()
     }
 }

@@ -61,6 +61,17 @@ class RegelnSichtTest {
     }
 
     /** P6: Die Felder beginnen mit den Angaben der Ausgabe, Namen mit Beistrich bleiben ganz. */
+    /** TN5: Eine Freigabe mit Ausgabe bestätigt, eine mit null heißt „nur gesehen“. */
+    @Test
+    fun freigabeMitAusgabeBestaetigtOhneNichts() {
+        fun bestaetigt(ausgabe: String?) = Sicht.buecher(
+            listOf(meldung(1)),
+            listOf(eingabe(1, Eingabe.Freigegeben("K03", "B2", listOf(Eingabe.Gesehen(id(1), ausgabe))))),
+        ).getValue(id(1)).bestaetigt
+        assertEquals(true, bestaetigt(id(700)))
+        assertEquals(false, bestaetigt(null))
+    }
+
     @Test
     fun korrekturBeginntMitDenAngabenDerAusgabeUndAutorenAlsListe() {
         val eintraege = listOf(

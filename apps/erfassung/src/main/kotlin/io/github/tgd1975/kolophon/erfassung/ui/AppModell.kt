@@ -22,16 +22,18 @@ import io.github.tgd1975.kolophon.erfassung.abgleich.AbgleichArbeit
 import io.github.tgd1975.kolophon.erfassung.fach.Speicher
 import io.github.tgd1975.kolophon.erfassung.fach.Verbunden
 import io.github.tgd1975.kolophon.erfassung.fach.verbinde
-import io.github.tgd1975.kolophon.kamera.Ausloeser
+import io.github.tgd1975.kolophon.kamera.Kamerabild
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -82,6 +84,14 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     /** Aufgenommene, noch nicht gespeicherte Bilder. */
     var inArbeit by mutableStateOf(0)
         private set
+    private var ausloesungen by mutableStateOf(0)
+
+    /** Die Kamera löst gerade aus. */
+    val loestAus: Boolean get() = ausloesungen > 0
+
+    /** Der zuletzt gedrückte Bodenwechsel; das nächste Auslösen wartet, bis er gespeichert ist. */
+    private var bodenwechsel: Job? = null
+
     var zuletzt by mutableStateOf<Zuletzt?>(null)
         private set
     var verbindet by mutableStateOf(false)
@@ -93,7 +103,13 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val stand = sammlung.flatMapLatest { kennung ->
-        if (kennung == null) flowOf(Stand()) else beobachte(behaelter.datenbank(kennung))
+        if (kennung == null) {
+            flowOf(Stand())
+        } else {
+            combine(beobachte(behaelter.datenbank(kennung)), behaelter.offeneRohbilder(kennung)) { stand, roh ->
+                stand.copy(rohbilder = roh)
+            }
+        }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Stand())
 
     val letzterLauf = behaelter.letzterLauf
@@ -191,7 +207,7 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
      * übersteht ab jetzt auch den Tod der App; erst dann zählt es.
      */
     fun nimmAuf(
-        ausloeser: Ausloeser,
+        loeseAus: suspend () -> Kamerabild,
         art: String,
         seite: String? = null,
         exemplar: String? = null,
@@ -199,9 +215,11 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         ort: Standort? = null,
         danach: (gelungen: Boolean) -> Unit,
     ) {
+        ausloesungen++
         viewModelScope.launch {
             val bild = try {
-                val kamerabild = ausloeser.loeseAus()
+                bodenwechsel?.join()
+                val kamerabild = loeseAus()
                 val standort = requireNotNull(ort ?: einstellungen.standort)
                 val rohbilder = behaelter.rohbilder(requireNotNull(sammlung.value))
                 withContext(Dispatchers.IO + NonCancellable) {
@@ -215,6 +233,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                 meldung = "Das Foto ist nicht gelungen. Bitte noch einmal."
                 danach(false)
                 return@launch
+            } finally {
+                ausloesungen--
             }
             danach(true)
             trageEin(bild, art == "regalfoto")
@@ -259,6 +279,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     fun schliesse(aufnahme: String, barcode: String? = null, danach: () -> Unit) {
         viewModelScope.launch {
             val speicher = speicher()
+            // Ein Foto, das noch nicht eingetragen ist, gehört noch dazu.
+            if (fehltEinFoto(aufnahme)) return@launch
             barcode?.let { speicher.setzeBarcode(aufnahme, it) }
             if (speicher.schliesse(aufnahme)) {
                 gleicheAb()
@@ -268,8 +290,39 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         }
     }
 
+    private suspend fun fehltEinFoto(aufnahme: String): Boolean {
+        val kennung = sammlung.value ?: return false
+        val zeile = behaelter.datenbank(kennung).zugriff().aufnahme(aufnahme) ?: return false
+        return withContext(Dispatchers.IO) { behaelter.rohbilder(kennung).offene() }
+            .any { it.art == zeile.art && it.exemplar == zeile.exemplar }
+    }
+
     fun naechsterBoden(aufnahme: String) {
-        speichern.launch { speicher().naechsterBoden(aufnahme) }
+        bodenwechsel = speichern.launch { speicher().naechsterBoden(aufnahme) }
+    }
+
+    fun nimmBodenwechselZurueck(aufnahme: String) {
+        bodenwechsel = speichern.launch { speicher().nimmBodenwechselZurueck(aufnahme) }
+    }
+
+    /** Noch einmal versuchen, was am Handy liegt. */
+    fun trageNach() = trageEin(null, senden = true)
+
+    fun nochEinmal(bild: String) {
+        val kennung = sammlung.value ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { behaelter.rohbilder(kennung).nochEinmal(bild) }
+            trageNach()
+        }
+    }
+
+    fun verwerfeRohbild(bild: String) {
+        val kennung = sammlung.value ?: return
+        speichern.launch {
+            behaelter.verwerfeRohbild(kennung, bild)
+            // Was dahinter gewartet hat, ist jetzt dran.
+            if (behaelter.verarbeiteRohbilder()) gleicheAb()
+        }
     }
 
     fun merkeBarcode(aufnahme: String, barcode: String) {
@@ -291,7 +344,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     }
 
     fun verwerfe(aufnahme: String) {
-        speichern.launch { speicher().verwerfe(aufnahme) }
+        val kennung = sammlung.value ?: return
+        speichern.launch { behaelter.verwerfe(kennung, aufnahme) }
         zuletzt = null
     }
 

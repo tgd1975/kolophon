@@ -28,6 +28,7 @@ import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.erfassung.abgleich.Lauf
 import io.github.tgd1975.kolophon.erfassung.fach.Suche
+import io.github.tgd1975.kolophon.erfassung.fach.einzigesSeinesBodens
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Kameravorschau
 
@@ -81,13 +82,15 @@ private fun SyncZeile(modell: AppModell, stand: Stand, lauf: Lauf?) {
     val haengen = stand.festhaengende.size
     val aufnahmen = stand.wartendeAufnahmen.size - haengen
     val eingaben = stand.wartendeEingaben.size
+    val unlesbar = stand.unlesbareRohbilder.size
     Karte(beiKlick = { modell.oeffne(Seite.Warteschlange) }) {
         if (aufnahmen > 0 || eingaben > 0) {
             Text("Wartet: ${anzahl(aufnahmen, "Aufnahme", "Aufnahmen")}, ${anzahl(eingaben, "Eingabe", "Eingaben")}")
-        } else if (haengen == 0) {
+        } else if (haengen == 0 && unlesbar == 0) {
             Text("Alles gesendet")
         }
-        if (haengen > 0) Warnung(anzahl(haengen, "Aufnahme braucht dich", "Aufnahmen brauchen dich"))
+        if (haengen > 0) Warnung(anzahl(haengen, "Aufnahme wartet auf dich", "Aufnahmen warten auf dich"))
+        if (unlesbar > 0) Warnung(anzahl(unlesbar, "Foto lässt sich nicht lesen", "Fotos lassen sich nicht lesen"))
         lauf?.ursache?.let { Warnung(ursacheText(it)) }
         if (stand.uhrAbweichung != null && lauf?.ursache != "zeit_falsch") {
             Warnung("Die Uhr des Handys weicht von der des Servers ab.")
@@ -138,8 +141,19 @@ fun StandortVonHand(
     }
 }
 
+/** Die Kamera beim Standort-Scan; in Tests durch einen Ersatz, der Codes liefert. */
 @Composable
-fun StandortScan(modell: AppModell) {
+private fun ScanVorschau(beiCode: (String) -> Unit, beiFehler: () -> Unit) {
+    Kameravorschau(Modifier.fillMaxSize(), codes = Codeart.QR, beiFehler = beiFehler, beiCode = beiCode)
+}
+
+@Composable
+fun StandortScan(
+    modell: AppModell,
+    vorschau: @Composable (beiCode: (String) -> Unit, beiFehler: () -> Unit) -> Unit = { code, fehler ->
+        ScanVorschau(code, fehler)
+    },
+) {
     var suche by remember { mutableStateOf(Suche()) }
     var vonHand by rememberSaveable { mutableStateOf(false) }
     var ohneKamera by remember { mutableStateOf(false) }
@@ -157,12 +171,7 @@ fun StandortScan(modell: AppModell) {
 
     Column(Modifier.fillMaxSize()) {
         MitKamera(Modifier.weight(1f).fillMaxWidth()) {
-            Kameravorschau(
-                Modifier.fillMaxSize(),
-                codes = Codeart.QR,
-                beiFehler = { ohneKamera = true },
-                beiCode = { text -> if (!vonHand) weiter(suche.lies(text, aktiv?.kennung)) },
-            )
+            vorschau({ text -> if (!vonHand) weiter(suche.lies(text, aktiv?.kennung)) }, { ohneKamera = true })
         }
         Column(Modifier.padding(16.dp)) {
             when {
@@ -247,10 +256,28 @@ fun Einrichtung(modell: AppModell, stand: Stand) {
 fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
     var weg by remember { mutableStateOf<String?>(null) }
     var ohne by remember { mutableStateOf<String?>(null) }
+    var foto by remember { mutableStateOf<String?>(null) }
     Blatt {
         GrosserKnopf("Jetzt abgleichen") { modell.gleicheAb() }
         lauf?.ursache?.let { Warnung(ursacheText(it)) } ?: lauf?.let { Hinweis("Der letzte Abgleich war vollständig.") }
         stand.erreicht?.let { Hinweis("Server zuletzt erreicht: ${datumText(it)}") }
+        for (roh in stand.unlesbareRohbilder) {
+            Karte {
+                Warnung("Dieses Foto lässt sich nicht lesen.")
+                DateiBild(
+                    modell.dateien.rohbild(roh.bild).path, "Das Foto, das sich nicht lesen lässt",
+                    Modifier.height(120.dp),
+                )
+                roh.auftrag?.let { Hinweis("${artText(it.art)} · ${datumText(it.wand)}") }
+                Hinweis("Es bleibt am Handy, bis du entscheidest.")
+                Reihe {
+                    if (roh.auftrag != null) {
+                        Button({ modell.nochEinmal(roh.bild) }) { Text("Erneut versuchen") }
+                    }
+                    TextButton({ foto = roh.bild }) { Text("Verwerfen") }
+                }
+            }
+        }
         val aufnahmen = stand.wartendeAufnahmen
         Ueberschrift("Aufnahmen (${aufnahmen.size})")
         for (a in aufnahmen) {
@@ -305,9 +332,23 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
             ohne = null
         }) {
             Text("Das Foto wird vom Handy gelöscht, die übrigen werden gesendet.")
+            val bild = stand.abgelehnteBilder[id]
+            val wechsel = stand.bodenwechsel.filterValues { it == id }.keys
+            val kasten = stand.aufnahmen.any { it.id == id && it.art == "kasten" }
+            if (kasten && bild != null && einzigesSeinesBodens(stand.bilderVon(id).map { it.id }, wechsel, bild)) {
+                Warnung("Damit fehlt ein Boden, die Böden darunter rücken auf. Besser den Kasten neu aufnehmen.")
+            }
             if (stand.abgelehnteBilder[id] in stand.markiert) {
                 Warnung("In diesem Foto ist ein Buch vorgemerkt. Die Vormerkung geht damit verloren.")
             }
+        }
+    }
+    foto?.let { bild ->
+        Frage("Foto verwerfen?", "Verwerfen", { foto = null }, {
+            modell.verwerfeRohbild(bild)
+            foto = null
+        }) {
+            Text("Das Foto wird vom Handy gelöscht.")
         }
     }
     weg?.let { id ->

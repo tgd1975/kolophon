@@ -44,6 +44,7 @@ import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.bereinigt
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.fach.Bodenstand
+import io.github.tgd1975.kolophon.erfassung.fach.OffenesRohbild
 import io.github.tgd1975.kolophon.kamera.Ausloeser
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
@@ -106,6 +107,20 @@ fun VormerkungsWarnung(stand: Stand, bilder: List<BildZeile>) {
     }
 }
 
+/** Fotos, die noch nicht eingetragen sind, halten den Abschluss auf. */
+@Composable
+private fun WartendeFotos(modell: AppModell, offene: List<OffenesRohbild>, dann: String) {
+    if (offene.isEmpty() || modell.inArbeit > 0) return
+    if (offene.any { !it.lesbar }) {
+        Warnung("Ein Foto lässt sich nicht lesen. Erst wenn in der Warteschlange darüber entschieden ist, $dann.")
+        OutlinedButton({ modell.oeffne(Seite.Warteschlange) }) { Text("Zur Warteschlange") }
+    } else {
+        val wie = if (offene.size == 1) "Ein Foto ist" else "${offene.size} Fotos sind"
+        Warnung("$wie noch nicht eingetragen. Erst dann $dann.")
+        OutlinedButton({ modell.trageNach() }) { Text("Erneut versuchen") }
+    }
+}
+
 /** Der Auslöser ist kurz gesperrt, bis die Kamera das Bild geliefert hat, nicht bis es gespeichert ist. */
 @Composable
 private fun Ausloeseknopf(text: String, aktiv: Boolean = true, beiKlick: (fertig: () -> Unit) -> Unit) {
@@ -134,7 +149,7 @@ fun Regalfoto(modell: AppModell, stand: Stand) {
         if (modell.inArbeit > 0) Hinweis("Wird gespeichert …")
         Ausloeseknopf("Foto aufnehmen") { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "regalfoto") { gelungen ->
+            modell.nimmAuf(ausloeser::loeseAus, "regalfoto") { gelungen ->
                 if (gelungen) aufgenommen++
                 fertig()
             }
@@ -152,13 +167,15 @@ fun Kasten(modell: AppModell, stand: Stand) {
     // Die Grenze kommt vom Server und liegt seit dem Verbinden am Handy.
     val hoechstens = stand.info?.grenzen?.bilder_je_aufnahme
     val voll = hoechstens != null && bilder.size + modell.inArbeit >= hoechstens
+    val wartend = stand.wartendeRohbilder("kasten", null)
+    // Solange ein Foto unterwegs ist, stünde nicht fest, zu welchem Boden es gehört.
+    val ruhig = !modell.loestAus && modell.inArbeit == 0 && wartend.isEmpty()
     Kameraseite(ausloeser) {
         Text("Kasten $kasten · ${anzahl(bilder.size, "Foto", "Fotos")}", style = MaterialTheme.typography.titleLarge)
         if (offen != null && kasten != modell.verbindung.standort?.kasten) {
             Warnung("Dieser Kasten ist noch offen. Erst abschließen, dann beginnt der nächste.")
         }
-        if (bilder.isEmpty()) Hinweis("Boden für Boden abfahren, die Fotos sollen sich überlappen.")
-        Hinweis("Von oben nach unten, je Foto ein Boden.")
+        Hinweis("Von oben nach unten, Boden für Boden. Auf jedem Foto nur ein Boden, die Fotos überlappen sich.")
         val stelle = offen?.let { stand.bodenstand(it.id) } ?: Bodenstand(1, 0)
         // Bei großer Schrift rutscht der Knopf unter die Anzeige.
         FlowRow(
@@ -170,24 +187,29 @@ fun Kasten(modell: AppModell, stand: Stand) {
                 "Boden ${stelle.boden} · ${anzahl(stelle.fotos, "Foto", "Fotos")}",
                 style = MaterialTheme.typography.titleMedium,
             )
-            OutlinedButton(
-                { offen?.let { modell.naechsterBoden(it.id) } },
-                // Ein Boden ohne Foto lässt sich nicht mitteilen.
-                enabled = offen != null && bilder.isNotEmpty() && offen.id !in stand.bodenWartet,
-            ) { Text("Nächster Boden") }
+            if (offen != null && offen.id in stand.bodenWartet) {
+                OutlinedButton({ modell.nimmBodenwechselZurueck(offen.id) }, enabled = ruhig) { Text("Zurücknehmen") }
+            } else {
+                OutlinedButton(
+                    { offen?.let { modell.naechsterBoden(it.id) } },
+                    // Ein Boden ohne Foto lässt sich nicht mitteilen.
+                    enabled = ruhig && offen != null && bilder.isNotEmpty(),
+                ) { Text("Nächster Boden") }
+            }
         }
         LetztesBild(modell, stand)
         Fusszeile(modell, stand)
         if (voll) Warnung("Mehr als $hoechstens Fotos nimmt der Server je Aufnahme nicht. Bitte abschließen.")
         Ausloeseknopf("Foto aufnehmen", aktiv = !voll) { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "kasten") { fertig() }
+            modell.nimmAuf(ausloeser::loeseAus, "kasten") { fertig() }
         }
         if (modell.inArbeit > 0) Hinweis("Wird gespeichert …")
+        WartendeFotos(modell, wartend, "lässt sich der Kasten abschließen")
         Reihe {
             Button(
                 { offen?.let { modell.schliesse(it.id) { modell.zurueck() } } },
-                enabled = bilder.isNotEmpty() && modell.inArbeit == 0,
+                enabled = bilder.isNotEmpty() && modell.inArbeit == 0 && wartend.isEmpty(),
             ) { Text("Kasten abschließen") }
             TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
         }
@@ -198,7 +220,7 @@ fun Kasten(modell: AppModell, stand: Stand) {
             verwerfen = false
             modell.zurueck()
         }) {
-            Text("${anzahl(bilder.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.")
+            Text("${anzahl(bilder.size + wartend.size, "Foto wird", "Fotos werden")} vom Handy gelöscht.")
             VormerkungsWarnung(stand, bilder)
         }
     }
@@ -214,6 +236,7 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
     val offen = stand.aufnahmen.lastOrNull { it.art == "buch" && it.abgeschlossen == null && it.exemplar == exemplar }
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
+    val wartend = stand.wartendeRohbilder("buch", exemplar)
 
     // Der Barcode liegt sofort am Handy, nicht erst beim Abschluss; ein ersetztes Foto bekommt ihn wieder.
     val gespeichert = bilder.firstNotNullOfOrNull { it.barcode }
@@ -246,15 +269,16 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         Fusszeile(modell, stand)
         Ausloeseknopf("${seiteText(seite)} aufnehmen", aktiv = ort != null) { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "buch", seite, exemplar, ort) { gelungen ->
+            modell.nimmAuf(ausloeser::loeseAus, "buch", seite, exemplar, ort) { gelungen ->
                 if (gelungen) naechste()
                 fertig()
             }
         }
+        WartendeFotos(modell, wartend, "ist das Buch fertig")
         Reihe {
             Button(
                 { offen?.let { modell.schliesse(it.id, barcode) { modell.zurueck() } } },
-                enabled = bilder.isNotEmpty() && modell.inArbeit == 0,
+                enabled = bilder.isNotEmpty() && modell.inArbeit == 0 && wartend.isEmpty(),
             ) { Text("Buch fertig") }
             TextButton({ verwerfen = true }, enabled = offen != null && modell.inArbeit == 0) { Text("Verwerfen") }
         }
