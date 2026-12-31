@@ -11,11 +11,11 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
-- [ ] TD-12 - **Export und Import einer Sammlung** – [#11](https://github.com/tgd1975/kolophon/issues/11)
 - [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 
 ## Erledigt
 
+- [x] TD-12 - **Export und Import einer Sammlung:** in `sicherung/`, verschlüsselt sichern, prüfen und wiederherstellen – [#11](https://github.com/tgd1975/kolophon/issues/11). [2026-12-31]
 - [x] TD-11 - **Erfassungs-App:** in `apps/`, Aufnehmen, Posteingang und Verkauf – [#10](https://github.com/tgd1975/kolophon/issues/10). [2026-12-31]
 - [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
 - [x] TD-7 - **Lokale Umgebung und Testkasten:** in `lokal/`, der Testkasten läuft durch alle Schichten – [#6](https://github.com/tgd1975/kolophon/issues/6). [2026-12-31]
