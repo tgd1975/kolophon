@@ -80,8 +80,12 @@ def test_faellt_der_erste_aus_antwortet_der_naechste(ausfall):
 def test_ausfall_ohne_treffer_bleibt_offen():
     dienst = _dienst(Abruf(openlibrary=(503, "")))
     wahl = ausgaben.bestimmen(dienst, dienst.frage, _nie, titel="T", autor=None, verlag=None,
-                              sprache="en", isbn=None)
+                              sprache="en", isbn=None, grenzen=_grenzen())
     assert (wahl.abfrage, wahl.kandidaten, wahl.treffer) == ("offen", (), None)
+
+
+def _grenzen():
+    return konfiguration.laden(CONFIG, WURZEL / "prompts").ki["aufgaben"]["ausgabe_waehlen"]
 
 
 def _nie(*args):
@@ -97,7 +101,7 @@ def test_findet_die_isbn_nichts_sucht_der_titel():
     gefragt = []
     wahl = ausgaben.bestimmen(
         dienst, dienst.frage, lambda *a: gefragt.append(a), titel="T", autor=None, verlag=None,
-        sprache="en", isbn="9783000000027")
+        sprache="en", isbn="9783000000027", grenzen=_grenzen())
     assert len(abruf.urls) == 2 and "isbn=" in abruf.urls[0] and "title=" in abruf.urls[1]
     # Nach dem Titel gefunden: Auch ein einziger Treffer wird nicht ungeprüft genommen
     assert len(gefragt) == 1 and wahl.gewaehlt is None and len(wahl.kandidaten) == 1
@@ -110,7 +114,7 @@ def test_einziger_treffer_zur_isbn_gilt_nur_mit_dieser_isbn(isbn_im_katalog, ohn
     gefragt = []
     wahl = ausgaben.bestimmen(
         dienst, dienst.frage, lambda *a: gefragt.append(a), titel=None, autor=None, verlag=None,
-        sprache="en", isbn=ISBN)
+        sprache="en", isbn=ISBN, grenzen=_grenzen())
     assert (wahl.gewaehlt == 0, not gefragt) == (ohne_modell, ohne_modell)
 
 
@@ -133,3 +137,33 @@ def test_abruf_nur_ueber_https_und_mit_neutraler_kennung(monkeypatch):
     assert not gesendet
     assert abruf("https://openlibrary.org/x") == (429, "")
     assert gesendet == [(konfig.kataloge["kennung"], 5)]
+
+
+@pytest.mark.parametrize("antworten, isbn, titel, treffer", [
+    ({}, ISBN, None, None),  # nur nach der ISBN gesucht
+    ({}, None, "T", 0),
+    ({"openlibrary": (200, _treffer())}, None, "T", 1),
+    ({"dnb": (503, ""), "openlibrary": (200, _treffer())}, None, "T", None),  # einer antwortete nicht
+    ({"dnb": (503, "")}, None, "T", None),
+], ids=["ohne-titel", "keine", "einer", "ausfall-mit-treffer", "ausfall-ohne-treffer"])
+def test_treffer_zaehlen_nur_nach_einer_vollstaendigen_suche_nach_titel(antworten, isbn, titel, treffer):
+    """B1, P1: Sonst hieße ein Buch „selten“, nach dem gar nicht oder nur halb gesucht wurde."""
+    dienst = _dienst(Abruf(**antworten))
+    wahl = ausgaben.bestimmen(dienst, dienst.frage, lambda *a: None, titel=titel, autor=None, verlag=None,
+                              sprache="de", isbn=isbn, grenzen=_grenzen())
+    assert wahl.treffer == treffer
+
+
+@pytest.mark.parametrize("sprache, isbn, erster", [
+    (None, "9783000000010", "dnb"),
+    (None, "9782000000013", "bnf"),
+    (None, "9780000000019", "openlibrary"),
+    (None, None, "openlibrary"),
+    ("en", "9783000000010", "openlibrary"),  # die erkannte Sprache geht vor
+])
+def test_ohne_erkannte_sprache_ordnet_die_isbn_gruppe_die_kataloge(sprache, isbn, erster):
+    abruf = Abruf()
+    dienst = _dienst(abruf)
+    ausgaben.bestimmen(dienst, dienst.frage, _nie, titel="T", autor=None, verlag=None,
+                       sprache=sprache, isbn=isbn, grenzen=_grenzen())
+    assert abruf.gefragt[0] == erster

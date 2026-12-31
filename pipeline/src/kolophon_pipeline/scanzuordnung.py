@@ -22,13 +22,13 @@ def neue_kennung(ereignis: str) -> str:
     return ids.kennung("exemplar", "ereignis", ereignis)
 
 
-def _wartende(k: Kontext, b) -> list[dict]:
-    """Die Standorte der Aufnahmen, deren Bücher noch nicht alle feststehen."""
+def wartende_aufnahmen(k: Kontext, b) -> list[tuple[str | None, dict]]:
+    """Je hochgeladener, noch nicht verarbeiteter Aufnahme ihr Exemplar (bei Nachfotos) und Standort."""
     bekannt = {a["aufnahme"] for a in b.aufnahmen}
     return [
-        b.standorte[a["aufnahme"]] for a in b.aufnahmen
+        (a["exemplar"], b.standorte[a["aufnahme"]]) for a in b.aufnahmen
         if not all(b.fertig[bild] for bild in a["bilder"])
-    ] + [d["standort"] for d in abschluesse(k) if d["aufnahme"] not in bekannt]
+    ] + [(d.get("exemplar"), d["standort"]) for d in abschluesse(k) if d["aufnahme"] not in bekannt]
 
 
 def _buecher(k: Kontext, b, ereignisse: list[AppEreignis], korrekturen: set[str],
@@ -67,7 +67,7 @@ def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], korrekturen: set[str]
         k, b, [x for x in ereignisse if not ist_ortsscan(x)], korrekturen, start)
     ziele = scans_zuordnen(
         [Scan(x.kennung, x.zeitpunkt, x.daten["isbn"], x.daten["standort"]) for x in scans],
-        buecher, _wartende(k, b), _getroffen(k, scans), neue_kennung)
+        buecher, [standort for _, standort in wartende_aufnahmen(k, b)], _getroffen(k, scans), neue_kennung)
 
     ergebnis = []
     for x in sorted(ereignisse, key=lambda x: (x.zeitpunkt, x.kennung)):

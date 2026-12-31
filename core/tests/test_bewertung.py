@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -5,7 +6,7 @@ import pytest
 from kolophon_core.besondere import Art, Grund
 from kolophon_core.bewertung import bewerte_exemplar
 from kolophon_core.ereignisse import barcode_ereignis
-from kolophon_core.hinweise import Einordnung, Pruefung, alle_gruende
+from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Einordnung, Pruefung, alle_gruende
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.korrekturen import Ereignis, KiAngabe
 from kolophon_core.status import Status
@@ -74,9 +75,9 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
-        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft),
+        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
                                 verkaufsregeln, schwellen)
 
     return bewerte
@@ -208,12 +209,38 @@ def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, ver
         pruefung = alle_gruende(
             [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
             zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
+            nachfotos_offen=(), ungueltig=(),
         )["e1"]
         ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
         assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN
         bisher = ergebnis.gruende
         ergebnisse.append(bisher)
     assert ergebnisse[0] == ergebnisse[1] == ergebnisse[2] != ()
+
+
+@pytest.mark.parametrize("hindernis", [TITEL_FEHLT, VON_HAND])
+def test_was_sich_nicht_pruefen_laesst_entscheidet_ein_mensch(bewerte, hindernis):
+    """B1: Bis dahin in keiner Liste; `doch_verkaufen` ersetzt dann die Prüfung."""
+    angaben = [ki("gattung", "sachbuch")]
+    scan = von_hand("isbn_gescannt", ISBN, 1)
+    offen = bewerte(angaben, [scan], geprueft=False, hindernis=hindernis)
+    assert (offen.hinweis, offen.weg, offen.freigabe.darf) == (hindernis, None, False)
+    assert liste(offen) == ()
+    doch = von_hand("entscheidung", ("doch_verkaufen", ("selten",)), 2)
+    frei = bewerte(angaben, [scan, doch], geprueft=False, hindernis=hindernis)
+    assert frei.freigabe.darf and frei.weg == Status.VERKAUFEN and frei.hinweis != hindernis
+    assert liste(frei)[0][0].isbn == ISBN
+    behalten = von_hand("entscheidung", ("behalten", None), 2)
+    assert not bewerte(angaben, [scan, behalten], geprueft=False, hindernis=hindernis).freigabe.darf
+    # Ein Grund, den die Entscheidung nicht deckt, sperrt weiter
+    gesperrt = bewerte(angaben, [scan, doch], (replace(HINWEIS, art="bibliophil"),),
+                       geprueft=False, hindernis=hindernis)
+    assert not gesperrt.freigabe.darf and liste(gesperrt) == ()
+
+
+def test_eine_entscheidung_ersetzt_keine_pruefung_die_noch_kommt(bewerte):
+    doch = von_hand("entscheidung", ("doch_verkaufen", ("selten",)))
+    assert not bewerte(ereignisse=[doch], geprueft=False).freigabe.darf
 
 
 def liste(ergebnis):

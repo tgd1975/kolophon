@@ -35,6 +35,7 @@ class Einstellungen:
     uc_port: int
     pg_port: int
     katalog: str
+    eigene_listen: Path | None = None  # aus KOLOPHON_BESONDERE; sonst die Datei im Datenordner
 
     @property
     def datenordner(self):
@@ -120,7 +121,12 @@ class Einstellungen:
         Das Passwort steht nur in PGPASSFILE, das Token von Spark kommt in `env_zeilen` und
         `umgebungsvariablen` dazu.
         """
-        return {
+        # Besondere Bücher: auch aus einem Worktree die Datei des Haupt-Ordners. Was genannt ist,
+        # geht vor; fehlt es, bricht die Pipeline ab.
+        listen = self.eigene_listen
+        if listen is None and (self.wurzel / "besondere.toml").is_file():
+            listen = self.wurzel / "besondere.toml"
+        return ({} if listen is None else {"KOLOPHON_BESONDERE": str(listen)}) | {
             "SPARK_REMOTE": self.spark_remote,
             "KOLOPHON_KATALOG": self.katalog,
             "KOLOPHON_BILDER": str(self.bilder),
@@ -184,4 +190,5 @@ def lade(umgebung="test", umgebungsvariablen=None, *, wurzel=None):
         uc_port=port("UC_PORT"),
         pg_port=port("PG_PORT"),
         katalog=vorgabe["katalog"],
+        eigene_listen=ordner("KOLOPHON_BESONDERE", lambda: None),
     )

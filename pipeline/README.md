@@ -1,6 +1,6 @@
 # Pipeline
 
-Macht aus den Aufnahmen und Ereignissen einer Sammlung Bronze und Silber und die Einträge für die Apps. Lokal wie in
+Macht aus den Aufnahmen und Ereignissen einer Sammlung Bronze, Silber, Gold Verkauf und die Einträge für die Apps. Lokal wie in
 Databricks derselbe Code, nur über Spark Connect. Vertrag: [contracts/README.md](../contracts/README.md), Fachlogik:
 `core/`.
 
@@ -23,12 +23,31 @@ Der Server ruft das auf, mit dem Befehl aus `config/server.toml`, `[pipeline]`, 
 braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
-nötig, `KOLOPHON_REGELN` und `KOLOPHON_PROMPTS`. Ohne Schlüssel wartet, was das Modell bräuchte.
+nötig, `KOLOPHON_REGELN`, `KOLOPHON_PROMPTS` und `KOLOPHON_BESONDERE` (Vorgabe `data/besondere.toml`: eigene Themen,
+Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Fehlt die Vorgabedatei, warnt
+der Lauf; fehlt eine in `KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der
+Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
+das Modell bräuchte.
 
-Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang). Exit 1:
+Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
+Buch noch nicht eingeordnet ist, steht nur im Protokoll). Exit 1:
 abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
 läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
 hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben.
+
+### Vorhandene Tabellen
+
+Fehlt einer vorhandenen Tabelle eine Spalte des Vertrags, bricht der Lauf vor dem ersten Schreiben ab und nennt
+Tabelle und Spalten. Ein Lauf ändert nie selbst ein Schema. Welche freiwilligen Spalten fehlen, nennt
+
+```sh
+uv run --project pipeline kolophon-pipeline anpassen --sammlung <kennung>
+```
+
+Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert: Solange das Werkzeug für Export und Import
+fehlt, als Kopie von `data/` und `~/.config/kolophon/` bei angehaltener Umgebung
+([docs/architektur.md](../docs/architektur.md), „Sicherung“). Im echten Bestand ist das eine Migration und braucht eine Freigabe.
+Pflichtspalten ergänzt auch er nicht.
 
 ## Schritte
 
@@ -39,8 +58,9 @@ In dieser Reihenfolge, jeder wiederholbar:
 | `eingang`, `ereignisse` | `aufnahmen`, `fotos`, `buchseiten`, `ereignisse` |
 | `finden`, `lesen`, `seiten` | `ki_antworten`, `buchruecken` und die Ausschnitte |
 | `bestimmen` | `katalogantworten`; das Modell wählt nur aus den Treffern. Hier entsteht der Bestand des Laufs |
+| `einordnen` | je Buch eine Antwort von `buch_einordnen` in `ki_antworten`; nicht in der Bibliothek |
 | `silber` | `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
-| `gold_verkauf` | noch leer (#8), deshalb steht noch nichts in `verarbeitet` |
+| `gold_verkauf` | `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`, danach `verarbeitet`; nicht in der Bibliothek |
 | `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
 
 `stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
@@ -52,10 +72,53 @@ Ein Scan am Regal nennt nur ISBN und Standort; `core` ordnet ihn zu. Die Zuordnu
 `korrekturen` und gilt in späteren Läufen weiter. Solange am Standort eine Aufnahme oder eine Katalogabfrage aussteht,
 bleibt ein Scan offen, der zu keinem Buch dort passt.
 
+## Besondere Bücher und Verkauf
+
+Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status und Freigabe
+(`bewertung.bewerte_exemplar`), die Listen (`isbn_listen`). `bewerten.py` ruft sie mit dem Gespeicherten auf,
+`config/verkaufsregeln.toml` und `config/besondere.toml` geben die Werte.
+
+- **Geprüft** ist ein Buch erst, wenn die Kataloge geantwortet haben, keine Wahl der Ausgabe aussteht, keine
+  hochgeladenen Fotos zu ihm noch warten, sein Titel bekannt ist und die Antwort von `buch_einordnen` zu den jetzigen
+  Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket (`core`, `hinweise.pruefstand`).
+- **Löst sich das nicht durch Warten,** nennt `verkauf.hinweis`, was zu tun ist: „Titel eintragen“, oder „Von Hand
+  prüfen“, wenn nie eine brauchbare Antwort kam. Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung.
+- **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
+  Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
+  dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.
+- **Gründe** verschwinden nie: `besondere` wird nur ergänzt und aktualisiert. Nennt die KI beim erneuten Fragen
+  denselben Grund (Art und Text), kommt keine Zeile dazu.
+- **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
+  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“.
+- **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
+  `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
+  auch nach einem Abbruch kein gesperrtes Buch in einer Liste.
+- **Verarbeitet** ist ein Ereignis, wenn alle Exemplare, die es trifft, bekannt sind.
+
+### Kennzahlen
+
+Je Kennzahl eine SQL-Datei in `src/kolophon_pipeline/sql/`, mit `{tabelle}` als Platzhalter; `kennzahlen` hält ihren
+Stand. Das Dashboard kann dieselben Abfragen nehmen.
+
+| Kennzahl | Zählt |
+| --- | --- |
+| `uebrig_je_kasten` | Bücher je Kasten, ohne abgegebene und entnommene |
+| `je_schritt` | alle (`erfasst`) und je Status |
+| `ankauf_gescannt`, `ankauf_angenommen` | je Gattung die Bücher mit Antwort eines Ankäufers, davon die genommenen |
+| `besondere`, `besondere_offen` | Bücher je Art des Werts, davon ohne Entscheidung |
+| `offene_pruefungen` | nicht bestätigt, nicht sicher erkannt, nicht abgegeben |
+| `ki_kosten_usd` | alle KI-Aufrufe der Sammlung |
+| `trefferquote` | die Sprachen des Bestands, ohne Wert: Er ist noch nicht gemessen |
+
 ## Kosten
 
 `config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
 nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
+
+`buch_einordnen` kostet je Buch geschätzt 0,002 US-Dollar (rund 1.500 Eingabe- und 300 Ausgabe-Token), geschätzt
+höchstens 0,0063: Der Text ist in der Länge begrenzt, was das Bild an Token braucht, ist nicht gemessen. Bei 3.000
+Büchern sind das etwa 6 US-Dollar, nicht gemessen. Ändert sich, was über ein Buch bekannt ist, etwa durch einen Scan,
+eine Korrektur oder ein Nachfoto, wird es noch einmal gefragt, und das kostet noch einmal.
 
 Lehnt das Modell eine Anfrage ab, bevor es mit diesem Modell und Prompt je eine brauchbare Antwort gab, wartet diese
 Eingabe und die nächste wird gefragt. Sind es zwei verschiedene (`abgelehnte_eingaben_bis_halt`), liegt es vermutlich
@@ -65,7 +128,8 @@ anderen. Weiterleitungen folgt der Aufruf nie.
 
 ## Kataloge
 
-DNB, BnF und Open Library (`config/kataloge.toml`). SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
+DNB, BnF und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
+Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
 
 ## Tests

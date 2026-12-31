@@ -245,3 +245,18 @@ def test_rahmen_ohne_breite_haelt_nichts_auf(schwellen):
 def test_riesige_zahlen_brechen_nichts_ab(feld):
     angaben = dict(kennung="f", foto="a", links=0.1, rechts=0.2, sicherheit=0.5)
     assert not Fund(**{**angaben, feld: 10**400}).gueltig
+
+
+def test_die_bandnummer_eines_anschnitts_widerspricht_nie(schwellen):
+    """Vom „12“ ist am Bildrand nur die „1“ zu sehen."""
+    funde = [fund("a", "f1", 0, "Werke", band="12"),
+             fund("b", "f2", 0, "Werke", band="1", angeschnitten=True)]
+    (ruecken,) = zusammenfuehren(funde, schwellen)
+    assert (ruecken.funde, ruecken.band) == (("a", "b"), "12")
+
+
+def test_ganze_funde_werden_vor_anschnitten_zusammengefuehrt(schwellen):
+    """Der Anschnitt liegt besser auf dem ersten Fund als der zweite ganze, der ihm gehört."""
+    funde = [fund("a", "f1", 0.0), fund("b", "f2", 0.2),
+             fund("c", "f2", 0.0, breite=0.3, angeschnitten=True)]
+    assert sorted(r.funde for r in zusammenfuehren(funde, schwellen)) == [("a", "b"), ("c",)]

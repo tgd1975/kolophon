@@ -50,7 +50,7 @@ def test_einzelnes_buch_mit_barcode(welt):
     (ausgabe,) = [a for a in welt.zeilen("ausgaben") if a["ausgabe"] == e["ausgabe"]]
     assert ausgabe["isbn"] == isbn
     # Ein einziger Treffer zur gescannten ISBN braucht keine Wahl durch das Modell
-    assert {a.aufgabe for a in welt.modell.aufrufe} == {"seite_lesen"}
+    assert {a.aufgabe for a in welt.modell.aufrufe} == {"seite_lesen", "buch_einordnen"}
     assert isbn in welt.kataloge.abrufe[0]
     assert _aenderung(welt, "exemplar", e["exemplar"])["isbn_gescannt"] == isbn
     # Das Impressum geht vor dem Werbetext der Rückseite
@@ -204,8 +204,8 @@ def test_status_von_hand_gilt_und_steht_im_verlauf(welt):
     assert (wechsel["status"], wechsel["ereignis"]) == ("spenden", kennung)
     assert _aenderung(welt, "exemplar", exemplar)["status"] == "spenden"
     assert [z["ereignis"] for z in welt.zeilen("ereignisse")] == [kennung]
-    # Erst Gold Verkauf meldet ein Ereignis als verarbeitet
-    assert not welt.zeilen("verarbeitet")
+    # Gold Verkauf hat es berücksichtigt
+    assert [z["ereignis"] for z in welt.zeilen("verarbeitet")] == [kennung]
 
 
 def test_vorgemerktes_buch_ist_zurueckgehalten(welt):
@@ -271,3 +271,13 @@ def test_datenpruefung_haelt_ein_exemplar_ohne_standort_auf(welt):
     e.orte = []
     with pytest.raises(silber.Datenfehler, match=e.kennung):
         silber.pruefen(b)
+
+
+def test_eine_korrektur_steht_in_silber(welt):
+    exemplar = _regal(welt)[0]["exemplar"]
+    kennung = welt.ereignis("angabe_korrigiert",
+                            {"exemplar": exemplar, "feld": "titel", "wert": "Richtiger Titel"})
+    welt.lauf()
+    (zeile,) = welt.zeilen("korrekturen")
+    assert (zeile["ereignis"], zeile["exemplar"], zeile["feld"], zeile["wert"]) == (
+        kennung, exemplar, "titel", '"Richtiger Titel"')

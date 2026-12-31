@@ -19,7 +19,6 @@ def _ausgabe(zeile: dict) -> dict:
 
 def _exemplar(e: Exemplar) -> dict:
     status = e.status
-    verkauf = status in ("offen", "verkaufen") and not e.vorgemerkt
     return {
         "exemplar": e.kennung, "ausgabe": e.ausgabe, "aufnahme": e.aufnahme,
         "standort": angaben.standort(standorte(e)[-1]), "status": status, "erkennung": e.erkennung,
@@ -34,7 +33,7 @@ def _exemplar(e: Exemplar) -> dict:
         "widmung": angaben.text(e.menschlich("widmung"), 2000),
         "isbn_gescannt": e.isbn_gescannt, "vorgemerkt": e.vorgemerkt,
         "entscheidung": e.entscheidung,
-        "paket": e.menschlich("paket") if verkauf else None,
+        "paket": e.paket,
         "angenommen": e.menschlich("angenommen"), "ruecken_bild": e.ruecken_sha256,
     }
 

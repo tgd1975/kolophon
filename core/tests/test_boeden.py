@@ -205,3 +205,23 @@ def test_ohne_zeichen_haelt_sich_nichts_an_eine_angeschnittene_reihe(schwellen):
 def test_ein_leerer_boden_zaehlt_mit(schwellen):
     bilder = [regal("a", "h"), bild("leer", None, zeichen=True), regal("b", "h", zeichen=True)]
     assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B3"}
+
+
+def test_das_zeichen_gilt_nur_bis_zum_naechsten_bild_mit_reihe(schwellen):
+    bilder = [bild("a", None, reihe("a", 0.5)), bild("b", None, reihe("b", 0.3), zeichen=True),
+              bild("c", 0.0, reihe("c", 0.3))]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B2", ("c", 1): "B2"}
+
+
+def test_messfehler_der_bewegung_summieren_sich_nicht(schwellen):
+    """Jedes Bild meldet etwas Bewegung, die Reihe bleibt aber, wo sie war."""
+    bilder = [bild("a", None, reihe("a", 0.5))]
+    bilder += [bild(name, 0.15, reihe(name, 0.5)) for name in "bcde"]
+    assert set(codes(bilder, schwellen).values()) == {"B1"}
+
+
+def test_ohne_bewegung_ist_die_reihe_auf_gleicher_hoehe_derselbe_boden(schwellen):
+    """Auch wenn die Reihe darunter mehr Rücken zeigt und damit die Hauptreihe ist."""
+    bilder = [bild("a", None, reihe("a", 0.4)),
+              bild("b", None, reihe("b", 0.4, zahl=2), reihe("b", 0.8, 2, zahl=5, hoehe=0.3))]
+    assert codes(bilder, schwellen) == {("a", 1): "B1", ("b", 1): "B1", ("b", 2): "B2"}

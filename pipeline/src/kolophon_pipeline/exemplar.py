@@ -2,11 +2,12 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from kolophon_core.bewertung import Bewertung
+from kolophon_core.buch import Buch
 from kolophon_core.korrekturen import Angabe, Ereignis
-from kolophon_core.sperre import Sperrangaben, gesperrt, status_mit_sperre
+from kolophon_core.sperre import Sperrangaben, geltende_entscheidung, gesperrt, status_mit_sperre
 from kolophon_core.status import Verlauf
 from kolophon_core.vertragsfelder import gescannte_isbn
-from kolophon_core.vormerkung import unentschieden
 
 from . import ausgaben
 
@@ -40,6 +41,8 @@ class Exemplar:
     bestaetigt: bool = False
     verlauf: Verlauf | None = None
     angaben: Sperrangaben | None = None
+    buch: Buch | None = None
+    bewertung: Bewertung | None = None  # nur beim Auflösen, `bewerten`
 
     def wert(self, feld: str):
         angabe = self.stand.get(feld)
@@ -58,6 +61,12 @@ class Exemplar:
         return standorte(self)[-1]
 
     @property
+    def paket(self) -> str | None:
+        """Ein Paket wirkt erst nach der Prüfung auf besondere Bücher; die Bibliothek verkauft nichts."""
+        frei = self.bewertung is not None and self.bewertung.freigabe.darf
+        return self.menschlich("paket") if frei else None
+
+    @property
     def status(self) -> str:
         return str(status_mit_sperre(self.angaben))
 
@@ -68,12 +77,8 @@ class Exemplar:
     @property
     def entscheidung(self) -> str | None:
         """Erst, wenn kein Grund mehr offen ist."""
-        a = self.angaben
-        if a.entscheidung is None or unentschieden(
-            {g.art for g in a.gruende}, a.vorgemerkt_um, a.vorgemerkt_art, a.entscheidung
-        ):
-            return None
-        return str(a.entscheidung.art)
+        art = geltende_entscheidung(self.angaben)
+        return None if art is None else str(art)
 
 
 def ort(raum, kasten, boden, reihe=None, position=None) -> dict:

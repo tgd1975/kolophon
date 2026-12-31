@@ -33,3 +33,8 @@ ausgabe_token = 300
 
 [schaetzung.seite_lesen]
 je = "nie"
+
+[schaetzung.buch_einordnen]
+je = "ruecken"
+eingabe_token = 1500
+ausgabe_token = 300

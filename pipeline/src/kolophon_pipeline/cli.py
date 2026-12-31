@@ -2,6 +2,10 @@
 
     kolophon-pipeline lauf --sammlung <kennung> --zweck <aufloesen|bibliothek>
                            [--schema <schema>] [--wurzel <ordner>] [--neu-lesen]
+    kolophon-pipeline anpassen --sammlung <kennung> [--schema <schema>] [--wurzel <ordner>] [--ausfuehren]
+
+`anpassen` nennt die fehlenden freiwilligen Spalten vorhandener Tabellen; erst `--ausfuehren` ergänzt
+sie. Ein Lauf tut das nie selbst.
 
 Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg. Protokolliert werden
 Kennungen, Codes und Stellen im Programm, nie Werte: keine Titel, ISBNs oder Schlüssel.
@@ -19,6 +23,7 @@ from .kataloge import netz
 from .lauf import kontext, lauf
 from .mistral import Mistral
 from .schritte.silber import Datenfehler
+from .tabellen import SchemaVeraltet
 
 protokoll = logging.getLogger("kolophon_pipeline")
 
@@ -34,10 +39,14 @@ def _argumente(argumente):
     parser = _Parser(prog="kolophon-pipeline")
     befehle = parser.add_subparsers(dest="befehl", required=True, parser_class=_Parser)
     start = befehle.add_parser("lauf", help="Eingang und Ereignisse einer Sammlung verarbeiten")
-    start.add_argument("--sammlung", required=True)
+    anpassen = befehle.add_parser("anpassen", help="fehlende freiwillige Spalten nennen oder ergänzen")
+    for befehl in (start, anpassen):
+        befehl.add_argument("--sammlung", required=True)
+        befehl.add_argument("--schema", help="Vorgabe: die Sammlungskennung mit _ statt -")
+        befehl.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
+    anpassen.add_argument("--ausfuehren", action="store_true",
+                          help="die Spalten ergänzen; im echten Bestand eine Migration")
     start.add_argument("--zweck", required=True, choices=["aufloesen", "bibliothek"])
-    start.add_argument("--schema", help="Vorgabe: die Sammlungskennung mit _ statt -")
-    start.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
     start.add_argument("--neu-lesen", action="store_true",
                        help="mit aktuellem Prompt und Modell neu fragen, auch Gelesenes (kostet)")
     return parser.parse_args(argumente)
@@ -65,7 +74,7 @@ def _speicher(katalog: str):
     return SparkSpeicher(SparkSession.builder.getOrCreate(), katalog)
 
 
-def _lauf(args) -> int:
+def _ausfuehren(args) -> int:
     try:
         ordner = schema_name(args.sammlung)
     except ValueError:
@@ -80,11 +89,26 @@ def _lauf(args) -> int:
     except einstellungen.Fehlt as fehler:
         print(f"Umgebung unvollständig, {fehler}. Siehe pipeline/README.md.", file=sys.stderr)
         return 2
-    konfig = konfiguration.laden(umgebung.config, umgebung.prompts)
+    ablage = OrdnerAblage(umgebung.bilder)
+    if args.befehl == "anpassen":
+        with ablage.lauf_sperre(args.sammlung):  # kein Lauf daneben
+            fehlende = _speicher(umgebung.katalog).anpassen(ordner, args.ausfuehren)
+        for tabelle, spalten in fehlende.items():
+            protokoll.info("Katalog %s, Tabelle %s: %s %s", umgebung.katalog, tabelle, ", ".join(spalten),
+                           "ergänzt" if args.ausfuehren else "fehlt")
+        if not fehlende:
+            protokoll.info("Katalog %s: nichts zu tun", umgebung.katalog)
+        elif not args.ausfuehren:
+            protokoll.info("Nichts geändert. --ausfuehren ergänzt die Spalten")
+        return 0
+    konfig = konfiguration.laden(umgebung.config, umgebung.prompts, umgebung.eigene_listen)
+    if umgebung.eigene_listen.is_file():
+        protokoll.info("Eigene Listen: %d Einträge", konfig.eigene_eintraege)
+    else:
+        protokoll.warning("Keine Datei mit eigenen Listen für besondere Bücher gefunden")
     modell, abruf = _anschluesse(konfig)
     lauf(kontext(args.sammlung, zweck=args.zweck, speicher=_speicher(umgebung.katalog),
-                 ablage=OrdnerAblage(umgebung.bilder), konfig=konfig, modell=modell, abruf=abruf,
-                 neu=args.neu_lesen))
+                 ablage=ablage, konfig=konfig, modell=modell, abruf=abruf, neu=args.neu_lesen))
     return 0
 
 
@@ -94,11 +118,16 @@ def main(argumente=None) -> int:
                         stream=sys.stderr)
     logging.getLogger("pyspark").setLevel(logging.WARNING)
     try:
-        return _lauf(args)
+        return _ausfuehren(args)
     except Exception as fehler:
         # Die Meldung eines Fehlers enthält oft die Werte; die Stellen im Programm nicht
         stellen = "".join(traceback.format_tb(fehler.__traceback__))
-        # Nur die eigene Datenprüfung nennt ausschließlich Kennungen
-        art = f"Datenfehler: {fehler}" if isinstance(fehler, Datenfehler) else type(fehler).__name__
+        # Nur die eigenen Prüfungen nennen ausschließlich Kennungen und Namen
+        if isinstance(fehler, Datenfehler):
+            art = f"Datenfehler: {fehler}"
+        elif isinstance(fehler, SchemaVeraltet):
+            art = str(fehler)
+        else:
+            art = type(fehler).__name__
         protokoll.error("Lauf abgebrochen: %s\n%s", art, stellen.rstrip())
         return 1

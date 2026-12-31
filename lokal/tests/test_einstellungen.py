@@ -70,6 +70,25 @@ def test_verbindung_fuer_pipeline_und_server_ohne_passwort(e):
     assert "SPARK_CONNECT_AUTHENTICATE_TOKEN" not in v
 
 
+def test_eigene_listen_kommen_aus_dem_datenordner_wenn_es_sie_gibt(tmp_path):
+    """Auch aus einem Worktree gilt die Datei des Haupt-Ordners; ohne sie wird nichts genannt."""
+    env = {"KOLOPHON_DATA": str(tmp_path)}
+    for umgebung in einstellungen.UMGEBUNGEN:
+        assert "KOLOPHON_BESONDERE" not in einstellungen.lade(umgebung, env).verbindung()
+    (tmp_path / "besondere.toml").write_text("")
+    for umgebung in einstellungen.UMGEBUNGEN:
+        v = einstellungen.lade(umgebung, env).verbindung()
+        assert v["KOLOPHON_BESONDERE"] == str(tmp_path / "besondere.toml")
+
+
+def test_eine_genannte_datei_geht_vor_auch_wenn_sie_fehlt(tmp_path):
+    """Dann bricht die Pipeline ab, statt still ohne die Listen zu laufen."""
+    (tmp_path / "besondere.toml").write_text("")
+    env = {"KOLOPHON_DATA": str(tmp_path), "KOLOPHON_BESONDERE": str(tmp_path / "andere.toml")}
+    assert einstellungen.lade(umgebungsvariablen=env).verbindung()["KOLOPHON_BESONDERE"] == str(
+        tmp_path / "andere.toml")
+
+
 def test_env_zeilen_verweisen_auf_die_tokendatei(e):
     e.konfig.mkdir(parents=True)
     e.spark_tokendatei.write_text("geheimnis-fuer-den-test")

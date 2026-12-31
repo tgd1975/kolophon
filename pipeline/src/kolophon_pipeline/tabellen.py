@@ -10,6 +10,20 @@ from typing import Protocol
 import kolophon_contracts as vertrag
 
 
+class SchemaVeraltet(Exception):
+    """Vorhandenen Tabellen fehlen Spalten des Vertrags. Die Meldung nennt nur Namen."""
+
+    def __init__(self, fehlende: dict[str, list[dict]]):
+        je_tabelle = "; ".join(
+            f"{tabelle} ohne {', '.join(s['name'] for s in spalten)}"
+            for tabelle, spalten in fehlende.items())
+        pflicht = any(s["pflicht"] for spalten in fehlende.values() for s in spalten)
+        abhilfe = ("Pflichtspalten lassen sich nicht ergänzen" if pflicht
+                   else "Freiwillige Spalten ergänzt `kolophon-pipeline anpassen --ausfuehren`; "
+                        "das braucht im echten Bestand eine Freigabe")
+        super().__init__(f"Tabellen passen nicht zum Vertrag: {je_tabelle}. {abhilfe}.")
+
+
 class Speicher(Protocol):
     """Anschluss an die Tabellen. Zeilen sind Wörterbücher mit allen Spalten."""
 
@@ -24,6 +38,9 @@ class Speicher(Protocol):
         """Nach Schlüssel einfügen oder ersetzen."""
 
     def loeschen(self, schema: str, tabelle: str, zeilen: list[dict]) -> None: ...
+
+    def abfragen(self, schema: str, sql: str) -> list[dict]:
+        """Eine Abfrage; `{tabelle}` im Text steht für die Tabelle dieses Schemas."""
 
 
 _TYPEN = {
@@ -87,6 +104,9 @@ class Tabellen:
 
     def lesen(self, tabelle: str) -> list[dict]:
         return [dict(z) for z in self._stand(tabelle).values()]
+
+    def abfragen(self, sql: str) -> list[dict]:
+        return self.speicher.abfragen(self.schema, sql)
 
     def anhaengen(self, tabelle: str, zeilen: Iterable[dict]) -> int:
         stand = self._stand(tabelle)

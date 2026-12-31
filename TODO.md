@@ -11,14 +11,14 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
-- [ ] TD-7 - **Lokale Umgebung und Testkasten** – [#6](https://github.com/tgd1975/kolophon/issues/6)
-- [ ] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen** – [#8](https://github.com/tgd1975/kolophon/issues/8)
 - [ ] TD-11 - **Erfassungs-App** – [#10](https://github.com/tgd1975/kolophon/issues/10)
 - [ ] TD-12 - **Export und Import einer Sammlung** – [#11](https://github.com/tgd1975/kolophon/issues/11)
 - [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 
 ## Erledigt
 
+- [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
+- [x] TD-7 - **Lokale Umgebung und Testkasten:** in `lokal/`, der Testkasten läuft durch alle Schichten – [#6](https://github.com/tgd1975/kolophon/issues/6). [2026-12-31]
 - [x] TD-1 - **Mistral-Key ablegen:** liegt in `~/.config/kolophon/mistral.env`, Mistral nimmt ihn an. [2026-12-31]
 - [x] TD-13 - **Werkzeug für Pilot und Auswertung:** in `pilot/`, einlesen, von Hand prüfen, auswerten – [#12](https://github.com/tgd1975/kolophon/issues/12). [2026-12-31]
 - [x] TD-8 - **Pipeline: Lesen und Bestimmen:** in `pipeline/`, vom Eingang bis Silber – [#7](https://github.com/tgd1975/kolophon/issues/7). [2026-12-31]

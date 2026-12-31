@@ -3,7 +3,7 @@ import time
 import pytest
 from hypothesis import given, strategies as st
 
-from kolophon_core.isbn import isbn13
+from kolophon_core.isbn import isbn13, sprache_der_gruppe
 
 
 def mit_pruefziffer(zwoelf):
@@ -72,3 +72,10 @@ def test_lange_eingaben_werden_sofort_abgewiesen():
     for text in (" " * 100_000 + "x", "1 " * 100_000, "ISBN" + " " * 100_000):
         assert isbn13(text) is None
     assert time.perf_counter() - beginn < 0.5
+
+
+@pytest.mark.parametrize("isbn, sprache", [
+    ("9783000000010", "de"), ("9782000000013", "fr"), ("9780000000019", None), (None, None), ("", None),
+])
+def test_die_laendergruppe_nennt_die_sprache(isbn, sprache):
+    assert sprache_der_gruppe(isbn, {"9783": "de", "9782": "fr"}) == sprache

@@ -37,6 +37,7 @@ class Modell:
         self.finden: dict[str, dict] = {}
         self.ruecken: dict[str, dict] = {}
         self.seiten: dict[str, dict] = {}
+        self.einordnungen: dict[str, dict] = {}  # je Titel; sonst nichts Besonderes
         for b in kasten:
             original = bilder.oeffnen(b["inhalt"], konfig.grenzen.bild_pixel)
             funde = []
@@ -67,6 +68,9 @@ class Modell:
             titel = daten["buch"]["titel"]
             index = next((i for i, a in enumerate(daten["ausgaben"]) if a["titel"] == titel), None)
             return {"index": index, "begruendung": "Titel stimmt" if index is not None else None}
+        if anfrage.aufgabe == "buch_einordnen":
+            titel = json.loads(anfrage.text).get("titel")
+            return self.einordnungen.get(titel, {"gattung": None, "merkmale": [], "hinweise": []})
         tabelle = {"buchruecken_finden": self.finden, "ruecken_lesen": self.ruecken,
                    "seite_lesen": self.seiten}[anfrage.aufgabe]
         return tabelle[ids.sha256(anfrage.bild)]
