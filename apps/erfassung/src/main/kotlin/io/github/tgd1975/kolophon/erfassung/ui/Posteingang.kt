@@ -225,7 +225,10 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             buch.zustand?.let { Text("Zustand: $it") }
             if (buch.signiert == true) Text("Signiert")
             buch.widmung?.let { Text("Widmung: $it") }
-            for ((feld, wert) in buch.korrekturen) Text("${feldText(feld)}: ${wert.ifEmpty { "leer" }}")
+            for ((feld, wert) in buch.korrekturen) {
+                val gezeigt = if (feld == "originalsprache" && wert.isNotEmpty()) spracheText(wert) else wert
+                Text("${feldText(feld)}: ${gezeigt.ifEmpty { "leer" }}")
+            }
             Text(
                 when {
                     buch.bestaetigt -> "Ausgabe bestätigt"

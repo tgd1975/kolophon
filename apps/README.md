@@ -9,6 +9,10 @@ Bisher gibt es die Erfassungs-App. Sie hält sich an den Vertrag in `contracts/`
 | `gemeinsam/kamera/` | Kamera, Barcode, Bildaufbereitung ohne Ortsdaten |
 | `gemeinsam/gestaltung/` | Farben und das Band mit der Sammlung |
 
+## Stand der ersten Version
+
+Fotografiert wird von Hand, je Foto ein Tipp. Selbstauslösen beim Abfahren eines Kastens, Führung am Handy mit Lückenwarnung und die Buch-Automatik aus `docs/konzept.md` fehlen noch. Gebaut wird nur ein Debug-Paket; mit echter Kamera, HTTPS und dem Schlüsselspeicher eines Handys ist die App noch nicht erprobt.
+
 ## Voraussetzungen
 
 Java 17 und das Android-SDK mit Plattform 36. `ANDROID_HOME` zeigt darauf, oder `local.properties` enthält `sdk.dir`.
@@ -32,7 +36,7 @@ adb install -r erfassung/build/outputs/apk/debug/erfassung-debug.apk
 
 ## Verbinden
 
-Die App braucht beim ersten Mal eine Verbindung zum Server, sie holt dort die Sammlung. Adresse und Geräteschlüssel kommen vom Server.
+Die App braucht beim ersten Mal eine Verbindung zum Server, sie holt dort die Sammlung. Adresse und Geräteschlüssel kommen vom Server; wie man ihn startet und einen Schlüssel erzeugt, steht in [`server/README.md`](../server/README.md).
 
 - **Über USB:** `adb reverse tcp:8000 tcp:8000`, in der App `http://127.0.0.1:8000`. Unverschlüsselt geht nur dieser Weg.
 - **Im WLAN:** nur `https://` mit einem Zertifikat, dem Android vertraut. Selbst installierten Zertifikaten vertraut die App nicht.

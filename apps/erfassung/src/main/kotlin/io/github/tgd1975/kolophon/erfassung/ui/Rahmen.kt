@@ -119,7 +119,7 @@ fun Rahmen(modell: AppModell) {
                                 Icon(Icons.Filled.MailOutline, null)
                             }
                         },
-                        label = { Text("Eingang", maxLines = 1) },
+                        label = { Text("Posteingang", maxLines = 1) },
                     )
                     if (verkauf) {
                         NavigationBarItem(
