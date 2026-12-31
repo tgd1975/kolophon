@@ -41,7 +41,8 @@ ZUWEISUNG = re.compile(
 )
 UUID = re.compile(r"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b")
 PLATZHALTER = re.compile(r"(?i)^[<$%{]|\{\{|\$\{|beispiel|example|platzhalter|changeme|xxxx")
-METADATEN = (b"Exif\0\0", b"eXIf", b"ns.adobe.com/xap", b"xmpmeta", b"com.adobe.xmp", b"Raw profile type")
+METADATEN = (b"Exif\0\0", b"eXIf", b"ns.adobe.com/xap", b"xmpmeta", b"com.adobe.xmp", b"Raw profile type",
+             b"Photoshop 3.0")
 
 
 def git(*args, eingabe=None, erlaubt=(0,)):

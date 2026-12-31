@@ -102,6 +102,7 @@ class Commit(Basis):
         for name, inhalt in {
             "jpg-exif": JPEG + b"Exif\0\0GPS",
             "jpg-xmp": JPEG + xmp,
+            "jpg-iptc": JPEG + b"Photoshop 3.0\0" + b"8BIM",
             "png-exif": FORMATE["png"] + b"eXIfGPS",
             "png-xmp": FORMATE["png"] + b"iTXtXML:com.adobe.xmp\0GPS",
             "webp-exif-am-ende": b"RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\x08" + b"\0" * 70000 + b"EXIFGPS",
