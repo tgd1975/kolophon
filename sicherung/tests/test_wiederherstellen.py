@@ -245,3 +245,18 @@ def test_abbruch_hinterlaesst_nichts_das_als_vollstaendig_gilt(quelle, neu, stoe
     assert list(neu.ziel.iterdir()) == []
     with pytest.raises(Abgelehnt, match="leere Umgebung"):
         zurueck(neu, datei)
+
+
+@pytest.mark.parametrize("fall, meldung", [
+    ("neu", "Eigene Listen nach {} geschrieben"),
+    ("gleich", "{} hat schon denselben Inhalt"),
+    ("ohne", "Die Sicherung enthält keine eigenen Listen"),
+])
+def test_sagt_beim_einspielen_was_mit_den_eigenen_listen_geschieht(quelle, neu, fall, meldung):
+    if fall == "ohne":
+        quelle.orte.besondere.unlink()
+    if fall == "gleich":
+        schreibe(neu.orte.besondere, quelle.orte.besondere.read_bytes())
+    meldungen = []
+    zurueck(neu, quelle.sichere(), melde=meldungen.append)
+    assert any(meldung.format(neu.orte.besondere) in m for m in meldungen), meldungen

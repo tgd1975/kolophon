@@ -46,10 +46,9 @@ Tabelle und Spalten. Ein Lauf ändert nie selbst ein Schema. Welche freiwilligen
 uv run --project pipeline kolophon-pipeline anpassen --sammlung <kennung>
 ```
 
-Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert: Solange das Werkzeug für Export und Import
-fehlt, als Kopie von `data/` und `~/.config/kolophon/` bei angehaltener Umgebung
-([docs/architektur.md](../docs/architektur.md), „Sicherung“). Im echten Bestand ist das eine Migration und braucht eine Freigabe.
-Pflichtspalten ergänzt auch er nicht.
+Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert, mit
+[`kolophon-sicherung sichern`](../sicherung/README.md); diese Sicherung lässt sich auch danach zurückspielen. Im echten
+Bestand ist das eine Migration und braucht eine Freigabe. Pflichtspalten ergänzt auch er nicht.
 
 ## Schritte
 

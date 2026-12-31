@@ -42,8 +42,7 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
                 stand = _schreibe(s, passwort, orte, ablage, tabellen, melde)
                 if stand is not None:
                     staende[orte.sammlung(s.sammlung) / "stand.json"] = stand
-            if eigene is not None and not orte.besondere.exists():
-                _lege_ab(orte.besondere, eigene)
+            _eigene_listen(eigene, orte.besondere, melde)
 
             def abschluss():
                 for pfad, inhalt in staende.items():
@@ -111,6 +110,18 @@ def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank)
         raise Abgelehnt(f"{orte.besondere} weicht von der Sicherung ab und wird nicht überschrieben. "
                         "Die Datei vorher beiseitelegen.")
     return eigene
+
+
+def _eigene_listen(eigene: bytes | None, ziel: Path, melde) -> None:
+    """Abweichendes hat `_pruefe_ziel` schon ausgeschlossen."""
+    if eigene is None:
+        melde("Die Sicherung enthält keine eigenen Listen (besondere.toml).")
+    elif ziel.exists():
+        melde(f"Eigene Listen: {ziel} hat schon denselben Inhalt.")
+    else:
+        _lege_ab(ziel, eigene)
+        melde(f"Eigene Listen nach {ziel} geschrieben. Damit die Pipeline sie liest, die Zeilen aus "
+              "`kolophon-lokal status --env` neu holen.")
 
 
 def _lege_ab(ziel: Path, inhalt: bytes) -> None:

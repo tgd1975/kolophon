@@ -91,6 +91,9 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
         schreiber.eintrag(f"pilot/{name}", (orte.pilot(sammlung) / name).read_bytes())
     if orte.besondere.is_file():
         schreiber.eintrag(EIGENE, orte.besondere.read_bytes())
+        melde(f"Eigene Listen (besondere.toml) sind mit in der Sicherung: {orte.besondere}")
+    else:
+        melde(f"Keine eigenen Listen unter {orte.besondere}: Die Sicherung enthält keine.")
     melde(f"{len(namen)} Dateien der Sammlung")
 
     schema = schema_name(sammlung)

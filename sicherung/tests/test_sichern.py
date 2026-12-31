@@ -249,3 +249,15 @@ def test_gpg_fehlt(quelle, monkeypatch):
 def test_kein_eintrag_fuehrt_aus_seinem_bereich(name):
     with pytest.raises(Abgelehnt):
         archiv.pruefe_name(name)
+
+
+@pytest.mark.parametrize("vorhanden, meldung", [
+    (True, "Eigene Listen (besondere.toml) sind mit in der Sicherung"),
+    (False, "Keine eigenen Listen"),
+])
+def test_sagt_was_mit_den_eigenen_listen_geschieht(quelle, vorhanden, meldung):
+    if not vorhanden:
+        quelle.orte.besondere.unlink()
+    meldungen = []
+    quelle.sichere(melde=meldungen.append)
+    assert any(meldung in m for m in meldungen), meldungen

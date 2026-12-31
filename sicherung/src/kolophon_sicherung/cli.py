@@ -68,7 +68,6 @@ def anschluesse(melde):
         umgebung = einstellungen.lesen()
     except einstellungen.Fehlt as fehler:
         raise Abgelehnt(f"Umgebung unvollständig, {fehler}. {_UMGEBUNG}") from None
-    genannt = os.environ.get("KOLOPHON_BESONDERE")
     _pruefe_spark()
     from kolophon_pipeline.speicher_spark import ohne_werte_im_protokoll
     from pyspark.sql import SparkSession
@@ -78,7 +77,7 @@ def anschluesse(melde):
     ohne_werte_im_protokoll()
     melde(f"Umgebung: Katalog {umgebung.katalog}, Bilder in {umgebung.bilder}")
     orte = wo.Orte(Path(umgebung.bilder).resolve(), wo.besondere_datei(umgebung.bilder))
-    return orte, SparkTabellen(SparkSession.builder.getOrCreate(), umgebung.katalog), Datenbank(), genannt
+    return orte, SparkTabellen(SparkSession.builder.getOrCreate(), umgebung.katalog), Datenbank()
 
 
 def _sagen(text: str) -> None:
@@ -93,11 +92,11 @@ def _ausfuehren(args) -> int:
             zeilen = sum(t["zeilen"] for t in verzeichnis["tabellen"].values())
             _sagen(f"{datei}: in Ordnung. Sammlung {verzeichnis['sammlung']} vom "
                    f"{verzeichnis['erstellt']}, {len(verzeichnis['eintraege'])} Einträge, "
-                   f"{len(verzeichnis['tabellen'])} Tabellen mit {zeilen} Zeilen.")
+                   f"{len(verzeichnis['tabellen'])} Tabellen mit {zeilen} Zeilen, "
+                   f"{'mit' if 'eigene/besondere.toml' in verzeichnis['eintraege'] else 'ohne'} "
+                   "eigene Listen.")
         return 0
-    orte, tabellen, datenbank, genannt = anschluesse(_sagen)
-    if args.befehl in ("sichern", "migrieren") and genannt and not Path(genannt).is_file():
-        raise Abgelehnt("Die in KOLOPHON_BESONDERE genannte Datei fehlt.")
+    orte, tabellen, datenbank = anschluesse(_sagen)
     if args.befehl == "sichern":
         sichern.pruefe_ziel(args.ziel.resolve())  # vor der Frage nach dem Passwort
         datei = sichern.sichere(args.sammlung, orte, tabellen, datenbank, args.ziel, _passwort(neu=True),
