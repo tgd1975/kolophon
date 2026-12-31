@@ -2,7 +2,6 @@
 from .. import bestand, ids, zeit
 from ..bestand import Bestand, Exemplar
 from ..kontext import Kontext
-from ..vorbereiten import fund_kennung
 from . import angaben, nummern
 from .dateien import abgelegte_aufnahmen, abschluesse
 from .silber import standorte
@@ -10,7 +9,6 @@ from .silber import standorte
 
 def _fotos(k: Kontext, b: Bestand) -> list[tuple]:
     auftraege = {z["bild"]: z for z in k.tabellen.lesen("auftraege")}
-    fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
     bekannt = {a["aufnahme"]: (a["abgeschlossen"], a["bilder"], a["art"]) for a in b.aufnahmen}
     for datei in abschluesse(k):
         bekannt.setdefault(datei["aufnahme"], (
@@ -32,8 +30,7 @@ def _fotos(k: Kontext, b: Bestand) -> list[tuple]:
                 if art == "buch":
                     buecher = 1
                 else:
-                    antwort = k.ki.gespeichert("buchruecken_finden", fotos[bild]["sha256"])
-                    buecher = len({fund_kennung(bild, r["rahmen"]) for r in antwort.daten["buchruecken"]})
+                    buecher = b.buecher.get(bild, 0)
             elif aufnahme in abgelegt:
                 meldung = k.meldung("abgelegt")
             elif fehler:

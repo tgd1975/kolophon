@@ -43,6 +43,7 @@ def lauf(k: Kontext) -> None:
             "aufnahme": aufnahme, "art": datei["art"], "geraet": datei["geraet"],
             "exemplar": datei.get("exemplar"), "raum": standort.get("raum"),
             "kasten": standort["kasten"], "boden": standort.get("boden"),
+            "reihe": standort.get("reihe"), "position": standort.get("position"),
             "begonnen": zeit.lesen(datei["begonnen"]),
             "abgeschlossen": zeit.lesen(datei["abgeschlossen"]),
             "anzahl": datei["anzahl"], "bilder": [b["bild"] for b in datei["bilder"]],

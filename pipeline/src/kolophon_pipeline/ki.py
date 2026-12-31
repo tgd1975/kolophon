@@ -4,6 +4,7 @@ Jede Antwort steht in `ki_antworten`, auch eine ungültige. Nur eine gültige gi
 Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
 """
 import json
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -106,6 +107,15 @@ class KiDienst:
             if self._ist_aktuell(z) and not z["gueltig"] and z["rohantwort"] is not None
         )
         return unbrauchbar >= self.konfig.ki["ungueltige_antworten_hoechstens"]
+
+    def einmal_aufgegeben(self, aufgabe: str, eingabe: str) -> bool:
+        """Wie `aufgegeben`, mit irgendeinem Modell und Prompt."""
+        unbrauchbar = Counter(
+            (z["modell"], z["prompt_version"])
+            for z in self._je_eingabe().get((aufgabe, eingabe), ())
+            if not z["gueltig"] and z["rohantwort"] is not None
+        )
+        return any(n >= self.konfig.ki["ungueltige_antworten_hoechstens"] for n in unbrauchbar.values())
 
     def versuche(self, aufgabe: str, eingabe: str) -> int:
         return max((z["versuch"] for z in self._je_eingabe().get((aufgabe, eingabe), ())), default=0)

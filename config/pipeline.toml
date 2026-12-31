@@ -7,10 +7,6 @@ bild_kante_hoechstens = 3000
 thumbnail_klein = 240
 thumbnail_gross = 1000
 
-# Beim Abfahren eines Kastens beginnt ein neuer Boden, wenn sich das Bild senkrecht mindestens um
-# diesen Anteil seiner Höhe verschoben hat. Ohne Bewegungsdaten zählt nur, was das Modell meldet.
-neuer_boden_ab_bewegung = 0.5
-
 # Meldungen im Posteingang
 [meldungen]
 bild_fehlt = "Bild noch nicht vollständig übertragen."

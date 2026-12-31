@@ -21,6 +21,7 @@ class Kontext:
     uhr: Callable
     gruende: dict[str, str] = field(default_factory=dict)  # je Bild: warum es in diesem Lauf wartet
     unlesbar: set[str] = field(default_factory=set)  # Bilder, die sich nicht öffnen lassen
+    gedreht: dict[str, bytes | None] = field(default_factory=dict)  # je Ausschnitt, um 180 Grad
 
     def lies(self, datei: str) -> bytes | None:
         return self.ablage.lesen(self.sammlung, datei)

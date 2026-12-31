@@ -46,26 +46,36 @@ def _leer(daten: dict) -> bool:
 def lesung(k: Kontext, sha: str, hole) -> Lesung:
     """Die Lesung eines Ausschnitts. Ergibt sie nichts, wird auch die andere Leserichtung gefragt.
 
-    `hole(sha, bytes)` fragt das Modell oder liefert nur Gespeichertes (None).
+    `hole(eingabe, bytes)` fragt das Modell oder liefert nur Gespeichertes (None). Die Eingabe
+    der gedrehten Lesung folgt aus dem Ausschnitt, nicht aus dem gerechneten Bild (contracts/).
     """
     erste = k.ki.gespeichert("ruecken_lesen", sha)
     if erste is None or (hole is not None and k.ki.neu):
         erste = (hole and hole(sha, k.lies(bilddatei(sha)))) or erste
     if erste is None:
-        return Lesung(k.ki.aufgegeben("ruecken_lesen", sha), sha=sha)
+        return Lesung(k.ki.einmal_aufgegeben("ruecken_lesen", sha), sha=sha)
+    aufrecht = Lesung(True, erste.daten, sha, erste.zeile)
     if not _leer(erste.daten):
-        return Lesung(True, erste.daten, sha, erste.zeile)
-    roh = k.lies(bilddatei(sha))
-    if roh is None:
-        return Lesung(True, erste.daten, sha, erste.zeile)
-    gedreht = bilder.gewendet(roh, k.konfig.grenzen.bild_pixel)
-    sha_gedreht = ids.sha256(gedreht)
-    zweite = k.ki.gespeichert("ruecken_lesen", sha_gedreht)
-    if zweite is None and hole is not None:
-        k.ablage.speichern(k.sammlung, bilddatei(sha_gedreht), gedreht)
-        zweite = hole(sha_gedreht, gedreht)
+        return aufrecht
+    eingabe = ids.sha256(sha + "gewendet")
+    zweite = k.ki.gespeichert("ruecken_lesen", eingabe)
+    if hole is not None and (zweite is None or k.ki.neu):
+        if (bild := _gedreht(k, sha)) is None:
+            return aufrecht
+        zweite = hole(eingabe, bild) or zweite
     if zweite is None:
-        return Lesung(k.ki.aufgegeben("ruecken_lesen", sha_gedreht), erste.daten, sha, erste.zeile)
-    if not _leer(zweite.daten):
-        return Lesung(True, zweite.daten, sha_gedreht, zweite.zeile)
-    return Lesung(True, erste.daten, sha, erste.zeile)
+        fertig = k.ki.einmal_aufgegeben("ruecken_lesen", eingabe)
+        return Lesung(fertig, erste.daten, sha, erste.zeile)
+    if _leer(zweite.daten) or (bild := _gedreht(k, sha)) is None:
+        return aufrecht
+    # Die Regalansicht zeigt den Rücken so, wie er sich lesen ließ
+    sha_bild = ids.sha256(bild)
+    k.ablage.speichern(k.sammlung, bilddatei(sha_bild), bild)
+    return Lesung(True, zweite.daten, sha_bild, zweite.zeile)
+
+
+def _gedreht(k: Kontext, sha: str) -> bytes | None:
+    if sha not in k.gedreht:
+        roh = k.lies(bilddatei(sha))
+        k.gedreht[sha] = None if roh is None else bilder.gewendet(roh, k.konfig.grenzen.bild_pixel)
+    return k.gedreht[sha]

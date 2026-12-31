@@ -20,10 +20,10 @@ from kolophon_core.vormerkung import unentschieden
 from kolophon_core.zusammenfuehren import erkennung_nach_katalog, zusammenfuehren
 
 from . import ausgaben, ids, regale
+from .bildstand import bildstand
 from .kataloge.basis import jahr
 from .kontext import Kontext
-from .schritte.dateien import abschluesse
-from .vorbereiten import lesung
+from .vorbereiten import fund_kennung, lesung
 
 _SEITEN = ("impressum", "vorderseite", "rueckseite", "ruecken")  # Vorrang beim Zusammenführen
 # Was `angabe_korrigiert` an einer Ausgabe ändern kann
@@ -103,32 +103,16 @@ class Bestand:
     aufnahmen: list[dict]  # alle, in ihrer Reihenfolge
     standorte: dict[str, dict]  # je Aufnahme
     offene: list[AppEreignis]
+    buecher: dict[str, int]  # je Regalbild: Funde der jüngsten geltenden Antwort
 
     def katalog_offen(self) -> set[str]:
         """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
         return {n for n, e in self.exemplare.items() if e.wahl.abfrage == "offen"}
 
 
-def _zustand_bild(k: Kontext, aufnahme: dict, bild: str, foto: dict, seite: dict | None,
-                  zeilen: list[dict]) -> tuple[bool, str | None]:
-    """(fertig, Fehlercode eines endgültigen Scheiterns)"""
-    if bild in k.unlesbar:
-        return True, "bild_unlesbar"
-    aufgabe = "seite_lesen" if aufnahme["art"] == "buch" else "buchruecken_finden"
-    if k.ki.gespeichert(aufgabe, foto["sha256"]) is None:
-        aufgegeben = k.ki.aufgegeben(aufgabe, foto["sha256"])
-        return aufgegeben, "ki_antwort_ungueltig" if aufgegeben else None
-    if aufnahme["art"] == "buch":
-        return True, None
-    return all(lesung(k, z["sha256"], None).fertig for z in zeilen), None
-
-
-def _standorte(k: Kontext, aufnahmen: list[dict]) -> dict[str, dict]:
-    """Der Standort aus der Abschlussdatei, denn die Tabelle kennt Reihe und Platz nicht."""
-    dateien = {d["aufnahme"]: d["standort"] for d in abschluesse(k)}
+def _standorte(aufnahmen: list[dict]) -> dict[str, dict]:
     return {
-        a["aufnahme"]: dateien.get(a["aufnahme"])
-        or {"raum": a["raum"], "kasten": a["kasten"], "boden": a["boden"]}
+        a["aufnahme"]: {n: a[n] for n in ("raum", "kasten", "boden", "reihe", "position")}
         for a in aufnahmen
     }
 
@@ -370,27 +354,28 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
 
     aufnahmen = sorted(k.tabellen.lesen("aufnahmen"), key=lambda a: (a["abgeschlossen"], a["aufnahme"]))
     fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
-    seiten = {s["bild"]: s for s in k.tabellen.lesen("buchseiten")}
-    zeilen: dict[str, list[dict]] = {}
-    for z in k.tabellen.lesen("buchruecken"):
-        zeilen.setdefault(z["bild"], []).append(z)
+    zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
 
-    fertig, gescheitert, fertige = {}, {}, []
+    fertig, gescheitert, geltend, buecher, fertige = {}, {}, {}, {}, []
     for a in aufnahmen:
         for bild in a["bilder"]:
-            fertig[bild], code = _zustand_bild(k, a, bild, fotos[bild], seiten.get(bild),
-                                               zeilen.get(bild, []))
-            if code:
-                gescheitert[bild] = code
+            stand = bildstand(k, a["art"], bild, fotos[bild]["sha256"], zeilen)
+            fertig[bild] = stand.fertig
+            if stand.fehler:
+                gescheitert[bild] = stand.fehler
+            geltend[bild] = stand.antworten
+            if stand.antworten:
+                buecher[bild] = len(
+                    {fund_kennung(bild, r["rahmen"]) for r in stand.antworten[-1].daten["buchruecken"]})
         if all(fertig[bild] for bild in a["bilder"]):
             fertige.append(a)
 
-    standorte = _standorte(k, aufnahmen)
+    standorte = _standorte(aufnahmen)
     regal = [a for a in fertige if a["art"] != "buch"]
     b = Bestand(
-        {}, regale.zuordnen(k, regal, fotos, standorte),
+        {}, regale.zuordnen(k, regal, fotos, standorte, geltend),
         {z["ausgabe"]: z for z in k.tabellen.lesen("ausgaben")}, {}, fertig, gescheitert, aufnahmen,
-        standorte, [],
+        standorte, [], buecher,
     )
     _regal_exemplare(k, b, regal)
     _buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"])
