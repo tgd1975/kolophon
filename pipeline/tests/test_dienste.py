@@ -12,8 +12,8 @@ import pytest
 from kolophon_lokal.pytest_fixtures import kolophon_umgebung, spark  # noqa: F401
 
 import kolophon_contracts as vertrag
-from hilfen import Welt
-from kolophon_pipeline import cli
+from hilfen import CONFIG, WURZEL, Welt
+from kolophon_pipeline import cli, konfiguration
 from kolophon_pipeline.kataloge import netz
 from kolophon_pipeline.speicher_spark import SparkSpeicher
 
@@ -47,13 +47,16 @@ def _inhalt(welt) -> dict:
 def test_testkasten_laeuft_durch_und_ein_zweiter_lauf_aendert_nichts(
         tmp_path, kasten_vorlage, sammlung, spark, kolophon_umgebung, monkeypatch):  # noqa: F811
     welt = _welt(tmp_path, kasten_vorlage, sammlung, spark, kolophon_umgebung)
+    # Mit den Schwellen aus config/, wie das Startprogramm weiter unten
+    welt.konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
     welt.ereignis("vorgemerkt", {"bild": "00000000-0000-4000-8000-0000000000aa",
                                  "art_des_werts": "persoenlich", "grund": None})
     welt.lege_ab()
     welt.lauf()
     vorher, stand = _inhalt(welt), welt.stand()
     for name in ("ki_antworten", "buchruecken", "exemplare", "ausgaben", "standorte",
-                 "vorschlaege", "rueckmeldungen", "aenderungen"):
+                 "vorschlaege", "rueckmeldungen", "aenderungen", "verkauf", "besondere",
+                 "kennzahlen"):
         assert vorher[name], name
     assert len(welt.zeilen("fotos")) == len(kasten_vorlage)
     assert {z["stand"] for z in welt.zeilen("auftraege")} == {"verarbeitet"}
@@ -127,3 +130,27 @@ def test_abbruch_und_neuer_lauf_in_delta(
     ohne.lauf()
     for name in ("buchruecken", "exemplare", "ausgaben", "standorte", "aenderungen"):
         assert sorted(map(repr, welt.zeilen(name))) == sorted(map(repr, ohne.zeilen(name))), name
+
+
+def test_anpassen_ergaenzt_eine_alte_tabelle_und_der_lauf_geht_weiter(
+        tmp_path, kleiner_kasten, sammlung, spark, kolophon_umgebung, caplog, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    welt = _welt(tmp_path, kleiner_kasten, sammlung, spark, kolophon_umgebung)
+    schema = sammlung.replace("-", "_")
+    ziel = f"{kolophon_umgebung.katalog}.{schema}"
+    spark.sql(f"CREATE SCHEMA {ziel}").collect()
+    # Wie von einer früheren Version: ohne eine freiwillige Spalte
+    alt = [s for s in vertrag.tabelle("verkauf")["spalten"] if s["name"] != "gruppe"]
+    spalten = ", ".join(f"`{s['name']}` {s['typ']}{' NOT NULL' if s['pflicht'] else ''}" for s in alt)
+    spark.sql(f"CREATE TABLE {ziel}.verkauf ({spalten}) USING DELTA").collect()
+
+    welt.lege_ab()
+    aufruf = ["--sammlung", sammlung, "--zweck", "aufloesen", "--wurzel", str(tmp_path / "ablage")]
+    assert cli.main(["lauf", *aufruf]) == 1
+    assert "verkauf" in caplog.text and "gruppe" in caplog.text
+    assert [z.tableName for z in spark.sql(f"SHOW TABLES IN {ziel}").collect()] == ["verkauf"]
+
+    assert cli.main(["anpassen", "--sammlung", sammlung, "--wurzel", str(tmp_path / "ablage")]) == 0
+    assert "gruppe" in spark.table(f"{ziel}.verkauf").columns
+    welt.lauf()
+    assert welt.zeilen("verkauf")
