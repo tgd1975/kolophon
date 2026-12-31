@@ -1,5 +1,5 @@
 """Welche Ausgaben für ein Exemplar in Frage kommen und welche gewählt ist."""
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from . import ids
@@ -45,22 +45,27 @@ def _kurz(wert, zeichen: int):
     return wert[:zeichen] if isinstance(wert, str) else wert
 
 
-def _auswahltext(buch: dict, kandidaten: tuple[dict, ...]) -> str:
-    """Gekürzt, damit auch die längsten Angaben unter der Token-Grenze für die Wahl bleiben."""
-    grenzen = {"autor": 150, "autoren": 60, "titel": 150, "verlag": 80, "auflage": 40}
+def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping) -> str:
+    """Gekürzt, damit auch die längsten Angaben unter der Token-Grenze für die Wahl bleiben.
+
+    `grenzen`: `aufgaben.ausgabe_waehlen` aus config/ki.toml.
+    """
+    zeichen = grenzen["zeichen_hoechstens"]
     ausgaben = []
     for z in kandidaten:
-        eintrag = {n: _kurz(z[n], grenzen.get(n, 20)) for n in (
+        eintrag = {n: _kurz(z[n], zeichen.get(n, zeichen["sonst"])) for n in (
             "autoren", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn", "sprache")}
-        eintrag["autoren"] = [_kurz(a, grenzen["autoren"]) for a in z["autoren"][:4]]
+        eintrag["autoren"] = [
+            _kurz(a, zeichen["autoren"]) for a in z["autoren"][:grenzen["autoren_je_ausgabe_hoechstens"]]]
         ausgaben.append(eintrag)
     return ids.kanonisch(
-        {"buch": {n: _kurz(w, grenzen.get(n, 20)) for n, w in buch.items()}, "ausgaben": ausgaben})
+        {"buch": {n: _kurz(w, zeichen.get(n, zeichen["sonst"])) for n, w in buch.items()},
+         "ausgaben": ausgaben})
 
 
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
-              isbn_herkunft: str = "gescannten ISBN") -> Wahl:
+              grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
@@ -88,7 +93,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
         return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
     text = _auswahltext(
-        {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten)
+        {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten,
+        grenzen)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
     if antwort is None or antwort.daten["index"] is None:
         return Wahl(**wahl, begruendung=antwort and antwort.daten["begruendung"])

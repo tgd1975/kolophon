@@ -36,7 +36,15 @@ ausgabe_token_hoechstens = 1000
 [aufgaben.ausgabe_waehlen]
 eingabe_token_hoechstens = 6000
 ausgabe_token_hoechstens = 600
+# Der Text an das Modell wird gekürzt: Zeichen je Angabe (`sonst`: alle übrigen) und Personen je Ausgabe
+autoren_je_ausgabe_hoechstens = 4
+zeichen_hoechstens = { autor = 150, autoren = 60, titel = 150, verlag = 80, auflage = 40, sonst = 20 }
 
 [aufgaben.buch_einordnen]
 eingabe_token_hoechstens = 6000
 ausgabe_token_hoechstens = 1000
+# Der Text an das Modell: Zeichen je Angabe, Einträge je Liste und Zeichen insgesamt. Kyrillisch
+# braucht bis zu etwa einem Token je Zeichen, daneben brauchen Prompt, Schema und Bild Platz.
+zeichen_je_angabe_hoechstens = 200
+eintraege_je_liste_hoechstens = 10
+text_zeichen_hoechstens = 2500

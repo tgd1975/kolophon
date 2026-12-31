@@ -70,6 +70,12 @@ def _korrigieren(welt, exemplar, feld, wert, minute):
     _ereignis(welt, "angabe_korrigiert", {"exemplar": exemplar, "feld": feld, "wert": wert}, minute)
 
 
+def _zu_teuer(konfig, aufgabe):
+    """Schon der teuerste Fall eines Aufrufs übersteigt das Tageslimit."""
+    grenzen = konfig.ki["aufgaben"][aufgabe] | {"eingabe_token_hoechstens": 10**9}
+    return replace(konfig, ki=dict(konfig.ki, aufgaben=konfig.ki["aufgaben"] | {aufgabe: grenzen}))
+
+
 def _fragen(welt, aufgabe="buch_einordnen"):
     return [a for a in welt.modell.aufrufe if a.aufgabe == aufgabe]
 
@@ -181,9 +187,7 @@ class _Gestoert:
 
 def test_ohne_einordnung_wegen_tageslimit_steht_nichts_in_listen(welt):
     konfig = welt.konfig
-    zu_teuer = {"eingabe_token_hoechstens": 10**9, "ausgabe_token_hoechstens": 1}
-    ki = dict(konfig.ki, aufgaben=dict(konfig.ki["aufgaben"], buch_einordnen=zu_teuer))
-    welt.konfig = replace(konfig, ki=ki)
+    welt.konfig = _zu_teuer(konfig, "buch_einordnen")
     buecher = _regal(welt)
     _scannen(welt, buecher)
     welt.lauf()
@@ -289,9 +293,7 @@ def test_ein_grund_der_ki_bleibt_auch_wenn_der_lauf_danach_abbrach(welt):
 
 def test_solange_die_wahl_der_ausgabe_aussteht_ist_nichts_geprueft(welt):
     konfig = welt.konfig
-    zu_teuer = {"eingabe_token_hoechstens": 10**9, "ausgabe_token_hoechstens": 1}
-    ki = dict(konfig.ki, aufgaben=dict(konfig.ki["aufgaben"], ausgabe_waehlen=zu_teuer))
-    welt.konfig = replace(konfig, ki=ki)
+    welt.konfig = _zu_teuer(konfig, "ausgabe_waehlen")
     buecher = _regal(welt)
     assert not _fragen(welt, "ausgabe_waehlen")
     assert {_verkauf(welt)[x]["hinweis"] for x in buecher.values()} == {PRUEFUNG_AUSSTEHT}
@@ -572,3 +574,32 @@ def test_ohne_lesbares_rueckenbild_wird_nicht_gefragt(welt, caplog, schaden):
     meldungen = [r.getMessage() for r in caplog.records if exemplar in r.getMessage()]
     assert meldungen and all(titel not in r.getMessage() for r in caplog.records)
     assert len(_fragen(welt)) == len(welt.zeilen("exemplare")) - 1
+
+
+# --- Grenzen der Frage ---
+
+def test_die_frage_zur_einordnung_bleibt_auch_kyrillisch_unter_der_grenze(welt):
+    """S6, B5: Kyrillisch braucht bis zu einem Token je Zeichen; die Grenzen stehen in config/."""
+    buecher = _regal(welt)
+    titel = sorted(buecher)[0]
+    lang = "Щ" * 200
+    listen = [f"{n} {lang}"[:200] for n in range(100)]
+    for minute, (feld, wert) in enumerate([
+            ("autoren", listen), ("uebersetzer", listen), ("illustratoren", listen), ("originaltitel", lang),
+            ("reihe", lang), ("verlag", lang), ("auflage", lang)], start=1):
+        _korrigieren(welt, buecher[titel], feld, wert, minute)
+    welt.lauf()
+
+    grenzen = welt.konfig.ki["aufgaben"]["buch_einordnen"]
+    frage, = (f.text for f in _fragen(welt) if json.loads(f.text).get("titel") == titel
+              and "Щ" in f.text)
+    assert len(frage) <= grenzen["text_zeichen_hoechstens"] <= grenzen["eingabe_token_hoechstens"] // 2
+    gefragt = json.loads(frage)
+    # Was kurz ist und viel sagt, bleibt
+    assert {"titel", "autoren", "erscheinungsjahr", "sprache"} <= gefragt.keys()
+
+    welt.konfig = replace(welt.konfig, ki=dict(welt.konfig.ki, aufgaben=dict(
+        welt.konfig.ki["aufgaben"], buch_einordnen=grenzen | {"text_zeichen_hoechstens": 300})))
+    davor = len(_fragen(welt))
+    welt.lauf()
+    assert len(_fragen(welt)) > davor and all(len(f.text) <= 300 for f in _fragen(welt)[davor:])

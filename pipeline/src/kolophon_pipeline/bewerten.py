@@ -3,6 +3,8 @@
 Gefragt wird hier nichts; das macht der Schritt `einordnen`. Gerechnet wird aus den
 gespeicherten Antworten und den bisherigen Zeilen in `besondere`: Ein Grund geht nie verloren.
 """
+from collections.abc import Mapping
+
 from kolophon_core.besondere import Grund
 from kolophon_core.bewertung import bewerte_exemplar
 from kolophon_core.hinweise import Einordnung, alle_gruende
@@ -15,29 +17,44 @@ from .exemplar import Exemplar
 from .kontext import Kontext
 
 AUFGABE = "buch_einordnen"
-# Was das Modell über ein Buch erfährt; die Einordnung selbst gehört nicht dazu
-_GEFRAGT = ("titel", "originaltitel", "autoren", "uebersetzer", "illustratoren", "verlag", "auflage",
-            "erscheinungsjahr", "druckjahr", "sprache", "originalsprache", "reihe", "band", "themen",
-            "orte")
+# Was das Modell über ein Buch erfährt; die Einordnung selbst gehört nicht dazu. Passt nicht alles
+# in den Text, gehen die vorderen vor.
+_GEFRAGT = ("titel", "autoren", "erscheinungsjahr", "druckjahr", "sprache", "originalsprache",
+            "verlag", "reihe", "band", "auflage", "originaltitel", "themen", "orte", "uebersetzer",
+            "illustratoren")
 _KOPF = 32  # Zeichen der Eingabe, die nur das Exemplar nennen
 
 
-def _gekuerzt(wert):
-    """Damit auch die längsten Angaben unter der Token-Grenze bleiben."""
+def _gekuerzt(wert, grenzen: Mapping):
+    zeichen = grenzen["zeichen_je_angabe_hoechstens"]
     if isinstance(wert, (tuple, list)):
-        return [_gekuerzt(x) for x in wert[:10]]
-    return wert[:200] if isinstance(wert, str) else wert
+        return [x[:zeichen] for x in wert[:grenzen["eintraege_je_liste_hoechstens"]]]
+    return wert[:zeichen] if isinstance(wert, str) else wert
+
+
+def _angaben(e: Exemplar, grenzen: Mapping) -> str:
+    """Der Text an das Modell, damit auch die längsten Angaben unter der Token-Grenze bleiben.
+
+    `grenzen`: `aufgaben.buch_einordnen` aus config/ki.toml.
+    """
+    angaben = {}
+    for n in _GEFRAGT:
+        if (wert := e.wert(n)) in (None, "", (), []):
+            continue
+        versuch = angaben | {n: _gekuerzt(wert, grenzen)}
+        if len(ids.kanonisch(versuch)) <= grenzen["text_zeichen_hoechstens"]:
+            angaben = versuch
+    return ids.kanonisch(angaben)
 
 
 def _kopf(exemplar: str) -> str:
     return ids.sha256(f"exemplar:{exemplar}")[:_KOPF]
 
 
-def anfrage(e: Exemplar) -> tuple[str, str]:
+def anfrage(e: Exemplar, grenzen: Mapping) -> tuple[str, str]:
     """`(eingabe, text)`. Die Eingabe beginnt mit dem Exemplar, damit sich auch die Antworten
     zu früheren Angaben finden: Ihre Gründe bleiben, auch wenn der Lauf danach abbrach."""
-    text = ids.kanonisch({n: _gekuerzt(e.wert(n)) for n in _GEFRAGT
-                          if e.wert(n) not in (None, "", (), [])})
+    text = _angaben(e, grenzen)
     inhalt = ids.sha256(ids.kanonisch([text, e.ruecken_sha256]))[:64 - _KOPF]
     return _kopf(e.kennung) + inhalt, text
 
@@ -49,7 +66,7 @@ def bewerten(k: Kontext, b) -> None:
     eingaben = k.ki.eingaben(AUFGABE, _KOPF)
     angaben, einordnungen = {}, {}
     for n, e in b.exemplare.items():
-        aktuell = k.ki.gespeichert(AUFGABE, anfrage(e)[0])
+        aktuell = k.ki.gespeichert(AUFGABE, anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])[0])
         gilt = aktuell.zeile["ki_antwort"] if aktuell else None
         antworten = [a for eingabe in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, eingabe)]
         einordnungen[n] = [

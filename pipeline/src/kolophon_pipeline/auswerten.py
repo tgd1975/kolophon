@@ -36,7 +36,7 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         k.kataloge, hole, fragen,
         titel=e.seiten.get("titel") or e.gelesen.get("titel"), autor=autor,
         verlag=e.seiten.get("verlag") or e.gelesen.get("verlag"), sprache=sprache,
-        isbn=isbn or e.impressum_isbn,
+        isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
 

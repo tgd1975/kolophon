@@ -20,7 +20,7 @@ def _faellig(k: Kontext, b) -> list[tuple[str, str, Exemplar]]:
     offen = b.katalog_offen()  # Erst fragen, wenn feststeht, was über das Buch bekannt ist
     faellig = []
     for kennung, e in b.exemplare.items():
-        eingabe, text = anfrage(e)
+        eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
         if kennung in offen or (text == "{}" and not e.ruecken_sha256):
             continue
         if k.ki.gespeichert(AUFGABE, eingabe) is None or k.ki.neu:
