@@ -12,12 +12,12 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Phase 1 (lokal)
 
 - [ ] TD-12 - **Export und Import einer Sammlung** – [#11](https://github.com/tgd1975/kolophon/issues/11)
-- [ ] TD-16 - **Randfälle Erfassungs-App** – [#25](https://github.com/tgd1975/kolophon/issues/25)
 - [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
+- [x] TD-16 - **Randfälle Erfassungs-App:** Freigaben im Posteingang, Nachfotos, Uhr, Vorschauen – [#25](https://github.com/tgd1975/kolophon/issues/25). [2026-12-31]
 - [x] TD-15 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
 - [x] TD-11 - **Erfassungs-App:** in `apps/`, Aufnehmen, Posteingang und Verkauf – [#10](https://github.com/tgd1975/kolophon/issues/10). [2026-12-31]
 - [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
