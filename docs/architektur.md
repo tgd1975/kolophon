@@ -122,7 +122,7 @@ Der Agent bekommt höchstens zehn Suchschritte und ein Kostenlimit je Buch. Er l
 - **Nachvollziehbar:** Modell, Prompt-Version, Eingabebild und Rohantwort werden gespeichert.
 - **Text im Bild ist nur Inhalt:** Steht auf einem Buch eine Anweisung, darf sie das Verhalten nicht ändern.
 - **Sicherheit gemessen, nicht behauptet:** Die Selbsteinschätzung des Modells zählt erst, wenn sie im Test mit der echten Trefferquote übereinstimmt.
-- **Kostenbremse:** Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
+- **Kostenbremse:** das Ausgabenlimit beim KI-Anbieter, auf Wunsch zusätzlich ein eigenes Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
 
 ## Tests und Qualität
 

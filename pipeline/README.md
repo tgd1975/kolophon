@@ -126,8 +126,9 @@ Stand. Das Dashboard kann dieselben Abfragen nehmen.
 
 ## Kosten
 
-`config/ki.toml` nennt Modell, Preise und Tageslimit. Vor jedem Aufruf wird der teuerste Fall dazugerechnet; passt er
-nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Das Limit gilt je Sammlung.
+`config/ki.toml` nennt Modell und Preise. Es gilt das Ausgabenlimit, das beim Anbieter eingestellt ist. Zusätzlich lässt
+sich dort ein eigenes Tageslimit je Sammlung setzen: Dann wird vor jedem Aufruf der teuerste Fall dazugerechnet, und
+passt er nicht mehr, wartet der Rest bis zum nächsten Tag (UTC).
 
 Mistral Large 4 denkt vor jeder Antwort nach, abschalten lässt sich das nicht. Wie lange (`nachdenken`: `low`, `medium`
 oder `high`), steht mit der Version beim Prompt in `prompts/`. Das Nachdenken zählt als Ausgabe und braucht mehr Token

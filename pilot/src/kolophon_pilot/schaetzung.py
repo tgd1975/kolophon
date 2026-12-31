@@ -1,4 +1,5 @@
 """Was der Lauf an KI ungefähr kostet, aus der Zahl der Fotos und den Preisen in config/ki.toml."""
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -9,7 +10,7 @@ class Schaetzung:
     ruecken: int
     erwartet_usd: float
     hoechstens_usd: float  # jeder Aufruf schöpft seine Obergrenze aus und wird wiederholt
-    tageslimit_usd: float
+    tageslimit_usd: float  # inf: kein eigenes
 
 
 def schaetze(fotos: int, ki: Mapping, pilot: Mapping) -> Schaetzung:
@@ -44,6 +45,8 @@ def text(s: Schaetzung, ki: Mapping) -> str:
         f"Eingabe-Token, {zahl(ki['preis_ausgabe_usd_je_million'])} je Million Ausgabe-Token.",
         f"Geschätzte KI-Kosten: {zahl(s.erwartet_usd)} US-Dollar, "
         f"höchstens etwa {zahl(s.hoechstens_usd)} US-Dollar.",
+        "Kein eigenes Tageslimit, es gilt das Ausgabenlimit beim Anbieter."
+        if math.isinf(s.tageslimit_usd) else
         f"Tageslimit {zahl(s.tageslimit_usd)} US-Dollar je Sammlung (config/ki.toml).",
     ]
     if s.hoechstens_usd > s.tageslimit_usd:
