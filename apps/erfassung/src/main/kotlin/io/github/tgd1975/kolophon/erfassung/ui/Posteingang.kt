@@ -84,9 +84,13 @@ fun Posteingang(modell: AppModell, stand: Stand) {
         if (p.fehlgeschlagen.isNotEmpty() || p.luecken.isNotEmpty()) item { Ueberschrift("Nachfotografieren") }
         items(p.fehlgeschlagen) { foto ->
             val bild = stand.bilder.firstOrNull { it.id == foto.bild }
+            // Fehlt, wenn ein anderes Gerät fotografiert hat.
+            val aufnahme = stand.aufnahmen.firstOrNull { it.id == foto.aufnahme }
             Karte {
                 Text("Ein Foto konnte nicht verarbeitet werden.")
+                aufnahme?.let { Text(ortText(modell.standortVon(it.standort))) }
                 foto.meldung?.let { Hinweis(it) }
+                aufnahme?.let { TextButton({ modell.holeFotoNach(it) }) { Text("Nachholen") } }
                 if (bild != null) {
                     DateiBild(bild.vorschau, "Das Foto", Modifier.height(120.dp))
                     TextButton({ modell.oeffne(Seite.Markieren(bild.id)) }) { Text("Im Foto vormerken") }

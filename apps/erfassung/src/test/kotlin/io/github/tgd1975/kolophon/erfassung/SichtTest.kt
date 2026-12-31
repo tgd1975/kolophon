@@ -63,11 +63,11 @@ class SichtTest {
     }
 
     @Test
-    fun abgegebenesGehtNurZurueckAufOffen() {
+    fun abgegebenesGehtNurZurueckAufDenAnfang() {
         val zurueck = eingabe(1, Eingabe.StatusGeaendert(id(1), "abgegeben"), 2_000)
         val buch = Sicht.buecher(listOf(buchEintrag(1)), listOf(zurueck)).getValue(id(1))
         assertEquals(Werte.STATUS - "offen", Werte.STATUS.filter { it in gesperrteStatus(buch, zumAufloesen = true) })
-        assertEquals(emptySet<String>(), gesperrteStatus(buch, zumAufloesen = false))
+        assertEquals(Werte.STATUS - "vorhanden", Werte.STATUS.filter { it in gesperrteStatus(buch, zumAufloesen = false) })
     }
 
     @Test

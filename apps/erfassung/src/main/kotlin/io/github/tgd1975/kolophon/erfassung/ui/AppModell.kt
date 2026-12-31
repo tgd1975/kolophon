@@ -12,6 +12,7 @@ import io.github.tgd1975.kolophon.api.Sammlung
 import io.github.tgd1975.kolophon.api.Serveradresse
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
+import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.KolophonApp
 import io.github.tgd1975.kolophon.erfassung.abgleich.AbgleichArbeit
@@ -255,6 +256,24 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                 danach()
             }
         }
+    }
+
+    fun merkeBarcode(aufnahme: String, barcode: String) {
+        speichern.launch { speicher().setzeBarcode(aufnahme, barcode) }
+    }
+
+    /** Ein Foto, das der Server nicht lesen konnte, noch einmal aufnehmen: dorthin, wo es war. */
+    fun holeFotoNach(aufnahme: AufnahmeZeile) {
+        val exemplar = aufnahme.exemplar
+        // Ein Nachscan bleibt am Standort seines Buchs, ohne den aktiven zu ändern.
+        if (exemplar == null) setzeStandort(standortVon(aufnahme.standort))
+        oeffne(
+            when (aufnahme.art) {
+                "buch" -> Seite.Einzelbuch(exemplar)
+                "kasten" -> Seite.Kasten
+                else -> Seite.Regalfoto
+            },
+        )
     }
 
     fun verwerfe(aufnahme: String) {

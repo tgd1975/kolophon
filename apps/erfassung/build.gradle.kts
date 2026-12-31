@@ -78,4 +78,8 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(libs.test.core)
     testImplementation(libs.work.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
+    // Die leere Activity, in der die Oberflächentests laufen; nur im Debug-Bau.
+    debugImplementation(libs.compose.ui.test.manifest)
 }

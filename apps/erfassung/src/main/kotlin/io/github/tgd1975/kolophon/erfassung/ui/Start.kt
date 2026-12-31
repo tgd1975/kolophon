@@ -78,16 +78,16 @@ fun Aufnehmen(modell: AppModell, stand: Stand, lauf: Lauf?) {
 /** Was wartet, was gestört ist und was neu gekommen ist. */
 @Composable
 private fun SyncZeile(modell: AppModell, stand: Stand, lauf: Lauf?) {
-    val aufnahmen = stand.wartendeAufnahmen.size
+    val haengen = stand.festhaengende.size
+    val aufnahmen = stand.wartendeAufnahmen.size - haengen
     val eingaben = stand.wartendeEingaben.size
     Karte(beiKlick = { modell.oeffne(Seite.Warteschlange) }) {
-        Text(
-            if (aufnahmen == 0 && eingaben == 0) {
-                "Alles gesendet"
-            } else {
-                "Wartet: ${anzahl(aufnahmen, "Aufnahme", "Aufnahmen")}, ${anzahl(eingaben, "Eingabe", "Eingaben")}"
-            },
-        )
+        if (aufnahmen > 0 || eingaben > 0) {
+            Text("Wartet: ${anzahl(aufnahmen, "Aufnahme", "Aufnahmen")}, ${anzahl(eingaben, "Eingabe", "Eingaben")}")
+        } else if (haengen == 0) {
+            Text("Alles gesendet")
+        }
+        if (haengen > 0) Warnung(anzahl(haengen, "Aufnahme braucht dich", "Aufnahmen brauchen dich"))
         lauf?.ursache?.let { Warnung(ursacheText(it)) }
         if (stand.uhrAbweichung != null && lauf?.ursache != "zeit_falsch") {
             Warnung("Die Uhr des Handys weicht von der des Servers ab.")

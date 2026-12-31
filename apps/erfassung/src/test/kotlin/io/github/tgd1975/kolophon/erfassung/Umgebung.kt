@@ -37,6 +37,14 @@ class TestUhr(var wahr: Long) : Uhr {
 
 /** App ohne Gerät: echte Datenbank und Dateien, nachgestellter Server, Uhr zum Stellen. */
 class Umgebung(private val name: String = "test-${System.nanoTime()}") {
+    companion object {
+        fun bildOhneServer(inhalt: String = "bild-${System.nanoTime()}") = FertigesBild(
+            byteArrayOf(-1, -40) + inhalt.toByteArray() + byteArrayOf(-1, -39),
+            "vorschau".toByteArray(),
+            Bildguete(100.0, 100.0),
+        )
+    }
+
     val context: Context = ApplicationProvider.getApplicationContext()
     val server = NachgestellterServer().apply { starte() }
     val uhr = TestUhr(server.jetzt - 1_000)
@@ -59,11 +67,7 @@ class Umgebung(private val name: String = "test-${System.nanoTime()}") {
         db = Datenbank.oeffne(context, name)
     }
 
-    fun bild(inhalt: String = "bild-${System.nanoTime()}") = FertigesBild(
-        byteArrayOf(-1, -40) + inhalt.toByteArray() + byteArrayOf(-1, -39),
-        "vorschau".toByteArray(),
-        Bildguete(100.0, 100.0),
-    )
+    fun bild(inhalt: String = "bild-${System.nanoTime()}") = bildOhneServer(inhalt)
 
     /** Eine abgeschlossene Aufnahme mit so vielen Bildern. */
     fun aufnahme(bilder: Int = 1, art: String = "regalfoto", standort: Standort = Standort("K03", "B2")): String =

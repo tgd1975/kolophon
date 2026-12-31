@@ -14,6 +14,7 @@ import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Isbn
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.bereinigt
+import io.github.tgd1975.kolophon.erfassung.fach.anfangsstatus
 import io.github.tgd1975.kolophon.erfassung.fach.gesperrteStatus
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import kotlinx.serialization.json.JsonArray
@@ -125,8 +126,8 @@ fun Status(modell: AppModell, buch: Buch, zumAufloesen: Boolean, beiEnde: () -> 
         status?.let { modell.gib(Eingabe.StatusGeaendert(buch.exemplar, it)) }
         beiEnde()
     }, jaMoeglich = status != null && status != buch.status) {
-        if (zumAufloesen && buch.status == "abgegeben") {
-            Hinweis("Abgegeben: Zurück geht nur auf „Offen“.")
+        if (buch.status == "abgegeben") {
+            Hinweis("Abgegeben: Zurück geht nur auf „${statusText(anfangsstatus(zumAufloesen))}“.")
         } else if (gesperrt.isNotEmpty()) {
             Hinweis("Vorgemerkt: Manches geht erst nach der Entscheidung.")
         }
@@ -159,12 +160,14 @@ fun Paket(modell: AppModell, stand: Stand, buch: Buch, beiEnde: () -> Unit) {
 /** Alle Arten von Entscheidungen. arten nennt die Gründe, die hier zu sehen sind. */
 @Composable
 fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -> Unit) {
-    val gruende = stand.besondere.firstOrNull { it.exemplar == exemplar }?.gruende.orEmpty()
+    val besonderes = stand.besondere.firstOrNull { it.exemplar == exemplar }
+    val gruende = besonderes?.gruende.orEmpty()
+    val vomServer = gruende.map { it.art_des_werts }.distinct()
     // Eigene Vormerkungen, die der Server noch nicht in seiner Liste hat.
-    val eigene = stand.ereignisse
-        .filter { it.art == "vorgemerkt" && it.daten.contains(exemplar) }
-        .mapNotNull { e -> Werte.WERTARTEN.firstOrNull { e.daten.contains("\"art_des_werts\":\"$it\"") } }
-    val arten = (gruende.map { it.art_des_werts } + eigene).distinct()
+    val eigene = stand.buecher[exemplar]?.gruende.orEmpty() - vomServer.toSet()
+    val arten = vomServer + eigene
+    // Wer nicht alle Gründe des Servers kennt, kann sie nicht alle abhaken.
+    val geladen = besonderes != null
     var entscheidung by remember { mutableStateOf<String?>(null) }
     var notiz by remember { mutableStateOf("") }
     Frage("Entscheiden", "Speichern", beiEnde, {
@@ -177,10 +180,11 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
             Text("${wertText(g.art_des_werts)}: ${g.grund ?: "ohne Angabe"}")
             g.beleg?.let { Hinweis("Beleg: $it") }
         }
-        if (arten.isEmpty()) Hinweis("Die Gründe sind noch nicht geladen; „Doch verkaufen“ geht erst danach.")
+        for (art in eigene) Text("${wertText(art)}: eigene Vormerkung")
+        if (!geladen) Hinweis("Die Gründe sind noch nicht geladen; „Doch verkaufen“ geht erst danach.")
         Auswahl(
             Werte.ENTSCHEIDUNGEN, entscheidung, ::entscheidungText,
-            if (arten.isEmpty()) setOf("doch_verkaufen") else emptySet(),
+            if (geladen) emptySet() else setOf("doch_verkaufen"),
         ) { entscheidung = it }
         OutlinedTextField(notiz, { notiz = it }, Modifier.fillMaxWidth(), label = { Text("Notiz (freiwillig)") })
     }

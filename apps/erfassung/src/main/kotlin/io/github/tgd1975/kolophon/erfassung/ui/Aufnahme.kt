@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -192,6 +193,14 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
     val offen = stand.aufnahmen.lastOrNull { it.art == "buch" && it.abgeschlossen == null && it.exemplar == exemplar }
     val bilder = offen?.let { stand.bilderVon(it.id) }.orEmpty()
     val fertigeSeiten = bilder.mapNotNull { it.seite }.toSet()
+
+    // Der Barcode liegt sofort am Handy, nicht erst beim Abschluss; ein ersetztes Foto bekommt ihn wieder.
+    val gespeichert = bilder.firstNotNullOfOrNull { it.barcode }
+    LaunchedEffect(gespeichert) { if (barcode == null) barcode = gespeichert }
+    LaunchedEffect(barcode, bilder.map { it.id }) {
+        val neu = barcode
+        if (neu != null && offen != null && bilder.isNotEmpty()) modell.merkeBarcode(offen.id, neu)
+    }
 
     fun naechste() {
         val folge = Werte.SEITEN.take(3)

@@ -399,11 +399,13 @@ object Sicht {
     }
 }
 
+/** Womit ein Buch in einer Sammlung mit diesem Zweck beginnt. */
+fun anfangsstatus(zumAufloesen: Boolean): String = if (zumAufloesen) "offen" else "vorhanden"
+
 /** Stände, die der Status-Dialog ausgraut: dieselbe Tabelle wie beim Server, damit niemand etwas wählt, das er ablehnt. */
 fun gesperrteStatus(buch: Buch, zumAufloesen: Boolean): Set<String> = when {
-    // Abgegeben nimmt nur ein Mensch zurück, und nur auf offen.
-    // Eine Bibliothek kennt nur vorhanden und abgegeben, dort bleibt der Weg zurück offen.
-    zumAufloesen && buch.status == "abgegeben" -> Werte.STATUS.toSet() - "offen"
+    // Abgegeben nimmt nur ein Mensch zurück, und nur auf den Anfangsstatus des Zwecks.
+    buch.status == "abgegeben" -> Werte.STATUS.toSet() - anfangsstatus(zumAufloesen)
     !buch.vorgemerkt -> emptySet()
     buch.entscheidung == null -> setOf("verkaufen", "spenden", "antiquariat", "abgegeben")
     else -> setOf("verkaufen")

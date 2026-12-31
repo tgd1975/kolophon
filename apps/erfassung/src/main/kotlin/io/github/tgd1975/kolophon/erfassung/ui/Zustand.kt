@@ -54,6 +54,8 @@ data class Stand(
     fun offene(art: String) = aufnahmen.lastOrNull { it.art == art && it.abgeschlossen == null }
 
     val wartendeAufnahmen get() = aufnahmen.filter { it.abgeschlossen != null && !it.fertig }
+    /** Aufnahmen, die ohne den Menschen nicht weiterkommen. */
+    val festhaengende get() = wartendeAufnahmen.filter { it.endgueltig }
     val wartendeEingaben get() = ereignisse.filter { it.zustand == Zustand.WARTET }
     val abgelehnte get() = ereignisse.filter { it.zustand == Zustand.ABGELEHNT }
 }
