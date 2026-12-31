@@ -124,4 +124,14 @@ class RohbilderTest {
         val zwei = merke("kasten")
         assertEquals(listOf(eins, zwei), roh.offene().map { it.bild })
     }
+
+    /** C3: Nach einem Neustart des Geräts ist die Laufzeit kleiner; zuerst zählt der Start. */
+    @Test
+    fun nachEinemNeustartStehenWartendeFotosInDerReihenfolgeDerStarts() {
+        val eins = merke("kasten")
+        u.uhr.neustart()
+        u.uhr.vorlauf = -3_600_000
+        val zwei = merke("kasten")
+        assertEquals(listOf(eins, zwei), roh.offene().map { it.bild })
+    }
 }
