@@ -1,0 +1,65 @@
+package io.github.tgd1975.kolophon.erfassung.abgleich
+
+import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
+import kotlin.math.abs
+
+fun interface Uhr {
+    fun jetzt(): Zeitstempel
+
+    companion object {
+        fun desGeraets(context: Context) = Uhr {
+            val wand = System.currentTimeMillis()
+            val start = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+            Zeitstempel(wand, wand - SystemClock.elapsedRealtime(), start)
+        }
+    }
+}
+
+/** Die falsche Uhr, wie sie beim Ablehnen mit zeit_falsch gemessen wurde. */
+data class Uhrfehler(val abweichung: Long, val basis: Long, val start: Int)
+
+/**
+ * Regeln des Vertrags zu zeit_falsch: Geht die Uhr wieder richtig, wird von allen Zeitpunkten,
+ * die mit der falschen Uhr entstanden sind, dieselbe Abweichung abgezogen.
+ */
+object Uhrkorrektur {
+    /** Weiter in der Zukunft lehnt der Server ab. */
+    const val SPIELRAUM = 5 * 60_000L
+
+    /** So nah an der Uhr des Servers gilt die Uhr wieder als richtig. */
+    const val RICHTIG = 60_000L
+
+    fun istRichtig(jetzt: Zeitstempel, serverZeit: Long): Boolean = abs(jetzt.wand - serverZeit) <= RICHTIG
+
+    /**
+     * Abweichung, die ein Zeitpunkt beim Ablehnen mitbekommt, oder null. Betroffen ist, was in
+     * der Zukunft liegt oder seit dem letzten Stellen der Uhr entstanden ist.
+     */
+    fun betroffen(zeit: Zeitstempel, jetzt: Zeitstempel, serverZeit: Long): Long? {
+        val abweichung = jetzt.wand - serverZeit
+        if (abweichung <= RICHTIG) return null
+        val zukunft = zeit.wand > serverZeit + SPIELRAUM
+        return abweichung.takeIf { zukunft || selbeUhr(zeit, jetzt.basis, jetzt.start) }
+    }
+
+    /**
+     * Berichtigte Uhrzeit. Nur aufrufen, wenn die Uhr jetzt richtig geht. Im selben Start sagt
+     * die Laufzeit genau, um wie viel die Uhr seither gestellt wurde; nach einem Neustart zählt
+     * die beim Ablehnen gemessene Abweichung.
+     */
+    fun berichtige(zeit: Zeitstempel, abweichung: Long?, jetzt: Zeitstempel, fehler: Uhrfehler?): Long {
+        if (zeit.start == jetzt.start) {
+            val gestellt = zeit.basis - jetzt.basis
+            return if (abs(gestellt) > RICHTIG) zeit.wand - gestellt else zeit.wand
+        }
+        if (abweichung != null) return zeit.wand - abweichung
+        if (fehler != null && selbeUhr(zeit, fehler.basis, fehler.start)) return zeit.wand - fehler.abweichung
+        return zeit.wand
+    }
+
+    private fun selbeUhr(zeit: Zeitstempel, basis: Long, start: Int) =
+        zeit.start == start && abs(zeit.basis - basis) <= RICHTIG
+}

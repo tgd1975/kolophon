@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:name=".KolophonApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/nichts_sichern"
+        android:icon="@mipmap/symbol"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/netzregeln"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    </application>
+</manifest>

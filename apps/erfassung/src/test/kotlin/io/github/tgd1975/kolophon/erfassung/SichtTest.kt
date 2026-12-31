@@ -1,0 +1,159 @@
+package io.github.tgd1975.kolophon.erfassung
+
+import io.github.tgd1975.kolophon.api.BesonderesBuch
+import io.github.tgd1975.kolophon.api.Eingabe
+import io.github.tgd1975.kolophon.api.IsbnListe
+import io.github.tgd1975.kolophon.api.ListenEintrag
+import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.Wertgrund
+import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.api.test.Vertrag
+import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
+import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
+import io.github.tgd1975.kolophon.erfassung.daten.Quelle
+import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
+import io.github.tgd1975.kolophon.erfassung.daten.Zustand
+import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
+import io.github.tgd1975.kolophon.erfassung.fach.Sicht
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private fun id(n: Int) = "00000000-0000-4000-8000-%012d".format(n)
+
+private fun eingabe(n: Int, e: Eingabe, zeit: Long, zustand: String = Zustand.WARTET) = EreignisZeile(
+    id(1000 + n), n.toLong(), id(900), "probe-a", e.art, e.daten().toString(), Zeitstempel(zeit, 0, 1), zustand,
+)
+
+private fun buchEintrag(n: Int, erkennung: String = "sicher", vorgemerkt: Boolean = false, kasten: String = "K03") =
+    EintragZeile(
+        Quelle.RUECKMELDUNG, "buch", id(n), n.toLong(), Zeit.text(1_000),
+        """{"exemplar":"${id(n)}","aufnahme":"${id(500)}","standort":{"kasten":"$kasten","boden":"B2"},
+        "erkennung":"$erkennung","bestaetigt":false,"autor":"Erfundene Autorin","titel":"Titel $n","verlag":null,
+        "sprache":"de","schrift":"Latn","ausgabe":null,"vorschlaege":[{"ausgabe":"${id(700)}","quelle":"dnb",
+        "katalognummer":null,"autoren":["Autor laut Katalog"],"titel":"Titel laut Katalog","verlag":"Verlag",
+        "auflage":null,"erscheinungsjahr":1987,"isbn":"9783000000010","sprache":"de","begruendung":null}],
+        "vorgemerkt":$vorgemerkt,"ruecken_bild":null}""",
+        neu = true,
+    )
+
+class SichtTest {
+    @Test
+    fun dieJuengsteEingabeGewinntUndIstSofortSichtbar() {
+        val eingaben = listOf(
+            eingabe(2, Eingabe.AngabeKorrigiert(id(1), "titel", JsonPrimitive("Neuer Titel")), 3_000),
+            eingabe(1, Eingabe.AusgabeBestaetigt(id(1), id(700)), 2_000),
+        )
+        val buch = Sicht.buecher(listOf(buchEintrag(1, "unsicher")), eingaben).getValue(id(1))
+        assertEquals("Neuer Titel", buch.titel)
+        assertEquals("Autor laut Katalog", buch.autor)
+        assertEquals("9783000000010", buch.isbn)
+        assertTrue(buch.bestaetigt && buch.ausstehend)
+    }
+
+    @Test
+    fun abgelehnteEingabenWirkenNicht() {
+        val abgelehnt = eingabe(1, Eingabe.StatusGeaendert(id(1), "entnommen"), 2_000, Zustand.ABGELEHNT)
+        val buch = Sicht.buecher(listOf(buchEintrag(1)), listOf(abgelehnt)).getValue(id(1))
+        assertEquals(null, buch.status)
+        assertFalse(buch.ausstehend)
+    }
+
+    @Test
+    fun entscheidungUndJuengeresVormerken() {
+        val entschieden = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", listOf("geld")), 2_000)
+        val frei = Sicht.buecher(listOf(buchEintrag(1, vorgemerkt = true)), listOf(entschieden)).getValue(id(1))
+        assertFalse(frei.vorgemerkt)
+        val wieder = eingabe(2, Eingabe.Vorgemerkt(exemplar = id(1)), 3_000)
+        val gesperrt = Sicht.buecher(listOf(buchEintrag(1)), listOf(entschieden, wieder)).getValue(id(1))
+        assertTrue(gesperrt.vorgemerkt)
+        assertEquals(null, gesperrt.entscheidung)
+    }
+
+    @Test
+    fun beispieleDesVertragsErgebenBuecher() {
+        fun zeilen(datei: String, quelle: String) =
+            Json.parseToJsonElement(Vertrag.beispiel(datei)).jsonObject.getValue("eintraege").jsonArray
+                .map { it.jsonObject }
+                .filter { it.getValue("geloescht").jsonPrimitive.content == "false" }
+                .map {
+                    EintragZeile(
+                        quelle, it.getValue("art").jsonPrimitive.content, it.getValue("kennung").jsonPrimitive.content,
+                        it.getValue("nummer").jsonPrimitive.content.toLong(),
+                        it.getValue("zeitpunkt").jsonPrimitive.content, it.getValue("daten").toString(), false,
+                    )
+                }
+        val eintraege = zeilen("api/Rueckmeldungen.json", Quelle.RUECKMELDUNG) +
+            zeilen("api/Aenderungen.json", Quelle.AENDERUNG)
+        val buecher = Sicht.buecher(eintraege, emptyList())
+        assertTrue(buecher.isNotEmpty())
+        Posteingang.aus(eintraege, buecher)
+    }
+
+    @Test
+    fun vorgemerktesVerschwindetSofortAusDenListen() {
+        val buecher = Sicht.buecher(
+            listOf(buchEintrag(1), buchEintrag(2), buchEintrag(3, vorgemerkt = true), buchEintrag(4)), emptyList(),
+        )
+        val eingaben = listOf(
+            eingabe(1, Eingabe.Vorgemerkt(exemplar = id(1)), 2_000),
+            eingabe(2, Eingabe.StatusGeaendert(id(2), "verkaufen"), 2_000),
+            eingabe(3, Eingabe.AnkaufGemeldet(id(4), true), 2_000),
+        )
+        val ohne = Sicht.nichtImVerkauf(eingaben, emptyList(), buecher)
+        assertEquals(setOf(id(1), id(4)), ohne)
+        val liste = IsbnListe(
+            1, "verkaufen",
+            (1..4).map { ListenEintrag("9783000000010", id(it), null, Standort("K03"), null) },
+        )
+        assertEquals(listOf(id(2)), Sicht.listen(listOf(liste), ohne, buecher).single().eintraege.map { it.exemplar })
+        assertEquals(emptyList<IsbnListe>(), Sicht.listen(listOf(liste), ohne + id(2), buecher))
+    }
+
+    @Test
+    fun entscheidungOhneDochVerkaufenHaeltAusDenListen() {
+        val e = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "behalten", listOf("geld")), 2_000)
+        assertEquals(setOf(id(1)), Sicht.nichtImVerkauf(listOf(e), emptyList(), emptyMap()))
+        val frei = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", listOf("geld")), 2_000)
+        assertEquals(emptySet<String>(), Sicht.nichtImVerkauf(listOf(frei), emptyList(), emptyMap()))
+    }
+
+    @Test
+    fun besondereZeigenDieEigeneEntscheidung() {
+        val buch = BesonderesBuch(
+            id(1), Standort("K03"), emptyList(), "Titel", null,
+            listOf(Wertgrund("selten", "Grund", "Beleg", "regel", 0.5)), null, null, null,
+        )
+        val e = eingabe(1, Eingabe.EntscheidungBesonders(id(1), "familie", listOf("selten"), "Notiz"), 2_000)
+        val neu = Sicht.besondere(listOf(buch), listOf(e)).single()
+        assertEquals("familie", neu.entscheidung)
+        assertEquals("Notiz", neu.notiz)
+    }
+
+    @Test
+    fun posteingangStelltDasDringendeNachVorn() {
+        val foto = EintragZeile(
+            Quelle.RUECKMELDUNG, "foto", id(10), 10, Zeit.text(1_000),
+            """{"aufnahme":"${id(500)}","bild":"${id(10)}","stand":"fehlgeschlagen","buecher":null,"meldung":"x"}""",
+            true,
+        )
+        val kasten = EintragZeile(
+            Quelle.RUECKMELDUNG, "kasten", id(11), 11, Zeit.text(1_000),
+            """{"aufnahme":"${id(11)}","kasten":"K03","boeden":6,"buecher":168,"unsicher":9,"unlesbar":0,
+            "luecken":[{"boden":"B4","hinweis":null}]}""",
+            true,
+        )
+        val eintraege = listOf(buchEintrag(1), buchEintrag(2, "unsicher"), buchEintrag(3, "unlesbar"), foto, kasten)
+        val p = Posteingang.aus(eintraege, Sicht.buecher(eintraege, emptyList()))
+        assertEquals(listOf(id(10)), p.fehlgeschlagen.map { it.bild })
+        assertEquals(listOf("B4"), p.luecken.single().luecken.map { it.boden })
+        assertEquals(listOf(id(2), id(3)), p.unsicher.map { it.exemplar })
+        assertEquals(listOf(id(1)), p.erkannt.map { it.exemplar })
+    }
+}

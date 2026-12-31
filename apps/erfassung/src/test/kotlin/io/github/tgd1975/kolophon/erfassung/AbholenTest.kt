@@ -1,0 +1,114 @@
+package io.github.tgd1975.kolophon.erfassung
+
+import io.github.tgd1975.kolophon.api.Eingabe
+import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.erfassung.daten.Quelle
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AbholenTest {
+    private val u = Umgebung()
+    private val server = u.server
+
+    @After fun ende() = u.ende()
+
+    private fun meldung(nummer: Long, stelle: Int, geloescht: Boolean = false): JsonObject {
+        val kennung = "00000000-0000-4000-8000-%012d".format(stelle)
+        val daten = """{"aufnahme":"$kennung","bild":"$kennung","stand":"wartet","buecher":null,"meldung":null}"""
+        return JsonObject(
+            mapOf(
+                "nummer" to JsonPrimitive(nummer),
+                "zeitpunkt" to JsonPrimitive(Zeit.text(1_700_000_000_000)),
+                "art" to JsonPrimitive("foto"),
+                "kennung" to JsonPrimitive(kennung),
+                "geloescht" to JsonPrimitive(geloescht),
+                "daten" to if (geloescht) JsonNull else Json.parseToJsonElement(daten).jsonObject,
+            ),
+        )
+    }
+
+    private fun eintraege() = runBlocking { u.zugriff.eintraege() }.filter { it.quelle == Quelle.RUECKMELDUNG }
+
+    private fun lies(name: String) = runBlocking { u.zugriff.lies(name) }
+
+    @Test
+    fun seitenweiseSpaetereErsetzenUndGeloeschteVerschwinden() {
+        server.seitengroesse = 2
+        server.rueckmeldungen += listOf(meldung(1, 1), meldung(2, 2), meldung(3, 3), meldung(4, 1))
+        u.laufe()
+        assertEquals(3, eintraege().size)
+        assertEquals(4L, eintraege().first { it.kennung.endsWith("001") }.nummer)
+        assertTrue(eintraege().all { it.neu })
+        runBlocking { u.zugriff.allesGesehen() }
+        server.rueckmeldungen += meldung(5, 2, geloescht = true)
+        server.anfragen.clear()
+        u.laufe()
+        assertEquals(2, eintraege().size)
+        assertTrue(eintraege().none { it.neu })
+        assertEquals("nur ab der letzten Nummer", 1, server.anfragen.count { it == "GET /v1/results" })
+    }
+
+    @Test
+    fun neuerDatenbestandUndKleinereNummerBeginnenVonVorn() {
+        server.rueckmeldungen += listOf(meldung(8, 1), meldung(9, 2))
+        u.laufe()
+        server.rueckmeldungen.clear()
+        server.rueckmeldungen += meldung(3, 3)
+        u.laufe()
+        assertEquals("letzte Nummer kleiner als since", listOf(3L), eintraege().map { it.nummer })
+        server.datenbestand = "00000000-0000-4000-8000-0000000000d2"
+        server.rueckmeldungen.clear()
+        server.rueckmeldungen += listOf(meldung(5, 4))
+        u.laufe()
+        assertEquals(listOf(5L), eintraege().map { it.nummer })
+    }
+
+    @Test
+    fun verkaufWirdZumOfflineLesenAbgelegt() {
+        server.listen = """{"stand":"2023-11-14T22:13:20Z","listen":[{"liste":1,"weg":"verkaufen","eintraege":[
+            {"isbn":"9783000000010","exemplar":"00000000-0000-4000-8000-0000000000b1","titel":null,
+             "standort":{"kasten":"K03"},"paket":null}]}]}"""
+        u.laufe()
+        server.netzAus = true
+        u.laufe()
+        assertNotNull(lies("listen"))
+        assertTrue(lies("listen")!!.contains("9783000000010"))
+        assertNotNull(lies("besondere"))
+        assertNotNull(lies("vorschlaege"))
+    }
+
+    @Test
+    fun angenommeneEingabenBleibenSichtbarBisDerStandNeuerIst() {
+        runBlocking { u.speicher.gib(Eingabe.StatusGeaendert("00000000-0000-4000-8000-0000000000b1", "entnommen")) }
+        u.laufe()
+        u.laufe()
+        assertEquals(1, runBlocking { u.zugriff.ereignisse() }.size)
+        server.jetzt += 60_000
+        server.stand = server.jetzt
+        u.laufe()
+        assertEquals(0, runBlocking { u.zugriff.ereignisse() }.size)
+    }
+
+    @Test
+    fun ohneLaufDerPipelineGibtEsNochNichtsZuLoeschen() {
+        server.stand = null
+        runBlocking { u.speicher.gib(Eingabe.StatusGeaendert("00000000-0000-4000-8000-0000000000b1", "entnommen")) }
+        u.laufe()
+        u.laufe()
+        assertEquals(1, runBlocking { u.zugriff.ereignisse() }.size)
+        assertNull(runBlocking { u.zugriff.ereignisse() }.single().grund)
+    }
+}
