@@ -104,8 +104,6 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
 
     val dateien get() = behaelter.dateien(sammlung.value.orEmpty())
 
-    fun klient() = behaelter.klient()
-
     private fun liesVerbindung() = Verbindung(
         einstellungen.sammlung, einstellungen.adresse, einstellungen.schluessel() != null, einstellungen.standort,
     )

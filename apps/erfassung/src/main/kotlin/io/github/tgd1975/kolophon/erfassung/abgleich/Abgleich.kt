@@ -106,6 +106,7 @@ class Abgleich(
         holeAenderungen(info.letzte_aenderung)
         if ("verkauf" in info.faehigkeiten && info.sammlung.zumAufloesen) holeVerkauf()
         vergissVerarbeitete(info)
+        if ("images" in info.faehigkeiten) holeBilder()
         return Lauf(Ergebnis.FERTIG, if (zeitFalsch) ZEIT_FALSCH else null)
     }
 
@@ -460,6 +461,25 @@ class Abgleich(
     }
 
     /**
+     * Die Rückenbilder zu allem, was am Handy liegt, damit auch ohne Netz etwas zu sehen ist.
+     * Gelingt eines nicht, fehlt nur dieses Bild; ohne Verbindung wartet der Rest auf den nächsten Lauf.
+     */
+    private suspend fun holeBilder() {
+        val texte = z.eintraege().map { it.daten } +
+            listOfNotNull(z.lies(Ablage.BESONDERE), z.lies(Ablage.VORSCHLAEGE))
+        val summen = texte.flatMap { text -> RUECKENBILD.findAll(text).map { it.groupValues[1] } }.toSet()
+        for (summe in summen) {
+            val datei = dateien.vomServer(summe, "klein")
+            if (datei.exists()) continue
+            when (val antwort = klient.bild(summe, "klein")) {
+                is Antwort.Erfolg -> runCatching { dateien.schreibe(datei, antwort.wert) }
+                Antwort.KeinNetz -> return
+                is Antwort.Abgelehnt -> if (stoerung(antwort) != null) return
+            }
+        }
+    }
+
+    /**
      * Angenommene Eingaben bleiben sichtbar, bis die Pipeline danach einmal gelaufen ist; dann
      * stehen sie im Stand des Servers.
      */
@@ -475,5 +495,8 @@ class Abgleich(
         const val EREIGNISSE_JE_STAPEL = 500
         const val VERSUCHE = 3
         const val VORSCHLAEGE_HOECHSTENS = 20_000
+
+        /** Das Feld heißt in allen Antworten gleich; die Prüfsumme kann so nur Hex sein. */
+        val RUECKENBILD = Regex("\"ruecken_bild\"\\s*:\\s*\"([0-9a-f]{64})\"")
     }
 }

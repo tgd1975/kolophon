@@ -49,8 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import io.github.tgd1975.kolophon.api.Antwort
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -216,18 +216,14 @@ fun DateiBild(pfad: String, beschreibung: String, modifier: Modifier = Modifier)
     bild?.let { Image(it, beschreibung, modifier, contentScale = ContentScale.Fit) }
 }
 
-/** Ein Bild des Servers, etwa ein Buchrücken; einmal geholt, ist es auch ohne Netz da. */
+/** Ein Bild des Servers, etwa ein Buchrücken. Der Abgleich holt es; hier wird nur am Handy gelesen. */
 @Composable
 fun ServerBild(modell: AppModell, sha256: String, beschreibung: String, modifier: Modifier = Modifier) {
     val bild by produceState<ImageBitmap?>(null, sha256) {
         value = withContext(Dispatchers.IO) {
-            val dateien = modell.dateien
-            val datei = dateien.vomServer(sha256, "klein")
-            if (!datei.exists() && Regex("[0-9a-f]{64}").matches(sha256)) {
-                val antwort = modell.klient()?.bild(sha256, "klein")
-                // Der Speicher ist nur eine Ablage: Geht das Schreiben nicht, fehlt das Bild, mehr nicht.
-                if (antwort is Antwort.Erfolg) runCatching { dateien.schreibe(datei, antwort.wert) }
-            }
+            val datei = modell.dateien.vomServer(sha256, "klein")
+            // Kommt das Bild erst mit dem laufenden Abgleich, erscheint es gleich danach.
+            while (!datei.exists()) delay(1_000)
             dekodiere(datei)
         }
     }

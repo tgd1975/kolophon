@@ -17,6 +17,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import java.net.InetAddress
 import java.time.Instant
 import java.time.ZoneOffset
@@ -56,6 +57,9 @@ class NachgestellterServer {
     var listen = """{"stand":null,"listen":[]}"""
     var vorschlaege = """{"stand":null,"eintraege":[],"weiter":null}"""
     var besondere = """{"stand":null,"buecher":[]}"""
+
+    /** Bilder nach Prüfsumme. */
+    val bilder = HashMap<String, ByteArray>()
     val anfragen = mutableListOf<String>()
     val verstoesse = mutableListOf<String>()
     var stapel = mutableListOf<Int>()
@@ -140,6 +144,10 @@ class NachgestellterServer {
             aufruf == "GET /v1/verkauf/vorschlaege" ->
                 roh(200, vorschlaege.also { geprueft("api/VerkaufsVorschlaege", it) })
             aufruf == "GET /v1/verkauf/besondere" -> roh(200, besondere.also { geprueft("api/Besondere", it) })
+            r.method == "GET" && teile[0] == "images" ->
+                bilder[teile[1]]?.let {
+                    MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(it))
+                } ?: fehler(404, "nicht_gefunden")
             else -> fehler(404, "nicht_gefunden")
         }
     }

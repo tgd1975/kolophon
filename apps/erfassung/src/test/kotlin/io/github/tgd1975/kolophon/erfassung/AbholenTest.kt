@@ -2,6 +2,8 @@ package io.github.tgd1975.kolophon.erfassung
 
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.erfassung.abgleich.Ergebnis
+import io.github.tgd1975.kolophon.erfassung.daten.Dateien
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -10,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -110,5 +113,37 @@ class AbholenTest {
         u.laufe()
         assertEquals(1, runBlocking { u.zugriff.ereignisse() }.size)
         assertNull(runBlocking { u.zugriff.ereignisse() }.single().grund)
+    }
+
+    /** Der Posteingang ist ohne Netz lesbar, also liegen auch die Rückenbilder am Handy. */
+    @Test
+    fun rueckenbilderKommenBeimAbgleichAufsHandy() {
+        val inhalt = "erfundener Buchruecken".toByteArray()
+        val da = Dateien.sha256(inhalt)
+        val fehlt = "f".repeat(64)
+        server.bilder[da] = inhalt
+        server.rueckmeldungen += listOf(buch(1, 1, da), buch(2, 2, fehlt))
+        assertEquals("ein fehlendes Bild hält nichts auf", Ergebnis.FERTIG, u.laufe().ergebnis)
+        assertArrayEquals(inhalt, u.dateien.vomServer(da, "klein").readBytes())
+        server.anfragen.clear()
+        u.laufe()
+        assertEquals("Vorhandenes wird nicht neu geholt", 0, server.anfragen.count { it == "GET /v1/images/$da" })
+    }
+
+    private fun buch(nummer: Long, stelle: Int, bild: String): JsonObject {
+        val kennung = "00000000-0000-4000-8000-%012d".format(stelle)
+        val daten = """{"exemplar":"$kennung","aufnahme":null,"standort":{"kasten":"K03"},"erkennung":"sicher",
+            "bestaetigt":false,"autor":null,"titel":null,"verlag":null,"sprache":null,"schrift":null,"ausgabe":null,
+            "vorschlaege":[],"vorgemerkt":false,"ruecken_bild":"$bild"}"""
+        return JsonObject(
+            mapOf(
+                "nummer" to JsonPrimitive(nummer),
+                "zeitpunkt" to JsonPrimitive(Zeit.text(1_700_000_000_000)),
+                "art" to JsonPrimitive("buch"),
+                "kennung" to JsonPrimitive(kennung),
+                "geloescht" to JsonPrimitive(false),
+                "daten" to Json.parseToJsonElement(daten),
+            ),
+        )
     }
 }
