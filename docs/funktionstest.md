@@ -32,9 +32,9 @@ bleiben sie mit `server.log`, `pipeline.log` und `befehle.log` zum Nachsehen lie
 - Der Schlüssel von Mistral in `~/.config/kolophon/mistral.env` und ein monatliches Ausgabenlimit bei Mistral
   ([pilot/README.md](../pilot/README.md#vorher)).
 
-**Kosten:** nach den Annahmen in `config/pilot.toml` rund ein halber US-Cent je Buch, für diesen Test also unter
-einem Dollar. Die Buchkataloge sind frei. Die Pipeline gibt je Sammlung höchstens `tageslimit_usd` aus
-(`config/ki.toml`, 2 Dollar je Tag nach UTC); was darüber liegt, wartet bis zum nächsten Tag.
+**Kosten:** nach den Annahmen im [Konzept](konzept.md) 1 bis 1,5 US-Cent je Buch, bei einem ganzen Kasten wegen der
+Überlappung der Fotos etwa das Zwei- bis Dreifache; für diesen Test also wenige Dollar. Die Buchkataloge sind frei.
+Die Grenze ist das Ausgabenlimit, das du bei Mistral eingestellt hast.
 
 ### Testdaten von den echten trennen
 
@@ -128,7 +128,8 @@ uv run --project lokal kolophon-lokal stop --wurzel ~/kolophon-funktionstest-neu
 
 - **App:** Die „Warteschlange“ nennt den Grund, abgelehnte Eingaben stehen dort und in der Zeile oben.
 - **Server:** Das Terminal zeigt je Aufruf Route und Status, keine Werte.
-- **Pipeline:** `~/kolophon-funktionstest/pipeline.log`. `HTTP 402` heißt: Ausgabenlimit erreicht oder Guthaben leer.
+- **Pipeline:** `~/kolophon-funktionstest/pipeline.log`. `HTTP 402` heißt: bei Mistral ist das Ausgabenlimit erreicht
+  oder das Guthaben leer. Dort nachsehen, dann den Server neu starten: Der nächste Lauf fragt weiter.
 - Nichts löschen und nichts von Hand ändern. Aufschreiben, was wo anders war als oben, und als Issue melden. Titel,
   ISBNs und Fotos aus deinem Regal gehören nicht ins Issue.
 
