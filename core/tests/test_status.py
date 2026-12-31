@@ -199,6 +199,19 @@ def test_abgegeben_nimmt_nur_ein_mensch_und_nur_auf_offen_zurueck():
     assert zurueck.status == S.OFFEN and zurueck.von_hand
 
 
+def test_abgegeben_fuehrt_nur_auf_den_anfang_des_zwecks_zurueck():
+    """Beim Auflösen „offen“, in der Bibliothek „vorhanden“."""
+    assert not wechsel_erlaubt(S.ABGEGEBEN, S.VORHANDEN)
+    assert wechsel_erlaubt(S.ABGEGEBEN, S.VORHANDEN, anfang=S.VORHANDEN)
+    assert not wechsel_erlaubt(S.ABGEGEBEN, S.OFFEN, anfang=S.VORHANDEN)
+    alle = [ereignis("a", 1, "abgegeben"), ereignis("b", 2, "offen"), ereignis("c", 3, "vorhanden")]
+    bibliothek = status_verlauf(alle, S.VORHANDEN)
+    assert bibliothek.status == S.VORHANDEN
+    assert [e.kennung for e in bibliothek.abgelehnt] == ["b"]
+    aufloesen = status_verlauf(alle[:2])
+    assert aufloesen.status == S.OFFEN and aufloesen.abgelehnt == ()
+
+
 def angekommen(e, minuten):
     return replace(e, empfangen=T + timedelta(minutes=minuten))
 
