@@ -1,5 +1,6 @@
 package io.github.tgd1975.kolophon.erfassung.abgleich
 
+import androidx.room.withTransaction
 import io.github.tgd1975.kolophon.api.Antwort
 import io.github.tgd1975.kolophon.api.ApiKlient
 import io.github.tgd1975.kolophon.api.AufnahmeAbschluss
@@ -95,6 +96,8 @@ object Ablage {
     internal const val SEIT_RUECKMELDUNG = "seit_rueckmeldung"
     internal const val SEIT_AENDERUNG = "seit_aenderung"
     internal const val UHRFEHLER = "uhrfehler"
+    /** Alle je erkannten falschen Uhren, je Zeile eine: für Aufnahmen, die erst später abgeschlossen werden. */
+    internal const val FALSCHE_UHREN = "falsche_uhren"
 }
 
 private const val ZEIT_FALSCH = "zeit_falsch"
@@ -425,6 +428,8 @@ class Abgleich(
     /** Erst jetzt ist alles bestätigt: Die Originale dürfen weg, die Vorschauen bleiben. */
     private suspend fun fertig(aufnahme: AufnahmeZeile, bilder: List<BildZeile>): Boolean {
         z.aendere(aufnahme.copy(fertig = true, grund = null))
+        // Ein Nachfoto ändert die Verkaufslisten: Die am Handy gelten nicht mehr als frisch.
+        if (aufnahme.exemplar != null) z.entferne(Ablage.VERKAUF_GEHOLT)
         for (bild in bilder) {
             z.aendere(bild.copy(datei = null, hochgeladen = true))
             bild.datei?.let { File(it).delete() }
@@ -435,41 +440,71 @@ class Abgleich(
     private suspend fun merkeUhrfehler(serverZeit: Long) {
         val jetzt = uhr.jetzt()
         if (jetzt.wand - serverZeit <= Uhrkorrektur.RICHTIG) return
-        schreibe(Ablage.UHRFEHLER, "${jetzt.wand - serverZeit};${jetzt.basis};${jetzt.start}")
+        val fehler = Uhrfehler(jetzt.wand - serverZeit, jetzt.basis, jetzt.start)
+        schreibe(Ablage.UHRFEHLER, fehler.alsText())
         fun betroffen(zeit: Zeitstempel) = Uhrkorrektur.betroffen(zeit, jetzt, serverZeit)
+        // Offene Aufnahmen können aus einem früheren Start stammen: auch deren Uhr merken. Im
+        // laufenden Start nicht, dort sagt die Laufzeit später genau, um wie viel sie falsch ging.
+        val fruehere = z.aufnahmen().filter { it.abgeschlossen == null }
+            .flatMap { a -> listOf(a.begonnen) + z.bilder(a.id).map { it.aufgenommen } }
+            .filter { it.start != jetzt.start }
+            .mapNotNull { zeit -> betroffen(zeit)?.let { Uhrfehler(it, zeit.basis, zeit.start) } }
+        // Gleich auch für später: Eine zweite falsche Uhr überschreibt die erste.
+        merkeFalscheUhren(listOf(fehler) + fruehere)
         for (e in z.ereignisse().filter { it.zustand == Zustand.WARTET && it.abweichung == null }) {
             betroffen(e.zeit)?.let { z.aendere(e.copy(abweichung = it)) }
         }
-        for (a in z.aufnahmen().filter { !it.fertig && it.abweichung == null }) {
+        // Offene Aufnahmen werden erst nach dem Abschluss berichtigt.
+        for (a in z.aufnahmen().filter { !it.fertig && it.abgeschlossen != null && it.abweichung == null }) {
             val zeiten = listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
             zeiten.firstNotNullOfOrNull(::betroffen)?.let { z.aendere(a.copy(abweichung = it)) }
         }
     }
 
-    private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.split(';')?.let {
-        Uhrfehler(it[0].toLong(), it[1].toLong(), it[2].toInt())
-    }
+    private suspend fun merkeFalscheUhren(neue: List<Uhrfehler>) =
+        schreibeUhren(Uhrkorrektur.dazu(Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), neue))
+
+    private suspend fun schreibeUhren(uhren: List<Uhrfehler>) =
+        schreibe(Ablage.FALSCHE_UHREN, uhren.joinToString("\n") { it.alsText() })
+
+    private suspend fun uhrfehler(): Uhrfehler? = z.lies(Ablage.UHRFEHLER)?.let(Uhrfehler::lies)
 
     /** Nach dem Richtigstellen: allen noch nicht gespeicherten Zeitpunkten die Abweichung abziehen. */
-    private suspend fun berichtigeUhr(serverZeit: Long) {
+    private suspend fun berichtigeUhr(serverZeit: Long) = db.withTransaction {
+        // Als Ganzes: Ein Abschluss dazwischen sähe die falsche Uhr noch nicht.
         val jetzt = uhr.jetzt()
-        if (!Uhrkorrektur.istRichtig(jetzt, serverZeit)) return
+        if (!Uhrkorrektur.istRichtig(jetzt, serverZeit)) return@withTransaction
         val fehler = uhrfehler()
         val ereignisse = z.ereignisse().filter { it.zustand == Zustand.WARTET }
         val aufnahmen = z.aufnahmen().filter { !it.fertig }
         val anlass = fehler != null || ereignisse.any { it.grund == ZEIT_FALSCH || it.abweichung != null } ||
             aufnahmen.any { it.grund == ZEIT_FALSCH || it.abweichung != null }
-        if (!anlass) return
+        if (!anlass) return@withTransaction
 
-        fun neu(zeit: Zeitstempel, abweichung: Long?) =
-            Zeitstempel(Uhrkorrektur.berichtige(zeit, abweichung, jetzt, fehler), jetzt.basis, jetzt.start)
+        val zeiten = ereignisse.map { it.zeit } + aufnahmen.flatMap { a ->
+            listOfNotNull(a.begonnen, a.abgeschlossen) + z.bilder(a.id).map { it.aufgenommen }
+        }
+        val bekannte = Uhrkorrektur.dazu(
+            Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN)), Uhrkorrektur.falsche(zeiten, jetzt, fehler),
+        )
+        // Steht die Uhr von jetzt selbst darunter und ist sie richtig, ging die des Servers nach:
+        // Was mit derselben Abweichung als falsch gilt, war es nie.
+        fun irrtum(abweichung: Long) = Uhrkorrektur.unentschieden(abweichung, bekannte, jetzt)
+        schreibeUhren(bekannte.filterNot { irrtum(it.abweichung) })
+        val gemessen = fehler?.takeUnless { irrtum(it.abweichung) }
+
+        fun neu(zeit: Zeitstempel, abweichung: Long?) = Zeitstempel(
+            Uhrkorrektur.berichtige(zeit, abweichung?.takeUnless(::irrtum), jetzt, gemessen),
+            jetzt.basis, jetzt.start,
+        )
         for (e in ereignisse) {
             val grund = e.grund.takeIf { it != ZEIT_FALSCH }
             val zeit = neu(e.zeit, e.abweichung)
             if (zeit.wand != e.zeit.wand) schreibe(Ablage.BERICHTIGT + e.kennung, "")
             z.aendere(e.copy(zeit = zeit, abweichung = null, grund = grund))
         }
-        for (a in aufnahmen) {
+        // Eine offene Aufnahme bleibt, wie sie ist: Ihre Zeiten sagen, welches Foto das neuere ist.
+        for (a in aufnahmen.filter { it.abgeschlossen != null }) {
             z.aendere(
                 a.copy(
                     // Was der Server schon gespeichert hat, bleibt.

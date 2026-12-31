@@ -11,6 +11,10 @@ object Werte {
         "unbestimmt",
     )
     val ENTSCHEIDUNGEN = listOf("behalten", "familie", "antiquariat", "archiv_bibliothek", "doch_verkaufen")
+    /** Die Hindernisse in `hinweis` der Verkaufsvorschläge, im Vertrag `$defs/Hindernis`. */
+    const val TITEL_EINTRAGEN = "Titel eintragen"
+    const val VON_HAND_PRUEFEN = "Von Hand prüfen"
+    val HINDERNISSE = listOf(TITEL_EINTRAGEN, VON_HAND_PRUEFEN)
     val FELDER = listOf(
         "titel", "autoren", "uebersetzer", "illustratoren", "originaltitel", "originalsprache", "reihe", "band",
         "verlag", "auflage", "erscheinungsjahr", "druckjahr", "isbn", "sprache", "zustand", "signiert", "widmung",

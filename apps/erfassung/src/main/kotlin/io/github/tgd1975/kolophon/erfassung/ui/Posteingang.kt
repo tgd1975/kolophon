@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.KastenMeldung
 import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.VerkaufsVorschlag
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 import io.github.tgd1975.kolophon.erfassung.fach.ausgabeZurFreigabe
@@ -63,7 +64,10 @@ private fun kastenText(k: KastenMeldung) =
 @Composable
 fun Posteingang(modell: AppModell, stand: Stand) {
     val p = stand.posteingang
+    val hindernisse = stand.hindernisse()
     var alle by rememberSaveable { mutableStateOf(false) }
+    var titelFuer by rememberSaveable { mutableStateOf<String?>(null) }
+    var entscheidungFuer by rememberSaveable { mutableStateOf<String?>(null) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -80,7 +84,7 @@ fun Posteingang(modell: AppModell, stand: Stand) {
                 )
             }
         }
-        if (p.leer) item { Text("Noch keine Rückmeldungen.") }
+        if (p.leer && hindernisse.isEmpty()) item { Text("Noch keine Rückmeldungen.") }
         if (p.fehlgeschlagen.isNotEmpty() || p.luecken.isNotEmpty()) item { Ueberschrift("Nachfotografieren") }
         items(p.fehlgeschlagen) { foto ->
             val bild = stand.bilder.firstOrNull { it.id == foto.bild }
@@ -113,13 +117,25 @@ fun Posteingang(modell: AppModell, stand: Stand) {
                 }
             }
         }
-        if (p.vormerkungen.isNotEmpty() || p.unsicher.isNotEmpty()) item { Ueberschrift("Offene Fragen") }
+        val offeneFragen = p.vormerkungen.isNotEmpty() || p.unsicher.isNotEmpty() || hindernisse.isNotEmpty()
+        if (offeneFragen || stand.vorschlaegeGekuerzt) item { Ueberschrift("Offene Fragen") }
         items(p.vormerkungen) { v ->
             val bild = stand.bilder.firstOrNull { it.id == v.bild }
             Karte {
                 Text("Vorgemerkt, aber noch kein Buch gefunden: ${wertText(v.art_des_werts)}")
                 v.grund?.let { Hinweis(it) }
                 bild?.let { DateiBild(it.vorschau, "Das Foto", Modifier.height(120.dp)) }
+            }
+        }
+        items(hindernisse, key = { "hindernis-${it.exemplar}" }) { v ->
+            HindernisKarte(modell, stand, v, { entscheidungFuer = v.exemplar }) { titelFuer = v.exemplar }
+        }
+        if (stand.vorschlaegeGekuerzt) {
+            item {
+                Hinweis(
+                    "Am Handy sind nur die ersten Verkaufsvorschläge. " +
+                        "Weitere Bücher mit offenen Fragen können hier fehlen.",
+                )
             }
         }
         items(p.unsicher, key = { it.exemplar }) { BuchKarte(modell, it) }
@@ -149,6 +165,34 @@ fun Posteingang(modell: AppModell, stand: Stand) {
             }
             if (alle) items(p.erkannt, key = { it.exemplar }) { BuchKarte(modell, it) }
         }
+    }
+    titelFuer?.let { exemplar ->
+        stand.zumKorrigieren(exemplar)?.let { Korrigieren(modell, it, { titelFuer = null }, "titel") }
+    }
+    entscheidungFuer?.let { Entscheiden(modell, stand, it) { entscheidungFuer = null } }
+}
+
+@Composable
+private fun HindernisKarte(
+    modell: AppModell,
+    stand: Stand,
+    vorschlag: VerkaufsVorschlag,
+    beiEntscheiden: () -> Unit,
+    beiTitel: () -> Unit,
+) {
+    val buch = stand.buecher[vorschlag.exemplar]
+    Karte(beiKlick = { modell.oeffne(Seite.Buch(vorschlag.exemplar)) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            vorschlag.ruecken_bild?.let {
+                ServerBild(modell, it, "Buchrücken", Modifier.width(32.dp).height(96.dp))
+            }
+            Column {
+                Text(buch?.titel ?: vorschlag.titel ?: "Titel unlesbar", style = MaterialTheme.typography.titleMedium)
+                (buch?.autor ?: vorschlag.autoren.joinToString(", ").ifEmpty { null })?.let { Text(it) }
+                Hinweis(ortText(buch?.standort ?: vorschlag.standort))
+            }
+        }
+        HindernisInhalt(stand, vorschlag, beiEntscheiden, beiTitel)
     }
 }
 
@@ -193,7 +237,7 @@ fun BodenSeite(modell: AppModell, stand: Stand, seite: Seite.Boden) {
     }
 }
 
-private enum class BuchDialog { KORRIGIEREN, VORMERKEN, STATUS, STANDORT, PAKET, ENTSCHEIDEN }
+private enum class BuchDialog { KORRIGIEREN, TITEL, VORMERKEN, STATUS, STANDORT, PAKET, ENTSCHEIDEN }
 
 @Composable
 fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
@@ -201,11 +245,23 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
     val buch = stand.buecher[exemplar]
     val besonders = stand.besondere.firstOrNull { it.exemplar == exemplar }
     val zumAufloesen = modell.verbindung.sammlung?.zumAufloesen == true
+    val hindernis = stand.hindernis(exemplar)
+    val nachfoto = @Composable {
+        if (zumAufloesen && exemplar in stand.nachfotoUnterwegs) {
+            Hinweis("Nachfoto noch nicht verarbeitet: Bis dahin steht das Buch in keiner Liste und keinem Paket.")
+        }
+    }
     Blatt {
         if (buch == null) {
             // Aus einer Verkaufsliste kann ein Buch kommen, zu dem noch keine Rückmeldung da ist.
-            Text(besonders?.titel ?: "Zu diesem Buch liegt am Handy noch nichts vor.")
-            if (besonders != null) {
+            Text(besonders?.titel ?: hindernis?.titel ?: "Zu diesem Buch liegt am Handy noch nichts vor.")
+            nachfoto()
+            if (hindernis != null) {
+                Hinweis(ortText(hindernis.standort))
+                Karte {
+                    HindernisInhalt(stand, hindernis, { dialog = BuchDialog.ENTSCHEIDEN }) { dialog = BuchDialog.TITEL }
+                }
+            } else if (besonders != null) {
                 GrosserKnopf("Entscheiden") { dialog = BuchDialog.ENTSCHEIDEN }
             }
         } else {
@@ -238,6 +294,15 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
                 },
             )
             if (buch.ausstehend) Hinweis("Eigene Eingaben warten noch auf den Versand.")
+            nachfoto()
+
+            if (hindernis != null) {
+                Karte {
+                    // Ein vorgemerktes Buch hat den Knopf schon in der Karte darunter.
+                    val entscheiden = { dialog = BuchDialog.ENTSCHEIDEN }.takeIf { !buch.vorgemerkt }
+                    HindernisInhalt(stand, hindernis, entscheiden) { dialog = BuchDialog.TITEL }
+                }
+            }
 
             if (buch.vorgemerkt) {
                 Karte {
@@ -292,6 +357,7 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
     val schliessen = { dialog = null }
     when (dialog) {
         BuchDialog.KORRIGIEREN -> buch?.let { Korrigieren(modell, it, schliessen) }
+        BuchDialog.TITEL -> stand.zumKorrigieren(exemplar)?.let { Korrigieren(modell, it, schliessen, "titel") }
         BuchDialog.VORMERKEN -> Vormerken(modell, exemplar, schliessen)
         BuchDialog.STATUS -> buch?.let { Status(modell, it, zumAufloesen, schliessen) }
         BuchDialog.STANDORT -> buch?.let {

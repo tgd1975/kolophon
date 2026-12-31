@@ -45,6 +45,10 @@ Der Schlüssel liegt verschlüsselt am Handy und gilt nur für die eingestellte 
 
 `127.0.0.1` gehört allen Apps am Handy: Eine andere App könnte sich dort als Server ausgeben, solange das Kabel nicht verbunden ist. Bei Verdacht den Schlüssel am Server sperren und einen neuen eintragen.
 
+## Was der Posteingang fragt und was aus den Listen fehlt
+
+Steht bei einem Verkaufsvorschlag „Titel eintragen“ oder „Von Hand prüfen“, fragt der Posteingang danach: Titel eingeben oder entscheiden. Eine Freigabe unterwegs zeigt die App, bis sich am Buch etwas ändert; ein neues Regalfoto erkennt erst der Server. Ein Buch mit einem abgeschlossenen Nachfoto fehlt in Paketen, ISBN-Listen und Vorschlägen, bis der Rechner das Foto verarbeitet hat. Ein Nachfoto, das der Server nicht annimmt, blendet nichts aus, außer das Buch ist darin als besonders vorgemerkt.
+
 ## Was am Handy bleibt
 
 Jede Aufnahme liegt in einer Warteschlange, bis der Server sie bestätigt hat. Sie übersteht Netzausfall und Neustart. Deinstallieren löscht auch das noch nicht Gesendete.
@@ -53,4 +57,4 @@ Nach der Bestätigung geht das Originalfoto. Am Handy bleiben eine verkleinerte 
 
 Bis ein Foto eingetragen ist, liegt es im privaten Speicher so, wie die Kamera es geliefert hat, samt Metadaten; hochgeladen wird nur die bereinigte Fassung. Lässt sich ein Foto auch nach einigen Versuchen nicht lesen, zeigt es die Warteschlange. Es bleibt, bis du es verwirfst. Ist beim Öffnen von „Einzelnes Buch“ noch ein Buch offen, fragt die App, ob es weitergeht oder ein neues beginnt; das offene lässt sich auch in der Warteschlange fertigstellen. Jedes Foto merkt sich beim Auslösen, zu welcher Aufnahme es gehört: Wird es erst später eingetragen, landet es in keiner anderen. Gibt es von derselben Buchseite schon ein neueres Foto, fällt das ältere weg, als wäre es gleich ersetzt worden.
 
-Die Schwellen für die Hinweise „unscharf“ und „dunkel“ und der Takt des Abgleichs stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.
+Die Schwellen für die Hinweise „unscharf“ und „dunkel“, der Takt des Abgleichs und die Kanten, bis zu denen die kleinen Vorschauen und die Fotos in voller Ansicht geladen werden, stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.

@@ -8,6 +8,7 @@ import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
+import io.github.tgd1975.kolophon.erfassung.abgleich.Uhrkorrektur
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
@@ -108,6 +109,13 @@ class Speicher(
         offene(rohbilder, art, exemplar)
             .lastOrNull { it.eingetragen || exemplar != null || it.standort.kasten == standort?.kasten }?.id
 
+    /** Weder eingetragen noch wartend: Von der Aufnahme ist nichts mehr da. */
+    suspend fun hatKeinFoto(rohbilder: Rohbilder, aufnahme: String): Boolean {
+        // Wie in offene: erst die Aufträge, dann die Datenbank.
+        val wartend = rohbilder.offene().any { it.aufnahme == aufnahme }
+        return !wartend && z.bilder(aufnahme).isEmpty()
+    }
+
     suspend fun istOffen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.let { it.abgeschlossen == null } == true
 
     suspend fun istAbgeschlossen(aufnahme: String): Boolean = z.aufnahme(aufnahme)?.abgeschlossen != null
@@ -145,7 +153,7 @@ class Speicher(
                 z.entferne(Ablage.BODEN_WARTET + aufnahme)
                 z.schreibe(AblageZeile(Ablage.BODEN + auftrag.bild, aufnahme))
             }
-            haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit)
+            haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit).also { berichtigeNachAbschluss(aufnahme) }
         }
         ersetzt.forEach(::loescheDateien)
     }
@@ -212,9 +220,38 @@ class Speicher(
             val zeile = z.aufnahme(aufnahme) ?: return@withTransaction false
             if (zeile.abgeschlossen != null || z.bilder(aufnahme).isEmpty()) return@withTransaction false
             z.aendere(zeile.copy(abgeschlossen = jetzt))
+            berichtigeNachAbschluss(aufnahme)
             z.entferne(Ablage.BODEN_WARTET + aufnahme)
             true
         }
+    }
+
+    /**
+     * Nur innerhalb einer Transaktion: Ist die Aufnahme abgeschlossen, bekommen ihre Zeiten aus
+     * bekannt falschen Uhren die richtige Zeit. Wo noch unentschieden ist, ob die Uhr falsch ging,
+     * bleiben sie, und die Abweichung steht an der Aufnahme, bis die Uhr wieder als richtig gilt.
+     */
+    private suspend fun berichtigeNachAbschluss(aufnahme: String) {
+        val uhren = Uhrkorrektur.liesUhren(z.lies(Ablage.FALSCHE_UHREN))
+        val zeile = z.aufnahme(aufnahme)?.takeIf { uhren.isNotEmpty() } ?: return
+        val ende = zeile.abgeschlossen ?: return
+        val jetzt = uhr.jetzt()
+        val (offen, sicher) = uhren.partition { Uhrkorrektur.unentschieden(it.abweichung, uhren, jetzt) }
+        val bilder = z.bilder(aufnahme)
+        val zeiten = listOf(zeile.begonnen, ende) + bilder.map { it.aufgenommen }
+        fun neu(zeit: Zeitstempel) = Uhrkorrektur.nachtraeglich(zeit, sicher)
+        val abweichung = if (zeiten.any { neu(it) != it }) {
+            Uhrkorrektur.SCHON_BERICHTIGT
+        } else {
+            zeiten.firstNotNullOfOrNull { Uhrkorrektur.uhrVon(it, offen) }?.abweichung
+        }
+        z.aendere(
+            zeile.copy(
+                begonnen = neu(zeile.begonnen), abgeschlossen = neu(ende),
+                abweichung = zeile.abweichung ?: abweichung,
+            ),
+        )
+        bilder.forEach { z.aendere(it.copy(aufgenommen = neu(it.aufgenommen))) }
     }
 
     /** Auf Wunsch des Menschen: Aufnahme samt Fotos löschen. */
