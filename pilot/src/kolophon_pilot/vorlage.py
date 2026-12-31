@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import kolophon_contracts as vertrag
 from kolophon_core.vergleich import sprachkuerzel
 from kolophon_pipeline import bestand, lauf
 from kolophon_pipeline.ablage import OrdnerAblage
@@ -51,9 +52,11 @@ def _wartend(aufnahmen: list[dict], staende: dict, ablage: OrdnerAblage, sammlun
             try:
                 datei = json.loads(ablage.lesen(sammlung, f"{teil}/{name}"))
                 kasten, anzahl = datei["standort"]["kasten"], datei["anzahl"]
+                uebernommen = datei.get("aufnahme") in da
             except (ValueError, KeyError, TypeError):
                 continue  # keine Aufnahme
-            if datei.get("aufnahme") not in da:
+            # In abgelegt/ liegt auch Unbrauchbares: Nichts daraus ungeprüft anzeigen
+            if not uebernommen and type(anzahl) is int and vertrag.ist_gueltig("gemeinsam/Code", kasten):
                 wartet[kasten] += anzahl
     return wartet
 

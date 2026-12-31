@@ -7,6 +7,7 @@ import re
 import pytest
 
 from conftest import SAMMLUNG, WURZEL, jpeg, lege
+from kolophon_pilot.tabellendatei import entschaerft
 from kolophon_pipeline.modell import Antwort, ModellNichtErreichbar
 
 
@@ -378,3 +379,27 @@ def test_ein_kasten_den_der_lauf_noch_nicht_uebernommen_hat_gilt_als_wartend(gel
     assert set(vorlagen(gelaufen)) == {"K01.B1", "K01.B2"}
     assert gelaufen.befehl("auswerten") == 1
     assert "K02" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("wert,erwartet", [
+    ('Titel, "=1+1', 'Titel, "\'=1+1'),
+    ("a;'@SUM(A1)", "a;''@SUM(A1)"),
+    ('x,\t""-2', 'x,\t""\'-2'),
+    ("a; ' +1", "a; ' '+1"),
+])
+def test_auch_hinter_anfuehrungszeichen_beginnt_keine_formel(wert, erwartet):
+    assert entschaerft(wert) == erwartet
+
+
+def test_was_keine_aufnahme_ist_haelt_keinen_kasten_zurueck(gelaufen, capsys):
+    ordner = gelaufen.ablage.ordner(SAMMLUNG) / "abgelegt"
+    ordner.mkdir(parents=True, exist_ok=True)
+    for name, aufnahme, kasten, anzahl in (
+            ("a", "a", "K 9\n", 1), ("b", "b", "K09", "viele"), ("c", ["c"], "K08", 1), ("d", "d", "K07", 2)):
+        (ordner / f"{name}.json").write_text(
+            json.dumps({"aufnahme": aufnahme, "standort": {"kasten": kasten}, "anzahl": anzahl}))
+    assert gelaufen.befehl("vorlage") == 0
+    text = capsys.readouterr().out
+    assert "K07: 2 Fotos warten" in text
+    assert not any(k in text for k in ("K 9", "K09", "K08"))
+    assert set(vorlagen(gelaufen)) == {"K01.B1", "K01.B2"}

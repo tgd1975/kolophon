@@ -14,7 +14,7 @@ class Zeile(dict):
 
 
 # Nach einem Trennzeichen begänne beim Öffnen mit dem falschen Trennzeichen eine neue Zelle
-_DARIN = re.compile(r"([,;\t\r\n]\s*)([=+@-])")
+_DARIN = re.compile(r"""([,;\t\r\n][\s"']*)([=+@-])""")
 
 
 def entschaerft(wert: str) -> str:
