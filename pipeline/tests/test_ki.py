@@ -107,7 +107,7 @@ def test_abgelehnte_anfrage_endet_nach_zwei_versuchen(welt):
     assert _staende(welt).count(("fehlgeschlagen", "ki_antwort_ungueltig")) == 1
 
 
-def test_limit_beim_anbieter_mitten_im_lauf_gibt_kein_foto_auf(welt, monkeypatch):
+def test_limit_beim_anbieter_mitten_im_lauf_gibt_kein_foto_auf(welt, monkeypatch, caplog):
     """HTTP 402: Ausgabenlimit erreicht oder Guthaben leer. Das liegt nicht am Foto."""
     def limit_erreicht(*_, **__):
         raise urllib.error.HTTPError("https://x", 402, "", {}, io.BytesIO(b""))
@@ -124,14 +124,17 @@ def test_limit_beim_anbieter_mitten_im_lauf_gibt_kein_foto_auf(welt, monkeypatch
     welt.modell.frage = ab_dem_zweiten_bild_ist_schluss
     welt.lauf()
     assert aufrufe.count("buchruecken_finden") == 2 and aufrufe[-1] == "buchruecken_finden"
-    assert ("wartet", "ki_nicht_erreichbar") in _staende(welt)
-    assert "fehlgeschlagen" not in {s for s, _ in _staende(welt)}
+    assert _staende(welt) == [("wartet", "ki_nicht_erreichbar")] * len(welt.kasten)
+    assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == [
+        "KI nicht erreichbar, der Rest wartet: HTTP 402"]
     (offen,) = [z for z in welt.zeilen("ki_antworten") if not z["gueltig"]]
     assert offen["rohantwort"] is None and offen["kosten_usd"] == 0
 
     welt.modell.frage = echtes
     welt.lauf()
     assert {s for s, _ in _staende(welt)} == {"verarbeitet"}
+    bezahlt = [(z["aufgabe"], z["eingabe"]) for z in welt.zeilen("ki_antworten") if z["gueltig"]]
+    assert len(bezahlt) == len(set(bezahlt)), "Nichts wird zweimal bezahlt"
 
 
 def test_ohne_modell_wartet_alles_und_nichts_geht_verloren(welt):

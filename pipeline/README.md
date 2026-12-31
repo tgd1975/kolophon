@@ -128,7 +128,7 @@ unbrauchbare Antwort. Bilder und Ausschnitte, die zuletzt ohne Antwort blieben, 
 anderen. Weiterleitungen folgt der Aufruf nie.
 
 Ist beim Anbieter das Ausgabenlimit erreicht oder das Guthaben leer (HTTP 402), wartet der Rest wie bei einem Ausfall,
-und der nächste Lauf fragt weiter.
+und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll, etwa `HTTP 402`.
 
 ## Kataloge
 
