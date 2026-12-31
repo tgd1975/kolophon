@@ -2,6 +2,7 @@
 import re
 
 from .fehler import kein_bild, ort
+from .iptc import PHOTOSHOP, pruefe_iptc
 from .orte import pruefe_exif, pruefe_xmp
 
 _XMP_MEHR = b"http://ns.adobe.com/xmp/extension/\x00"
@@ -10,6 +11,10 @@ _BILDKOPF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 _OHNE_LAENGE = frozenset({0x01, 0xD8, *range(0xD0, 0xD8)})
 # Standort in Filmen, die Handys an das Foto anhängen
 _FILM_ORT = (b"\xa9xyz", b"com.apple.quicktime.location", b"com.android.capture.location")
+_LOCI = re.compile(rb"\x00\x00..loci", re.DOTALL)  # 3GPP: Länge der Box, dann ihr Name
+_APP13 = 0xED
+# APP0 bis APP15 und Kommentar: überall kann XMP stecken
+_MIT_TEXT = frozenset({*range(0xE0, 0xF0), 0xFE})
 _HOECHSTENS_WEITERE = 8
 
 
@@ -26,6 +31,7 @@ def _lies(daten: bytes, start: int, *, miniatur=False) -> tuple[tuple[int, int],
     breite = hoehe = 0
     strom = False
     stuecke: list[tuple[bytes, bytes]] = []
+    photoshop: list[bytes] = []  # ein Block kann über mehrere Abschnitte gehen
     while stelle + 1 < len(daten):
         if daten[stelle] != 0xFF:
             raise kein_bild()
@@ -44,6 +50,8 @@ def _lies(daten: bytes, start: int, *, miniatur=False) -> tuple[tuple[int, int],
             raise kein_bild()
         inhalt = daten[stelle + 4 : stelle + 2 + laenge]
         stelle += 2 + laenge
+        if marke in _MIT_TEXT:
+            pruefe_xmp(inhalt)
         if marke in _BILDKOPF:
             if len(inhalt) < 5:
                 raise kein_bild()
@@ -54,10 +62,17 @@ def _lies(daten: bytes, start: int, *, miniatur=False) -> tuple[tuple[int, int],
             breite, hoehe = max(breite, weit), max(hoehe, hoch)
         elif marke == 0xE1:
             _pruefe_app1(inhalt, stuecke, miniatur)
+        elif marke == _APP13:
+            if inhalt.startswith(PHOTOSHOP):
+                photoshop.append(inhalt[len(PHOTOSHOP) :])
+            elif b"8BIM" in inhalt or b"\x1c\x02" in inhalt:
+                raise ort()  # ein Block in unbekannter Form
         elif marke == 0xDA:
             strom = True
             treffer = _MARKE_IM_STROM.search(daten, stelle)
             stelle = treffer.start() if treffer else len(daten)
+    if photoshop:
+        pruefe_iptc(b"".join(photoshop), _zu_tief if miniatur else pruefe_miniatur)
     if stuecke:
         pruefe_xmp(b"".join(teil for _, teil in sorted(stuecke)))
     if not breite or not strom:
@@ -69,7 +84,6 @@ def _pruefe_app1(inhalt: bytes, stuecke: list, miniatur: bool) -> None:
     if inhalt.startswith(b"Exif\x00"):
         pruefe_exif(inhalt[6:], _zu_tief if miniatur else pruefe_miniatur)
         return
-    pruefe_xmp(inhalt)
     if inhalt.startswith(_XMP_MEHR):
         # 32 Zeichen Kennung, 4 Byte Gesamtlänge, 4 Byte Versatz; ein Wort kann über die
         # Grenze zweier Stücke gehen
@@ -91,8 +105,9 @@ def _pruefe_anhang(daten: bytes, ab: int) -> None:
     anhang = daten[ab:]
     if not anhang:
         return
-    if any(marke in anhang for marke in _FILM_ORT):
+    if any(marke in anhang for marke in _FILM_ORT) or _LOCI.search(anhang):
         raise ort()
+    pruefe_xmp(anhang)
     # Weitere Bilder hinter dem ersten, etwa Vorschau oder Helligkeitskarte
     stelle = daten.find(b"\xff\xd8\xff", ab)
     for _ in range(_HOECHSTENS_WEITERE):

@@ -1,11 +1,12 @@
 """Typ aus den ersten Bytes, Pixelgrenze vor dem Entpacken, keine Ortsdaten."""
 import random
 import struct
+import time
 import zlib
 
 import pytest
 
-from bildbau import XMP_KOPF, XMP_MEHR, jpeg, png, tiff, webp, xmp
+from bildbau import XMP_KOPF, XMP_MEHR, app13, iim, irb, jpeg, png, rohprofil, tiff, webp, xmp
 from kolophon_server.bild import Bildfehler, pruefe_bild
 
 PIXEL = 1_000_000
@@ -88,6 +89,13 @@ def test_unlesbares_exif_gilt_als_verdaechtig(exif):
     xmp('photoshop:City="Erfunden"'),
     xmp('Iptc4xmpCore:Location="Erfunden"'),
     "<x><Iptc4xmpExt:LocationCreated/></x>",
+    "<x><Iptc4xmpExt:LocationShown/></x>",
+    xmp('photoshop:Country="Erfunden"'),
+    xmp('photoshop:State="Erfunden"'),
+    xmp('Iptc4xmpCore:CountryCode="ZZ"'),
+    xmp('Iptc4xmpExt:Sublocation="Erfunden"'),
+    xmp('Iptc4xmpExt:CountryName="Erfunden"'),
+    xmp('Iptc4xmpExt:ProvinceState="Erfunden"'),
 ])
 def test_ort_in_xmp(text):
     assert grund(jpeg(app1=[XMP_KOPF + text.encode()])) == "ortsdaten_enthalten"
@@ -156,8 +164,11 @@ def test_verstuemmelte_dateien_werfen_nur_bildfehler():
         jpeg(exif=tiff(gps=GPS, miniatur=jpeg(8, 8)), app1=[XMP_KOPF + ORT_XMP.encode()]),
         png(zusatz=[(b"eXIf", tiff(gps=GPS)), (b"zTXt", b"k\x00\x00" + zlib.compress(b"x" * 99))]),
         webp(form="VP8X", zusatz=[(b"EXIF", tiff(">")), (b"XMP ", ORT_XMP.encode())]),
+        jpeg(segmente=[app13((0x0404, ort_iptc()), (0x040c, b"\x00" * 28 + jpeg(4, 4)))]),
+        png(zusatz=[(b"tEXt", b"Raw profile type iptc\x00" + rohprofil("iptc", ort_iptc()))]),
+        jpeg(exif=tiff(exif_gps=GPS, xmp700=ORT_XMP.encode())),
     ]
-    for _ in range(4000):
+    for _ in range(12_000):
         daten = bytearray(zufall.choice(vorlagen))
         for _ in range(zufall.randint(1, 8)):
             daten[zufall.randrange(len(daten))] = zufall.randrange(256)
@@ -172,3 +183,150 @@ def test_verstuemmelte_dateien_werfen_nur_bildfehler():
 def test_miniatur_in_der_miniatur_gilt_als_verdaechtig():
     eine = jpeg(8, 8, exif=tiff(miniatur=jpeg(4, 4)))
     assert grund(jpeg(exif=tiff(miniatur=eine))) == "ortsdaten_enthalten"
+
+
+# --- IPTC ---
+
+ORT_FELDER = [26, 27, 90, 92, 95, 100, 101]  # gezeigter Ort, Stadt, Ortsteil, Region, Land
+
+
+def ort_iptc(nummer=90):
+    return iim((2, 0, b"\x00\x04"), (2, 120, b"Ein Regal"), (2, nummer, b"Erfunden"))
+
+
+@pytest.mark.parametrize("nummer", ORT_FELDER)
+def test_ort_im_iptc_block(nummer):
+    assert grund(jpeg(segmente=[app13((0x0404, ort_iptc(nummer)))])) == "ortsdaten_enthalten"
+
+
+def test_iptc_ohne_ort_ist_erlaubt():
+    harmlos = iim((1, 90, b"\x1b%G"), (2, 25, b"Buecher"), (2, 120, b"Ein Regal"))
+    miniatur = b"\x00" * 28 + jpeg(8, 8)
+    daten = jpeg(segmente=[app13((0x03ed, b"\x00" * 16), (0x0404, harmlos), (0x040c, miniatur))])
+    assert pruefe_bild(daten, PIXEL)
+    assert pruefe_bild(jpeg(segmente=[app13((0x0404, harmlos + b"\x00" * 3))]), PIXEL)
+
+
+def test_iptc_ueber_zwei_abschnitte():
+    ganz = irb((0x0404, ort_iptc()))
+    kopf = b"Photoshop 3.0\x00"
+    teile = [(0xED, kopf + ganz[:20]), (0xED, kopf + ganz[20:])]
+    assert grund(jpeg(segmente=teile)) == "ortsdaten_enthalten"
+
+
+def test_ort_in_anderen_photoshop_ressourcen():
+    for ressource in [(0x0422, tiff(gps=GPS)), (0x0424, ORT_XMP.encode()),
+                      (0x040c, b"\x00" * 28 + jpeg(8, 8, exif=tiff(gps=GPS)))]:
+        assert grund(jpeg(segmente=[app13(ressource)])) == "ortsdaten_enthalten"
+
+
+@pytest.mark.parametrize("inhalt", [
+    b"Photoshop 3.0\x00Unfug", b"Photoshop 3.0\x008BIM\x04\x04\x00\x00\x00\x00\xff\xff",
+    b"Photoshop 3.0\x00" + irb((0x0404, b"\x1c\x02\x5a\xff\xff")),
+    b"Anderes 8BIM",
+])
+def test_unlesbarer_iptc_block_gilt_als_verdaechtig(inhalt):
+    assert grund(jpeg(segmente=[(0xED, inhalt)])) == "ortsdaten_enthalten"
+
+
+def test_verschachtelte_photoshop_miniaturen_enden():
+    bild = jpeg(4, 4)
+    for _ in range(200):
+        bild = jpeg(4, 4, segmente=[app13((0x040c, b"\x00" * 28 + bild))])
+        if len(bild) > 40_000:
+            break
+    assert grund(bild) == "ortsdaten_enthalten"
+
+
+@pytest.mark.parametrize("name, inhalt", [
+    ("iptc", ort_iptc()),
+    ("iptc", b"Photoshop 3.0\x00" + irb((0x0404, ort_iptc(101)))),
+    ("8bim", irb((0x0404, ort_iptc(92)))),
+    ("APP1", b"Exif\x00\x00" + tiff(gps=GPS)),
+    ("exif", tiff(gps=GPS)),
+], ids=["iptc", "iptc-in-8bim", "8bim", "app1", "tiff"])
+def test_rohprofile_im_png(name, inhalt):
+    text = rohprofil(name, inhalt)
+    kopf = b"Raw profile type " + name.encode()
+    for chunk in [(b"tEXt", kopf + b"\x00" + text), (b"zTXt", kopf + b"\x00\x00" + zlib.compress(text))]:
+        assert grund(png(zusatz=[chunk])) == "ortsdaten_enthalten"
+
+
+def test_rohprofil_ohne_ort_ist_erlaubt():
+    text = rohprofil("iptc", iim((2, 120, b"Ein Regal")))
+    assert pruefe_bild(png(zusatz=[(b"tEXt", b"Raw profile type iptc\x00" + text)]), PIXEL)
+
+
+def test_unlesbares_rohprofil_gilt_als_verdaechtig():
+    text = b"Raw profile type exif\x00\nexif\n  4\nkein hex\n"
+    assert grund(png(zusatz=[(b"tEXt", text)])) == "ortsdaten_enthalten"
+
+
+@pytest.mark.parametrize("typ", [b"tEXt", b"zTXt"])
+def test_viele_leerzeichen_dauern_nicht_lange(typ):
+    text = b" " * 1_000_000
+    inhalt = b"Raw profile type exif\x00" + (text if typ == b"tEXt" else b"\x00" + zlib.compress(text))
+    beginn = time.monotonic()
+    assert grund(png(zusatz=[(typ, inhalt)])) == "ortsdaten_enthalten"
+    assert time.monotonic() - beginn < 1
+
+
+def test_auch_ungepackter_text_ist_begrenzt():
+    halb = b"Comment\x00" + b"a" * 600_000
+    assert grund(png(zusatz=[(b"tEXt", halb), (b"tEXt", halb)])) == "zu_gross"
+
+
+# --- Anhänge und weitere Abschnitte ---
+
+@pytest.mark.parametrize("daten", [
+    png() + b"irgendwas", png() + jpeg(8, 8, exif=tiff(gps=GPS)), png() + b"\x00",
+    webp() + b"irgendwas", webp() + ORT_XMP.encode(), webp() + b"\x00",
+], ids=["png", "png-jpeg", "png-null", "webp", "webp-xmp", "webp-null"])
+def test_anhang_hinter_png_und_webp(daten):
+    assert grund(daten) == "ortsdaten_enthalten"
+
+
+def test_rest_innerhalb_des_riff_ist_kein_abschnitt():
+    daten = webp() + b"abc"
+    daten = daten[:4] + struct.pack("<I", len(daten) - 8) + daten[8:]
+    assert grund(daten) == "typ_nicht_unterstuetzt"
+
+
+@pytest.mark.parametrize("marke", [0xE0, 0xE1, 0xE2, 0xE4, 0xEB, 0xED, 0xEF, 0xFE])
+def test_xmp_in_jedem_app_und_kommentar_abschnitt(marke):
+    daten = jpeg(segmente=[(marke, b"irgendwas\x00" + ORT_XMP.encode())])
+    assert grund(daten) == "ortsdaten_enthalten"
+
+
+def test_xmp_im_anhang():
+    assert grund(jpeg(anhang=b"\x00\x00" + ORT_XMP.encode())) == "ortsdaten_enthalten"
+
+
+@pytest.mark.parametrize("marke", [
+    b"\xa9xyz+12.0+013.0/", b"com.apple.quicktime.location.ISO6709",
+    b"com.android.capture.location", b"\x00\x00\x00\x20loci\x00\x00\x00\x00",
+], ids=["xyz", "apple", "android", "loci"])
+def test_ort_in_angehaengtem_film(marke):
+    film = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 16 + marke
+    assert grund(jpeg(anhang=film)) == "ortsdaten_enthalten"
+
+
+def test_hoechstens_acht_weitere_bilder():
+    assert pruefe_bild(jpeg(anhang=jpeg(8, 8) * 8), PIXEL)
+    assert grund(jpeg(anhang=jpeg(8, 8) * 9)) == "ortsdaten_enthalten"
+
+
+def test_gps_unter_dem_exif_verzeichnis():
+    assert grund(jpeg(exif=tiff(exif_gps=GPS))) == "ortsdaten_enthalten"
+    assert grund(png(zusatz=[(b"eXIf", tiff(exif_gps=GPS))])) == "ortsdaten_enthalten"
+    assert pruefe_bild(png(zusatz=[(b"eXIf", tiff(exif_gps=[0]))]), PIXEL)
+
+
+@pytest.mark.parametrize("ordnung", ["<", ">"])
+def test_xmp_im_exif_tag_700(ordnung):
+    exif = tiff(ordnung, xmp700=ORT_XMP.encode("utf-16"))
+    assert grund(jpeg(exif=exif)) == "ortsdaten_enthalten"
+    assert grund(png(zusatz=[(b"eXIf", exif)])) == "ortsdaten_enthalten"
+    assert grund(webp(form="VP8X", zusatz=[(b"EXIF", exif)])) == "ortsdaten_enthalten"
+    assert pruefe_bild(png(zusatz=[(b"eXIf", tiff(ordnung, xmp700=xmp("").encode()))]), PIXEL)
+    assert grund(png(zusatz=[(b"eXIf", exif[:-20])])) == "ortsdaten_enthalten"

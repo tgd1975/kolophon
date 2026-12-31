@@ -6,6 +6,7 @@ from .fehler import Bildfehler, ort
 
 _GPS_VERZEICHNIS = 0x8825
 _EXIF_VERZEICHNIS = 0x8769
+_XMP_TAG = 700
 _MINIATUR = 0x0201
 _MINIATUR_LAENGE = 0x0202
 _HOECHSTENS_VERZEICHNISSE = 16
@@ -48,10 +49,12 @@ def _verzeichnisse(daten: bytes, pruefe_miniatur) -> None:
         gesehen.add(start)
         if len(gesehen) > _HOECHSTENS_VERZEICHNISSE:
             raise ValueError("zu viele Verzeichnisse")
-        eintraege, naechstes = _eintraege(daten, ordnung, start)
+        eintraege, anzahlen, naechstes = _eintraege(daten, ordnung, start)
         offen.append(naechstes)
         for tag, wert in eintraege.items():
-            if tag == _GPS_VERZEICHNIS:
+            if tag == _XMP_TAG:
+                _pruefe_xmp_tag(daten, wert, anzahlen[tag])
+            elif tag == _GPS_VERZEICHNIS:
                 # Tag 0 ist nur die Versionsnummer
                 if any(t != 0 for t in _eintraege(daten, ordnung, wert)[0]):
                     raise ort()
@@ -68,17 +71,27 @@ def _verzeichnisse(daten: bytes, pruefe_miniatur) -> None:
                     raise
 
 
-def _eintraege(daten: bytes, ordnung: str, start: int) -> tuple[dict[int, int], int]:
+def _pruefe_xmp_tag(daten: bytes, stelle: int, laenge: int) -> None:
+    """XMP steht dort als Bytes: Die Anzahl ist die Länge, der Wert die Stelle im Block."""
+    if laenge <= 4:
+        return  # passt ins Feld selbst und ist zu kurz für eine Angabe
+    if stelle + laenge > len(daten):
+        raise ValueError("XMP liegt außerhalb")
+    pruefe_xmp(daten[stelle : stelle + laenge])
+
+
+def _eintraege(daten: bytes, ordnung: str, start: int) -> tuple[dict, dict, int]:
+    """Wert und Anzahl je Tag, dazu die Stelle des nächsten Verzeichnisses."""
     (anzahl,) = struct.unpack_from(ordnung + "H", daten, start)
     if anzahl > _HOECHSTENS_EINTRAEGE:
         raise ValueError("zu viele Einträge")
-    eintraege = {}
+    eintraege, anzahlen = {}, {}
     for nummer in range(anzahl):
         stelle = start + 2 + 12 * nummer
-        tag, typ = struct.unpack_from(ordnung + "HH", daten, stelle)
+        tag, typ, anzahlen[tag] = struct.unpack_from(ordnung + "HHI", daten, stelle)
         # SHORT steht linksbündig im Feld, sonst zählt das ganze Feld
         form = ordnung + ("H" if typ == 3 else "I")
         (eintraege[tag],) = struct.unpack_from(form, daten, stelle + 8)
     ende = start + 2 + 12 * anzahl
     naechstes = struct.unpack_from(ordnung + "I", daten, ende)[0] if ende + 4 <= len(daten) else 0
-    return eintraege, naechstes
+    return eintraege, anzahlen, naechstes

@@ -1,5 +1,5 @@
 """WebP: Maße aus den Bildköpfen, Ortsdaten in den Abschnitten EXIF und XMP."""
-from .fehler import kein_bild
+from .fehler import kein_bild, ort
 from .orte import pruefe_exif, pruefe_xmp
 
 
@@ -7,6 +7,8 @@ def masse(daten: bytes, pruefe_miniatur) -> tuple[int, int]:
     ende = 8 + int.from_bytes(daten[4:8], "little")
     if ende > len(daten) or ende < 12:
         raise kein_bild()
+    if ende < len(daten):
+        raise ort()  # was hinter dem Ende hängt, wird nicht geprüft
     stelle, breite, hoehe, bild = 12, 0, 0, False
     while stelle + 8 <= ende:
         typ = daten[stelle : stelle + 4]
@@ -39,6 +41,8 @@ def masse(daten: bytes, pruefe_miniatur) -> tuple[int, int]:
             pruefe_xmp(inhalt)
         if groesse:
             breite, hoehe = max(breite, groesse[0]), max(hoehe, groesse[1])
+    if stelle < ende:
+        raise kein_bild()  # ein Rest, der kein Abschnitt ist
     if not bild or not breite or not hoehe:
         raise kein_bild()
     return breite, hoehe
