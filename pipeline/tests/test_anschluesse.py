@@ -213,6 +213,7 @@ def _http(code):
 
 @pytest.mark.parametrize("fehler, erwartet, abgerechnet", [
     (_http(401), ModellNichtErreichbar, False),
+    (_http(402), ModellNichtErreichbar, False),
     (_http(429), ModellNichtErreichbar, False),
     (_http(500), ModellNichtErreichbar, False),
     (_http(400), ModellLehntAb, None),

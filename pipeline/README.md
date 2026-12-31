@@ -127,6 +127,9 @@ an der Form: Die Aufgabe wartet bis zum nächsten Lauf und nichts wird aufgegebe
 unbrauchbare Antwort. Bilder und Ausschnitte, die zuletzt ohne Antwort blieben, fragt der nächste Lauf erst nach den
 anderen. Weiterleitungen folgt der Aufruf nie.
 
+Ist beim Anbieter das Ausgabenlimit erreicht oder das Guthaben leer (HTTP 402), wartet der Rest wie bei einem Ausfall,
+und der nächste Lauf fragt weiter.
+
 ## Kataloge
 
 DNB, BnF und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
