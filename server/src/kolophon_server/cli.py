@@ -154,6 +154,10 @@ def _ausfuehren(args: argparse.Namespace) -> int:
         return _sammlung_anlegen(args)
     speicher = baue_speicher()
     if args.befehl == "migrieren":
+        if speicher.ausstehende() and speicher.hat_daten():
+            raise Verwaltungsfehler(
+                "Es sind Daten da: vor der Migration muss gesichert werden. Das macht "
+                "`kolophon-sicherung migrieren --ziel <Ordner>` (sicherung/README.md).")
         angewendet = speicher.migriere()
         print(f"Angewendet: {', '.join(angewendet)}" if angewendet else "Nichts zu tun.")
     elif args.befehl == "schluessel-erzeugen":

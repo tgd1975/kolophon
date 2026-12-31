@@ -68,13 +68,17 @@ class SpeicherInPostgres:
         """Wendet an, was fehlt, alles in einer Transaktion. Ein zweiter Lauf tut nichts."""
         with self._verbinde() as db:
             db.execute("SELECT pg_advisory_xact_lock(%s)", (_SPERRE,))
-            db.execute("CREATE TABLE IF NOT EXISTS migrationen ("
-                       "name text PRIMARY KEY, angewendet timestamptz NOT NULL DEFAULT now())")
             offen = _ausstehende(db)
-            for name in offen:
-                db.execute((MIGRATIONEN / name).read_text(encoding="utf-8"))
-                db.execute("INSERT INTO migrationen (name) VALUES (%s)", (name,))
+            wende_an(db, offen)
         return offen
+
+    def hat_daten(self) -> bool:
+        """Aufnahmen oder Ereignisse: Vor einer Migration ist dann zu sichern."""
+        with self._verbinde() as db:
+            return any(
+                db.execute("SELECT to_regclass(%s) IS NOT NULL AS da", (tabelle,)).fetchone()["da"]
+                and db.execute(f"SELECT EXISTS (SELECT 1 FROM {tabelle}) AS da").fetchone()["da"]
+                for tabelle in ("aufnahmen", "ereignisse"))
 
     # --- Sammlungen und Schlüssel ---
 
@@ -170,6 +174,15 @@ class SpeicherInPostgres:
             'WHERE sammlung = %s AND art = ANY(%s) ORDER BY kennung COLLATE "C"',
             sammlung, list(arten))
         return [_ereignis(z) for z in zeilen]
+
+
+def wende_an(db, namen: list[str]) -> None:
+    """Die genannten Migrationen in der Transaktion des Aufrufers (auch für sicherung/)."""
+    db.execute("CREATE TABLE IF NOT EXISTS migrationen ("
+               "name text PRIMARY KEY, angewendet timestamptz NOT NULL DEFAULT now())")
+    for name in namen:
+        db.execute((MIGRATIONEN / name).read_text(encoding="utf-8"))
+        db.execute("INSERT INTO migrationen (name) VALUES (%s)", (name,))
 
 
 def _ausstehende(db) -> list[str]:

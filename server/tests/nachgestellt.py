@@ -36,6 +36,9 @@ class SpeicherImSpeicher:
     def migriere(self):
         return []
 
+    def hat_daten(self):
+        return bool(self._aufnahmen or self._ereignisse)
+
     def sammlung_anlegen(self, sammlung: Sammlung) -> bool:
         with self._sperre:
             if sammlung.kennung in self._sammlungen:

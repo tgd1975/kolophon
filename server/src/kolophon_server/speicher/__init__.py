@@ -62,6 +62,9 @@ class Speicher(Protocol):
 
     def migriere(self) -> list[str]: ...
 
+    def hat_daten(self) -> bool:
+        """Aufnahmen oder Ereignisse liegen vor: Vor einer Migration ist zu sichern."""
+
     def buendel(self) -> AbstractContextManager[None]:
         """Alle Zugriffe dieses Fadens darin teilen sich eine Verbindung. Jeder gilt sofort."""
 

@@ -204,3 +204,9 @@ def test_gleichzeitige_anfragen_gegen_postgresql(postgres_schema, tmp_path):
     antworten = zugleich([ereignis("vorhanden")] * 4 + [ereignis("abgegeben")] * 4)
     ergebnisse = sorted(a.json()["ergebnisse"][0]["ergebnis"] for a in antworten)
     assert ergebnisse == ["abgelehnt"] * 4 + ["angenommen"] + ["bekannt"] * 3
+
+
+def test_hat_daten_erst_mit_aufnahmen_oder_ereignissen(speicher):
+    assert not speicher.hat_daten()
+    speicher.aufnahme_anlegen("probe-a", K1, {})
+    assert speicher.hat_daten()
