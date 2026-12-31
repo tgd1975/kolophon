@@ -3,12 +3,17 @@ from kolophon_core.besondere import Grund
 from kolophon_core.ereignisse import AppEreignis
 from kolophon_core.isbn import isbn13
 from kolophon_core.sperre import pruefe_ereignis
+from kolophon_core.status import Status, passt_zum_zweck
 
 from . import zeit
 
 
 def isbn_gueltig(isbn: str) -> bool:
     return isbn13(isbn) == isbn
+
+
+def status_passt_zum_zweck(status: str, zweck: str) -> bool:
+    return passt_zum_zweck(Status(status), zweck)
 
 
 def ablehnungsgrund(ereignis: dict, *, gruende: list[dict], angenommene: list[dict],

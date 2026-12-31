@@ -119,11 +119,9 @@ def _isbn(art: str, daten: dict) -> str | None:
 
 
 def _passt_zum_zweck(zweck: str, art: str, daten: dict) -> bool:
-    if zweck == "aufloesen":
-        return not (art == "status_geaendert" and daten["status"] == "vorhanden")
     if art == "status_geaendert":
-        return daten["status"] in ("vorhanden", "abgegeben")
-    return art not in ("paket_zugeordnet", "ankauf_gemeldet")
+        return fachlogik.status_passt_zum_zweck(daten["status"], zweck)
+    return zweck == "aufloesen" or art not in ("paket_zugeordnet", "ankauf_gemeldet")
 
 
 def _lies_lage(dienste: Dienste, sammlung: str) -> _Lage:

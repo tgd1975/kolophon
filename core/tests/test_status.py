@@ -6,7 +6,7 @@ import pytest
 
 from kolophon_core.korrekturen import Ereignis
 from kolophon_core.status import (
-    Status, status_nach_entscheidung, status_verlauf, wechsel_erlaubt,
+    Status, passt_zum_zweck, status_nach_entscheidung, status_verlauf, wechsel_erlaubt,
 )
 from kolophon_core.vormerkung import Entscheidungsart
 
@@ -43,6 +43,12 @@ def test_erlaubt(von, nach):
 )
 def test_nicht_erlaubt(von, nach):
     assert not wechsel_erlaubt(von, nach)
+
+
+@pytest.mark.parametrize("status", list(S))
+def test_status_passt_zum_zweck(status):
+    assert passt_zum_zweck(status, "bibliothek") == (status in (S.VORHANDEN, S.ABGEGEBEN))
+    assert passt_zum_zweck(status, "aufloesen") == (status != S.VORHANDEN)
 
 
 def test_verlauf_aus_ereignissen_in_beliebiger_reihenfolge():
