@@ -60,6 +60,10 @@ Das Token geht nur über die Variable `SPARK_CONNECT_AUTHENTICATE_TOKEN` an Serv
 Befehlszeile oder ein Protokoll. Wer das Token hat, kann über Spark beliebigen Code als dein Benutzer ausführen.
 Die Adresse lautet deshalb `sc://localhost:…`: Mit `127.0.0.1` würde der Client TLS versuchen.
 
+Restrisiko: Setzt sich ein Programm eines anderen Kontos nach dem Start auf denselben Port unter `[::1]`, könnte ein
+Client ihm das Token schicken. `start` prüft das nur beim Aufruf. Ein neues Token entsteht, wenn du nach `stop` die
+Datei `~/.config/kolophon/spark-<umgebung>.token` löschst.
+
 ## Pipeline und Server anschließen
 
 `start` schreibt `data/<umgebung>/laufzeit/verbindung.env`; `status --env` gibt dasselbe aus. Beides enthält
@@ -130,7 +134,8 @@ der Zeile (in SQL `-- serverless-ok: Grund`).
 Die Prüfung liest nur den Text. Sie folgt Variablen innerhalb einer Datei, ohne Geltungsbereiche zu unterscheiden.
 **Nicht erkannt** werden:
 
-- SQL oder Schlüssel, die aus Funktionen, Parametern, Schleifen, `join` oder einer anderen Datei kommen
+- SQL oder Schlüssel, die aus Funktionen, Parametern, Schleifen, `join` oder einer anderen Datei kommen, auch mit `+=` zusammengesetztes
+- Einstellungen in Backticks (``SET `spark.…` ``)
 - SQL aus anderen Dateien als `.py` und `.sql`, etwa YAML, und Notebooks
 - Aufrufe über `getattr` oder umbenannte Methoden (`f = df.cache; f()`)
 - kleingeschriebenes SQL in Variablen, die nie sichtbar an `sql()` gehen

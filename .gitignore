@@ -47,6 +47,7 @@ keystore.properties
 *.pgpass
 *.passwort
 *.token
+*.log
 **/etc/conf/token.txt
 local.properties
 .databrickscfg

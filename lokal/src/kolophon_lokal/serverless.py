@@ -149,8 +149,9 @@ class _Datei:
             knoten = knoten.func if isinstance(knoten, ast.Call) else knoten.value
         return knoten
 
-    def kette(self, knoten, gesehen=frozenset()):
+    def kette(self, knoten, gesehen=None):
         """Die Namen und Aufrufe links vom letzten Aufruf, z. B. df.writeStream.option(...), auch über Variablen."""
+        gesehen = set() if gesehen is None else gesehen  # je Variable einmal, sonst wächst die Laufzeit sprunghaft
         while True:
             if isinstance(knoten, ast.Call):
                 knoten = knoten.func
@@ -160,8 +161,9 @@ class _Datei:
             elif isinstance(knoten, ast.Name) and knoten.id not in gesehen:
                 if knoten.id in self.mit_trigger:
                     yield "trigger"
+                gesehen.add(knoten.id)
                 for wert in self.werte.get(knoten.id, []):
-                    yield from self.kette(wert, gesehen | {knoten.id})
+                    yield from self.kette(wert, gesehen)
                 return
             else:
                 return

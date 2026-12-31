@@ -69,7 +69,7 @@ def test_genau_zwei_gleiche_buecher_nebeneinander(kasten):
 def test_genau_ein_unlesbarer_ruecken_ohne_titel(kasten):
     unlesbar = [r for _, r in _exemplare(kasten).values() if not r.lesbar]
     assert len(unlesbar) == 1
-    assert unlesbar[0].titel is None and unlesbar[0].autor is None
+    assert unlesbar[0].titel is None and unlesbar[0].autor is None and unlesbar[0].sprache is None
 
 
 def test_mehrere_sprachen_auch_kyrillisch(kasten):

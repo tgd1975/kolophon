@@ -114,7 +114,7 @@ def _bereit_spark(e, server):
 
 def start(e, melde=lambda text: None):
     """Startet, was fehlt, und kehrt erst zurück, wenn alles antwortet. Ein zweiter Aufruf ändert nichts."""
-    if meldungen := [m for m in map(v.pruefe_ausgeschlossen, (e.datenordner, e.konfig)) if m]:
+    if meldungen := [m for m in map(v.pruefe_ausgeschlossen, (e.datenordner, e.konfig, e.cache)) if m]:
         raise StartFehler("Start nicht möglich:\n" + "\n".join(f"- {m}" for m in meldungen))
     with _sperre(e):
         _nur_fuer_den_aufrufer(e.datenordner, e.logs)

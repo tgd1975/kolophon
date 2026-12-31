@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import pytest
 
-from kolophon_lokal import cli, dienste, docker, prozess, spark
+from kolophon_lokal import cli, dienste, docker, prozess, spark, voraussetzungen
 
 DIENSTE = ["kolophon-test-unitycatalog", "kolophon-test-postgres"]
 
@@ -138,3 +138,21 @@ def test_fehlendes_programm_docker_ist_ein_dockerfehler(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(docker.DockerFehler, match="docker"):
         docker.untersuche("kolophon-test-postgres")
+
+
+def test_eine_meldung_der_vorpruefung_verhindert_den_start(e, attrappe, monkeypatch):
+    monkeypatch.setattr(voraussetzungen, "pruefe_speicher", lambda: "zu wenig Speicher")
+    with pytest.raises(dienste.StartFehler, match="zu wenig Speicher"):
+        dienste.start(e)
+    assert attrappe.server == [] and attrappe.docker.container == {}
+
+
+def test_fremder_auf_ipv6_verhindert_den_start_auch_bei_laufendem_spark(e, attrappe, monkeypatch):
+    dienste.start(e)
+
+    def belegt(port, einstellung, adressen=("127.0.0.1", "::1")):
+        return "Port ist belegt (::1)" if port == e.spark_port and "::1" in adressen else None
+
+    monkeypatch.setattr(voraussetzungen, "pruefe_port", belegt)
+    with pytest.raises(dienste.StartFehler, match="belegt"):
+        dienste.start(e)
