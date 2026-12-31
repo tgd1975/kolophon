@@ -133,11 +133,13 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 - `status_geaendert` außer auf `verkaufen`
 - `ankauf_gemeldet`
 
+Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. Die App muss dafür nichts tun.
+
 Eine angenommene, aber nicht verarbeitete ISBN-Korrektur (`angabe_korrigiert` mit `feld: isbn`) nimmt das Exemplar nur aus den ISBN-Listen, nicht aus den Vorschlägen. Die App blendet es bis dahin ebenso nur aus den ISBN-Listen aus.
 
 Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch, wenn `arten` alle Gründe deckt und kein jüngeres `vorgemerkt` offen ist. Diese Regel steht einmal in `core/`; Server und Pipeline nutzen dieselbe.
 
-Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen.
+Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen. Für ein Nachfoto steht dort die Kennung der Aufnahme: sobald alle seine Bilder fertig sind, auch endgültig gescheiterte, oder die Aufnahme abgelegt ist.
 
 **Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Herausnehmen darf und soll sie vorher; eingetragen wird erst nach `verkauf`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
 
@@ -146,7 +148,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
-- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist. Nicht gelaufen ist sie auch, solange hochgeladene Fotos zu dem Buch nicht verarbeitet sind. Löst sich das durch Warten nicht (kein Titel bekannt, oder nie eine brauchbare Antwort), sagt `hinweis`, was zu tun ist; `entscheidung_besonders` mit `doch_verkaufen` ersetzt dann die Prüfung, `arten` darf dabei leer sein.
+- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist. Nicht gelaufen ist sie auch, solange hochgeladene Fotos zu dem Buch nicht verarbeitet sind. Löst sich das durch Warten nicht, sagt `hinweis`, was zu tun ist: Es ist kein Titel bekannt, es kam nie eine brauchbare Antwort, das Rückenbild lässt sich nicht öffnen, oder ein Nachfoto ist endgültig gescheitert. `entscheidung_besonders` mit `doch_verkaufen` ersetzt dann die Prüfung, `arten` darf dabei leer sein. Das gilt nie, solange die Antwort der KI noch aussteht, und nur für eine Entscheidung, die jünger ist als die letzte Änderung der Angaben: eine Korrektur, eine bestätigte Ausgabe oder ein Scan, die etwas anderes nennen als davor, oder eine Aufnahme des Buchs. Danach braucht es eine neue Entscheidung.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 
