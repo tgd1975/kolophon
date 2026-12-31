@@ -1,5 +1,7 @@
 package io.github.tgd1975.kolophon.erfassung.fach
 
+import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
+import io.github.tgd1975.kolophon.erfassung.daten.ZEITFOLGE
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
@@ -27,7 +29,9 @@ data class Auftrag(
     val naechsterBoden: Boolean = false,
     /** Wie oft das Eintragen schon versucht wurde. */
     val versuche: Int = 0,
-)
+) {
+    val zeit get() = Zeitstempel(wand, basis, start)
+}
 
 /** Ein Bild der Kamera, das noch nicht eingetragen ist; ohne Auftrag, wenn sich der nicht lesen lässt. */
 data class OffenesRohbild(val bild: String, val auftrag: Auftrag?, val lesbar: Boolean)
@@ -65,7 +69,7 @@ class Rohbilder(
         return auftrag.bild
     }
 
-    /** Alles, was noch nicht eingetragen ist, in der Reihenfolge der Aufnahme; unlesbare Aufträge zuletzt. */
+    /** Alles, was noch nicht eingetragen ist, in der Reihenfolge der Aufnahme nach Laufzeit; unlesbare Aufträge zuletzt. */
     fun liste(): List<OffenesRohbild> = dateien.auftraege()
         .mapNotNull { datei ->
             val auftrag = runCatching { Json.decodeFromString(Auftrag.serializer(), datei.readText()) }.getOrNull()
@@ -73,7 +77,7 @@ class Rohbilder(
             if (auftrag == null && !datei.exists()) return@mapNotNull null
             OffenesRohbild(datei.nameWithoutExtension, auftrag, auftrag != null && auftrag.versuche < hoechstens)
         }
-        .sortedWith(compareBy({ it.auftrag?.wand ?: Long.MAX_VALUE }, { it.bild }))
+        .sortedWith(compareBy<OffenesRohbild, Zeitstempel?>(nullsLast(ZEITFOLGE)) { it.auftrag?.zeit }.thenBy { it.bild })
 
     fun offene(): List<Auftrag> = liste().mapNotNull { it.auftrag }
 
