@@ -83,6 +83,45 @@ def test_nachscan_legt_kein_zweites_exemplar_an(welt):
     assert orte[0]["gueltig_bis"] == orte[1]["gueltig_von"] and orte[1]["gueltig_bis"] is None
 
 
+def test_nachscan_zu_einem_nur_gescannten_buch_bleibt(welt):
+    isbn = _kennt(welt, "Nur gescannt")
+    welt.ereignis("isbn_gescannt",
+                  {"isbn": isbn, "standort": {"raum": "Keller", "kasten": "K09", "boden": "B3"}})
+    welt.lauf()
+    (vorher,) = welt.zeilen("exemplare")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("mit Zueignung"),
+                                    seite(titel="Gewidmet", widmung_handschriftlich=True))],
+                            exemplar=vorher["exemplar"], zeit="2026-11-03T12:00:00Z", kasten="K09")
+    welt.lauf()
+    welt.lauf()
+    (e,) = welt.zeilen("exemplare")
+    assert (e["exemplar"], e["aufnahme"], e["isbn_gescannt"]) == (vorher["exemplar"], aufnahme, isbn)
+    assert e["merkmale"] == ["widmung"]
+    assert _buchmeldung(welt, e["exemplar"])["titel"] == "Gewidmet"
+    # Der Nachscan nennt nur den Kasten: Boden und Raum vom Scan bleiben
+    assert [(s["raum"], s["kasten"], s["boden"]) for s in welt.zeilen("standorte")] == [
+        ("Keller", "K09", "B3")]
+    stand = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == stand
+
+
+def test_ein_barcode_vom_nachscan_gilt_vor_dem_frueheren_scan(welt):
+    isbn = _kennt(welt, "Nur gescannt")
+    welt.ereignis("isbn_gescannt",
+                  {"isbn": isbn, "standort": {"raum": None, "kasten": "K09", "boden": None}})
+    welt.lauf()
+    (vorher,) = welt.zeilen("exemplare")
+    richtig = _kennt(welt, "Doch ein anderes")
+    lege_buch_ab(welt, [("rueckseite", seitenbild("anderer Barcode"), seite())], barcode=richtig,
+                 exemplar=vorher["exemplar"], zeit="2026-11-03T12:00:00Z", kasten="K09")
+    welt.lauf()
+    (e,) = welt.zeilen("exemplare")
+    assert (e["exemplar"], e["isbn_gescannt"]) == (vorher["exemplar"], richtig)
+    (ausgabe,) = [a for a in welt.zeilen("ausgaben") if a["ausgabe"] == e["ausgabe"]]
+    assert ausgabe["isbn"] == richtig
+
+
 def _regal(welt):
     welt.lege_ab()
     welt.lauf()

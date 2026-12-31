@@ -17,6 +17,11 @@ def ist_ortsscan(x: AppEreignis) -> bool:
             and isinstance(x.daten.get("isbn"), str) and isinstance(x.daten.get("standort"), dict))
 
 
+def neue_kennung(ereignis: str) -> str:
+    """Die Kennung des Exemplars, das ein Scan am Regal anlegt."""
+    return ids.kennung("exemplar", "ereignis", ereignis)
+
+
 def _wartende(k: Kontext, b) -> list[dict]:
     """Die Standorte der Aufnahmen, deren Bücher noch nicht alle feststehen."""
     bekannt = {a["aufnahme"] for a in b.aufnahmen}
@@ -40,7 +45,7 @@ def _buecher(k: Kontext, b, ereignisse: list[AppEreignis], korrekturen: set[str]
     return ergebnis
 
 
-def _getroffen(k: Kontext, scans: list[AppEreignis], neue_kennung) -> dict[str, str]:
+def _getroffen(k: Kontext, scans: list[AppEreignis]) -> dict[str, str]:
     """Was frühere Läufe zugeordnet haben, aus Silber."""
     bisher = {z["ereignis"]: z["exemplar"] for z in k.tabellen.lesen("korrekturen")
               if z["feld"] == "isbn_gescannt"}
@@ -58,14 +63,11 @@ def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], korrekturen: set[str]
     if not scans:
         return ereignisse
 
-    def neue_kennung(ereignis: str) -> str:
-        return ids.kennung("exemplar", "ereignis", ereignis)
-
     buecher = _buecher(
         k, b, [x for x in ereignisse if not ist_ortsscan(x)], korrekturen, start)
     ziele = scans_zuordnen(
         [Scan(x.kennung, x.zeitpunkt, x.daten["isbn"], x.daten["standort"]) for x in scans],
-        buecher, _wartende(k, b), _getroffen(k, scans, neue_kennung), neue_kennung)
+        buecher, _wartende(k, b), _getroffen(k, scans), neue_kennung)
 
     ergebnis = []
     for x in sorted(ereignisse, key=lambda x: (x.zeitpunkt, x.kennung)):
@@ -76,13 +78,17 @@ def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], korrekturen: set[str]
         isbn, standort = x.daten["isbn"], x.daten["standort"]
         e = b.exemplare.get(ziel)
         if ziel == neue_kennung(x.kennung):
-            e = b.exemplare[ziel] = Exemplar(ziel, zeit=x.zeitpunkt)
+            if e is None:  # Sonst hat ihn schon ein Nachscan gefüllt
+                e = b.exemplare[ziel] = Exemplar(ziel)
+            e.zeit = max(filter(None, (e.zeit, x.zeitpunkt)))
             e.orte.append((x.zeitpunkt, x.kennung, ort(*(standort.get(n) for n in ORTSFELDER))))
         elif e is None:
             ergebnis.append(x)  # Das Buch von damals fehlt gerade: nicht neu zuordnen
             continue
         ergebnis.append(replace(x, daten={"exemplar": ziel, "isbn": isbn}))
         b.ortsscans[x.kennung] = ziel
+        if any(c.zeitpunkt >= x.zeitpunkt for c in e.barcodes):
+            continue  # Ein späterer Barcode vom Buch selbst gilt, die Ausgabe steht schon
         ausgabe_bestimmen(k, e, isbn, hole, waehle)
         for z in e.wahl.kandidaten:
             b.ausgaben[z["ausgabe"]] = z

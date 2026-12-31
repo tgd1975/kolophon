@@ -10,6 +10,7 @@ from . import ids, regale
 from .exemplar import Exemplar, ort
 from .kataloge.basis import jahr
 from .kontext import Kontext
+from .scanzuordnung import ist_ortsscan, neue_kennung
 from .vorbereiten import lesung
 
 _SEITEN = ("impressum", "vorderseite", "rueckseite", "ruecken")  # Vorrang beim Zusammenführen
@@ -114,7 +115,10 @@ def _ergaenzt(genannt: dict, e: Exemplar, ereignisse: list[AppEreignis], bis) ->
     """Ein Nachscan nennt oft nur den Kasten: Im selben bleiben Boden, Reihe und Platz."""
     orte = [(zeit, ursache, wo) for zeit, ursache, wo in e.orte if zeit <= bis] + [
         (x.zeitpunkt, x.kennung, x.daten["standort"]) for x in ereignisse
-        if x.art == "standort_geaendert" and x.daten.get("exemplar") == e.kennung and x.zeitpunkt <= bis
+        if x.zeitpunkt <= bis and (
+            x.art == "standort_geaendert" and x.daten.get("exemplar") == e.kennung
+            # Der Scan am Regal, der das Buch angelegt hat
+            or ist_ortsscan(x) and neue_kennung(x.kennung) == e.kennung)
     ]
     if not orte:
         return genannt
