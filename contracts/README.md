@@ -75,7 +75,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
 - **Gedrehte Lesung:** Bleibt die erste Lesung eines Rückens leer, wird er um 180° gedreht noch einmal gelesen. Die `eingabe` dieser Lesung ist die Prüfsumme (SHA-256) aus der Prüfsumme des Ausschnitts und dem Zusatz `gewendet`, unabhängig davon, wie das gedrehte Bild gerechnet wird.
 - **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. So finden sich auch die Antworten zu früheren Angaben, deren Gründe bleiben.
-- **Scan am Regal** (`isbn_gescannt` mit `standort`): Er gehört zu einem Exemplar am selben Standort ohne gültigen Scan, dessen geltende ISBN die gescannte ist. Geltend heißt: mit bestätigter Ausgabe, Korrekturen und geändertem Standort; verglichen werden der Kasten, dazu Raum, Boden, Reihe und Position, soweit genannt. Passt keines, bleibt der Scan offen, solange am Kasten eine Aufnahme wartet oder bei einem Buch dort ohne Scan eine Abfrage oder Wahl aussteht; sonst legt er ein Exemplar an. Eine getroffene Zuordnung steht in `korrekturen` (`feld: isbn_gescannt`) und bleibt. Kommt das Foto erst danach, bleiben beide Exemplare; verschmolzen wird nichts.
+- **Scan am Regal** (`isbn_gescannt` mit `standort`): Er gehört zu einem Exemplar am selben Standort ohne gültigen Scan, dessen geltende ISBN die gescannte ist. Geltend heißt: mit bestätigter Ausgabe, Korrekturen und geändertem Standort; verglichen werden der Kasten, dazu Raum, Boden, Reihe und Position, soweit genannt. Passt keines, bleibt der Scan offen, solange am Kasten eine Aufnahme wartet oder bei einem Buch dort ohne Scan eine Abfrage oder Wahl aussteht; sonst legt er ein Exemplar an (zu vorgemerkten Büchern: „Zweites Exemplar“ unter „Besondere Bücher und Sperre“). Eine getroffene Zuordnung steht in `korrekturen` (`feld: isbn_gescannt`) und bleibt. Kommt das Foto erst danach, bleiben beide Exemplare; verschmolzen wird nichts.
 
 ## Ereignisse
 
@@ -135,6 +135,8 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
 Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. In den Antworten des Servers zu Listen und Vorschlägen fehlt es von selbst. In der Paketansicht und in dem, was die App am Handy gespeichert hat, blendet sie ein Buch mit eigenem, abgeschlossenem Nachfoto selbst aus, bis jedes Bild der Aufnahme als `foto` mit `verarbeitet` oder `fehlgeschlagen` gemeldet ist.
 
+Das gilt nur für das genannte Exemplar. Für ein zweites Exemplar desselben Buchs siehe unten „Zweites Exemplar“.
+
 Ein Nachfoto, das der Server endgültig nicht annimmt, blendet nichts aus: Es wartet in der Warteschlange auf den Menschen. Ausnahme ist ein Buch, das in seinem eigenen Nachfoto vorgemerkt wurde. Die App blendet es ab dem Vormerken aus, auch wenn die Aufnahme noch offen oder endgültig abgelehnt ist, denn der Server kann die Vormerkung bis dahin keinem Exemplar zuordnen.
 
 Eine angenommene, aber nicht verarbeitete ISBN-Korrektur (`angabe_korrigiert` mit `feld: isbn`) nimmt das Exemplar nur aus den ISBN-Listen, nicht aus den Vorschlägen. Die App blendet es bis dahin ebenso nur aus den ISBN-Listen aus.
@@ -144,6 +146,19 @@ Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Be
 Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen. Für ein Nachfoto steht dort die Kennung der Aufnahme: sobald alle seine Bilder fertig sind, auch endgültig gescheiterte, oder die Aufnahme abgelegt ist. Nennt eine abgelegte Datei kein Exemplar mehr, trägt die Pipeline die Kennung aus ihrem Namen ein: Welches Buch es war, weiß nur der Server, und er soll es nicht für immer ausblenden.
 
 **Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Herausnehmen darf und soll sie vorher; eingetragen wird erst nach `verkauf`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
+
+**Zweites Exemplar:** Ein gesperrtes Buch kann noch einmal im Bestand stehen, vor allem weil beim Scan am Regal der falsche Standort eingestellt ist. Dann bekommt das andere Exemplar Gründe mit `quelle: regel`.
+
+- **Gleiche ISBN** (geltende oder gescannte): gilt für jedes Exemplar, auch ohne Scan. Auch bei einem echten Doppel fragt die App.
+- **Titel und Autor:** Gründe bekommt danach nur ein Exemplar mit eigener gescannter ISBN (Scan oder Barcode) oder ein vom Scan am Regal angelegtes, auch nachdem jemand die ISBN geleert hat. Das Gegenstück kann jedes sein.
+  - Titel ohne Artikel, Akzente und Satzzeichen, auch in Umschrift. Ein Untertitel nach einem Doppelpunkt, den nur eine Seite hat, zählt nicht.
+  - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben. Ein Autor nur aus Initialen gilt als unbekannt.
+  - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
+  - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
+- **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
+- **Zeilen:** je Gegenstück und Art seiner Gründe (ohne Gründe `unbestimmt`) eine, `ausloeser` `<art>/zweitexemplar/<exemplar>`. Der Text nennt Kasten, Boden und Titel des Gegenstücks. Gesperrt, entschieden und freigegeben wird wie bei jedem Grund.
+- **Warten:** Solange zu einem gleichen Buch (dieselbe Regel) die Prüfung aussteht, gilt auch dieses Exemplar als noch nicht geprüft, ohne Zeile in `besondere`, auch wenn das andere schon `doch_verkaufen` trägt. Es zählt nur der eigene Prüfstand des anderen, nie sein Warten. Auf ein Buch mit Hindernis wird nicht gewartet.
+- **Bis zum Lauf:** Ein Ereignis oder Nachfoto zum ersten Buch hält der Server nur für dieses zurück. Das zweite fällt erst mit dem Lauf heraus, der es verarbeitet.
 
 `vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes. Ist auf einem verarbeiteten Bild gar kein Buch gefunden, meldet `results` eine offene `vormerkung`; findet sich später eines, sperrt sie es und die Meldung entfällt.
 
