@@ -75,7 +75,8 @@ def test_der_ganze_weg(welt):
     (grund,) = _besondere(welt, neu)
     assert (grund["quelle"], grund["art_des_werts"]) == ("regel", "persoenlich")
     assert grund["ausloeser"] == f"persoenlich/zweitexemplar/{alt}"
-    assert "Kasten K01" in grund["grund"] and titel in grund["grund"]
+    assert grund["grund"].startswith("Wegen eines gesperrten gleichen Buchs, laut Bestand in Kasten K01")
+    assert titel in grund["grund"]
     assert nachgestellt.isbn_zu(titel) in grund["beleg"] and grund["kasten"] == "K09"
     _unveraendert(welt)
 
@@ -306,6 +307,16 @@ def test_eine_einzelaufnahme_mit_barcode_zaehlt_auch_nach_titel_und_autor(welt):
                  barcode=nachgestellt.isbn_zu(titel), zeit="2026-11-02T11:00:00Z")
     welt.lauf()
     (neu,) = set(_verkauf(welt)) - vorher
+    _nirgends(welt, neu)
+
+
+def test_vom_scan_angelegt_bleibt_auch_ohne_isbn_erfasst(welt):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    neu = _scan_am_regal(welt, titel, 1)
+    _korrigieren(welt, neu, "isbn", None, 2)
+    _vormerken(welt, alt, 3)
+    welt.lauf()
     _nirgends(welt, neu)
 
 

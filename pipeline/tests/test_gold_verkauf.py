@@ -404,6 +404,12 @@ def test_ein_katalogtreffer_beim_titel_heisst_selten_ein_treffer_zur_isbn_nicht(
     exemplar = buecher[sorted(buecher)[0]]
     assert ("regel", "selten") in [(g["quelle"], g["art_des_werts"])
                                    for g in _besondere(welt, exemplar)]
+    # Freigegeben, sonst hielte die gleiche ISBN auch das zweite Buch (contracts/, „Zweites Exemplar“)
+    for e in welt.zeilen("exemplare"):
+        if e["gelesen_titel"] == sorted(buecher)[0]:
+            _ereignis(welt, "entscheidung_besonders", {
+                "exemplar": e["exemplar"], "entscheidung": "doch_verkaufen", "arten": ["selten"],
+                "notiz": None})
 
     buch = {"titel": "Ein Buch", "autoren": ["A. Muster"], "verlag": None, "sprache": "de"}
     lege_buch_ab(welt, [

@@ -113,28 +113,28 @@ def bewerten(k: Kontext, b) -> None:
 
     for n in b.exemplare:
         bewerte(n)
-    # Erst jetzt steht fest, welche Bücher gesperrt sind. Zweitexemplare legt nur ein Scan am Regal an
-    vom_scan = [n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)]
-    if not vom_scan:
-        return
+    # Erst jetzt steht fest, welche Bücher gesperrt sind
     buecher = _regalbuecher(b, pruefungen)
-    for n, gruende in zweitexemplar_gruende(buecher, vom_scan).items():
+    for n, gruende in zweitexemplar_gruende(buecher).items():
         pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
         bewerte(n)
         buecher[n] = replace(buecher[n], angaben=b.exemplare[n].angaben)
-    for n in wartende_zweitexemplare(buecher, vom_scan):
+    for n in wartende_zweitexemplare(buecher):
         pruefungen[n] = replace(pruefungen[n], geprueft=False, hindernis=None)
         bewerte(n)
 
 
 def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
     buecher = {}
+    angelegt = {n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)}
     for n, e in b.exemplare.items():
         isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt))
         ort = e.standort
         buecher[n] = Regalbuch(
             e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit,
-            pruefung_offen=not (pruefungen[n].geprueft or pruefungen[n].hindernis))
+            pruefung_offen=not (pruefungen[n].geprueft or pruefungen[n].hindernis),
+            # Vom Scan angelegte bleiben es, auch wenn jemand die ISBN später leert
+            vom_scan=n in angelegt or e.isbn_gescannt is not None)
     return buecher
 
 
