@@ -130,13 +130,11 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 - `status_geaendert` außer auf `verkaufen`
 - `ankauf_gemeldet`
 
-Eine angenommene, aber nicht verarbeitete ISBN-Korrektur (`angabe_korrigiert` mit `feld: isbn`) nimmt das Exemplar nur aus den ISBN-Listen, nicht aus den Vorschlägen.
+Eine angenommene, aber nicht verarbeitete ISBN-Korrektur (`angabe_korrigiert` mit `feld: isbn`) nimmt das Exemplar nur aus den ISBN-Listen, nicht aus den Vorschlägen. Die App blendet es bis dahin ebenso nur aus den ISBN-Listen aus.
 
 Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Beim Ablehnen zählt eine schon angenommene Entscheidung mit: Nach `doch_verkaufen` geht `paket_zugeordnet` sofort durch, wenn `arten` alle Gründe deckt und kein jüngeres `vorgemerkt` offen ist. Diese Regel steht einmal in `core/`; Server und Pipeline nutzen dieselbe.
 
 Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen.
-
-Eine noch nicht verarbeitete ISBN-Korrektur blendet auch die App nur aus den ISBN-Listen aus, nicht aus den Vorschlägen.
 
 **Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
 
