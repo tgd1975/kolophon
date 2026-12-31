@@ -3,8 +3,12 @@ package io.github.tgd1975.kolophon.erfassung
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -41,8 +45,8 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val TITEL_FEHLT = "Titel eintragen"
 private const val VON_HAND = "Von Hand prüfen"
-private const val GILT = "„Doch verkaufen“ gilt, bis sich an den Angaben etwas ändert."
-private const val GESENDET = "Freigabe gesendet. Die Liste zeigt sie erst nach dem nächsten Lauf."
+private const val GILT = "„Doch verkaufen“ gilt, bis sich am Buch etwas ändert, etwa durch ein neues Foto."
+private const val GESENDET = "Freigabe gesendet. Die Liste zeigt sie, sobald sie verarbeitet ist."
 
 private fun id(n: Int) = "00000000-0000-4000-8000-%012d".format(n)
 
@@ -129,6 +133,11 @@ class HindernisTest {
         }
     }
 
+    /** Der Knopf heißt wie der Hinweis darüber. */
+    private val titelKnopf = SemanticsMatcher("nur „$TITEL_FEHLT“") { knoten ->
+        knoten.config.getOrNull(SemanticsProperties.Text)?.map { it.text } == listOf(TITEL_FEHLT)
+    } and hasClickAction()
+
     private fun tippe(text: String) = vonHand { regel.onNodeWithText(text).performScrollTo().performClick() }
 
     private fun warteAufEreignis(art: String): EreignisZeile {
@@ -157,7 +166,7 @@ class HindernisTest {
         zeige(VON_HAND)
         regel.onNodeWithText("Erfundenes Buch 1").assertExists()
         regel.onNodeWithText("Die Prüfung auf besondere Bücher ist hier nicht gelungen.").assertExists()
-        regel.onNodeWithText("Titel eingeben").assertDoesNotExist()
+        regel.onNode(titelKnopf).assertDoesNotExist()
         fehlt("Noch keine Rückmeldungen.")
         entscheideDochVerkaufen()
         freigabeOhneArten()
@@ -169,7 +178,7 @@ class HindernisTest {
         zeige(TITEL_FEHLT)
         regel.onNodeWithText("Ohne Titel lässt sich nicht prüfen, ob das Buch besonders ist.").assertExists()
         regel.onNodeWithText("Entscheiden").assertExists()
-        tippe("Titel eingeben")
+        vonHand { regel.onNode(titelKnopf).performScrollTo().performClick() }
         vonHand { regel.onNode(hasSetTextAction()).performTextInput("Neuer erfundener Titel") }
         vonHand { regel.onNodeWithText("Speichern").performClick() }
         val daten = warteAufEreignis("angabe_korrigiert").daten
@@ -178,6 +187,26 @@ class HindernisTest {
         zeige("Titel „Neuer erfundener Titel“ ist noch nicht verarbeitet.")
         entscheideDochVerkaufen()
         freigabeOhneArten()
+    }
+
+    /** Ein Grund, der bei offenem Dialog dazukommt, will gesehen sein: neu wählen. */
+    @Test
+    fun einNeuerGrundBeiOffenemDialogVerlangtEineNeueWahl() {
+        modell { vorschlaege(vorschlag(1, VON_HAND)) }
+        zeige(VON_HAND)
+        tippe("Entscheiden")
+        vonHand { regel.onNodeWithText("Doch verkaufen").performClick() }
+        regel.onNodeWithText("Speichern").assertIsEnabled()
+        runBlocking { besondere(besonderes(1)) }
+        // Die Datenbank meldet sich von einem anderen Thread: erst ihr Zeit lassen, dann nachsehen.
+        repeat(100) {
+            Thread.sleep(10)
+            regel.mainClock.advanceTimeByFrame()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        regel.onNodeWithText("Erfundener Grund", substring = true).assertExists()
+        regel.onNodeWithText("Speichern").assertIsNotEnabled()
+        assertEquals(emptyList<EreignisZeile>(), ereignisse())
     }
 
     /** Erkannt werden genau die zwei Texte des Vertrags. */

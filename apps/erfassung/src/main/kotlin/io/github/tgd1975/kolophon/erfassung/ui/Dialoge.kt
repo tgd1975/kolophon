@@ -174,7 +174,8 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
     val hindernis = vorschlag != null
     val ohneGruende = vorschlag != null && stand.besondereDa && stand.buecher[exemplar]?.vorgemerkt != true
     val freigebbar = geladen || ohneGruende
-    var entscheidung by remember { mutableStateOf<String?>(null) }
+    // Kommt bei offenem Dialog ein Grund dazu, will er gesehen sein: neu wählen.
+    var entscheidung by remember(arten, freigebbar) { mutableStateOf<String?>(null) }
     var notiz by remember { mutableStateOf("") }
     Frage("Entscheiden", "Speichern", beiEnde, {
         entscheidung?.let {
@@ -188,7 +189,7 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
         }
         for (art in eigene) Text("${wertText(art)}: eigene Vormerkung")
         if (!freigebbar) Hinweis("Die Gründe sind noch nicht geladen; „Doch verkaufen“ geht erst danach.")
-        if (freigebbar && hindernis) Hinweis("„Doch verkaufen“ gilt, bis sich an den Angaben etwas ändert.")
+        if (freigebbar && hindernis) Hinweis("„Doch verkaufen“ gilt, bis sich am Buch etwas ändert, etwa durch ein neues Foto.")
         Auswahl(
             Werte.ENTSCHEIDUNGEN, entscheidung, ::entscheidungText,
             if (freigebbar) emptySet() else setOf("doch_verkaufen"),

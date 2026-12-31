@@ -11,17 +11,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 
-/** Stände, bei denen noch niemand anders entschieden hat; ein ungeprüftes Buch ist „offen“. */
-private val IM_VERKAUF = setOf("offen", "verkaufen")
-
-/**
- * Die Hindernisse, bei denen die App die Freigabe von sich aus anbietet. Nur genau die Texte des
- * Vertrags sind eines; jeder andere `hinweis` wird bloß angezeigt. Zurückgehaltene Bücher laufen
- * über ihre Gründe bei den besonderen.
- */
-fun Stand.hindernisse(): List<VerkaufsVorschlag> = vorschlaege.filter {
-    it.hinweis in Werte.HINDERNISSE && it.status in IM_VERKAUF && !it.zurueckgehalten
-}
+fun Stand.hindernisse(): List<VerkaufsVorschlag> = Sicht.hindernisse(vorschlaege)
 
 fun Stand.hindernis(exemplar: String): VerkaufsVorschlag? = hindernisse().firstOrNull { it.exemplar == exemplar }
 
@@ -36,7 +26,7 @@ fun FreigabeUnterwegs(freigabe: EreignisZeile) = Hinweis(
     if (freigabe.zustand == Zustand.WARTET) {
         "Freigabe wartet auf den Versand."
     } else {
-        "Freigabe gesendet. Die Liste zeigt sie erst nach dem nächsten Lauf."
+        "Freigabe gesendet. Die Liste zeigt sie, sobald sie verarbeitet ist."
     },
 )
 
@@ -71,7 +61,7 @@ fun HindernisInhalt(
     val freigabe = stand.offeneFreigabe(vorschlag.exemplar)
     freigabe?.let { FreigabeUnterwegs(it) }
     Reihe {
-        if (titelFehlt) Button(beiTitel) { Text("Titel eingeben") }
+        if (titelFehlt) Button(beiTitel) { Text(Werte.TITEL_EINTRAGEN) }
         if (beiEntscheiden != null && freigabe == null) {
             if (titelFehlt) {
                 OutlinedButton(beiEntscheiden) { Text("Entscheiden") }
