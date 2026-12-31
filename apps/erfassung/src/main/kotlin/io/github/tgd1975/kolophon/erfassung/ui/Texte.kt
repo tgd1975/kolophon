@@ -106,6 +106,7 @@ fun ursacheText(ursache: String) = when (ursache) {
     "sammlung_falsch" -> "Der Server führt für diesen Schlüssel eine andere Sammlung."
     "zeit_falsch" -> "Die Uhr des Handys geht falsch. Bitte richtig stellen; die Eingaben bleiben erhalten."
     "intern" -> "Fehler am Server."
+    "unerwartet" -> "Beim Abgleich ist etwas schiefgegangen. Es wird wieder versucht."
     "nicht_bereit" -> "Der Server ist noch nicht bereit."
     "zu_viele_anfragen" -> "Zu viele Anfragen, es geht gleich weiter."
     "antwort_unlesbar" -> "Die Antwort passt nicht. Bitte die Adresse prüfen."

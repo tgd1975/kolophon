@@ -24,6 +24,9 @@ import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Quelle
 import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
+import io.github.tgd1975.kolophon.erfassung.daten.liesLang
+import io.github.tgd1975.kolophon.erfassung.daten.schreibeLang
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -80,6 +83,12 @@ class Abgleich(
             durchlauf()
         } catch (e: Abbruch) {
             e.lauf
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Nie abstürzen: Was der Server schickt, darf die App höchstens aufhalten. Die
+            // Meldung der Ausnahme bleibt weg, sie könnte Inhalte enthalten.
+            Lauf(Ergebnis.SPAETER, "unerwartet")
         }
     }
 
@@ -137,7 +146,7 @@ class Abgleich(
         if (bisher != null && bisher != info.datenbestand) {
             leere(Quelle.RUECKMELDUNG, Ablage.SEIT_RUECKMELDUNG)
             leere(Quelle.AENDERUNG, Ablage.SEIT_AENDERUNG)
-            listOf(Ablage.LISTEN, Ablage.VORSCHLAEGE, Ablage.BESONDERE).forEach { z.entferne(it) }
+            listOf(Ablage.LISTEN, Ablage.VORSCHLAEGE, Ablage.BESONDERE).forEach { z.entferneMitTeilen(it) }
         }
         schreibe(Ablage.DATENBESTAND, info.datenbestand)
         schreibe(Ablage.INFO, VertragJson.encodeToString(Info.serializer(), info))
@@ -448,16 +457,16 @@ class Abgleich(
             val seite = wert(klient.vorschlaege(ab))
             eintraege += seite.eintraege
             stand = seite.stand
-            ab = seite.weiter
+            ab = seite.weiter.takeIf { seite.eintraege.isNotEmpty() }
         } while (ab != null && eintraege.size < VORSCHLAEGE_HOECHSTENS)
         val listen = wert(klient.isbnListen())
         val besondere = wert(klient.besondere())
-        schreibe(
+        db.schreibeLang(
             Ablage.VORSCHLAEGE,
             VertragJson.encodeToString(VerkaufsVorschlaege.serializer(), VerkaufsVorschlaege(stand, eintraege, null)),
         )
-        schreibe(Ablage.LISTEN, VertragJson.encodeToString(IsbnListen.serializer(), listen))
-        schreibe(Ablage.BESONDERE, VertragJson.encodeToString(Besondere.serializer(), besondere))
+        db.schreibeLang(Ablage.LISTEN, VertragJson.encodeToString(IsbnListen.serializer(), listen))
+        db.schreibeLang(Ablage.BESONDERE, VertragJson.encodeToString(Besondere.serializer(), besondere))
     }
 
     /**
@@ -466,7 +475,7 @@ class Abgleich(
      */
     private suspend fun holeBilder() {
         val texte = z.eintraege().map { it.daten } +
-            listOfNotNull(z.lies(Ablage.BESONDERE), z.lies(Ablage.VORSCHLAEGE))
+            listOfNotNull(db.liesLang(Ablage.BESONDERE), db.liesLang(Ablage.VORSCHLAEGE))
         val summen = texte.flatMap { text -> RUECKENBILD.findAll(text).map { it.groupValues[1] } }.toSet()
         for (summe in summen) {
             val datei = dateien.vomServer(summe, "klein")
@@ -484,7 +493,7 @@ class Abgleich(
      * stehen sie im Stand des Servers.
      */
     private suspend fun vergissVerarbeitete(info: Info) {
-        val stand = info.stand?.let(Zeit::millis) ?: return
+        val stand = info.stand?.let { runCatching { Zeit.millis(it) }.getOrNull() } ?: return
         for (e in z.ereignisse()) {
             val angenommen = e.angenommenAm ?: continue
             if (e.zustand == Zustand.GESENDET && stand > angenommen) z.loescheEreignis(e.kennung)

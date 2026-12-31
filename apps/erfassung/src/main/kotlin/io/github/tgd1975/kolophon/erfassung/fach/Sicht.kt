@@ -236,9 +236,10 @@ object Sicht {
 
     /** ISBN-Listen ohne diese und ohne gesperrte Bücher; leere Listen entfallen. */
     fun listen(listen: List<IsbnListe>, ohne: Set<String>, buecher: Map<String, Buch>): List<IsbnListe> =
-        listen.map { liste ->
+        // Doppeltes vom Server erscheint nur einmal; die Listen am Bildschirm brauchen das.
+        listen.distinctBy { it.liste to it.weg }.map { liste ->
             liste.copy(
-                eintraege = liste.eintraege.filter {
+                eintraege = liste.eintraege.distinctBy { it.exemplar }.filter {
                     it.exemplar !in ohne && buecher[it.exemplar]?.vorgemerkt != true
                 },
             )

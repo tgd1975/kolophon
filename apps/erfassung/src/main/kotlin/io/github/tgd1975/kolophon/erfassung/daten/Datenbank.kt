@@ -198,6 +198,9 @@ interface Zugriff {
 
     @Query("DELETE FROM ablage WHERE name = :name")
     suspend fun entferne(name: String)
+
+    @Query("DELETE FROM ablage WHERE name = :name OR name LIKE :name || '#%'")
+    suspend fun entferneMitTeilen(name: String)
 }
 
 @Database(

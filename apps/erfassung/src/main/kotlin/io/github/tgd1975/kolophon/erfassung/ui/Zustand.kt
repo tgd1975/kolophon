@@ -16,6 +16,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Zustand
+import io.github.tgd1975.kolophon.erfassung.daten.zusammengesetzt
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
@@ -49,7 +50,7 @@ data class Stand(
 }
 
 private fun <T> lies(werte: Map<String, String>, name: String, leser: DeserializationStrategy<T>): T? =
-    werte[name]?.let { runCatching { VertragJson.decodeFromString(leser, it) }.getOrNull() }
+    zusammengesetzt(werte, name)?.let { runCatching { VertragJson.decodeFromString(leser, it) }.getOrNull() }
 
 private fun baue(
     aufnahmen: List<AufnahmeZeile>,
@@ -73,8 +74,8 @@ private fun baue(
         neu = eintraege.count { it.neu },
         info = lies(werte, Ablage.INFO, Info.serializer()),
         listen = Sicht.listen(listen?.listen.orEmpty(), ohne, buecher),
-        besondere = Sicht.besondere(besondere?.buecher.orEmpty(), ereignisse),
-        vorschlaege = vorschlaege?.eintraege.orEmpty().filter { it.exemplar !in ohne },
+        besondere = Sicht.besondere(besondere?.buecher.orEmpty().distinctBy { it.exemplar }, ereignisse),
+        vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
         verkaufStand = listen?.stand ?: vorschlaege?.stand,
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),
         uhrAbweichung = werte[Ablage.UHR_ABWEICHUNG]?.toLongOrNull(),
