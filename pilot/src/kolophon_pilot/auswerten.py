@@ -161,11 +161,13 @@ def bericht(ordner: Path, schwellen: Schwellen, *, endgueltig: bool,
     e = _lies_alle([d for d in gewertet if d.exists()])
 
     zeilen = [f"# Auswertung des Pilots{' (endgültig)' if endgueltig else ''}", ""]
+    if not endgueltig:
+        zeilen += [f"{_anzahl_boeden(len(zurueck))} zurückgehalten und nicht gewertet; dafür "
+                   "`auswerten --endgueltig`.", ""]
+    elif not hindernisse:
+        zeilen += ["Gewertet sind alle Böden.", ""]
     zeilen += [
-        "Gewertet sind alle Böden." if endgueltig else
-        f"{_anzahl_boeden(len(zurueck))} zurückgehalten und nicht gewertet; dafür "
-        "`auswerten --endgueltig`.",
-        "", *_tabelle(e, schwellen, hindernisse), "",
+        *_tabelle(e, schwellen, hindernisse), "",
         f"Schwelle (config/schwellen.toml): je {schwellen.titel_je_sprache} Bücher einer Sprache höchstens "
         f"{schwellen.falsche_titel_hoechstens} nicht richtig (falsch, erfunden oder übersehen) und "
         f"höchstens {schwellen.erfundene_titel_hoechstens} erfunden. Mehr erfundene fallen auch bei "

@@ -189,6 +189,7 @@ def test_fehlt_ein_boden_gibt_es_kein_urteil(welt, capsys, fehlt, endgueltig):
     assert welt.befehl("auswerten", *endgueltig) == 1
     text = capsys.readouterr().out
     assert "kein Urteil" in text and f"{fehlt}.csv fehlt" in text and "Ergebnis: bestanden" not in text
+    assert "Gewertet sind alle Böden" not in text
 
 
 def test_ein_wartender_kasten_verhindert_das_urteil(welt, capsys):
