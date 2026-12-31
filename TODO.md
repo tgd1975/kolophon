@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-15
+Nächste Kennung: TD-17
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -12,10 +12,12 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Phase 1 (lokal)
 
 - [ ] TD-12 - **Export und Import einer Sammlung** – [#11](https://github.com/tgd1975/kolophon/issues/11)
+- [ ] TD-16 - **Randfälle Erfassungs-App** – [#25](https://github.com/tgd1975/kolophon/issues/25)
 - [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 
 ## Erledigt
 
+- [x] TD-15 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
 - [x] TD-11 - **Erfassungs-App:** in `apps/`, Aufnehmen, Posteingang und Verkauf – [#10](https://github.com/tgd1975/kolophon/issues/10). [2026-12-31]
 - [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
 - [x] TD-7 - **Lokale Umgebung und Testkasten:** in `lokal/`, der Testkasten läuft durch alle Schichten – [#6](https://github.com/tgd1975/kolophon/issues/6). [2026-12-31]
