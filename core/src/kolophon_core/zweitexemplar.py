@@ -1,7 +1,8 @@
 """Ein Scan am Regal mit falschem Standort legt ein Buch ein zweites Mal an (contracts/,
 „Zweites Exemplar“).
 
-War das erste gesperrt, sperren diese Gründe auch das zweite, bis ein Mensch entscheidet.
+War das erste gesperrt, sperren diese Gründe auch das zweite, bis ein Mensch entscheidet. Ist das
+erste noch nicht geprüft, wartet das zweite.
 """
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -12,6 +13,7 @@ from .besondere import Art, Grund
 from .buch import Buch
 from .sperre import Sperrangaben, gesperrt
 from .vergleich import suchformen, vergleichsform
+from .vormerkung import Entscheidungsart
 
 REGEL = "zweitexemplar"
 
@@ -26,6 +28,24 @@ class Regalbuch:
     kasten: str
     boden: str | None
     zeit: datetime  # der jüngsten Eingabe
+    pruefung_offen: bool = False  # nicht geprüft und kein Hindernis: Es kommt noch etwas
+
+
+def wartende_zweitexemplare(buecher: Mapping[str, Regalbuch], vom_scan: Iterable[str]) -> set[str]:
+    """Scan-Exemplare, die noch nicht als geprüft gelten: Zu einem gleichen Buch steht die Prüfung aus."""
+    offen = {n: b for n, b in buecher.items() if b.pruefung_offen and not _freigegeben(b.angaben)}
+    return {
+        kennung for kennung in vom_scan
+        # Nur wer selbst geprüft ist, wartet: So warten nie zwei aufeinander
+        if buecher[kennung].angaben.geprueft
+        and any(n != kennung and _beleg(buecher[kennung], alt) for n, alt in offen.items())
+    }
+
+
+def _freigegeben(angaben: Sperrangaben) -> bool:
+    entscheidung = angaben.entscheidung
+    return (entscheidung is not None and entscheidung.art == Entscheidungsart.DOCH_VERKAUFEN
+            and not gesperrt(angaben))
 
 
 def zweitexemplar_gruende(
@@ -63,12 +83,15 @@ def _nur_von(b: Regalbuch, kennung: str) -> bool:
         _von_hier(g) and g.ausloeser.endswith(f"/{kennung}") for g in b.angaben.gruende)
 
 
+def _beleg(a: Regalbuch, b: Regalbuch) -> str | None:
+    """Woran zwei Exemplare dasselbe Buch sind, oder None."""
+    if gleiche := a.isbns & b.isbns:
+        return f"Gleiche ISBN: {min(gleiche)}"
+    return "Gleicher Titel und Autor" if _dasselbe_werk(a.buch, b.buch) else None
+
+
 def _gruende_zu(neu: Regalbuch, kennung: str, alt: Regalbuch) -> Iterable[Grund]:
-    if gleiche := neu.isbns & alt.isbns:
-        beleg = f"Gleiche ISBN: {min(gleiche)}"
-    elif _dasselbe_werk(neu.buch, alt.buch):
-        beleg = "Gleicher Titel und Autor"
-    else:
+    if not (beleg := _beleg(neu, alt)):
         return
     ort = f"Kasten {alt.kasten}" + (f", Boden {alt.boden}" if alt.boden else "")
     titel = f": „{alt.buch.titel}“" if alt.buch.titel else ""
