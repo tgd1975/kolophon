@@ -99,8 +99,9 @@ def tropfen(inhalt: bytes, pause: float):
         if gesendet:
             await asyncio.sleep(3600 if pause is None else pause)
         gesendet.append(1)
-        return {"type": "http.request", "body": inhalt[len(gesendet) - 1:len(gesendet)],
-                "more_body": True}
+        # Der Körper endet nie: Sonst wäre ein kurzer vor der Frist ganz da
+        stueck = inhalt[len(gesendet) - 1:len(gesendet)] or b"x"
+        return {"type": "http.request", "body": stueck, "more_body": True}
 
     return receive
 

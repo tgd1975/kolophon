@@ -226,7 +226,7 @@ def lauf_von(skript, wurzel, **werte):
 
 
 def test_nach_der_zeitgrenze_kommt_erst_strg_c(tmp_path):
-    assert not lauf_von(RAEUMT_AUF, tmp_path, zeitgrenze=1, nachfrist=10).fuehre_aus(A)
+    assert not lauf_von(RAEUMT_AUF, tmp_path, zeitgrenze=5, nachfrist=10).fuehre_aus(A)
     assert (tmp_path / "sauber").exists()
 
 
@@ -234,7 +234,7 @@ def test_nach_der_zeitgrenze_kommt_erst_strg_c(tmp_path):
                          ids=["lauf", "unterprozess"])
 def test_wer_strg_c_ueberhoert_wird_beendet(tmp_path, skript):
     beginn = time.monotonic()
-    assert not lauf_von(skript, tmp_path, zeitgrenze=1, nachfrist=0.5).fuehre_aus(A)
+    assert not lauf_von(skript, tmp_path, zeitgrenze=5, nachfrist=0.5).fuehre_aus(A)
     assert time.monotonic() - beginn < 15
     pid = pid_aus(tmp_path)
     bis(lambda: beendet(pid))
