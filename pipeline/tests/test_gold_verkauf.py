@@ -686,3 +686,13 @@ def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
               {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 1)
     welt.lauf()
     assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"
+
+
+def test_warum_ein_buch_nicht_eingeordnet_wurde_steht_im_protokoll(welt, caplog):
+    """P6: nur Kennung und Code."""
+    welt.konfig = _zu_teuer(welt.konfig, "buch_einordnen")
+    with caplog.at_level("INFO", logger="kolophon_pipeline"):
+        buecher = _regal(welt)
+    meldungen = [r.getMessage() for r in caplog.records if "eingeordnet" in r.getMessage()]
+    assert all(any(x in m and "kostenlimit" in m for m in meldungen) for x in buecher.values())
+    assert not any(titel in m for titel in buecher for m in meldungen)

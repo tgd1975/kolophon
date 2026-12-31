@@ -9,6 +9,7 @@ from itertools import groupby
 from .. import bestand
 from ..bewerten import AUFGABE, anfrage, bewerten
 from ..exemplar import Exemplar
+from ..ki import Offen
 from ..kontext import Kontext
 from ..vorbereiten import bilddatei, foto_fuer_modell
 
@@ -45,7 +46,9 @@ def lauf(k: Kontext) -> None:
                         # Nur mit dem Text gefragt, gälte es als geprüft, ohne dass der Rücken zu sehen war
                         protokoll.warning("Exemplar %s: Bild des Rückens fehlt oder ist unlesbar", e.kennung)
                         continue
-                k.ki.frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text)
+                ergebnis = k.ki.frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text)
+                if isinstance(ergebnis, Offen):
+                    protokoll.info("Exemplar %s nicht eingeordnet: %s", e.kennung, ergebnis.grund)
         finally:
             k.ki.spuelen()
     bewerten(k, b)
