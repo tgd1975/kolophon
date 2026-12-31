@@ -1,4 +1,8 @@
 """Vor dem Start: geschätzte Kosten, und ohne ausdrückliche Bestätigung kein Aufruf."""
+import os
+import tomllib
+from pathlib import Path
+
 import pytest
 
 from conftest import WURZEL
@@ -40,12 +44,24 @@ def test_eine_unbekannte_aufgabe_zaehlt_je_ruecken_mit_ihrer_grenze():
     assert mit.hoechstens_usd - ohne.hoechstens_usd == pytest.approx(2 * 60 * 0.0002)
 
 
+def eigene_annahmen():
+    """Eine eigene pilot.toml neben der kopierten ki.toml; weitere Aufgaben darin fallen nie an."""
+    ordner = Path(os.environ["KOLOPHON_REGELN"])
+    zaehlt = {"buchruecken_finden": ("foto", 5000), "ruecken_lesen": ("ruecken", 1000),
+              "ausgabe_waehlen": ("ruecken", 500)}
+    text = "ruecken_je_foto = 10\nzurueckgehalten_anteil = 0.3\n"
+    for aufgabe in tomllib.loads((ordner / "ki.toml").read_text())["aufgaben"]:
+        je, token = zaehlt.get(aufgabe, ("nie", 0))
+        text += f'[schaetzung.{aufgabe}]\nje = "{je}"\neingabe_token = {token}\n'
+    (ordner / "pilot.toml").write_text(text)
+
+
 def test_nur_schaetzen_nennt_kosten_und_limit_ohne_etwas_zu_tun(welt, testkasten, capsys, regeln):
     # Eigene Preise: Der Betrag folgt aus ihnen, nicht aus config/
     regeln("ki.toml", "preis_eingabe_usd_je_million = 0.70", "preis_eingabe_usd_je_million = 10.0")
     regeln("ki.toml", "preis_ausgabe_usd_je_million = 2.10", "preis_ausgabe_usd_je_million = 0.0")
     regeln("ki.toml", "tageslimit_usd = 2.0", "tageslimit_usd = 3.5")
-    regeln("pilot.toml", "ruecken_je_foto = 25", "ruecken_je_foto = 10")
+    eigene_annahmen()
     welt.bereit = lambda: pytest.fail("Zum Schätzen braucht es keine Umgebung")
     assert welt.befehl("einlesen", testkasten[0], "--nur-schaetzen") == 0
     text = capsys.readouterr().out
@@ -95,7 +111,6 @@ def test_wartende_fotos_werden_mit_grund_gemeldet(welt, testkasten, capsys):
 
 
 def test_keine_annahme_liegt_ueber_der_grenze_des_aufrufs():
-    import tomllib
     ki, pilot = (tomllib.loads((WURZEL / "config" / n).read_text()) for n in ("ki.toml", "pilot.toml"))
     for aufgabe, annahme in pilot["schaetzung"].items():
         grenzen = ki["aufgaben"][aufgabe]
