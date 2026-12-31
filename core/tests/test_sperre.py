@@ -7,8 +7,8 @@ from kolophon_core.besondere import Art, Hinweis
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.korrekturen import Ereignis, aktueller_stand
 from kolophon_core.sperre import (
-    Entscheidung, Entscheidungsart, Sperrangaben, sperrangaben, status_mit_sperre,
-    verkaufsfreigabe,
+    Entscheidung, Entscheidungsart, Sperrangaben, ablehnungsgrund, sperrangaben,
+    status_mit_sperre, verkaufsfreigabe,
 )
 from kolophon_core.status import Status
 
@@ -116,6 +116,56 @@ def test_status_mit_sperre():
                         entscheidung=entscheidung(Entscheidungsart.DOCH_VERKAUFEN))
     assert status_mit_sperre(frei) == Status.OFFEN
     assert status_mit_sperre(Sperrangaben(Status.ENTNOMMEN, vorgemerkt_um=T)) == Status.ENTNOMMEN
+    assert status_mit_sperre(Sperrangaben(Status.ABGEGEBEN, vorgemerkt_um=T)) == Status.ABGEGEBEN
+    for status in (Status.ANTIQUARIAT, Status.SPENDEN):
+        assert status_mit_sperre(Sperrangaben(status, vorgemerkt_um=T)) == Status.ZURUECKGEHALTEN
+        behalten = entscheidung(Entscheidungsart.BEHALTEN, 1)
+        assert status_mit_sperre(Sperrangaben(status, vorgemerkt_um=T, entscheidung=behalten)) == status
+
+
+VORGEMERKT = [
+    dict(hinweise=(HINWEIS,)),
+    dict(vorgemerkt_um=T),
+    dict(vorgemerkt_um=T + timedelta(minutes=2),
+         entscheidung=Entscheidung(Entscheidungsart.BEHALTEN, T + timedelta(minutes=1))),
+]
+GESPERRT = [
+    ("status_geaendert", dict(status="spenden")),
+    ("status_geaendert", dict(status="antiquariat")),
+    ("status_geaendert", dict(status="abgegeben")),
+    ("status_geaendert", dict(status="verkaufen")),
+    ("paket_zugeordnet", dict(paket="P1")),
+    ("ankauf_gemeldet", dict(angenommen=True)),
+    ("ankauf_gemeldet", dict(angenommen=False)),
+]
+ERLAUBT = [
+    ("status_geaendert", dict(status="zurueckgehalten")),
+    ("status_geaendert", dict(status="entnommen")),
+    ("status_geaendert", dict(status="offen")),
+    ("paket_zugeordnet", dict(paket=None)),  # aus dem Paket nehmen
+    ("entscheidung_besonders", dict(entscheidung="behalten")),
+    ("vorgemerkt", dict(art_des_werts=None, grund=None)),
+    ("isbn_gescannt", dict(isbn=ISBN)),
+    ("angabe_korrigiert", dict(feld="titel", wert="Nebelsee")),
+]
+
+
+@pytest.mark.parametrize("angaben", VORGEMERKT)
+@pytest.mark.parametrize("art, daten", GESPERRT)
+def test_ereignis_zu_vorgemerktem_buch_wird_abgelehnt(angaben, art, daten):
+    assert ablehnungsgrund(art, daten, Sperrangaben(Status.OFFEN, **angaben)) == "vorgemerkt"
+
+
+@pytest.mark.parametrize("art, daten", ERLAUBT)
+def test_diese_ereignisse_bleiben_erlaubt(art, daten):
+    assert ablehnungsgrund(art, daten, Sperrangaben(Status.OFFEN, vorgemerkt_um=T)) is None
+
+
+@pytest.mark.parametrize("art, daten", GESPERRT)
+def test_nach_der_entscheidung_lehnt_die_vormerkung_nichts_mehr_ab(art, daten):
+    angaben = Sperrangaben(Status.OFFEN, (HINWEIS,), T, entscheidung(Entscheidungsart.DOCH_VERKAUFEN, 1))
+    assert ablehnungsgrund(art, daten, angaben) is None
+    assert ablehnungsgrund(art, daten, Sperrangaben(Status.OFFEN)) is None
 
 
 def test_sperrangaben_aus_dem_stand():
