@@ -1,0 +1,12 @@
+{
+  "name": "verarbeitet",
+  "schicht": "technik",
+  "beschreibung": "Ereignisse, die die Gold-Tabellen berücksichtigen, auch von jüngeren überholte. Die Pipeline schreibt die Zeile erst danach.",
+  "schluessel": [
+    "ereignis"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Ereignisses"}
+  ]
+}

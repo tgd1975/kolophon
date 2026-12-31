@@ -1,0 +1,34 @@
+{
+  "name": "exemplare",
+  "schicht": "silber",
+  "beschreibung": "Ein Eintrag je physischem Buch, auch je unlesbarem Rücken.",
+  "schluessel": [
+    "exemplar"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung, stabil über Neuberechnungen; aus dem ältesten Fund, ohne Fund aus Aufnahme oder Ereignis"},
+    {"name": "ausgabe", "typ": "STRING", "pflicht": false, "beschreibung": "bestimmte Ausgabe"},
+    {"name": "aufnahme", "typ": "STRING", "pflicht": false, "beschreibung": "Aufnahme; leer, wenn nur durch ISBN-Scan angelegt"},
+    {"name": "buchruecken", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "zusammengeführte Funde, auch frühere"},
+    {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "bestes Rückenbild"},
+    {"name": "erkennung", "typ": "STRING", "pflicht": true, "beschreibung": "sicher, unsicher, unlesbar"},
+    {"name": "sicherheit", "typ": "DOUBLE", "pflicht": false, "beschreibung": "0 bis 1"},
+    {"name": "bestaetigt", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "von Hand bestätigt"},
+    {"name": "gelesen_autor", "typ": "STRING", "pflicht": false, "beschreibung": "vom Rücken"},
+    {"name": "gelesen_titel", "typ": "STRING", "pflicht": false, "beschreibung": "vom Rücken"},
+    {"name": "gelesen_verlag", "typ": "STRING", "pflicht": false, "beschreibung": "vom Rücken"},
+    {"name": "gelesen_sprache", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 639"},
+    {"name": "gelesen_schrift", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 15924"},
+    {"name": "isbn_gescannt", "typ": "STRING", "pflicht": false, "beschreibung": "ISBN vom Barcode"},
+    {"name": "zustand", "typ": "STRING", "pflicht": false, "beschreibung": "beschaedigt oder freier Text"},
+    {"name": "status", "typ": "STRING", "pflicht": true, "beschreibung": "Status laut gemeinsam/Status"},
+    {"name": "breite_relativ", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Maß als Anteil der Fotobreite"},
+    {"name": "hoehe_relativ", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Maß als Anteil der Fotohöhe"},
+    {"name": "signiert", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "signiert"},
+    {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"},
+    {"name": "gattung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Gattung"},
+    {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal und weitere Namen aus config/"},
+    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "leer: noch nicht abgefragt"}
+  ]
+}

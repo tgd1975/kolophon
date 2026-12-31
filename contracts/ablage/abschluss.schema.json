@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Abschlussdatei",
+  "description": "eingang/<aufnahme>.json. Der Server schreibt sie, wenn alle Bilder da sind; erst sie gibt die Aufnahme zur Verarbeitung frei",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["aufnahme", "sammlung", "geraet", "art", "standort", "begonnen", "abgeschlossen", "anzahl", "bilder"],
+  "if": { "required": ["exemplar"], "properties": { "exemplar": { "not": { "type": "null" } } } },
+  "then": { "properties": { "art": { "const": "buch" } } },
+  "properties": {
+    "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+    "sammlung": { "$ref": "../gemeinsam.schema.json#/$defs/SammlungKennung" },
+    "geraet": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+    "art": { "$ref": "../gemeinsam.schema.json#/$defs/Aufnahmeart" },
+    "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+    "begonnen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+    "abgeschlossen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+    "anzahl": { "type": "integer", "minimum": 1 },
+    "exemplar": {
+      "description": "Nachscan eines erfassten Buchs, nur bei art buch",
+      "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+    },
+    "bilder": {
+      "description": "in der Reihenfolge der Aufnahme",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bild", "sha256", "datei", "aufgenommen"],
+        "properties": {
+          "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+          "sha256": { "$ref": "../gemeinsam.schema.json#/$defs/Sha256" },
+          "datei": {
+            "description": "Pfad ab dem Ordner der Sammlung",
+            "type": "string",
+            "pattern": "^bilder/[0-9a-f]{64}\\.(jpg|png|webp)$"
+          },
+          "aufgenommen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+          "seite": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Seite" }, { "type": "null" }] },
+          "barcode": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Barcode" }, { "type": "null" }] },
+          "bewegung": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Bewegung" }, { "type": "null" }] }
+        }
+      }
+    }
+  }
+}

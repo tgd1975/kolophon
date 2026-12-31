@@ -1,0 +1,10 @@
+{
+  "detail": [
+    {
+      "loc": [
+        "body"
+      ],
+      "msg": "field required"
+    }
+  ]
+}

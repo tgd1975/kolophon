@@ -1,0 +1,33 @@
+{
+  "name": "ausgaben",
+  "schicht": "silber",
+  "beschreibung": "Ausgaben, bestimmte und vorgeschlagene. Die Kennung ist aus Quelle und Katalognummer oder Inhalt abgeleitet, bei quelle hand aus dem Exemplar.",
+  "schluessel": [
+    "ausgabe"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "ausgabe", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung"},
+    {"name": "autoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Autoren, auch leer"},
+    {"name": "uebersetzer", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Übersetzer"},
+    {"name": "illustratoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Illustratoren"},
+    {"name": "titel", "typ": "STRING", "pflicht": false, "beschreibung": "Titel"},
+    {"name": "originaltitel", "typ": "STRING", "pflicht": false, "beschreibung": "Originaltitel"},
+    {"name": "originalsprache", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 639"},
+    {"name": "reihe", "typ": "STRING", "pflicht": false, "beschreibung": "Reihe"},
+    {"name": "band", "typ": "STRING", "pflicht": false, "beschreibung": "Bandnummer"},
+    {"name": "verlag", "typ": "STRING", "pflicht": false, "beschreibung": "Verlag"},
+    {"name": "auflage", "typ": "STRING", "pflicht": false, "beschreibung": "Auflage"},
+    {"name": "erscheinungsjahr", "typ": "INT", "pflicht": false, "beschreibung": "Jahr"},
+    {"name": "druckjahr", "typ": "INT", "pflicht": false, "beschreibung": "Jahr"},
+    {"name": "isbn", "typ": "STRING", "pflicht": false, "beschreibung": "ISBN-13"},
+    {"name": "sprache", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 639"},
+    {"name": "originalschreibweise", "typ": "STRING", "pflicht": false, "beschreibung": "Titel in Originalschrift"},
+    {"name": "umschrift", "typ": "STRING", "pflicht": false, "beschreibung": "lateinische Umschrift"},
+    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "Katalog, lesung oder hand"},
+    {"name": "katalognummer", "typ": "STRING", "pflicht": false, "beschreibung": "Nummer im Katalog"},
+    {"name": "themen", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Schlagwörter aus dem Katalog"},
+    {"name": "orte", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Orte aus dem Katalog"},
+    {"name": "reihe_baende", "typ": "INT", "pflicht": false, "beschreibung": "Bände der Reihe insgesamt, laut Katalog"}
+  ]
+}

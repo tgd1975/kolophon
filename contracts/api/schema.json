@@ -1,0 +1,818 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Körper der API",
+  "description": "Anfragen sind geschlossen. Antworten dürfen wachsen: Unbekannte Felder und Werte ignoriert die App.",
+  "$defs": {
+    "Fehler": {
+      "type": "object",
+      "required": ["fehler"],
+      "properties": {
+        "fehler": {
+          "type": "object",
+          "required": ["code", "meldung", "details"],
+          "properties": {
+            "code": {
+              "enum": [
+                "anfrage_ungueltig",
+                "nicht_angemeldet",
+                "geraet_falsch",
+                "nicht_gefunden",
+                "nicht_verfuegbar",
+                "konflikt",
+                "unvollstaendig",
+                "zu_gross",
+                "typ_nicht_unterstuetzt",
+                "pruefsumme_falsch",
+                "ortsdaten_enthalten",
+                "zeit_falsch",
+                "zu_viele_anfragen",
+                "intern",
+                "nicht_bereit"
+              ]
+            },
+            "meldung": { "description": "fester deutscher Text", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+            "details": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "feld": { "description": "Name des Felds, nie sein Wert", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+                "fehlende": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } },
+                "vorgang": { "description": "Kennung zum Wiederfinden im Protokoll", "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Info": {
+      "type": "object",
+      "required": [
+        "backend",
+        "version",
+        "api",
+        "mindestversion_app",
+        "faehigkeiten",
+        "sammlung",
+        "stand",
+        "datenbestand",
+        "letzte_aenderung",
+        "letzte_rueckmeldung",
+        "grenzen"
+      ],
+      "properties": {
+        "backend": {
+          "description": "databricks, lokal oder synology; nur zum Anzeigen, die App verzweigt nicht danach",
+          "$ref": "../gemeinsam.schema.json#/$defs/Text"
+        },
+        "version": { "$ref": "../gemeinsam.schema.json#/$defs/Version" },
+        "api": { "const": "v1" },
+        "mindestversion_app": { "$ref": "../gemeinsam.schema.json#/$defs/Version" },
+        "faehigkeiten": {
+          "description": "captures, results, changes, events, images, verkauf, imports, exports",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" }
+        },
+        "sammlung": {
+          "description": "die Sammlung, für die der Geräteschlüssel gilt",
+          "type": "object",
+          "required": ["kennung", "name", "zweck"],
+          "properties": {
+            "kennung": { "$ref": "../gemeinsam.schema.json#/$defs/SammlungKennung" },
+            "name": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+            "zweck": { "$ref": "../gemeinsam.schema.json#/$defs/Zweck" }
+          }
+        },
+        "stand": {
+          "description": "letzte Verarbeitung; null, solange noch nichts verarbeitet ist",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }]
+        },
+        "datenbestand": {
+          "description": "neu bei jedem neu angelegten Bestand, bleibt beim Übertragen samt Nummern. Ändert sie sich, beginnt die App bei since=0",
+          "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
+        },
+        "letzte_aenderung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "letzte_rueckmeldung": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "grenzen": {
+          "description": "Höchstwerte für Uploads aus config/",
+          "type": "object",
+          "required": ["bild_bytes", "bild_pixel", "bilder_je_aufnahme", "json_bytes"],
+          "properties": {
+            "bild_bytes": { "type": "integer", "minimum": 1 },
+            "bild_pixel": { "description": "Breite mal Höhe", "type": "integer", "minimum": 1 },
+            "bilder_je_aufnahme": { "type": "integer", "minimum": 1 },
+            "json_bytes": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "AufnahmeAnlegen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aufnahme", "sammlung", "geraet", "art", "standort", "begonnen"],
+      "if": { "required": ["exemplar"], "properties": { "exemplar": { "not": { "type": "null" } } } },
+      "then": { "properties": { "art": { "const": "buch" } } },
+      "properties": {
+        "exemplar": {
+          "description": "Nachscan eines erfassten Buchs, nur bei art buch",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        },
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "sammlung": { "$ref": "../gemeinsam.schema.json#/$defs/SammlungKennung" },
+        "geraet": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "art": { "$ref": "../gemeinsam.schema.json#/$defs/Aufnahmeart" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "begonnen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }
+      }
+    },
+    "AufnahmeStand": {
+      "type": "object",
+      "required": ["aufnahme", "art", "stand", "bilder"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "art": { "$ref": "../gemeinsam.schema.json#/$defs/Aufnahmeart" },
+        "stand": { "enum": ["offen", "abgeschlossen"] },
+        "bilder": {
+          "description": "schon gespeicherte Bilder, damit die App nach einem Abbruch weiß, was fehlt",
+          "type": "array",
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }
+        }
+      }
+    },
+    "BildStand": {
+      "type": "object",
+      "required": ["bild", "sha256"],
+      "properties": {
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "sha256": { "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }
+      }
+    },
+    "AufnahmeAbschluss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anzahl", "bilder", "abgeschlossen"],
+      "properties": {
+        "anzahl": { "description": "gleich der Länge von bilder", "type": "integer", "minimum": 1, "maximum": 2000 },
+        "abgeschlossen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+        "bilder": {
+          "description": "in der Reihenfolge der Aufnahme",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/BildAngabe" }
+        }
+      }
+    },
+    "BildAngabe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bild", "sha256", "aufgenommen"],
+      "properties": {
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "sha256": { "$ref": "../gemeinsam.schema.json#/$defs/Sha256" },
+        "aufgenommen": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+        "seite": {
+          "description": "nur bei art buch",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Seite" }, { "type": "null" }]
+        },
+        "barcode": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Barcode" }, { "type": "null" }] },
+        "bewegung": {
+          "description": "nur beim Abfahren eines Kastens",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Bewegung" }, { "type": "null" }]
+        }
+      }
+    },
+    "Rueckmeldungen": {
+      "type": "object",
+      "required": ["eintraege", "naechste", "weitere"],
+      "properties": {
+        "eintraege": {
+          "description": "aufsteigend nach nummer",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Rueckmeldung" }
+        },
+        "naechste": {
+          "description": "das since des nächsten Aufrufs: größte gelieferte Nummer, ohne Einträge das gefragte since",
+          "$ref": "../gemeinsam.schema.json#/$defs/Nummer"
+        },
+        "weitere": { "type": "boolean" }
+      }
+    },
+    "Rueckmeldung": {
+      "description": "Ein späterer Eintrag mit gleicher art und kennung ersetzt den früheren",
+      "type": "object",
+      "required": ["nummer", "zeitpunkt", "art", "kennung", "geloescht", "daten"],
+      "properties": {
+        "nummer": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "zeitpunkt": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+        "art": { "enum": ["foto", "boden", "kasten", "buch", "vormerkung"] },
+        "kennung": {
+          "description": "foto: bild; boden: eigene, je Aufnahme und Boden gleichbleibende Kennung; kasten: aufnahme; buch: exemplar; vormerkung: das Ereignis",
+          "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
+        },
+        "geloescht": { "type": "boolean" },
+        "daten": { "type": ["object", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "geloescht": { "const": true } } },
+          "then": { "properties": { "daten": { "type": "null" } } },
+          "else": {
+            "allOf": [
+              {
+                "if": { "properties": { "art": { "const": "foto" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/FotoMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "boden" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/BodenMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "kasten" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/KastenMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "buch" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/BuchMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "vormerkung" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/VormerkungsMeldung" } } }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "FotoMeldung": {
+      "type": "object",
+      "required": ["aufnahme", "bild", "stand", "buecher", "meldung"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "stand": {
+          "description": "fehlgeschlagen erst nach mehreren Versuchen oder wenn die Aufnahme abgelegt wurde; wartet beim erreichten Kostenlimit und solange ein Bild fehlt",
+          "enum": ["wartet", "verarbeitet", "fehlgeschlagen"]
+        },
+        "buecher": { "type": ["integer", "null"], "minimum": 0 },
+        "meldung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+      }
+    },
+    "BodenMeldung": {
+      "type": "object",
+      "required": ["aufnahme", "kasten", "boden", "buecher", "unsicher", "unlesbar"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "kasten": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+        "boden": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+        "buecher": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "unsicher": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "unlesbar": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" }
+      }
+    },
+    "KastenMeldung": {
+      "type": "object",
+      "required": ["aufnahme", "kasten", "boeden", "buecher", "unsicher", "unlesbar", "luecken"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "kasten": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+        "boeden": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "buecher": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "unsicher": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "unlesbar": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "luecken": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["boden", "hinweis"],
+            "properties": {
+              "boden": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+              "hinweis": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+            }
+          }
+        }
+      }
+    },
+    "BuchMeldung": {
+      "type": "object",
+      "required": [
+        "exemplar",
+        "aufnahme",
+        "standort",
+        "erkennung",
+        "bestaetigt",
+        "autor",
+        "titel",
+        "verlag",
+        "sprache",
+        "schrift",
+        "ausgabe",
+        "vorschlaege",
+        "vorgemerkt",
+        "ruecken_bild"
+      ],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "aufnahme": {
+          "description": "null: nur durch ISBN-Scan angelegt",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "erkennung": { "$ref": "../gemeinsam.schema.json#/$defs/Erkennung" },
+        "bestaetigt": { "type": "boolean" },
+        "autor": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "schrift": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Schrift" }, { "type": "null" }] },
+        "ausgabe": {
+          "description": "die bestimmte oder bestätigte Ausgabe, sonst null",
+          "anyOf": [{ "$ref": "#/$defs/Kandidat" }, { "type": "null" }]
+        },
+        "vorschlaege": {
+          "description": "bei unsicheren Fällen, beste zuerst",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Kandidat" }
+        },
+        "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+      }
+    },
+    "VormerkungsMeldung": {
+      "description": "Offene Vormerkung auf einem Bild, auf dem noch kein Buch gefunden ist. Entfällt, sobald sie ein Buch sperrt",
+      "type": "object",
+      "required": ["aufnahme", "bild", "punkt", "art_des_werts", "grund"],
+      "properties": {
+        "aufnahme": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "bild": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "punkt": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Punkt" }, { "type": "null" }] },
+        "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
+        "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+      }
+    },
+    "Kandidat": {
+      "type": "object",
+      "required": [
+        "ausgabe",
+        "quelle",
+        "katalognummer",
+        "autoren",
+        "titel",
+        "verlag",
+        "auflage",
+        "erscheinungsjahr",
+        "isbn",
+        "sprache",
+        "begruendung"
+      ],
+      "properties": {
+        "ausgabe": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "quelle": { "description": "etwa dnb, openlibrary, lesung, hand", "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "katalognummer": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "auflage": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "erscheinungsjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
+        "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "begruendung": {
+          "description": "Begründung der Wahl, nur beim gewählten Vorschlag",
+          "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer"
+        }
+      }
+    },
+    "Aenderungen": {
+      "type": "object",
+      "required": ["eintraege", "naechste", "weitere"],
+      "properties": {
+        "eintraege": { "type": "array", "items": { "$ref": "#/$defs/Aenderung" } },
+        "naechste": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "weitere": { "type": "boolean" }
+      }
+    },
+    "Aenderung": {
+      "description": "Ein späterer Eintrag mit gleicher art und kennung ersetzt den früheren",
+      "type": "object",
+      "required": ["nummer", "zeitpunkt", "art", "kennung", "geloescht", "daten"],
+      "properties": {
+        "nummer": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
+        "zeitpunkt": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
+        "art": { "enum": ["ausgabe", "exemplar"] },
+        "kennung": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "geloescht": { "type": "boolean" },
+        "daten": { "type": ["object", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "geloescht": { "const": true } } },
+          "then": { "properties": { "daten": { "type": "null" } } },
+          "else": {
+            "allOf": [
+              {
+                "if": { "properties": { "art": { "const": "ausgabe" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/Ausgabe" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "exemplar" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/Exemplar" } } }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "Ausgabe": {
+      "type": "object",
+      "required": [
+        "ausgabe",
+        "autoren",
+        "uebersetzer",
+        "illustratoren",
+        "titel",
+        "originaltitel",
+        "originalsprache",
+        "reihe",
+        "band",
+        "verlag",
+        "auflage",
+        "erscheinungsjahr",
+        "druckjahr",
+        "isbn",
+        "sprache",
+        "originalschreibweise",
+        "umschrift",
+        "quelle",
+        "katalognummer"
+      ],
+      "properties": {
+        "ausgabe": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "uebersetzer": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "illustratoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "originaltitel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "originalsprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "reihe": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "band": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "auflage": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "erscheinungsjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
+        "druckjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
+        "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "originalschreibweise": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "umschrift": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "quelle": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "katalognummer": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+      }
+    },
+    "Exemplar": {
+      "type": "object",
+      "required": [
+        "exemplar",
+        "ausgabe",
+        "aufnahme",
+        "standort",
+        "status",
+        "erkennung",
+        "bestaetigt",
+        "gelesen",
+        "zustand",
+        "signiert",
+        "widmung",
+        "isbn_gescannt",
+        "vorgemerkt",
+        "entscheidung",
+        "paket",
+        "angenommen",
+        "ruecken_bild"
+      ],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "ausgabe": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "aufnahme": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "status": { "$ref": "../gemeinsam.schema.json#/$defs/Status" },
+        "erkennung": { "$ref": "../gemeinsam.schema.json#/$defs/Erkennung" },
+        "bestaetigt": { "type": "boolean" },
+        "gelesen": {
+          "description": "vom Rücken gelesen, auch ohne bestimmte Ausgabe",
+          "type": "object",
+          "required": ["autor", "titel", "verlag", "sprache"],
+          "properties": {
+            "autor": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+            "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+            "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+            "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] }
+          }
+        },
+        "zustand": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "signiert": { "type": ["boolean", "null"] },
+        "widmung": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" },
+        "isbn_gescannt": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
+        "entscheidung": {
+          "description": "null, solange ein Grund unentschieden ist",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }]
+        },
+        "paket": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }] },
+        "angenommen": { "type": ["boolean", "null"] },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+      }
+    },
+    "EreignisStapel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ereignisse"],
+      "properties": {
+        "ereignisse": {
+          "description": "Jedes wird einzeln gegen ereignisse/ereignis.schema.json geprüft; ein fehlerhaftes hält die anderen nicht auf",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {}
+        }
+      }
+    },
+    "EreignisGrundEndgueltig": {
+      "description": "Erneutes Senden ändert nichts",
+      "enum": ["schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig"]
+    },
+    "EreignisGrundSpaeter": {
+      "description": "Die App behält das Ereignis, zeigt die Ursache und sendet es später erneut",
+      "enum": ["zeit_falsch", "geraet_falsch", "sammlung_falsch"]
+    },
+    "EreignisAntwort": {
+      "type": "object",
+      "required": ["ergebnisse"],
+      "properties": {
+        "ergebnisse": {
+          "description": "je Ereignis des Stapels eines, in derselben Reihenfolge",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["stelle", "kennung", "ergebnis", "grund", "meldung"],
+            "properties": {
+              "stelle": { "description": "Platz im Stapel ab 0", "type": "integer", "minimum": 0 },
+              "kennung": {
+                "description": "null, wenn die Kennung fehlt oder ungültig ist",
+                "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+              },
+              "ergebnis": { "enum": ["angenommen", "bekannt", "abgelehnt"] },
+              "grund": {
+                "description": "nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App",
+                "anyOf": [
+                  { "$ref": "#/$defs/EreignisGrundEndgueltig" },
+                  { "$ref": "#/$defs/EreignisGrundSpaeter" },
+                  { "type": "null" }
+                ]
+              },
+              "meldung": { "description": "fester deutscher Text", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "ergebnis": { "const": "abgelehnt" } } },
+                "then": { "properties": { "grund": { "not": { "type": "null" } } } },
+                "else": { "properties": { "grund": { "type": "null" } } }
+              },
+              {
+                "if": { "properties": { "kennung": { "type": "null" } } },
+                "then": { "properties": { "ergebnis": { "const": "abgelehnt" } } }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "VerkaufsVorschlaege": {
+      "type": "object",
+      "required": ["stand", "eintraege", "weiter"],
+      "properties": {
+        "stand": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "eintraege": {
+          "description": "sortiert nach Kasten, Boden, Reihe, Position, Kennung",
+          "type": "array",
+          "items": { "$ref": "#/$defs/VerkaufsVorschlag" }
+        },
+        "weiter": {
+          "description": "das ab der nächsten Seite, undurchsichtig; null auf der letzten",
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9_-]{1,200}$"
+        }
+      }
+    },
+    "VerkaufsVorschlag": {
+      "type": "object",
+      "required": [
+        "exemplar",
+        "standort",
+        "titel",
+        "autoren",
+        "ruecken_bild",
+        "weg",
+        "hinweis",
+        "begruendung",
+        "zurueckgehalten",
+        "isbn",
+        "isbn_aus_scan",
+        "status"
+      ],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "weg": {
+          "description": "null: zurückgehalten, nicht mehr im Verkauf oder keine Regel passt",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Verkaufsweg" }, { "type": "null" }]
+        },
+        "hinweis": { "description": "was zu tun ist, aus der Regel", "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "begruendung": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "zurueckgehalten": { "type": "boolean" },
+        "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "isbn_aus_scan": { "description": "isbn stammt vom Barcode", "type": "boolean" },
+        "status": { "$ref": "../gemeinsam.schema.json#/$defs/Status" }
+      },
+      "if": { "properties": { "zurueckgehalten": { "const": true } } },
+      "then": { "properties": { "weg": { "type": "null" } } }
+    },
+    "IsbnListen": {
+      "type": "object",
+      "required": ["stand", "listen"],
+      "properties": {
+        "stand": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "listen": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["liste", "weg", "eintraege"],
+            "properties": {
+              "liste": { "description": "Nummer des Blocks ab 1", "type": "integer", "minimum": 1 },
+              "weg": { "$ref": "../gemeinsam.schema.json#/$defs/Verkaufsweg" },
+              "eintraege": {
+                "description": "ein Eintrag je Exemplar; nie ein gesperrtes",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": ["isbn", "exemplar", "titel", "standort", "paket"],
+                  "properties": {
+                    "isbn": { "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" },
+                    "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+                    "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+                    "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+                    "paket": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Besondere": {
+      "type": "object",
+      "required": ["stand", "buecher"],
+      "properties": {
+        "stand": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "buecher": {
+          "description": "sortiert nach Kasten, Boden, Position",
+          "type": "array",
+          "items": { "$ref": "#/$defs/BesonderesBuch" }
+        }
+      }
+    },
+    "BesonderesBuch": {
+      "description": "Ohne Geldwert: Die KI schätzt keinen (Entscheidung 0013)",
+      "type": "object",
+      "required": [
+        "exemplar",
+        "standort",
+        "autoren",
+        "titel",
+        "ruecken_bild",
+        "gruende",
+        "entscheidung",
+        "entschieden",
+        "notiz"
+      ],
+      "properties": {
+        "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "gruende": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["art_des_werts", "grund", "beleg", "quelle", "sicherheit"],
+            "properties": {
+              "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
+              "grund": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+              "beleg": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+              "quelle": { "enum": ["regel", "ki", "hand"] },
+              "sicherheit": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            },
+            "if": { "properties": { "quelle": { "enum": ["regel", "ki"] } } },
+            "then": {
+              "properties": {
+                "art_des_werts": { "not": { "const": "unbestimmt" } },
+                "grund": { "not": { "type": "null" } },
+                "beleg": { "not": { "type": "null" } }
+              }
+            }
+          }
+        },
+        "entscheidung": {
+          "description": "null, solange ein Grund unentschieden ist; dann sind entschieden und notiz auch null",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Entscheidung" }, { "type": "null" }]
+        },
+        "entschieden": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "notiz": { "$ref": "../gemeinsam.schema.json#/$defs/LangerTextOderLeer" }
+      }
+    },
+    "Kennzahlen": {
+      "type": "object",
+      "required": [
+        "stand",
+        "uebrig_je_kasten",
+        "je_schritt",
+        "ankaufsquote",
+        "besondere",
+        "offene_pruefungen",
+        "ki_kosten_usd",
+        "trefferquote"
+      ],
+      "properties": {
+        "stand": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Zeit" }, { "type": "null" }] },
+        "uebrig_je_kasten": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kasten", "anzahl"],
+            "properties": {
+              "kasten": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+              "anzahl": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" }
+            }
+          }
+        },
+        "je_schritt": {
+          "description": "von erfasst bis abgegeben",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["schritt", "anzahl"],
+            "properties": {
+              "schritt": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+              "anzahl": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" }
+            }
+          }
+        },
+        "ankaufsquote": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["gruppe", "gescannt", "angenommen", "quote"],
+            "properties": {
+              "gruppe": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+              "gescannt": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+              "angenommen": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+              "quote": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            }
+          }
+        },
+        "besondere": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["art_des_werts", "anzahl", "offen"],
+            "properties": {
+              "art_des_werts": { "$ref": "../gemeinsam.schema.json#/$defs/WertArt" },
+              "anzahl": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+              "offen": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" }
+            }
+          }
+        },
+        "offene_pruefungen": { "$ref": "../gemeinsam.schema.json#/$defs/Anzahl" },
+        "ki_kosten_usd": { "type": "number", "minimum": 0 },
+        "trefferquote": {
+          "description": "je Sprache aus der Auswertung; quote null, solange nicht gemessen",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sprache", "quote"],
+            "properties": {
+              "sprache": { "$ref": "../gemeinsam.schema.json#/$defs/Sprache" },
+              "quote": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

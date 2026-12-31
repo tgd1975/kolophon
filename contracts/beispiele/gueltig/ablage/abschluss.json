@@ -1,0 +1,24 @@
+{
+  "aufnahme": "00000000-0000-4000-8000-000000000001",
+  "sammlung": "probe-a",
+  "geraet": "00000000-0000-4000-8000-000000000041",
+  "art": "regalfoto",
+  "standort": {
+    "kasten": "K03",
+    "boden": "B2"
+  },
+  "begonnen": "2030-03-04T09:15:00Z",
+  "abgeschlossen": "2030-03-04T09:20:00Z",
+  "anzahl": 1,
+  "bilder": [
+    {
+      "bild": "00000000-0000-4000-8000-000000000011",
+      "sha256": "88dd2d78578c11db2c71728837699afa74953233c35140e3cf34579a2f3a504d",
+      "datei": "bilder/88dd2d78578c11db2c71728837699afa74953233c35140e3cf34579a2f3a504d.jpg",
+      "aufgenommen": "2030-03-04T09:15:00Z",
+      "seite": null,
+      "barcode": null,
+      "bewegung": null
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "besondere",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Ein Eintrag je Grund. Er wird nie gelöscht. Kein Geldwert.",
+  "schluessel": [
+    "exemplar",
+    "quelle",
+    "ausloeser"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "regel, ki, hand"},
+    {"name": "ausloeser", "typ": "STRING", "pflicht": true, "beschreibung": "regel: Kennung oder Grund der Regel; ki: KI-Antwort und Platz darin; hand: Ereignis"},
+    {"name": "art_des_werts", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/WertArt"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Eingabe (Abschluss oder Ereignis), aus der der Grund zuerst folgte"},
+    {"name": "grund", "typ": "STRING", "pflicht": false, "beschreibung": "Grund; bei regel und ki Pflicht"},
+    {"name": "beleg", "typ": "STRING", "pflicht": false, "beschreibung": "Beleg; bei regel und ki Pflicht"},
+    {"name": "sicherheit", "typ": "DOUBLE", "pflicht": false, "beschreibung": "0 bis 1"},
+    {"name": "entscheidung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Entscheidung, wenn sie diesen Grund deckt; sonst leer"},
+    {"name": "entschieden", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "Zeit der Entscheidung"},
+    {"name": "notiz", "typ": "STRING", "pflicht": false, "beschreibung": "Notiz zur Entscheidung"},
+    {"name": "titel", "typ": "STRING", "pflicht": false, "beschreibung": "Titel"},
+    {"name": "autoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Autoren, auch leer"},
+    {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
+    {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
+    {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden"},
+    {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "1 ist vorn"},
+    {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
+    {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "Rückenbild"}
+  ]
+}
