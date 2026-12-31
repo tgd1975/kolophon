@@ -382,3 +382,14 @@ def test_protokoll_ist_vor_dem_aufbau_der_sitzung_aus(monkeypatch):
                         lambda self: beim_aufbau.append(logger.disabled))
     cli._speicher("kolophon_test")
     assert beim_aufbau == [True]
+
+
+@pytest.mark.parametrize("pfad, ausgeschlossen", [
+    ("besondere.toml", True), ("besondere.eigene.toml", True), ("config/besondere-kopie.toml", True),
+    ("pipeline/besondere.toml", True), ("config/besondere.toml", False),
+])
+def test_eigene_listen_landen_nicht_im_repository(pfad, ausgeschlossen):
+    """S4: auch nicht, wenn eine Kopie außerhalb von data/ liegt."""
+    lauf = subprocess.run(
+        ["git", "-c", "core.excludesFile=/dev/null", "check-ignore", "-q", "--no-index", pfad], cwd=WURZEL)
+    assert (lauf.returncode == 0) is ausgeschlossen
