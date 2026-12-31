@@ -531,7 +531,7 @@ def _gueltig_fuer_den_server(welt):
     gesperrt = {z["exemplar"] for z in welt.zeilen("besondere") if z["entscheidung"] is None}
     assert gesperrt <= {x for x, z in verkauf.items() if z["zurueckgehalten"]}
     gesperrt |= {x for x, z in verkauf.items() if z["zurueckgehalten"]}
-    gesperrt |= {x for x, z in verkauf.items() if z["hinweis"] == PRUEFUNG_AUSSTEHT}
+    gesperrt |= {x for x, z in verkauf.items() if z["hinweis"] in (PRUEFUNG_AUSSTEHT, VON_HAND, TITEL_FEHLT)}
     assert not gesperrt & sichtbar
 
 
@@ -621,8 +621,9 @@ def test_die_frage_zur_einordnung_bleibt_auch_kyrillisch_unter_der_grenze(welt):
 
 # --- Noch nicht geprüft ---
 
+@pytest.mark.parametrize("korrigiert", [False, True])
 @pytest.mark.parametrize("warum", ["tageslimit", "bild_fehlt"])
-def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, warum):
+def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, warum, korrigiert):
     """GR1: Auf den neuen Fotos kann stehen, was es besonders macht."""
     buecher = _regal(welt)
     titel = sorted(buecher)[0]
@@ -642,7 +643,8 @@ def test_mit_unverarbeiteten_nachfotos_steht_ein_buch_in_keiner_liste(welt, waru
     datei = welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
     if warum == "bild_fehlt":
         datei.unlink()
-    _korrigieren(welt, x, "verlag", "Ein anderer Verlag", 40)  # auch dann wird noch nicht gefragt
+    if korrigiert:  # auch dann wird noch nicht gefragt
+        _korrigieren(welt, x, "verlag", "Ein anderer Verlag", 40)
     welt.lauf()
     assert _gelistet(welt) == alle - {x} == _verpackt(welt)
     zeile = _verkauf(welt)[x]
