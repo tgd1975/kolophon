@@ -34,6 +34,17 @@ def ereignis_gilt(art: str, daten: dict) -> bool:
     return vertrag.ist_gueltig("ereignisse/ereignis", ereignis)
 
 
+@pytest.mark.parametrize("feld", ["kennung", "geraet", "zeitpunkt", "sammlung", "art", "daten"])
+def test_pflichtfelder_jedes_ereignisses(feld):
+    ereignis = {
+        "kennung": UUID, "geraet": UUID, "zeitpunkt": ZEIT, "sammlung": "probe-a",
+        "art": "status_geaendert", "daten": {"exemplar": UUID, "status": "offen"},
+    }
+    assert vertrag.ist_gueltig("ereignisse/ereignis", ereignis)
+    del ereignis[feld]
+    assert not vertrag.ist_gueltig("ereignisse/ereignis", ereignis)
+
+
 @pytest.mark.parametrize(("art", "daten"), PFLICHT, ids=[f"{a}-{'-'.join(d)}" for a, d in PFLICHT])
 def test_pflichtfelder_je_ereignisart(art, daten):
     assert ereignis_gilt(art, daten)
