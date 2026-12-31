@@ -30,8 +30,10 @@ _CHECKPOINT = "checkpoint gibt es dort nicht"
 _GLOBAL = "globale temporäre Views gibt es dort nicht"
 _CONF = "diese Spark-Einstellung lässt sich dort nicht setzen"
 _TRIGGER = "Streams brauchen dort trigger(availableNow=True)"
+_ONCE = "trigger(once=True) ist dort veraltet; availableNow=True nehmen"
 
-ATTRIBUTE = dict.fromkeys(("sparkContext", "rdd", "_jvm", "_jsc", "_jdf", "_sc", "_jsparkSession"), _RDD)
+ATTRIBUTE = dict.fromkeys(("sparkContext", "rdd", "_jvm", "_jsc", "_jdf", "_sc", "_jsparkSession",
+                           "SparkContext", "SparkConf", "SQLContext", "HiveContext"), _RDD)
 IMPORTE = dict.fromkeys(("SparkContext", "SparkConf", "SQLContext", "HiveContext", "RDD"), _RDD)
 AUFRUFE = {
     **dict.fromkeys(("persist", "unpersist", "cacheTable", "uncacheTable", "clearCache"), _CACHE),
@@ -48,7 +50,12 @@ SQL = [(re.compile(muster, re.IGNORECASE), grund) for muster, grund in (
 # Außerhalb von spark.sql(...) nur in Großschreibung, damit gewöhnliche Texte nicht auffallen.
 SQL_IN_TEXTEN = [(re.compile(m.pattern), grund) for m, grund in SQL]
 HIVE_VARIABLE = re.compile(r"\$\{[^}]*\}")
-SET_BEFEHL = re.compile(r"^\s*SET\s+(spark\.[\w.]+)", re.IGNORECASE)
+SET_BEFEHL = re.compile(r"(?:\A|;)\s*(SET)\s+(spark\.[\w.]+)", re.IGNORECASE)
+GLOBAL_TEMP = re.compile(r"\bglobal_temp\.", re.IGNORECASE)
+# Zeichenketten zuerst, damit "--" und "/*" darin nicht als Kommentar gelten.
+SQL_TEILE = re.compile(
+    r"""'(?:''|\\.|[^'\\])*'|"(?:""|\\.|[^"\\])*"|`[^`]*`|(--[^\n]*|/\*.*?\*/)""", re.DOTALL
+)
 
 
 @dataclass(frozen=True, order=True)
@@ -61,15 +68,19 @@ class Befund:
         return f"{self.datei}:{self.zeile}: {self.grund}"
 
 
-def _sql_gruende(text):
-    gruende = [grund for muster, grund in SQL if muster.search(text)]
-    if "global_temp." in text.lower():
-        gruende.append(_GLOBAL)
-    if HIVE_VARIABLE.search(text):
-        gruende.append("Hive-Variablen ${...} gibt es dort nicht")
-    if (treffer := SET_BEFEHL.match(text)) and treffer[1] not in ERLAUBTE_EINSTELLUNGEN:
-        gruende.append(_CONF)
-    return gruende
+def _ohne_kommentare(sql):
+    """Ersetzt Kommentare durch ihre Zeilenumbrüche, damit die Zeilennummern stimmen."""
+    return SQL_TEILE.sub(lambda t: "\n" * t[1].count("\n") + " " if t[1] else t[0], sql)
+
+
+def _sql_funde(sql):
+    """(Stelle, Grund) je Fundstelle in SQL ohne Kommentare, auch über Zeilen und Anweisungen hinweg."""
+    for muster, grund in [*SQL, (GLOBAL_TEMP, _GLOBAL), (HIVE_VARIABLE, "Hive-Variablen ${...} gibt es dort nicht")]:
+        for treffer in muster.finditer(sql):
+            yield treffer.start(), grund
+    for treffer in SET_BEFEHL.finditer(sql):
+        if treffer[2] not in ERLAUBTE_EINSTELLUNGEN:
+            yield treffer.start(1), _CONF
 
 
 def _text_gruende(text):
@@ -89,51 +100,129 @@ def _text(knoten):
     return None
 
 
-def _kette(knoten):
-    """Die Namen und Aufrufe links vom letzten Aufruf, z. B. df.writeStream.option(...)."""
-    while True:
-        if isinstance(knoten, ast.Call):
-            knoten = knoten.func
-        elif isinstance(knoten, ast.Attribute):
-            yield knoten.attr
-            knoten = knoten.value
-        else:
-            return
+def _zuweisungen(baum):
+    """Name -> alle Werte, die ihm irgendwo in der Datei zugewiesen werden."""
+    werte = {}
+    for knoten in ast.walk(baum):
+        ziele = knoten.targets if isinstance(knoten, ast.Assign) else \
+            [knoten.target] if isinstance(knoten, ast.AnnAssign | ast.NamedExpr) and knoten.value else []
+        for ziel in ziele:
+            if isinstance(ziel, ast.Name):
+                werte.setdefault(ziel.id, []).append(knoten.value)
+    return werte
 
 
-def _aufruf_gruende(knoten):
+def _moegliche_texte(knoten, werte, gesehen=frozenset()):
+    """Was an dieser Stelle als Text stehen kann; Unbekanntes innerhalb eines Textes wird zu "x"."""
+    if (text := _text(knoten)) is not None:
+        return [text]
+    if isinstance(knoten, ast.Name) and knoten.id not in gesehen:
+        return [t for w in werte.get(knoten.id, []) for t in _moegliche_texte(w, werte, gesehen | {knoten.id})]
+    if isinstance(knoten, ast.BinOp) and isinstance(knoten.op, ast.Add):
+        links = _moegliche_texte(knoten.left, werte, gesehen)
+        rechts = _moegliche_texte(knoten.right, werte, gesehen)
+        return [a + b for a in links or ["x"] for b in rechts or ["x"]] if links or rechts else []
+    if isinstance(knoten, ast.BinOp) and isinstance(knoten.op, ast.Mod):
+        return _moegliche_texte(knoten.left, werte, gesehen)
+    if isinstance(knoten, ast.Call) and isinstance(knoten.func, ast.Attribute):
+        if knoten.func.attr == "dedent" and knoten.args:
+            return _moegliche_texte(knoten.args[0], werte, gesehen)
+        if knoten.func.attr in ("format", "format_map", "strip", "lstrip", "rstrip"):
+            return _moegliche_texte(knoten.func.value, werte, gesehen)
+    return []
+
+
+class _Datei:
+    """Was eine Datei über ihre Variablen verrät. Geltungsbereiche werden nicht unterschieden."""
+
+    def __init__(self, baum):
+        self.werte = _zuweisungen(baum)
+        self.mit_trigger = {
+            wurzel.id for k in ast.walk(baum)
+            if isinstance(k, ast.Call) and isinstance(k.func, ast.Attribute) and k.func.attr == "trigger"
+            and isinstance(wurzel := self._wurzel(k.func.value), ast.Name)
+        }
+
+    @staticmethod
+    def _wurzel(knoten):
+        while isinstance(knoten, ast.Call | ast.Attribute):
+            knoten = knoten.func if isinstance(knoten, ast.Call) else knoten.value
+        return knoten
+
+    def kette(self, knoten, gesehen=frozenset()):
+        """Die Namen und Aufrufe links vom letzten Aufruf, z. B. df.writeStream.option(...), auch über Variablen."""
+        while True:
+            if isinstance(knoten, ast.Call):
+                knoten = knoten.func
+            elif isinstance(knoten, ast.Attribute):
+                yield knoten.attr
+                knoten = knoten.value
+            elif isinstance(knoten, ast.Name) and knoten.id not in gesehen:
+                if knoten.id in self.mit_trigger:
+                    yield "trigger"
+                for wert in self.werte.get(knoten.id, []):
+                    yield from self.kette(wert, gesehen | {knoten.id})
+                return
+            else:
+                return
+
+    def texte(self, knoten):
+        return _moegliche_texte(knoten, self.werte)
+
+
+def _schluessel(knoten, datei):
+    """Die Einstellungen, die conf.set(...) oder builder.config(...) setzen."""
+    stellen = knoten.args[:1] + [k.value for k in knoten.keywords if k.arg == "key"]
+    for k in knoten.keywords:
+        if k.arg == "map" and isinstance(k.value, ast.Dict):
+            stellen += [s for s in k.value.keys if s is not None]
+    return [t for stelle in stellen for t in datei.texte(stelle)]
+
+
+def _aufruf_gruende(knoten, datei):
     if not isinstance(knoten.func, ast.Attribute):
         return
-    name, davor = knoten.func.attr, list(_kette(knoten.func.value))
-    erstes = _text(knoten.args[0]) if knoten.args else None
+    name, davor = knoten.func.attr, list(datei.kette(knoten.func.value))
     if name in AUFRUFE:
         yield AUFRUFE[name]
     if name == "cache" and not knoten.args and not knoten.keywords:
         yield _CACHE
-    if name == "set" and davor[:1] == ["conf"] and erstes and erstes not in ERLAUBTE_EINSTELLUNGEN:
+    verboten = any(s not in ERLAUBTE_EINSTELLUNGEN for s in _schluessel(knoten, datei)) \
+        if name in ("set", "config") else False
+    if name == "set" and davor[:1] == ["conf"] and verboten:
         yield _CONF
     if "builder" in davor:
         if name == "master":
             yield "die Sitzung stellt dort Databricks bereit; kein master()"
-        if name == "config" and erstes and erstes not in ERLAUBTE_EINSTELLUNGEN:
+        if name == "config" and verboten:
             yield _CONF
-    if name == "trigger" and {k.arg for k in knoten.keywords} & {"processingTime", "continuous"}:
+    ausloeser = {k.arg for k in knoten.keywords}
+    if name == "trigger" and ausloeser & {"processingTime", "continuous"}:
         yield _TRIGGER
+    if name == "trigger" and "once" in ausloeser:
+        yield _ONCE
     if name in ("start", "toTable") and "writeStream" in davor and "trigger" not in davor:
         yield _TRIGGER
+
+
+def _sql_argumente(knoten):
+    """Die Argumente von spark.sql(...), expr(...) und selectExpr(...)."""
+    if not isinstance(knoten, ast.Call):
+        return []
+    name = getattr(knoten.func, "attr", getattr(knoten.func, "id", None))
+    if name not in ("sql", "expr", "selectExpr"):
+        return []
+    return knoten.args + [k.value for k in knoten.keywords if k.arg == "sqlQuery"]
 
 
 def _python(quelle):
     """(Zeile, letzte Zeile, Grund) je Fundstelle."""
     baum = ast.parse(quelle)
-    # Alleinstehende Texte sind Erklärungen, kein Code.
-    erklaerungen = {id(k.value) for k in ast.walk(baum) if isinstance(k, ast.Expr) and _text(k.value) is not None}
-    sql_texte = {
-        id(k.args[0]) for k in ast.walk(baum)
-        if isinstance(k, ast.Call) and k.args and isinstance(k.func, ast.Attribute | ast.Name)
-        and (k.func.attr if isinstance(k.func, ast.Attribute) else k.func.id) in ("sql", "expr", "selectExpr")
-    }
-    teile = {id(t) for k in ast.walk(baum) if isinstance(k, ast.JoinedStr) for t in k.values}
+    datei = _Datei(baum)
+    # Alleinstehende Texte sind Erklärungen, kein Code. SQL-Argumente werden beim Aufruf geprüft.
+    erledigt = {id(k.value) for k in ast.walk(baum) if isinstance(k, ast.Expr) and _text(k.value) is not None}
+    erledigt |= {id(a) for k in ast.walk(baum) for a in _sql_argumente(k)}
+    erledigt |= {id(t) for k in ast.walk(baum) if isinstance(k, ast.JoinedStr) for t in k.values}
     for knoten in ast.walk(baum):
         gruende = []
         if isinstance(knoten, ast.Attribute) and knoten.attr in ATTRIBUTE:
@@ -146,21 +235,21 @@ def _python(quelle):
             elif modul.startswith("pyspark"):
                 gruende = [IMPORTE[n] for n in namen if n in IMPORTE]
         elif isinstance(knoten, ast.Call):
-            gruende = list(_aufruf_gruende(knoten))
-        elif id(knoten) not in teile | erklaerungen and (text := _text(knoten)) is not None:
-            gruende = _sql_gruende(text) if id(knoten) in sql_texte else _text_gruende(text)
+            gruende = list(_aufruf_gruende(knoten, datei))
+            for argument in _sql_argumente(knoten):
+                for text in datei.texte(argument):
+                    gruende += [grund for _, grund in _sql_funde(_ohne_kommentare(text))]
+        elif id(knoten) not in erledigt and (text := _text(knoten)) is not None:
+            gruende = _text_gruende(text)
         for grund in gruende:
             yield knoten.lineno, knoten.end_lineno, grund
 
 
 def _sql(quelle):
-    def leeren(treffer):
-        return "\n" * treffer[0].count("\n")
-
-    ohne_kommentare = re.sub(r"(?s:/\*.*?\*/)|--[^\n]*", leeren, quelle)
-    for nummer, zeile in enumerate(ohne_kommentare.splitlines(), 1):
-        for grund in _sql_gruende(zeile):
-            yield nummer, nummer, grund
+    sql = _ohne_kommentare(quelle)
+    for stelle, grund in _sql_funde(sql):
+        zeile = sql.count("\n", 0, stelle) + 1
+        yield zeile, zeile, grund
 
 
 def pruefe_datei(datei):
