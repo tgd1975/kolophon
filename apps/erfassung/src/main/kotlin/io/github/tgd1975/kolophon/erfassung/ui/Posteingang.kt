@@ -134,7 +134,7 @@ fun Posteingang(modell: AppModell, stand: Stand) {
             item {
                 Hinweis(
                     "Am Handy sind nur die ersten Verkaufsvorschläge. " +
-                        "Weitere Bücher mit Hindernis können hier fehlen.",
+                        "Weitere Bücher mit offenen Fragen können hier fehlen.",
                 )
             }
         }

@@ -358,13 +358,13 @@ class HindernisTest {
     @Test
     fun sindNichtAlleVorschlaegeAmHandySagtDerPosteingangDas() {
         modell { vorschlaege(vorschlag(1, VON_HAND), weiter = "weiter-1") }
-        zeige("Am Handy sind nur die ersten Verkaufsvorschläge. Weitere Bücher mit Hindernis können hier fehlen.")
+        zeige("Am Handy sind nur die ersten Verkaufsvorschläge. Weitere Bücher mit offenen Fragen können hier fehlen.")
     }
 
     @Test
     fun sindAlleVorschlaegeDaStehtKeinHinweisDazu() {
         modell { vorschlaege(vorschlag(1, VON_HAND)) }
         zeige(VON_HAND)
-        fehlt("Weitere Bücher mit Hindernis")
+        fehlt("Weitere Bücher mit offenen Fragen")
     }
 }
