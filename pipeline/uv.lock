@@ -161,11 +161,11 @@ spark = [
 name = "kolophon-pipeline"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "spark"]
 dependencies = [
     { name = "kolophon-contracts" },
     { name = "kolophon-core" },
     { name = "pillow" },
-    { name = "pyspark-client" },
 ]
 
 [package.dev-dependencies]
@@ -173,13 +173,15 @@ dev = [
     { name = "kolophon-lokal" },
     { name = "pytest" },
 ]
+spark = [
+    { name = "pyspark-client" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "kolophon-contracts", editable = "../contracts" },
     { name = "kolophon-core", editable = "../core" },
     { name = "pillow", specifier = ">=11,<13" },
-    { name = "pyspark-client", specifier = "==4.1.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -187,6 +189,7 @@ dev = [
     { name = "kolophon-lokal", editable = "../lokal" },
     { name = "pytest", specifier = ">=8,<10" },
 ]
+spark = [{ name = "pyspark-client", specifier = "==4.1.0" }]
 
 [[package]]
 name = "numpy"

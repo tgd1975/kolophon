@@ -7,7 +7,6 @@ dependencies = [
     "kolophon-contracts",
     "kolophon-core",
     "pillow>=11,<13",
-    "pyspark-client==4.1.0",
 ]
 
 [project.scripts]
@@ -20,6 +19,11 @@ kolophon-lokal = { path = "../lokal", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "kolophon-lokal"]
+# Lokal der Weg zu Spark. In Databricks bringt die Laufzeit ihren eigenen mit.
+spark = ["pyspark-client==4.1.0"]
+
+[tool.uv]
+default-groups = ["dev", "spark"]
 
 [build-system]
 requires = ["uv_build==0.14.0"]
