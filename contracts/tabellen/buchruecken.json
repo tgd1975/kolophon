@@ -1,0 +1,23 @@
+{
+  "name": "buchruecken",
+  "schicht": "bronze",
+  "beschreibung": "Funde auf Fotos, ohne Lesung. Die Kennung folgt aus Bild und Rahmen; gibt es sie schon, entsteht keine Zeile.",
+  "schluessel": [
+    "buchruecken"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "buchruecken", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Fundes"},
+    {"name": "bild", "typ": "STRING", "pflicht": true, "beschreibung": "Foto"},
+    {"name": "aufnahme", "typ": "STRING", "pflicht": true, "beschreibung": "Aufnahme"},
+    {"name": "ki_antwort_finden", "typ": "STRING", "pflicht": true, "beschreibung": "Zeile in ki_antworten, die den Rahmen lieferte"},
+    {"name": "x", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Rahmen links, 0 bis 1"},
+    {"name": "y", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Rahmen oben, 0 bis 1"},
+    {"name": "breite", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Anteil der Fotobreite"},
+    {"name": "hoehe", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Anteil der Fotohöhe"},
+    {"name": "winkel", "typ": "DOUBLE", "pflicht": true, "beschreibung": "Grad gegen die Senkrechte"},
+    {"name": "boden_im_bild", "typ": "INT", "pflicht": true, "beschreibung": "Regalboden im Foto, von oben ab 1"},
+    {"name": "sha256", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme des freigestellten, waagrecht gedrehten Ausschnitts"},
+    {"name": "gefunden", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Antwort, die den Fund zuerst lieferte; ordnet die Funde"}
+  ]
+}

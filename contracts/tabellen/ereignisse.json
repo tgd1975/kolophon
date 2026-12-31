@@ -1,0 +1,17 @@
+{
+  "name": "ereignisse",
+  "schicht": "bronze",
+  "beschreibung": "Eine Zeile je angenommenem Ereignis (ereignisse/<kennung>.json), auch mit noch unbekanntem Ziel.",
+  "schluessel": [
+    "ereignis"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Ereignisses"},
+    {"name": "art", "typ": "STRING", "pflicht": true, "beschreibung": "Ereignisart"},
+    {"name": "geraet", "typ": "STRING", "pflicht": true, "beschreibung": "Gerät"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Gerät"},
+    {"name": "empfangen", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Server"},
+    {"name": "daten", "typ": "STRING", "pflicht": true, "beschreibung": "daten als JSON, unverändert"}
+  ]
+}

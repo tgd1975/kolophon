@@ -1,0 +1,29 @@
+{
+  "backend": "lokal",
+  "version": "0.1.0",
+  "api": "v1",
+  "mindestversion_app": "0.1.0",
+  "faehigkeiten": [
+    "captures",
+    "results",
+    "changes",
+    "events",
+    "images",
+    "verkauf"
+  ],
+  "sammlung": {
+    "kennung": "probe-a",
+    "name": "Probesammlung",
+    "zweck": "aufloesen"
+  },
+  "stand": null,
+  "datenbestand": "00000000-0000-4000-8000-000000000061",
+  "letzte_aenderung": 0,
+  "letzte_rueckmeldung": 0,
+  "grenzen": {
+    "bild_bytes": 1000000,
+    "bild_pixel": 1000000,
+    "bilder_je_aufnahme": 100,
+    "json_bytes": 100000
+  }
+}

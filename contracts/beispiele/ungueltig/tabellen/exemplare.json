@@ -1,0 +1,27 @@
+{
+  "exemplar": "00000000-0000-4000-8000-000000000021",
+  "ausgabe": null,
+  "aufnahme": "00000000-0000-4000-8000-000000000001",
+  "buchruecken": [
+    "00000000-0000-4000-8000-000000000081"
+  ],
+  "ruecken_sha256": "7de080b2000430abd071d640c5737cda8dfd6bcdc2c367d3aa9c0d02107ecaec",
+  "erkennung": "unlesbar",
+  "sicherheit": null,
+  "bestaetigt": false,
+  "gelesen_autor": null,
+  "gelesen_titel": null,
+  "gelesen_verlag": null,
+  "gelesen_sprache": null,
+  "gelesen_schrift": null,
+  "isbn_gescannt": null,
+  "zustand": null,
+  "status": null,
+  "breite_relativ": 0.05,
+  "hoehe_relativ": 0.8,
+  "signiert": null,
+  "widmung": null,
+  "gattung": null,
+  "merkmale": [],
+  "katalogtreffer": null
+}

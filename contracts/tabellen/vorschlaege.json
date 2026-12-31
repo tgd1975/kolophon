@@ -1,0 +1,18 @@
+{
+  "name": "vorschlaege",
+  "schicht": "silber",
+  "beschreibung": "Mögliche Ausgaben je Exemplar aus den Katalogen.",
+  "schluessel": [
+    "exemplar",
+    "ausgabe"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "ausgabe", "typ": "STRING", "pflicht": true, "beschreibung": "Ausgabe"},
+    {"name": "rang", "typ": "INT", "pflicht": true, "beschreibung": "1 ist der beste"},
+    {"name": "gewaehlt", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "von der KI aus der Liste gewählt"},
+    {"name": "begruendung", "typ": "STRING", "pflicht": false, "beschreibung": "Begründung der Wahl"},
+    {"name": "katalogantwort", "typ": "STRING", "pflicht": false, "beschreibung": "Herkunft in katalogantworten"}
+  ]
+}

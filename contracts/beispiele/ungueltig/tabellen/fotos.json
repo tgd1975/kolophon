@@ -1,0 +1,14 @@
+{
+  "bild": "00000000-0000-4000-8000-000000000011",
+  "aufnahme": "00000000-0000-4000-8000-000000000001",
+  "reihenfolge": 1,
+  "sha256": null,
+  "datei": "bilder/88dd2d78578c11db2c71728837699afa74953233c35140e3cf34579a2f3a504d.jpg",
+  "kasten": "K03",
+  "boden": "B2",
+  "aufgenommen": "2030-03-04T09:15:00Z",
+  "breite": 4000,
+  "hoehe": 3000,
+  "bewegung_x": null,
+  "bewegung_y": null
+}

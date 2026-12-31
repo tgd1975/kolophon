@@ -55,8 +55,8 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 | Modus | Gedacht für | Verarbeitung | Rückmeldung |
 | --- | --- | --- | --- |
 | Ganzer Kasten | erste Erfassung ganzer Räume | Databricks, alle Bilder eines Kastens parallel | je Kasten |
-| Regalfoto | Nachfotos, kleine Regale | Backend, Foto für Foto | je Boden |
-| Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text im Backend | je Buch |
+| Regalfoto | Nachfotos, kleine Regale | Pipeline, Foto für Foto | je Boden |
+| Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text in der Pipeline | je Buch |
 
 ### Erfassen: Regalfoto
 
@@ -118,8 +118,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 
 **Einzelaufnahmen, Rückstau und Fehler**
 
-- **Schneller Weg für Regalfotos und einzelne Bücher:** Das Backend nimmt das Foto an, ruft Mistral direkt auf und schickt das Ergebnis an die App. Dasselbe Ergebnis landet in Bronze.
-- **Gründlicher Weg:** Databricks übernimmt Silber und Gold. Neue Dateien erkennt es laut [Dokumentation](https://docs.databricks.com/jobs/file-arrival-triggers) nur etwa im Minutentakt, dazu kommt die Laufzeit. Für die erste Rückmeldung ist das zu träge.
+- **Ein Weg für alles:** Auch Regalfotos und einzelne Bücher laufen über die Pipeline. Der Server stößt sie nach dem Abschluss selbst an, denn neue Dateien erkennt Databricks laut [Dokumentation](https://docs.databricks.com/jobs/file-arrival-triggers) nur etwa im Minutentakt. Ein schneller Weg an der Pipeline vorbei ist zurückgestellt ([Entscheidung 0015](entscheidungen/0015-uebergabe-ueber-dateien.md)).
 - **Rückstau:** Fotografierst du schneller, als verarbeitet wird, wächst nur die Warteschlange. Jedes Foto hat eine feste Kennung, daher erzeugt ein wiederholter Upload keine Dubletten.
 - **Fehler:** Fehlgeschlagene Schritte wiederholen sich automatisch. Erst nach mehreren Versuchen erscheint das Foto im Posteingang.
 
@@ -150,18 +149,24 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Schicht | Tabelle | Inhalt |
 | --- | --- | --- |
 | Bronze | `fotos` | Originalfoto, Standort, Aufnahmezeit, Prüfsumme gegen Dubletten |
-| Bronze | `buchruecken` | freigestelltes Bild, Position im Foto, Rohantwort der KI, Modell- und Prompt-Version |
+| Bronze | `buchruecken` | Fund: Position im Foto und freigestelltes Bild |
+| Bronze | `ki_antworten` | jeder KI-Aufruf mit Rohantwort, Modell- und Prompt-Version |
+| Bronze | `ereignisse` | Änderungen aus der App, wie empfangen |
 | Silber | `ausgaben` | Autoren, Übersetzer, Illustratoren, Titel, Originaltitel und Originalsprache, Reihe mit Bandnummer, Verlag, Auflage, Erscheinungs- und Druckjahr, ISBN, Sprache, Originalschreibweise, Umschrift, Katalognummer |
 | Silber | `exemplare` | ein Eintrag je physischem Buch: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
 | Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
 | Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
+| Silber | `vorschlaege` | mögliche Ausgaben je Exemplar aus den Katalogen |
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
-| Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, ISBN-Liste, Paket, angenommen ja/nein |
+| Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, Sperre, Paket, angenommen ja/nein |
+| Gold Verkauf | `isbn_listen`, `pakete`, `kennzahlen` | Listen in Blöcken zu 100, Paketzuordnung, Stand der Kennzahlen |
 | Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit, deine Entscheidung |
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
-| Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler, an die App gemeldet |
-| Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge, Bewegungsdaten, vollständig ja/nein |
-| Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild, Barcode, gelesener Text |
+| Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler |
+| Technik | `rueckmeldungen`, `aenderungen` | nummerierte Einträge für Posteingang und Abgleich |
+| Technik | `verarbeitet` | Ereignisse, die in den Gold-Tabellen schon wirken |
+| Bronze | `aufnahmen` | Kasten, Regalfoto oder Buch, Bilder in Reihenfolge; erst, wenn vollständig |
+| Bronze | `buchseiten` | Vorderseite, Rücken, Rückseite, Impressum: Bild und Barcode |
 | Bronze | `katalogantworten` | Anfrage, Quelle, Zeitpunkt und Rohantwort; Grundlage für eine Neuberechnung ohne neue Abfragen |
 | Bronze | `importe` | Buchdaten aus BOOKcook, Zeile für Zeile, mit Datei und Profilversion; nur Bibliothek |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
@@ -393,9 +398,13 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 | `GET /v1/info` | welches Backend, wie aktuell, welche Funktionen |
 | `GET /v1/changes?since=…` | neue, geänderte und gelöschte Einträge |
 | `POST /v1/events` | Änderungen aus der App: Notiz, Lesestatus, Korrektur, Status |
-| `POST /v1/captures` | Aufnahmen hochladen: Kasten, Regalfoto oder Buch |
+| `POST /v1/captures` | Aufnahmen hochladen: Kasten, Regalfoto oder Buch; Bilder einzeln, dann Abschluss |
 | `GET /v1/results?since=…` | Rückmeldungen für den Posteingang |
 | `GET /v1/images/{hash}` | Thumbnail in gewünschter Größe |
+| `GET /v1/verkauf/vorschlaege` | Verkaufsweg je Buch; nur Databricks |
+| `GET /v1/verkauf/listen` | ISBN-Listen; nur Databricks |
+| `GET /v1/verkauf/besondere` | besondere Bücher; nur Databricks |
+| `GET /v1/verkauf/kennzahlen` | Kennzahlen zum Verkauf; nur Databricks |
 | `POST /v1/imports` | Datei einlesen, zuerst nur als Vorschau; nur Synology |
 | `GET /v1/exports/{profil}` | Datei für BOOKcook oder andere Programme; nur Synology |
 
@@ -404,7 +413,7 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 3. **Änderungen als Ereignisse:** Jede Änderung hat eine eigene Kennung. Sie darf doppelt oder über beide Backends ankommen und zählt trotzdem nur einmal.
 4. **Eine Nummerierung:** Änderungsnummern für den Katalog vergibt nur die Pipeline, je Sammlung getrennt; sie passen daher auf beiden Seiten. Notizen und Lesestatus nummeriert das Synology selbst. Die App behält eigene Änderungen, bis die zuständige Seite sie bestätigt. Ein Wechsel des Backends verliert so nichts.
 5. **Konflikte:** Bei Notizen und Angaben gilt die jüngste Änderung je Feld. Bestätigte Angaben schlagen immer die KI.
-6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, zeigt der Zugriffstest vorab. Laut derselben Anleitung gilt die Anmeldung per Token für Adressen unter `/api/`. Ob `/v1` deshalb überall unter `/api` liegt und wie der Schlüssel der Sammlung daneben mitgeschickt wird, legt der Vertrag nach diesem Test fest.
+6. **Anmeldung getrennt:** Das Plugin gibt jedem Gerät einen eigenen Schlüssel. Die Databricks App verlangt eine [OAuth-Anmeldung](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/connect-local); ob das vom Handy aus bequem geht, zeigt der Zugriffstest vorab. Laut derselben Anleitung gilt die Anmeldung per Token für Adressen unter `/api/`. Deshalb ist der Pfad vor `/v1` einstellbar, und der Geräteschlüssel steht in einem eigenen Kopf, `X-Kolophon-Geraet`.
 7. **Ein Zugang, eine Sammlung:** Jeder Schlüssel gilt für genau eine Sammlung. Das Synology und die Bibliotheks-App können andere Sammlungen gar nicht lesen.
 
 ## Databricks und Mistral
@@ -413,7 +422,7 @@ Databricks hostet laut [Dokumentation](https://docs.databricks.com/aws/en/large-
 
 | Punkt | Stand laut Dokumentation | Folge für das Konzept |
 | --- | --- | --- |
-| Anbindung | Databricks erlaubt [eigene Anbieter](https://docs.databricks.com/aws/en/ai-gateway/model-provider-services) mit Adresse und Schlüssel | das Backend ruft Mistral für die schnelle Rückmeldung direkt auf; für Bulk-Modus, Silber und Gold muss Databricks Mistral selbst erreichen |
+| Anbindung | Databricks erlaubt [eigene Anbieter](https://docs.databricks.com/aws/en/ai-gateway/model-provider-services) mit Adresse und Schlüssel | Mistral ruft nur die Pipeline auf, also muss Databricks Mistral selbst erreichen |
 | Internetzugriff | [Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations): nur freigegebene Domains, ohne Liste | Mistral, Kataloge und Buchdienste einzeln prüfen |
 | Kontingent | Free Edition: bei Überschreitung Stopp für den Tag, in Extremfällen für den Monat | in Etappen verarbeiten, Fortschritt speichern |
 | Nutzung | Free Edition: nur nicht kommerziell | für den Privathaushalt gedacht |

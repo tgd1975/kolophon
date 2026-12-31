@@ -1,0 +1,15 @@
+{
+  "name": "kennzahlen",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Stand der Kennzahlen für GET /v1/verkauf/kennzahlen. kennzahl: uebrig_je_kasten, je_schritt, ankauf_gescannt, ankauf_angenommen, besondere, besondere_offen, offene_pruefungen, ki_kosten_usd, trefferquote.",
+  "schluessel": [
+    "kennzahl",
+    "gruppe"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "kennzahl", "typ": "STRING", "pflicht": true, "beschreibung": "Name"},
+    {"name": "gruppe", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten, Schritt, Gruppe, Art des Werts oder Sprache; sonst gesamt"},
+    {"name": "wert", "typ": "DOUBLE", "pflicht": false, "beschreibung": "Zahl; leer: nicht gemessen"}
+  ]
+}

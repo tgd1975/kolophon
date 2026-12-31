@@ -1,0 +1,20 @@
+{
+  "name": "standorte",
+  "schicht": "silber",
+  "beschreibung": "Standorte mit Verlauf.",
+  "schluessel": [
+    "exemplar",
+    "gueltig_von"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
+    {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
+    {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden"},
+    {"name": "reihe", "typ": "INT", "pflicht": false, "beschreibung": "1 ist vorn"},
+    {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
+    {"name": "gueltig_von", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "ab"},
+    {"name": "gueltig_bis", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "bis; leer heißt aktuell"}
+  ]
+}

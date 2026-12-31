@@ -1,0 +1,9 @@
+{
+  "fehler": {
+    "code": "anfrage_ungueltig",
+    "meldung": "Ein Feld passt nicht.",
+    "details": {
+      "wert": "x"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "fehler": {
+    "code": "nicht_angemeldet",
+    "meldung": "Der Geräteschlüssel gilt nicht.",
+    "details": null
+  }
+}

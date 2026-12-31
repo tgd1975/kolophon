@@ -2,9 +2,12 @@
 
 Pipeline und zwei Android-Apps, die aus Regalfotos eine Bibliothek machen. Details: `docs/konzept.md` und `docs/architektur.md`.
 
-Stand: Umsetzung von Phase 1 hat begonnen. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
+Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehle hier eintragen, sobald es sie gibt. Keine Befehle erfinden.
 
 ## Befehle
+
+- Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
+- Vertrag testen (Schemas, Beispiele, OpenAPI): `uv run --directory contracts pytest 2>&1 | cat`
 
 Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/README.md`):
 
@@ -12,8 +15,6 @@ Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/RE
 - `uv run --directory lokal pytest` – schnelle Tests ohne Dienste
 - `uv run --directory lokal pytest -m dienste` – Tests mit Diensten, einige Minuten; die Testumgebung muss gestoppt sein
 - `uv run --project lokal python -m kolophon_lokal.serverless pipeline/` – findet Aufrufe, die Databricks Serverless nicht kann (sobald es `pipeline/` gibt)
-
-- Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
 
 ## Regeln
 

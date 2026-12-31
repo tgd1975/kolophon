@@ -1,0 +1,153 @@
+{
+  "eintraege": [
+    {
+      "nummer": 1,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "foto",
+      "kennung": "00000000-0000-4000-8000-000000000011",
+      "geloescht": false,
+      "daten": {
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "bild": "00000000-0000-4000-8000-000000000011",
+        "stand": "verarbeitet",
+        "buecher": 27,
+        "meldung": null
+      }
+    },
+    {
+      "nummer": 2,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "boden",
+      "kennung": "00000000-0000-4000-8000-000000000071",
+      "geloescht": false,
+      "daten": {
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "kasten": "K03",
+        "boden": "B2",
+        "buecher": 27,
+        "unsicher": 3,
+        "unlesbar": 1
+      }
+    },
+    {
+      "nummer": 3,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "kasten",
+      "kennung": "00000000-0000-4000-8000-000000000001",
+      "geloescht": false,
+      "daten": {
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "kasten": "K03",
+        "boeden": 6,
+        "buecher": 168,
+        "unsicher": 9,
+        "unlesbar": 2,
+        "luecken": [
+          {
+            "boden": "B4",
+            "hinweis": "Lücke in der Mitte"
+          }
+        ]
+      }
+    },
+    {
+      "nummer": 4,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000021",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "K03",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 3
+        },
+        "erkennung": "unsicher",
+        "bestaetigt": false,
+        "autor": null,
+        "titel": "Die Gezeiten",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [
+          {
+            "ausgabe": "00000000-0000-4000-8000-000000000031",
+            "quelle": "dnb",
+            "katalognummer": "probe-1",
+            "autoren": [
+              "Aurelia Fantasius"
+            ],
+            "titel": "Die Gezeiten der Papierstadt",
+            "verlag": "Verlag Nirgendwo",
+            "auflage": null,
+            "erscheinungsjahr": 1999,
+            "isbn": "9780000000002",
+            "sprache": "de",
+            "begruendung": null
+          }
+        ],
+        "vorgemerkt": false,
+        "ruecken_bild": "7de080b2000430abd071d640c5737cda8dfd6bcdc2c367d3aa9c0d02107ecaec"
+      }
+    },
+    {
+      "nummer": 5,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000022",
+      "geloescht": true,
+      "daten": null
+    },
+    {
+      "nummer": 6,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000023",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000023",
+        "aufnahme": null,
+        "standort": {
+          "kasten": "K03",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 3
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": null,
+        "titel": "Die Gezeiten",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": null
+      }
+    },
+    {
+      "nummer": 7,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "vormerkung",
+      "kennung": "00000000-0000-4000-8000-000000000052",
+      "geloescht": false,
+      "daten": {
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "bild": "00000000-0000-4000-8000-000000000012",
+        "punkt": {
+          "x": 0.4,
+          "y": 0.5
+        },
+        "art_des_werts": "persoenlich",
+        "grund": "Widmung"
+      }
+    }
+  ],
+  "naechste": 7,
+  "weitere": false
+}

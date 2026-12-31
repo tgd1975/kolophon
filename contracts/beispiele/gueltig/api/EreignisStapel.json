@@ -1,0 +1,15 @@
+{
+  "ereignisse": [
+    {
+      "kennung": "00000000-0000-4000-8000-000000000051",
+      "geraet": "00000000-0000-4000-8000-000000000041",
+      "zeitpunkt": "2030-03-04T09:15:00Z",
+      "sammlung": "probe-a",
+      "art": "status_geaendert",
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "status": "entnommen"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ruecken_lesen",
+  "description": "Was auf einem Buchrücken steht. Unlesbares ist null, nichts wird ergänzt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["autor", "titel", "verlag", "sprache", "schrift", "selbsteinschaetzung"],
+  "properties": {
+    "autor": { "description": "wie auf dem Rücken, mehrere durch ; getrennt", "type": ["string", "null"], "maxLength": 500 },
+    "titel": { "type": ["string", "null"], "maxLength": 500 },
+    "verlag": { "type": ["string", "null"], "maxLength": 500 },
+    "sprache": { "description": "ISO 639-1, etwa de", "type": ["string", "null"], "maxLength": 500 },
+    "schrift": { "description": "ISO 15924, etwa Latn oder Cyrl", "type": ["string", "null"], "maxLength": 500 },
+    "selbsteinschaetzung": { "description": "0 bis 1", "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}
