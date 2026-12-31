@@ -38,4 +38,4 @@ sicher_ab_sicherheit = 0.9
 # so viele falsche und erfundene Titel. Annahme bis zum Pilot.
 titel_je_sprache = 20
 falsche_titel_hoechstens = 2
-erfundene_titel_hoechstens = 1
+erfundene_titel_hoechstens = 0
