@@ -9,7 +9,7 @@ from .hinweise import Pruefung, gruende_von_hand, vereinigt
 from .korrekturen import Angabe, Ereignis, KiAngabe, aktueller_stand
 from .schwellen import Schwellen
 from .sperre import (
-    PRUEFUNG_AUSSTEHT, Entscheidungsart, Freigabe, Sperrangaben, angaben_geaendert,
+    PRUEFUNG_AUSSTEHT, Freigabe, Sperrangaben, angaben_geaendert,
     geltende_entscheidung, sperrangaben, sperrgrund, status_mit_sperre, verkaufsfreigabe,
     will_doch_verkaufen,
 )
@@ -68,7 +68,7 @@ def bewerte_exemplar(
     if begruendung := sperrgrund(angaben):
         stand.pop("paket", None)  # ins Paket geht es nur über die Freigabe
         # Wer entschieden hat, dass es nicht verkauft wird, soll nicht zur Freigabe gebeten werden
-        if geltende_entscheidung(angaben) not in (None, Entscheidungsart.DOCH_VERKAUFEN):
+        if geltende_entscheidung(angaben):  # hier nie `doch_verkaufen`: Das sperrt nicht
             hinweis = None
     elif status in _OHNE_WEG:
         hinweis, begruendung = None, f"Status {status}"

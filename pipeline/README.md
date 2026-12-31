@@ -94,7 +94,8 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   Nach einem Update dieser Regeln einmal einen Lauf anstoßen (`kolophon-pipeline lauf`): Erst er trägt ein, was
   frühere Läufe nicht eingetragen haben.
 - **Abgelegte Aufnahmen** vermerkt die Pipeline in `abgelegt/aufnahme-<aufnahme>.json` mit der Zeit des Ablegens.
-  Sie zählt nur, wenn die Datei selbst keine lesbare Zeit mehr nennt (`schritte/dateien.py`).
+  Sie zählt nur, wenn die Datei selbst keine lesbare Zeit mehr nennt; fehlt der Vermerk dann, holt ein Lauf ihn nach
+  (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
   dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.

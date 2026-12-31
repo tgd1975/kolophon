@@ -68,7 +68,8 @@ def abschluesse(k: Kontext) -> list[dict]:
             ergebnis.append(daten)
         else:
             protokoll.warning("Aufnahme %s ist unbrauchbar und wird abgelegt", name)
-            _vermerke_ablegen(k, name)
+            if kennung := _kennung(name):
+                _vermerke_ablegen(k, kennung)
             k.ablage.ablegen(k.sammlung, "eingang", name)
     return ergebnis
 
@@ -94,13 +95,14 @@ def _kennung(name: str) -> str | None:
     return kennung if vertrag.ist_gueltig("gemeinsam/Uuid", kennung) else None
 
 
-def _vermerke_ablegen(k: Kontext, name: str) -> None:
+def _vermerke_ablegen(k: Kontext, kennung: str):
     """Dass eine Aufnahme abgelegt ist und seit wann. In abgelegt/ liegen auch Ereignisse, und
     nicht jede Datei nennt noch eine Zeit."""
-    if kennung := _kennung(name):
-        k.ablage.speichern(
-            k.sammlung, f"abgelegt/{_VERMERK}{kennung}.json",
-            ids.kanonisch({"abgelegt": zeit.schreiben(k.uhr())}).encode(), ueberschreiben=True)
+    um = k.uhr()
+    k.ablage.speichern(
+        k.sammlung, f"abgelegt/{_VERMERK}{kennung}.json",
+        ids.kanonisch({"abgelegt": zeit.schreiben(um)}).encode(), ueberschreiben=True)
+    return um
 
 
 def _abgelegte_dateien(k: Kontext):
@@ -151,7 +153,8 @@ def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
 
 def abgelegte_nachfotos(k: Kontext) -> list[tuple[str, str | None, object]]:
     """Je abgelegter Aufnahme Kennung, Exemplar und Zeit. Ohne Exemplar: Die Datei nennt keines
-    mehr. Ohne jede lesbare Zeit zählt, wann sie abgelegt wurde."""
+    mehr. Ohne jede lesbare Zeit zählt, wann sie abgelegt wurde; hat das niemand vermerkt, holt
+    dieser Lauf es nach: Mit der Uhr jedes Laufs wäre keine Entscheidung je jünger."""
     nachfotos, vermerkt = {}, {}
     for name, daten in _abgelegte_dateien(k):
         if not (kennung := _kennung(name)):
@@ -161,6 +164,6 @@ def abgelegte_nachfotos(k: Kontext) -> list[tuple[str, str | None, object]]:
         elif vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("exemplar")):
             nachfotos[kennung] = (daten["exemplar"], _aufnahme_um(daten))
     return [
-        (kennung, exemplar, um or vermerkt.get(kennung) or k.uhr())
+        (kennung, exemplar, um or vermerkt.get(kennung) or _vermerke_ablegen(k, kennung))
         for kennung, (exemplar, um) in nachfotos.items()
     ] + [(kennung, None, um) for kennung, um in vermerkt.items() if kennung not in nachfotos]

@@ -1128,13 +1128,14 @@ def test_eine_gescheiterte_seite_der_ersten_einzelaufnahme_entscheidet_ein_mensc
 
 # --- Abgelegte Aufnahmen ---
 
-def _abgelegtes_nachfoto(welt, x, aendern) -> None:
+def _abgelegtes_nachfoto(welt, x, aendern):
     aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite())], exemplar=x,
                             zeit="2026-11-02T10:20:00Z")
     datei = welt.ablage.ordner(welt.sammlung) / "eingang" / f"{aufnahme}.json"
     inhalt = json.loads(datei.read_text())
     aendern(inhalt)
     datei.write_text(json.dumps(inhalt))
+    return datei
 
 
 def test_ohne_lesbaren_abschluss_zaehlt_die_zeit_der_aufnahme(welt):
@@ -1148,7 +1149,9 @@ def test_ohne_lesbaren_abschluss_zaehlt_die_zeit_der_aufnahme(welt):
     assert x in _gelistet(welt)
 
 
-def test_ohne_jede_lesbare_zeit_braucht_es_eine_entscheidung_nach_dem_ablegen(welt):
+@pytest.mark.parametrize("vermerkt", [True, False], ids=["vermerkt", "ohne_vermerk"])
+def test_ohne_jede_lesbare_zeit_braucht_es_eine_entscheidung_nach_dem_ablegen(welt, vermerkt):
+    """`ohne_vermerk`: Die Datei lag schon in abgelegt/, ohne dass jemand notiert hat, seit wann."""
     x = _regal_mit_scans(welt)
     _doch(welt, x, 5)
 
@@ -1157,7 +1160,11 @@ def test_ohne_jede_lesbare_zeit_braucht_es_eine_entscheidung_nach_dem_ablegen(we
         for bild in a["bilder"]:
             bild["aufgenommen"] = 7
 
-    _abgelegtes_nachfoto(welt, x, alle_zeiten_kaputt)
+    datei = _abgelegtes_nachfoto(welt, x, alle_zeiten_kaputt)
+    if not vermerkt:
+        ziel = welt.ablage.ordner(welt.sammlung) / "abgelegt" / datei.name
+        ziel.parent.mkdir(exist_ok=True)
+        datei.rename(ziel)
     welt.lauf()
     assert x not in _gelistet(welt)
     welt.uhr.weiter(days=1)  # Es zählt, wann abgelegt wurde, nicht die Uhr dieses Laufs
