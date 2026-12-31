@@ -47,9 +47,11 @@ async def bild_hochladen(request: Request, wer: Zugang = Depends(zugang)):
     summe = request.headers.get("X-Kolophon-SHA256", "")
     if not eingabe.SHA256.fullmatch(summe):
         raise Fehler("anfrage_ungueltig", feld="X-Kolophon-SHA256")
-    daten = await eingabe.lies_koerper(request, dienste.grenzen.bild_bytes)
-    status = await run_in_threadpool(
-        aufnahmen.speichere_bild, dienste, wer, aufnahme, bild, summe, daten)
+    # Erst wenn ein Platz frei ist, wird gelesen: So liegen nur wenige Bilder im Speicher
+    async with request.app.state.bild_plaetze:
+        daten = await eingabe.lies_koerper(request, dienste.grenzen.bild_bytes)
+        status = await run_in_threadpool(
+            aufnahmen.speichere_bild, dienste, wer, aufnahme, bild, summe, daten)
     return JSONResponse({"bild": bild, "sha256": summe}, status_code=status)
 
 

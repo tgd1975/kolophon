@@ -277,3 +277,22 @@ def test_wiederholung_auch_wenn_die_uhr_zurueckgestellt_wurde(welt, api):
     welt.nun = NUN.replace(year=2029)
     assert api.post("/v1/captures", json=daten.aufnahme()).status_code == 200
     assert schliesse_ab(api).status_code == 200
+
+
+def test_angestossen_wird_erst_wenn_die_datei_da_ist(welt, api):
+    gesehen = []
+    welt.pipeline.beim_anstossen = lambda _: gesehen.append(
+        sorted(p.name for p in (welt.ordner() / "eingang").iterdir()))
+    assert api.post("/v1/captures", json=daten.aufnahme()).status_code == 201
+    lege_bild_hoch(api)
+    assert schliesse_ab(api).status_code == 200
+    assert gesehen == [[f"{daten.kennung('aufnahme')}.json"]]
+
+
+@pytest.mark.parametrize("zahl", ["1e999", "-1e999"])
+def test_unendliche_zahl(api, zahl):
+    koerper = json.dumps(daten.aufnahme())[:-1] + f', "x": {zahl}}}'
+    antwort = api.post("/v1/captures", content=koerper,
+                       headers={"Content-Type": "application/json"})
+    assert antwort.status_code == 422
+    assert antwort.json()["fehler"]["details"] is None  # schon beim Lesen, nicht erst am Feld

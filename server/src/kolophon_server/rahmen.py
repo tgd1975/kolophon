@@ -2,6 +2,8 @@
 import time
 import uuid
 
+from starlette.requests import ClientDisconnect
+
 from . import protokoll
 from .fehler import Fehler
 
@@ -26,6 +28,8 @@ class Rahmen:
 
         try:
             await self.app(scope, receive, senden)
+        except ClientDisconnect:
+            status = "abgebrochen"  # niemand wartet mehr auf eine Antwort, und nichts ist kaputt
         except Exception as fehler:
             antwort = _antwort(fehler)
             if status is None:

@@ -1,4 +1,6 @@
 """Die API. Ohne ausdrücklich genannte Art der Anmeldung entsteht keine."""
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
@@ -17,6 +19,7 @@ def create_app(dienste: Dienste, *, anmeldung: str) -> FastAPI:
     app = FastAPI(title="Kolophon", version=__version__, docs_url=None, redoc_url=None,
                   openapi_url=None, redirect_slashes=False)
     app.state.dienste = dienste
+    app.state.bild_plaetze = asyncio.Semaphore(dienste.einstellungen.bilder_gleichzeitig)
     for router in ROUTER:
         app.include_router(router, prefix=dienste.einstellungen.basispfad)
 

@@ -1,5 +1,6 @@
 """Körper und Abfragewerte lesen: Grenzen schon beim Lesen, dann gegen den Vertrag."""
 import json
+import math
 import re
 
 import kolophon_contracts as vertrag
@@ -29,8 +30,12 @@ def lies_json(daten: bytes):
     def keine_zahl(_):
         raise ValueError("NaN und Infinity sind kein JSON")
 
+    def endlich(text):
+        zahl = float(text)
+        return zahl if math.isfinite(zahl) else keine_zahl(text)  # etwa 1e999
+
     try:
-        wert = json.loads(daten.decode("utf-8"), parse_constant=keine_zahl)
+        wert = json.loads(daten.decode("utf-8"), parse_constant=keine_zahl, parse_float=endlich)
     except (ValueError, RecursionError):
         raise Fehler("anfrage_ungueltig") from None
     ebene = [wert]
