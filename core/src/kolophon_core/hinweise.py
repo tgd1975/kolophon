@@ -96,7 +96,7 @@ def alle_gruende(
     *,
     zeitpunkte: Mapping[str, datetime],
     bisher: Mapping[str, Sequence[Grund]],
-    katalog_offen: Collection[str] = (),
+    katalog_offen: Collection[str],
 ) -> dict[str, Pruefung]:
     """Je Exemplar die Zeilen für `besondere`. Keine bisherige geht verloren.
 

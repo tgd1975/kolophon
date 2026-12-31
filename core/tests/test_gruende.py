@@ -33,7 +33,7 @@ def pruefe(besondere_regeln, schwellen):
     def pruefe(buch=Buch("e1"), ki=(), ereignisse=(), bisher=(), minuten=0, regeln=None):
         ergebnis = alle_gruende(
             [buch], {"e1": ki}, {"e1": ereignisse}, regeln or besondere_regeln, schwellen,
-            zeitpunkte={"e1": um(minuten)}, bisher={"e1": bisher},
+            zeitpunkte={"e1": um(minuten)}, bisher={"e1": bisher}, katalog_offen=(),
         )
         return ergebnis["e1"]
 
@@ -132,7 +132,7 @@ def test_alle_gruende_eines_bestands(schwellen):
     ]
     frueher = pruefe_bestand = alle_gruende(
         buecher, {"e1": [antwort(hinweis("persoenlich"))]}, {}, regeln, schwellen,
-        zeitpunkte={b.exemplar: T for b in buecher}, bisher={},
+        zeitpunkte={b.exemplar: T for b in buecher}, bisher={}, katalog_offen=(),
     )
     assert {e: sorted(g.art for g in p.gruende) for e, p in pruefe_bestand.items()} == {
         "e1": ["historisch", "persoenlich"], "e2": ["regional_thematisch"],
@@ -141,7 +141,7 @@ def test_alle_gruende_eines_bestands(schwellen):
     # Auch ein Buch, das im Lauf fehlt, behält seine Zeilen
     spaeter = alle_gruende(
         [], {}, {}, regeln, schwellen, zeitpunkte={},
-        bisher={e: p.gruende for e, p in frueher.items()},
+        bisher={e: p.gruende for e, p in frueher.items()}, katalog_offen=(),
     )
     assert {e: p.gruende for e, p in spaeter.items()} == {e: p.gruende for e, p in frueher.items()}
     assert not any(p.geprueft for p in spaeter.values())
@@ -149,7 +149,7 @@ def test_alle_gruende_eines_bestands(schwellen):
 
 def test_die_bisherigen_zeilen_duerfen_nicht_vergessen_werden(besondere_regeln, schwellen):
     with pytest.raises(TypeError):
-        alle_gruende([], {}, {}, besondere_regeln, schwellen, zeitpunkte={})
+        alle_gruende([], {}, {}, besondere_regeln, schwellen, zeitpunkte={}, katalog_offen=())
 
 
 def test_ein_neuer_text_derselben_regel_ergibt_keinen_zweiten_grund(pruefe):
@@ -171,10 +171,10 @@ def test_kennungen_der_regeln_sind_eindeutig(kennung):
 
 
 def test_geprueft_erst_nach_regeln_und_katalog(besondere_regeln, schwellen):
-    def geprueft(buecher, **offen):
+    def geprueft(buecher, offen=()):
         return alle_gruende(buecher, {"e1": [antwort()]}, {}, besondere_regeln, schwellen,
-                            zeitpunkte={"e1": T}, bisher={}, **offen)["e1"].geprueft
+                            zeitpunkte={"e1": T}, bisher={}, katalog_offen=offen)["e1"].geprueft
 
     assert geprueft([Buch("e1")])
     assert not geprueft([])
-    assert not geprueft([Buch("e1")], katalog_offen={"e1"})
+    assert not geprueft([Buch("e1")], {"e1"})

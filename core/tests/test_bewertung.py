@@ -207,7 +207,7 @@ def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, ver
         buch = buch_aus_angaben("e1", angaben, [])
         pruefung = alle_gruende(
             [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
-            zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher},
+            zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
         )["e1"]
         ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
         assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN
@@ -261,3 +261,8 @@ def test_eine_spaetere_ausgabe_holt_den_verworfenen_scan_nicht_zurueck(bewerte, 
 def test_unhashbare_merkmale_brechen_nichts_ab():
     buch = buch_aus_angaben("e1", [ki("merkmale", [["x"], {"a": 1}, "sammlung"]), ki("merkmale", [], 5)], [])
     assert buch.merkmale == {"sammlung"}
+
+
+def test_ereignisse_duerfen_ein_generator_sein():
+    scan = von_hand("isbn_gescannt", ISBN)
+    assert buch_aus_angaben("e1", iter([ki("titel", "Nebelsee")]), iter([scan])).isbn == ISBN

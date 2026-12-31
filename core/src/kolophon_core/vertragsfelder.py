@@ -19,6 +19,7 @@ def buch_aus_angaben(
     Eine Widmung oder Signatur, die die KI einmal gesehen hat, streicht nur ein Mensch.
     """
     ki_angaben = list(ki_angaben)
+    ereignisse = list(ereignisse)
     stand = aktueller_stand(ki_angaben, ereignisse)
 
     def wert(feld):
