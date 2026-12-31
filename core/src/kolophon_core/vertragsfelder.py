@@ -1,8 +1,8 @@
 """Aus den Angaben zu einem Exemplar (Spalten wie in contracts/) wird ein `Buch`."""
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from .buch import Buch
-from .korrekturen import Ereignis, KiAngabe, aktueller_stand
+from .korrekturen import Angabe, Ereignis, KiAngabe, aktueller_stand
 from .vergleich import lesbar, sprachkuerzel
 from .verkaufsregeln import GATTUNGEN
 
@@ -45,7 +45,8 @@ def buch_aus_angaben(
     merkmale = set(texte("merkmale"))
     for angabe in ki_angaben:
         if angabe.feld == "merkmale" and isinstance(angabe.wert, (tuple, list)):
-            merkmale |= _BLEIBENDE_MERKMALE.intersection(angabe.wert)
+            merkmale |= _BLEIBENDE_MERKMALE.intersection(
+                m for m in angabe.wert if isinstance(m, str))
     for feld, gefunden in (("widmung", _hat_widmung), ("signiert", lambda w: w is True)):
         menschlich = feld in stand and stand[feld].bestaetigt
         werte = [wert(feld)] if menschlich else [a.wert for a in ki_angaben if a.feld == feld]
@@ -54,8 +55,7 @@ def buch_aus_angaben(
     if wert("zustand") == "beschaedigt":
         merkmale.add("beschaedigt")
 
-    gescannt = stand.get("isbn_gescannt")
-    gescannt = gescannt.wert if gescannt and gescannt.bestaetigt else None
+    gescannt = gescannte_isbn(stand)
     gattung = wert("gattung")
     return Buch(
         exemplar,
@@ -78,6 +78,17 @@ def buch_aus_angaben(
         reihe_baende=zahl("reihe_baende"),
         katalogtreffer=zahl("katalogtreffer"),
     )
+
+
+def gescannte_isbn(stand: Mapping[str, Angabe]) -> str | None:
+    """Vom Barcode, außer ein Mensch hat die ISBN danach geleert: Der Scan war falsch."""
+    scan, isbn = stand.get("isbn_gescannt"), stand.get("isbn")
+    if not scan or not scan.bestaetigt:
+        return None
+    geleert = isbn is not None and isbn.bestaetigt and isbn.wert is None
+    if geleert and (isbn.zeitpunkt, isbn.kennung) > (scan.zeitpunkt, scan.kennung):
+        return None
+    return scan.wert
 
 
 def _hat_widmung(wert) -> bool:

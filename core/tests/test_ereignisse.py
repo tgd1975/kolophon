@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -191,3 +192,27 @@ def test_fehlerhafte_ereignisse_werden_einzeln_abgelehnt():
 def test_freigabe_ohne_exemplare_ist_erledigt():
     zuordnung = verteile([app("a", "freigegeben", kasten="K01", boden=None, exemplare=[])])
     assert zuordnung.je_exemplar == {} and zuordnung.offen == ()
+
+
+@pytest.mark.parametrize(
+    "mangel",
+    [dict(geraet=""), dict(kennung=""), dict(zeitpunkt=datetime(2030, 1, 1)),
+     dict(zeitpunkt="gestern"), dict(empfangen=datetime(2030, 1, 1))],
+)
+def test_eine_abgelehnte_vormerkung_mit_ziel_sperrt_trotzdem(mangel):
+    gut = vorgemerkt("v", exemplar="e1")
+    zuordnung = verteile([replace(gut, **mangel)])
+    assert len(zuordnung.abgelehnt) == 1
+    assert [e.feld for e in zuordnung.je_exemplar["e1"]] == ["vorgemerkt"]
+    bild = verteile([replace(vorgemerkt("w", bild="bild-1"), **mangel)])
+    assert set(bild.je_exemplar) == {"e1", "e2"}
+
+
+def test_mehrere_vormerkungen_ohne_kennung_gehen_nicht_verloren():
+    alle = [replace(vorgemerkt("", exemplar=x), kennung="") for x in ("e1", "e2")]
+    assert set(verteile(alle).je_exemplar) == {"e1", "e2"}
+
+
+def test_empfangen_geht_in_die_angabe_mit():
+    ereignis = replace(app("a", "status_geaendert", exemplar="e1", status="spenden"), empfangen=T)
+    assert verteile([ereignis]).je_exemplar["e1"][0].empfangen == T

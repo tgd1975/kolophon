@@ -8,11 +8,14 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .besondere import Art, Hinweis, art_der_vormerkung
+from .besondere import Art, Grund, art_der_vormerkung
 from .ereignisse import AppEreignis, Ereignisart, Rahmen, je_exemplar
+from .hinweise import gruende_von_hand
 from .korrekturen import Angabe, aktueller_stand
 from .status import GESPERRT_BIS_ZUR_ENTSCHEIDUNG, Status
-from .vormerkung import Entscheidung, Entscheidungsart, deckt, unentschieden
+from .vormerkung import (
+    Entscheidung, Entscheidungsart, deckt, entscheidung_aus, unentschieden,
+)
 
 
 PRUEFUNG_AUSSTEHT = "Prüfung auf besondere Bücher steht aus"
@@ -23,7 +26,7 @@ class Sperrangaben:
     # Von Hand oder aus dem Weg. Nie der von `status_mit_sperre` in eine Freigabe zurück;
     # `ablehnungsgrund` verträgt ihn.
     status: Status
-    hinweise: tuple[Hinweis, ...]  # alle zu diesem Exemplar, `hinweise.alle_hinweise`
+    gruende: tuple[Grund, ...]  # alle zu diesem Exemplar, `hinweise.alle_gruende`
     # Regeln, Reihen und `buch_einordnen` sind für dieses Exemplar gelaufen
     geprueft: bool = field(kw_only=True)
     vorgemerkt_um: datetime | None = None  # von Hand vorgemerkt
@@ -41,23 +44,27 @@ class Freigabe:
 def verkaufsfreigabe(angaben: Sperrangaben) -> Freigabe:
     if angaben.status not in (Status.OFFEN, Status.VERKAUFEN):
         return Freigabe(False, f"Status {angaben.status}")
+    if grund := sperrgrund(angaben):
+        return Freigabe(False, grund)
+    return Freigabe(True) if angaben.geprueft else Freigabe(False, PRUEFUNG_AUSSTEHT)
+
+
+def sperrgrund(angaben: Sperrangaben) -> str | None:
+    """Warum das Buch gesperrt ist, oder None."""
     entscheidung = angaben.entscheidung
     if entscheidung and entscheidung.art != Entscheidungsart.DOCH_VERKAUFEN:
-        return Freigabe(False, f"Entschieden: {entscheidung.art}")
+        return f"Entschieden: {entscheidung.art}"
     if not _unentschieden(angaben):
-        return Freigabe(True) if angaben.geprueft else Freigabe(False, PRUEFUNG_AUSSTEHT)
-    arten = {h.art for h in angaben.hinweise if not deckt(entscheidung, h.art)}
+        return None
+    arten = {g.art for g in angaben.gruende if not deckt(entscheidung, g.art)}
     if arten:
-        return Freigabe(False, f"Vorgemerkt ({', '.join(sorted(arten))}), noch nicht entschieden")
-    return Freigabe(False, "Von Hand vorgemerkt, noch nicht entschieden")
+        return f"Vorgemerkt ({', '.join(sorted(arten))}), noch nicht entschieden"
+    return "Von Hand vorgemerkt, noch nicht entschieden"
 
 
 def gesperrt(angaben: Sperrangaben) -> bool:
     """In keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg, solange das gilt."""
-    entscheidung = angaben.entscheidung
-    if entscheidung and entscheidung.art != Entscheidungsart.DOCH_VERKAUFEN:
-        return True
-    return _unentschieden(angaben)
+    return sperrgrund(angaben) is not None
 
 
 def status_mit_sperre(angaben: Sperrangaben) -> Status:
@@ -94,15 +101,6 @@ def ablehnungsgrund(art: str, daten: Mapping, angaben: Sperrangaben) -> str | No
     return "vorgemerkt" if nein else None
 
 
-@dataclass(frozen=True)
-class Grund:
-    """Eine Zeile aus `besondere`."""
-
-    art: str  # `art_des_werts`
-    zeitpunkt: datetime
-    quelle: str  # regel, ki, hand
-
-
 def pruefe_ereignis(
     neu: AppEreignis,
     gruende: Iterable[Grund],
@@ -114,9 +112,11 @@ def pruefe_ereignis(
     """Darf `neu` angenommen werden? None: ja, sonst der Ablehnungsgrund ("vorgemerkt").
 
     `neu` ist gegen contracts/ geprüft. `gruende`: die Zeilen in `besondere` zu seinem
-    Exemplar. `ereignisse`: angenommene Ereignisse, auch unverarbeitete; fremde und andere
-    Arten stören nicht. `bilder`: `verkauf.bilder` des Exemplars. `verarbeitet`: Kennungen
-    aus der Tabelle; eine verarbeitete Vormerkung zu einem Bild steht schon in `gruende`.
+    Exemplar. `ereignisse`: alle angenommenen Ereignisse, die verarbeiteten eingeschlossen.
+    `besondere` allein genügt nicht: Die Entscheidungen kommen nur von hier. Fremde
+    Exemplare und andere Arten stören nicht. `bilder`: `verkauf.bilder` des Exemplars.
+    `verarbeitet`: Kennungen aus der Tabelle; eine verarbeitete Vormerkung zu einem Bild
+    steht schon in `gruende`.
     """
     exemplar = neu.daten.get("exemplar")
     if exemplar is None:
@@ -135,17 +135,10 @@ def pruefe_ereignis(
     ueberall = {bild: (Rahmen(exemplar, 0, 0, 1, 1),) for bild in bilder}
     eigene = je_exemplar(zaehlen, ueberall, {}).je_exemplar.get(exemplar, ())
 
-    gruende = list(gruende)
-    marken = [(e.zeitpunkt, art_der_vormerkung(e.wert)) for e in eigene if e.feld == "vorgemerkt"]
-    arten = [g.art for g in gruende] + [art for _, art in marken]
-    marken += [(g.zeitpunkt, g.art) for g in gruende if g.quelle == "hand"]
-    um, art = max(marken, default=(None, Art.UNBESTIMMT))
-    entscheidung = _entscheidung(aktueller_stand((), eigene).get("entscheidung"))
-    angaben = Sperrangaben(
+    angaben = sperrangaben(
+        aktueller_stand((), eigene),
         Status.OFFEN,  # der Status ändert an der Sperre nichts
-        # Von den Hinweisen zählt für die Sperre nur die Art
-        tuple(Hinweis(art_der_vormerkung((a,)), "Grund", "besondere", 1.0) for a in arten),
-        um, entscheidung, art,
+        (*gruende, *gruende_von_hand(eigene)),
         geprueft=False,  # auch das nicht: Eine Zuordnung zum Paket wirkt später
     )
     return ablehnungsgrund(neu.art, neu.daten, angaben)
@@ -153,42 +146,32 @@ def pruefe_ereignis(
 
 def _unentschieden(angaben: Sperrangaben) -> bool:
     return unentschieden(
-        {h.art for h in angaben.hinweise},
+        {g.art for g in angaben.gruende},
         angaben.vorgemerkt_um, angaben.vorgemerkt_art, angaben.entscheidung,
     )
 
 
 def sperrangaben(
-    stand: Mapping[str, Angabe], status: Status, hinweise: tuple[Hinweis, ...], *, geprueft: bool
+    stand: Mapping[str, Angabe], status: Status, gruende: tuple[Grund, ...], *, geprueft: bool
 ) -> Sperrangaben:
-    """Aus dem Stand eines Exemplars (`korrekturen.aktueller_stand`).
+    """Aus dem Stand eines Exemplars (`korrekturen.aktueller_stand`) und seinen Gründen.
 
-    Aus dem Stand zählt nur, was ein Mensch bestätigt hat: Keine Angabe der KI hebt die
-    Sperre auf.
+    Aus dem Stand hebt nur die Sperre auf, was ein Mensch bestätigt hat. Eine Vormerkung von
+    Hand zählt auch dann, wenn nur noch ihre Zeile in `besondere` das Exemplar nennt.
     """
     menschlich = {feld: a for feld, a in stand.items() if a.bestaetigt}
-    vorgemerkt = stand.get("vorgemerkt")  # sperrt, woher auch immer
+    marken = [(g.zeitpunkt, g.art) for g in gruende if g.quelle == "hand"]
+    if vorgemerkt := stand.get("vorgemerkt"):  # sperrt, woher auch immer
+        marken.append((vorgemerkt.zeitpunkt, art_der_vormerkung(vorgemerkt.wert)))
+    um, art = max(marken, default=(None, Art.UNBESTIMMT))
+    urteil = menschlich.get("entscheidung")
     ankauf = menschlich.get("angenommen")
     return Sperrangaben(
         status,
-        tuple(hinweise),
-        vorgemerkt.zeitpunkt if vorgemerkt else None,
-        _entscheidung(menschlich.get("entscheidung")),
-        art_der_vormerkung(vorgemerkt.wert) if vorgemerkt else Art.UNBESTIMMT,
+        tuple(gruende),
+        um,
+        entscheidung_aus(urteil.wert, urteil.zeitpunkt) if urteil else None,
+        art,
         ankauf is not None and isinstance(ankauf.wert, bool),
         geprueft=geprueft,
-    )
-
-
-def _entscheidung(angabe: Angabe | None) -> Entscheidung | None:
-    """Unbekannte Werte heißen „nicht entschieden“."""
-    if angabe is None:
-        return None
-    wert = angabe.wert if isinstance(angabe.wert, tuple) else (angabe.wert, None)
-    if len(wert) != 2 or wert[0] not in tuple(Entscheidungsart):
-        return None
-    arten = wert[1] if isinstance(wert[1], tuple) else ()
-    return Entscheidung(
-        Entscheidungsart(wert[0]), angabe.zeitpunkt,
-        frozenset(a for a in arten if a in tuple(Art)),
     )

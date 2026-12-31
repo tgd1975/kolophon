@@ -1,6 +1,7 @@
 """Hinweise auf besondere Bücher (Entscheidung 0013). Ein Geldwert kommt nie vor."""
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
+from datetime import datetime
 from enum import StrEnum
 
 from .buch import Buch
@@ -16,7 +17,7 @@ class Art(StrEnum):
     SELTEN = "selten"
     ZUSAMMENHANG = "zusammenhang"
     GELD = "geld"
-    UNBESTIMMT = "unbestimmt"  # von Hand ohne Angabe, oder eine unbrauchbare Antwort
+    UNBESTIMMT = "unbestimmt"  # von Hand vorgemerkt ohne Angabe
 
 
 def art_der_vormerkung(wert) -> Art:
@@ -43,6 +44,19 @@ class Hinweis:
             object.__setattr__(self, feld, text)
         if not 0 <= self.sicherheit <= 1:
             raise ValueError("sicherheit muss zwischen 0 und 1 liegen")
+
+
+@dataclass(frozen=True)
+class Grund:
+    """Eine Zeile aus `besondere`, ohne Buch und Entscheidung. Sie verschwindet nie."""
+
+    art: str  # `art_des_werts`
+    zeitpunkt: datetime  # der Eingabe, aus der der Grund zuerst folgte
+    quelle: str  # regel, ki, hand
+    ausloeser: str  # mit Exemplar und Quelle der Schlüssel der Zeile
+    grund: str | None = None
+    beleg: str | None = None
+    sicherheit: float | None = None
 
 
 # Liste in der Konfiguration: Art, Grund und die Felder des Buchs, die durchsucht werden
@@ -130,6 +144,7 @@ def besondere_hinweise(
 
 
 def _aus_listen(buch: Buch, regeln: BesondereRegeln) -> Iterable[Hinweis]:
+    formen: dict[str, frozenset[str]] = {}
     for name, eintraege in regeln.listen.items():
         art, grund, felder = _LISTEN[name]
         texte = []
@@ -139,9 +154,10 @@ def _aus_listen(buch: Buch, regeln: BesondereRegeln) -> Iterable[Hinweis]:
         for eintrag in eintraege:
             gesucht = suchformen(eintrag)
             for feld, text in texte:
+                if text not in formen:
+                    formen[text] = suchformen(text, buch.sprache)
                 # Ganze Wörter, in Originalschrift oder Umschrift
-                if any(f" {g} " in f" {form} " for g in gesucht
-                       for form in suchformen(text, buch.sprache)):
+                if any(f" {g} " in f" {form} " for g in gesucht for form in formen[text]):
                     # Eine Übereinstimmung in einer eigenen Liste ist sicher
                     yield Hinweis(art, f"{grund}: {eintrag}", f"{feld.capitalize()}: {text}", 1.0)
                     break

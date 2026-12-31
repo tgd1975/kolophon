@@ -48,5 +48,13 @@ def isbn_listen(
 
 
 def _rang(p: Listenposten) -> tuple:
-    ordnung = tuple((teil is not None, teil if teil is not None else 0) for teil in p.ordnung)
-    return ordnung, p.exemplar, p.isbn_gescannt or ""
+    return tuple(map(_teil, p.ordnung)), p.exemplar, p.isbn_gescannt or ""
+
+
+def _teil(teil) -> tuple:
+    """Leeres zuerst, dann Zahlen, dann Texte: So lässt sich auch Gemischtes ordnen."""
+    if teil is None:
+        return (0, 0, "")
+    if isinstance(teil, (int, float)):
+        return (1, teil, "")
+    return (2, 0, str(teil))

@@ -1,9 +1,10 @@
 """Ereignisse aus der App (contracts/ereignisse) als Angaben je Exemplar."""
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from enum import StrEnum
 
+from .isbn import isbn13
 from .korrekturen import Ereignis, einmalig
 from .vormerkung import Entscheidungsart
 
@@ -59,6 +60,7 @@ class AppEreignis:
     zeitpunkt: datetime
     art: str  # `Ereignisart`
     daten: Mapping
+    empfangen: datetime | None = None  # beim Server, Spalte `ereignisse.empfangen`
 
 
 @dataclass(frozen=True)
@@ -96,30 +98,67 @@ def je_exemplar(
     alle = list(ereignisse)
     brauchbar = [e for e in alle if _gueltig(e)]
     abgelehnt = {str(e.kennung) for e in alle if not _gueltig(e)} - {e.kennung for e in brauchbar}
+    # Im Zweifel sperren: Eine fehlerhafte Vormerkung mit erkennbarem Ziel zählt trotzdem
+    notfalls = [n for e in alle if not _gueltig(e) and (n := _notfalls(e))]
     je: dict[str, list[Ereignis]] = {}
     offen = []
-    for e in einmalig(brauchbar):
+    for e in einmalig(brauchbar + notfalls):
         ziele, bleibt_offen = _ziele(e, bilder)
         if bleibt_offen:
             offen.append(e)
         for exemplar, ausgabe in ziele:
             for feld, wert in _angaben(e, ausgabe, ausgaben):
                 je.setdefault(exemplar, []).append(
-                    Ereignis(e.kennung, e.geraet, e.zeitpunkt, feld, wert)
+                    Ereignis(e.kennung, e.geraet, e.zeitpunkt, feld, wert, e.empfangen)
                 )
     return Zuordnung(
         {k: tuple(v) for k, v in je.items()}, tuple(offen), tuple(sorted(abgelehnt))
     )
 
 
+def barcode_ereignis(
+    kennung: str, geraet: str, zeitpunkt: datetime, barcode: str | None
+) -> Ereignis | None:
+    """Der Barcode einer Buchaufnahme zählt wie `isbn_gescannt` (contracts/).
+
+    `barcode` aus der Abschlussdatei, `kennung` die des Bildes, `zeitpunkt` der Abschluss.
+    Das Ergebnis kommt zu den Ereignissen des Exemplars. None: keine ISBN.
+    """
+    isbn = isbn13(barcode) if isinstance(barcode, str) else None
+    return Ereignis(kennung, geraet, zeitpunkt, "isbn_gescannt", isbn) if isbn else None
+
+
 def _ist_name(wert) -> bool:
     return isinstance(wert, str) and bool(wert)
+
+
+def _mit_zone(wert) -> bool:
+    return isinstance(wert, datetime) and wert.utcoffset() is not None
+
+
+def _notfalls(e: AppEreignis) -> AppEreignis | None:
+    """Eine fehlerhafte Vormerkung so ergänzt, dass sie sperren kann."""
+    if e.art != Ereignisart.VORGEMERKT or not isinstance(e.daten, Mapping):
+        return None
+    ziel = e.daten.get("exemplar"), e.daten.get("bild")
+    if not any(map(_ist_name, ziel)):
+        return None
+    if isinstance(e.zeitpunkt, datetime):
+        zeitpunkt = e.zeitpunkt if _mit_zone(e.zeitpunkt) else e.zeitpunkt.replace(tzinfo=timezone.utc)
+    else:
+        # Ohne brauchbare Zeit: lieber jünger als jede Entscheidung
+        zeitpunkt = (e.empfangen if _mit_zone(e.empfangen)
+                     else datetime.max.replace(tzinfo=timezone.utc))
+    return replace(
+        e, kennung=str(e.kennung or f"fehlerhaft {ziel}"), geraet=str(e.geraet),
+        zeitpunkt=zeitpunkt, empfangen=e.empfangen if _mit_zone(e.empfangen) else None,
+    )
 
 
 def _gueltig(e: AppEreignis) -> bool:
     if not (
         _ist_name(e.kennung) and _ist_name(e.geraet) and isinstance(e.daten, Mapping)
-        and isinstance(e.zeitpunkt, datetime) and e.zeitpunkt.utcoffset() is not None
+        and _mit_zone(e.zeitpunkt) and (e.empfangen is None or _mit_zone(e.empfangen))
         and e.art in tuple(Ereignisart)
     ):
         return False

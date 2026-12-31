@@ -8,7 +8,7 @@ from kolophon_core.besondere import (
     Art, Hinweis, besondere_hinweise, besondere_regeln_lesen, reihen_hinweise,
 )
 from kolophon_core.buch import Buch
-from kolophon_core.hinweise import alle_hinweise, ki_hinweis
+from kolophon_core.hinweise import ki_hinweis
 
 
 def arten(buch, regeln, schwellen):
@@ -86,7 +86,7 @@ def test_unvollstaendige_oder_unbekannte_reihe_ist_kein_zusammenhang(besondere_r
 )
 def test_ki_hinweis_nennt_nie_einen_geldwert(betrag):
     text = f"Angebot über {betrag} gesehen"
-    hinweis = ki_hinweis({"art": "geld", "grund": text, "beleg": text, "sicherheit": 0.5})
+    hinweis = ki_hinweis({"art": "selten", "grund": text, "beleg": text, "sicherheit": 0.5})
     for feld in (hinweis.grund, hinweis.beleg):
         assert feld == "Angebot über [Betrag entfernt] gesehen"
 
@@ -95,7 +95,8 @@ def test_ki_hinweis_nennt_nie_einen_geldwert(betrag):
     "text",
     ["Chronik der Steiermark 1920", "Krieg in Dänemark 1864", "Sagen aus Franken", "Mark Twain",
      "1848 in der Ostmark", "Band 3 über den Europarat", "Druck von 1931, Impressum Seite 4",
-     "Die 3 Eurofighter"],
+     "Die 3 Eurofighter", "Band 3 Mark Twain", "Bd. 2 Mark Brandenburg",
+     "Teil 1 Mark und Bein"],
 )
 def test_diese_texte_bleiben(text):
     hinweis = ki_hinweis({"art": "historisch", "grund": text, "beleg": text, "sicherheit": 0.5})
@@ -111,44 +112,8 @@ def test_hinweise_der_regeln_werden_nicht_veraendert(schwellen):
 def test_geldfilter_bleibt_auch_bei_langem_text_schnell():
     beginn = time.perf_counter()
     for text in ("1" * 200_000, "1." * 100_000, "EUR" + " " * 200_000, " " * 200_000 + "x"):
-        ki_hinweis({"art": "geld", "grund": text, "beleg": "b", "sicherheit": 0.5})
+        ki_hinweis({"art": "selten", "grund": text, "beleg": "b", "sicherheit": 0.5})
     assert time.perf_counter() - beginn < 1
-
-
-@pytest.mark.parametrize(
-    "roh",
-    [{}, None, "Widmung", {"art": "teuer", "grund": "g", "beleg": "b", "sicherheit": 0.5},
-     {"art": "selten", "grund": " ", "beleg": 7, "sicherheit": 3}],
-)
-def test_ungueltiger_ki_hinweis_sperrt_trotzdem(roh):
-    hinweis = ki_hinweis(roh)
-    assert hinweis.grund and hinweis.beleg and 0 <= hinweis.sicherheit <= 1
-    assert hinweis.art in (Art.UNBESTIMMT, Art.SELTEN)
-
-
-@pytest.mark.parametrize("art", ["geld", "unbestimmt"])
-def test_einen_geldwert_nennt_die_ki_auch_nicht_als_art(art):
-    """contracts/ki/buch_einordnen kennt diese Arten nicht; gesperrt wird trotzdem."""
-    hinweis = ki_hinweis({"art": art, "grund": "g", "beleg": "b", "sicherheit": 0.5})
-    assert hinweis.art == Art.UNBESTIMMT
-
-
-def test_alle_hinweise_eines_bestands(schwellen):
-    regeln = besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"orte": ["Musterdorf"]}})
-    buecher = [
-        Buch("e1", jahr=1900),
-        Buch("e2", titel="Musterdorf"),
-        Buch("e3", reihe="Lampen", band="1", reihe_baende=2),
-        Buch("e4", reihe="Lampen", band="2", reihe_baende=2),
-        Buch("e5"),
-    ]
-    ki = {"e1": [{"art": "persoenlich", "grund": "g", "beleg": "b", "sicherheit": 0.5}],
-          "e9": [{}]}
-    hinweise = alle_hinweise(buecher, ki, regeln, schwellen)
-    assert {e: sorted(h.art for h in liste) for e, liste in hinweise.items()} == {
-        "e1": ["historisch", "persoenlich"], "e2": ["regional_thematisch"],
-        "e3": ["zusammenhang"], "e4": ["zusammenhang"], "e5": [], "e9": ["unbestimmt"],
-    }
 
 
 def test_sammlung_zu_einem_thema_ist_ein_zusammenhang(besondere_regeln, schwellen):

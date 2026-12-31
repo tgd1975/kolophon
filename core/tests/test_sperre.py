@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from hypothesis import given, strategies as st
 
-from kolophon_core.besondere import Art, Hinweis
+from kolophon_core.besondere import Art
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.korrekturen import Ereignis, KiAngabe, aktueller_stand
@@ -11,10 +11,11 @@ from kolophon_core.sperre import (
     Entscheidung, Entscheidungsart, Grund, Sperrangaben, ablehnungsgrund, pruefe_ereignis,
     sperrangaben, status_mit_sperre, verkaufsfreigabe,
 )
-from kolophon_core.status import Status
+from kolophon_core.hinweise import gruende_von_hand
+from kolophon_core.status import Status, status_verlauf
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
-HINWEIS = Hinweis(Art.SELTEN, "Keine Treffer", "Katalogtreffer: 0", 0.3)
+HINWEIS = Grund(Art.SELTEN, T, "regel", "selten/Keine Treffer")
 ISBN = "9783000000010"
 
 
@@ -243,7 +244,7 @@ def test_unbekannte_entscheidung_heisst_nicht_entschieden(wert):
 
 
 def hinweis(art):
-    return Hinweis(art, "g", "b", 0.5)
+    return Grund(art, T, "regel", f"{art}/g")
 
 
 def doch_verkaufen(*arten):
@@ -411,7 +412,7 @@ def neu(art=PAKET[0], **daten):
 
 
 def grund(art="selten", minuten=0, quelle="regel"):
-    return Grund(art, T + timedelta(minutes=minuten), quelle)
+    return Grund(art, T + timedelta(minutes=minuten), quelle, f"{art}/{minuten}")
 
 
 def urteil(entscheidung="doch_verkaufen", minuten=10, arten=("selten",), **daten):
@@ -514,19 +515,30 @@ URTEILE = st.lists(
 )
 
 
-@given(MARKEN, URTEILE, st.booleans())
-def test_server_und_pipeline_urteilen_gleich(marken, urteile, mit_regel):
+ALLE_EREIGNISARTEN = [
+    PAKET, ("paket_zugeordnet", dict(paket=None)), ("ankauf_gemeldet", dict(angenommen=True)),
+] + [("status_geaendert", dict(status=s.value)) for s in Status if s is not Status.VORHANDEN]
+
+
+@given(MARKEN, URTEILE, st.booleans(), st.sampled_from(ALLE_EREIGNISARTEN))
+def test_server_und_pipeline_urteilen_gleich(marken, urteile, mit_regel, ereignis):
+    art, daten = ereignis
     ereignisse = [app("vorgemerkt", m, f"m{i}", art_des_werts=a) for i, (m, a) in enumerate(marken)]
     ereignisse += [
         app("entscheidung_besonders", m, f"u{i}", entscheidung=u.value, arten=sorted(a))
         for i, (m, u, a) in enumerate(urteile)
     ]
+    eigene = je_exemplar(ereignisse, {}, {}).je_exemplar.get("e1", ())
     regel = (HINWEIS,) if mit_regel else ()
-    stand = aktueller_stand([], je_exemplar(ereignisse, {}, {}).je_exemplar.get("e1", ()))
-    von_hand = tuple(Hinweis(a or Art.UNBESTIMMT, "g", "b", 1.0) for _, a in marken)
-    angaben = sperrangaben(stand, Status.OFFEN, regel + von_hand, geprueft=True)
-    gruende = [grund()] if mit_regel else []
-    assert pruefe(neu(), gruende, ereignisse) == ablehnungsgrund(*PAKET, angaben)
+    angaben = sperrangaben(aktueller_stand([], eigene), Status.OFFEN,
+                           regel + gruende_von_hand(eigene), geprueft=True)
+    server = pruefe(neu(art, **daten), [grund()] if mit_regel else [], ereignisse)
+    assert server == ablehnungsgrund(art, daten, angaben)
+    if art == "status_geaendert" and not mit_regel:
+        # Die Pipeline setzt den Status aus demselben Ereignis; ohne Wechsel gibt es nichts abzulehnen
+        status = Ereignis("neu", "g", T + timedelta(minutes=100), "status", daten["status"])
+        if status_verlauf(eigene).status != daten["status"]:
+            assert (status in status_verlauf([*eigene, status]).abgelehnt) == (server is not None)
 
 
 def test_jede_von_mehreren_vormerkungen_zaehlt():
@@ -538,3 +550,31 @@ def test_jede_von_mehreren_vormerkungen_zaehlt():
     # die jüngere sperrt wieder, auch wenn davor schon eine stand
     nach = app("vorgemerkt", 20, "m3", art_des_werts="geld")
     assert pruefe(neu(), [], marken + [nach, urteil(arten=("selten", "geld"))]) == "vorgemerkt"
+
+
+def test_ein_grund_mit_unbekannter_art_sperrt():
+    assert pruefe(neu(), [grund("unbekannte_art")]) == "vorgemerkt"
+    alles = urteil(arten=tuple(a.value for a in Art) + ("unbekannte_art",))
+    assert pruefe(neu(), [grund("unbekannte_art")], [alles]) == "vorgemerkt"
+
+
+def test_eine_unbestaetigte_vormerkung_der_ki_sperrt():
+    stand = aktueller_stand([KiAngabe("k1", T, "vorgemerkt", ("selten", None))], [])
+    angaben = sperrangaben(stand, Status.VERKAUFEN, (), geprueft=True)
+    assert not verkaufsfreigabe(angaben).darf and angaben.vorgemerkt_um == T
+
+
+def test_eine_vormerkung_nur_noch_in_besondere_sperrt_wieder():
+    """Das Ereignis trifft nach neuem Ausrichten ein anderes Buch; die Zeile bleibt."""
+    nach = grund("selten", 20, "hand")
+    doch = Ereignis("u", "g", T + timedelta(minutes=10), "entscheidung", ("doch_verkaufen", ("selten",)))
+    angaben = sperrangaben(aktueller_stand([], [doch]), Status.VERKAUFEN, (nach,), geprueft=True)
+    assert not verkaufsfreigabe(angaben).darf
+
+
+def test_sortierung_vertraegt_gemischte_typen():
+    bloecke = isbn_listen(
+        [posten(1, ordnung=("K01", "B2", 1)), posten(2, ordnung=("K01", 3, None)),
+         posten(3, ordnung=("K01", None, "7"))], 100,
+    )
+    assert [e.exemplar for e in bloecke[0]] == ["e0003", "e0002", "e0001"]

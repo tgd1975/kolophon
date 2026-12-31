@@ -1,10 +1,11 @@
-"""Alle Hinweise eines Bestands: Regeln, Reihen, eigene Listen, KI und Vormerkungen von Hand."""
-import math
+"""Die Gründe eines Bestands: Regeln, Reihen, eigene Listen, KI und Vormerkungen von Hand."""
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 from .besondere import (
-    Art, BesondereRegeln, Hinweis, art_der_vormerkung, besondere_hinweise, reihen_hinweise,
+    Art, BesondereRegeln, Grund, Hinweis, art_der_vormerkung, besondere_hinweise, reihen_hinweise,
 )
 from .buch import Buch
 from .korrekturen import Ereignis, einmalig
@@ -20,59 +21,112 @@ _KUERZEL = (r"(?:€|\$|£|₽|(?<![^\W\d_])(?:(?i:EUR|USD|CHF|GBP|RUB|Euro)|ATS
 # Diese Wörter nur nach der Zahl: „Mark Twain“ und „Franken“ sind sonst keine Beträge
 _NACHGESTELLT = (r"(?i:Euros|Dollars?|Franken|Schilling|Mark|Pfund|Rubel|Rappen|Pfennige?"
                  r"|Groschen|Cent)(?![^\W\d_])")
-_BETRAG = re.compile(rf"{_KUERZEL}\s*+{_MENGE}|{_MENGE}\s*+(?:{_KUERZEL}|{_NACHGESTELLT})")
+# Eine Zahl nach diesen Wörtern zählt Bände: „Band 3 Mark Twain“
+_ZAEHLUNG = r"(?<!Band )(?<!Bände )(?<!Bd\. )(?<!Teil )(?<!Heft )(?<!Nr\. )"
+_BETRAG = re.compile(rf"{_KUERZEL}\s*+{_MENGE}|{_MENGE}\s*+{_KUERZEL}"
+                     rf"|{_ZAEHLUNG}{_MENGE}\s*+{_NACHGESTELLT}")
 _HOECHSTENS_ZEICHEN = 500  # Länge eines Textes laut contracts/
-_UNBRAUCHBAR = "Angabe der KI unbrauchbar"
 # Was `buch_einordnen` laut contracts/ nennen darf; einen Geldwert schätzt die KI nicht
 _ARTEN_DER_KI = frozenset(Art) - {Art.GELD, Art.UNBESTIMMT}
 
 
-def ki_hinweis(roh) -> Hinweis:
-    """Ein Hinweis aus einer KI-Antwort. Auch ein ungültiger sperrt, mit Ersatzangaben."""
-    roh = roh if isinstance(roh, Mapping) else {}
-    art, sicherheit = roh.get("art"), roh.get("sicherheit")
-    gueltig = isinstance(sicherheit, (int, float)) and math.isfinite(sicherheit)
-    return Hinweis(
-        Art(art) if art in tuple(_ARTEN_DER_KI) else Art.UNBESTIMMT,
-        _ohne_betraege(roh.get("grund")),
-        _ohne_betraege(roh.get("beleg")),
-        sicherheit if gueltig and 0 <= sicherheit <= 1 else 0.0,
-    )
+@dataclass(frozen=True)
+class Einordnung:
+    """Eine Antwort von `buch_einordnen` zu einem Exemplar."""
+
+    kennung: str
+    zeitpunkt: datetime
+    hinweise: object  # wie geliefert; None, wenn die Antwort nicht lesbar war
+
+
+@dataclass(frozen=True)
+class Pruefung:
+    """Was die Prüfung auf besondere Bücher zu einem Exemplar ergab."""
+
+    gruende: tuple[Grund, ...]  # die bisherigen und die neuen
+    geprueft: bool  # die jüngste Antwort von `buch_einordnen` war brauchbar
+
+
+def ki_hinweis(roh) -> Hinweis | None:
+    """Ein Hinweis aus einer KI-Antwort, ohne Geldbeträge. None: unbrauchbar."""
+    if not isinstance(roh, Mapping):
+        return None
+    art, grund, beleg, sicherheit = map(roh.get, ("art", "grund", "beleg", "sicherheit"))
+    if art not in tuple(_ARTEN_DER_KI) or isinstance(sicherheit, bool):
+        return None
+    if not (isinstance(sicherheit, (int, float)) and 0 <= sicherheit <= 1):
+        return None
+    grund, beleg = _ohne_betraege(grund), _ohne_betraege(beleg)
+    return Hinweis(Art(art), grund, beleg, sicherheit) if grund and beleg else None
 
 
 def _ohne_betraege(text) -> str:
     text = text[:_HOECHSTENS_ZEICHEN].strip() if isinstance(text, str) else ""
-    return _BETRAG.sub("[Betrag entfernt]", text) if text else _UNBRAUCHBAR
+    return _BETRAG.sub("[Betrag entfernt]", text)
 
 
-def hinweise_von_hand(ereignisse: Iterable[Ereignis]) -> tuple[Hinweis, ...]:
+def gruende_von_hand(ereignisse: Iterable[Ereignis]) -> tuple[Grund, ...]:
     """Jede Vormerkung eines Menschen ist ein eigener Grund. Sein Text bleibt, wie er ist."""
-    hinweise = []
+    gruende = []
     for e in einmalig(e for e in ereignisse if e.feld == "vorgemerkt"):
-        grund = e.wert[1] if isinstance(e.wert, tuple) and len(e.wert) == 2 else None
-        if not (isinstance(grund, str) and grund.strip()):
-            grund = "Von Hand vorgemerkt"
-        hinweise.append(Hinweis(art_der_vormerkung(e.wert), grund, "Vormerkung von Hand", 1.0))
-    return tuple(hinweise)
+        text = e.wert[1] if isinstance(e.wert, tuple) and len(e.wert) == 2 else None
+        if not (isinstance(text, str) and text.strip()):
+            text = None
+        gruende.append(Grund(art_der_vormerkung(e.wert), e.zeitpunkt, "hand", e.kennung, text))
+    return tuple(gruende)
 
 
-def alle_hinweise(
+def vereinigt(bisher: Iterable[Grund], neu: Iterable[Grund]) -> tuple[Grund, ...]:
+    """Je Quelle und Auslöser eine Zeile: der neue Inhalt, der älteste Zeitpunkt."""
+    je: dict[tuple[str, str], Grund] = {}
+    for g in (*bisher, *neu):
+        alt = je.get((g.quelle, g.ausloeser))
+        if alt is not None:
+            g = replace(g, zeitpunkt=min(alt.zeitpunkt, g.zeitpunkt))
+        je[g.quelle, g.ausloeser] = g
+    return tuple(sorted(je.values(), key=lambda g: (g.zeitpunkt, g.quelle, g.ausloeser)))
+
+
+def alle_gruende(
     buecher: Iterable[Buch],
-    ki: Mapping[str, Sequence],
+    ki: Mapping[str, Sequence[Einordnung]],
+    ereignisse: Mapping[str, Sequence[Ereignis]],
     regeln: BesondereRegeln,
     schwellen: Schwellen,
-) -> dict[str, tuple[Hinweis, ...]]:
-    """Je Exemplar, auch mit leerem Ergebnis. `buecher`: der ganze Bestand wegen der Reihen.
+    *,
+    zeitpunkte: Mapping[str, datetime],
+    bisher: Mapping[str, Sequence[Grund]],
+) -> dict[str, Pruefung]:
+    """Je Exemplar die Zeilen für `besondere`. Keine bisherige geht verloren.
 
-    `ki`: je Exemplar die `hinweise` aus `buch_einordnen`, wie geliefert. Vormerkungen von
-    Hand fügt `bewertung.bewerte_exemplar` selbst hinzu (`hinweise_von_hand`).
+    `buecher`: der ganze Bestand wegen der Reihen. `ki`: je Exemplar die Antworten.
+    `ereignisse`: `ereignisse.je_exemplar`. `zeitpunkte`: je Buch die Zeit der jüngsten
+    Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
     """
-    buecher = list(buecher)
-    reihen = reihen_hinweise(buecher, regeln)
-    je: dict[str, tuple[Hinweis, ...]] = {}
-    for buch in buecher:
-        eigene = besondere_hinweise(buch, regeln, schwellen)
-        je[buch.exemplar] = eigene + ((reihen[buch.exemplar],) if buch.exemplar in reihen else ())
-    for exemplar, rohe in ki.items():
-        je[exemplar] = je.get(exemplar, ()) + tuple(map(ki_hinweis, rohe))
-    return je
+    buecher = {buch.exemplar: buch for buch in buecher}
+    reihen = reihen_hinweise(buecher.values(), regeln)
+    ergebnis = {}
+    for exemplar in sorted({*buecher, *ki, *ereignisse, *bisher}):
+        neu = []
+        if exemplar in buecher:
+            aus_regeln = besondere_hinweise(buecher[exemplar], regeln, schwellen)
+            aus_regeln += (reihen[exemplar],) if exemplar in reihen else ()
+            neu += [
+                # Die Art gehört zum Schlüssel: Eine andere ist ein neuer Grund
+                Grund(h.art, zeitpunkte[exemplar], "regel", f"{h.art}/{h.grund}",
+                      h.grund, h.beleg, h.sicherheit)
+                for h in aus_regeln
+            ]
+        geprueft = False
+        for antwort in einmalig(ki.get(exemplar, ())):
+            rohe = antwort.hinweise if isinstance(antwort.hinweise, (list, tuple)) else None
+            gelesen = [ki_hinweis(roh) for roh in rohe or ()]
+            geprueft = rohe is not None and None not in gelesen
+            neu += [
+                Grund(h.art, antwort.zeitpunkt, "ki", f"{antwort.kennung}/{platz}",
+                      h.grund, h.beleg, h.sicherheit)
+                for platz, h in enumerate(gelesen) if h is not None
+            ]
+        neu += gruende_von_hand(ereignisse.get(exemplar, ()))
+        ergebnis[exemplar] = Pruefung(vereinigt(bisher.get(exemplar, ()), neu), geprueft)
+    return ergebnis
