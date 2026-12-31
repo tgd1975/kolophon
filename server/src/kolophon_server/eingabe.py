@@ -14,7 +14,7 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 _HOECHSTE_TIEFE = 32
 
 
-async def lies_koerper(request, grenze: int, zeiten: Einstellungen = Einstellungen()) -> bytes:
+async def lies_koerper(request, grenze: int, zeiten: Einstellungen) -> bytes:
     """Bricht ab, sobald es zu viel wird oder zu lange dauert, ohne den Rest zu lesen.
 
     `zeiten`: aus den Einstellungen. Jedes Stück und der ganze Körper haben eine Frist, sonst hielte
