@@ -156,3 +156,8 @@ def test_pipeline_ist_serverless_tauglich():
     if not pipeline.is_dir():
         pytest.skip("pipeline/ gibt es noch nicht")
     assert serverless.pruefe([pipeline]) == []
+
+
+def test_sicherung_ist_serverless_tauglich():
+    """Sie liest und schreibt dieselben Tabellen, in Phase 2 auch in Databricks."""
+    assert serverless.pruefe([REPO / "sicherung" / "src"]) == []

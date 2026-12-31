@@ -6,7 +6,7 @@ prüfen, auswerten. Gelesen und bestimmt wird in `pipeline/`; hier entsteht nich
 ## Vorher
 
 - Die lokale Umgebung läuft auf diesem Rechner ([lokal/README.md](../lokal/README.md)).
-- Ein Mistral-Schlüssel mit Ausgabenlimit, in einer Datei, die nur du lesen darfst:
+- Bei Mistral ein monatliches Ausgabenlimit, und der Schlüssel in einer Datei, die nur du lesen darfst:
 
   ```sh
   mkdir -p ~/.config/kolophon
@@ -70,7 +70,8 @@ Schätzung rechnet mit den Annahmen in `config/pilot.toml` und den Preisen und d
 Sie zählt immer alle Fotos im Ordner, auch schon gelesene. Am Ende steht, wie lange der Lauf gedauert hat.
 
 Warten danach noch Fotos oder das Bestimmen (Tageslimit, Mistral oder ein Katalog nicht erreichbar) oder bricht
-der Lauf ab, denselben Befehl später noch einmal. Nichts wird doppelt angelegt und nichts zweimal bezahlt. Ein
+der Lauf ab, denselben Befehl später noch einmal. Steht im Protokoll `HTTP 402`, zuerst bei Mistral nachsehen: Das
+Ausgabenlimit ist erreicht oder das Guthaben leer. Nichts wird doppelt angelegt und nichts zweimal bezahlt. Ein
 Ordner, dessen Fotos sich seit dem Einlesen geändert haben, wird abgelehnt; neue Fotos kommen in einen Ordner mit
 neuem Namen. Abgelehnt wird auch eine Sammlung, in der schon Aufnahmen anderer Geräte liegen.
 

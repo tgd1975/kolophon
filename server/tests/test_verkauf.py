@@ -344,3 +344,10 @@ def test_kennzahlen(welt):
         "ki_kosten_usd": 0.25,
         "trefferquote": [{"sprache": "de", "quote": 0.9}, {"sprache": "ru", "quote": None}],
     }
+
+
+def test_mit_zwei_nachfotos_zaehlt_erst_das_letzte_verarbeitete(welt, zwei, monkeypatch):
+    monkeypatch.setattr(welt.speicher, "nachfotos", lambda s: [("n1", E1), ("n2", E1)])
+    for fertig in ("n1", "n2"):
+        welt.tabellen.ersetze("probe-a", "verarbeitet", {"ereignis": fertig})
+        assert in_listen(zwei) == [E2], fertig

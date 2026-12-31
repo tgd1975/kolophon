@@ -34,7 +34,9 @@ Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auf
 Buch noch nicht eingeordnet ist, steht nur im Protokoll). Exit 1:
 abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
 läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
-hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben.
+hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben. Liegt dort
+die Marke `.wiederherstellung-laeuft` einer abgebrochenen Wiederherstellung ([`sicherung/`](../sicherung/README.md)),
+läuft nichts.
 
 ### Vorhandene Tabellen
 
@@ -45,10 +47,9 @@ Tabelle und Spalten. Ein Lauf ändert nie selbst ein Schema. Welche freiwilligen
 uv run --project pipeline kolophon-pipeline anpassen --sammlung <kennung>
 ```
 
-Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert: Solange das Werkzeug für Export und Import
-fehlt, als Kopie von `data/` und `~/.config/kolophon/` bei angehaltener Umgebung
-([docs/architektur.md](../docs/architektur.md), „Sicherung“). Im echten Bestand ist das eine Migration und braucht eine Freigabe.
-Pflichtspalten ergänzt auch er nicht.
+Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert, mit
+[`kolophon-sicherung sichern`](../sicherung/README.md); diese Sicherung lässt sich auch danach zurückspielen. Im echten
+Bestand ist das eine Migration und braucht eine Freigabe. Pflichtspalten ergänzt auch er nicht.
 
 ## Schritte
 
@@ -138,6 +139,9 @@ Eingabe und die nächste wird gefragt. Sind es zwei verschiedene (`abgelehnte_ei
 an der Form: Die Aufgabe wartet bis zum nächsten Lauf und nichts wird aufgegeben. Danach zählt eine Ablehnung wie jede
 unbrauchbare Antwort. Bilder und Ausschnitte, die zuletzt ohne Antwort blieben, fragt der nächste Lauf erst nach den
 anderen. Weiterleitungen folgt der Aufruf nie.
+
+Ist beim Anbieter das Ausgabenlimit erreicht oder das Guthaben leer (HTTP 402), wartet der Rest wie bei einem Ausfall,
+und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll, etwa `HTTP 402`.
 
 ## Kataloge
 

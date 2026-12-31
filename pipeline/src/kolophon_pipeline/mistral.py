@@ -58,7 +58,8 @@ class Mistral:
                 roh = antwort.read(_HOECHSTENS_BYTES)
         except urllib.error.HTTPError as fehler:
             # Nur der Status: Körper und Köpfe gehören nicht ins Protokoll
-            if 300 <= fehler.code < 400 or fehler.code in (401, 403, 408, 429) or fehler.code >= 500:
+            # 402: Ausgabenlimit erreicht oder Guthaben leer, das liegt nicht an der Eingabe
+            if 300 <= fehler.code < 400 or fehler.code in (401, 402, 403, 408, 429) or fehler.code >= 500:
                 raise ModellNichtErreichbar(f"HTTP {fehler.code}") from None
             raise ModellLehntAb(f"HTTP {fehler.code}") from None
         except TimeoutError:

@@ -1,24 +1,25 @@
 # TODO
 
-Nächste Kennung: TD-18
+Nächste Kennung: TD-19
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
-- [ ] TD-2 - **Fotos für den Pilot:** zehn unterschiedliche Regalböden mit der normalen Kamera, dazu ein Kasten mit überlappenden Bildern; Ablage nach [pilot/README.md](pilot/README.md), „Fotos ablegen“ – ohne sie lässt sich die Trefferquote nicht messen.
+- [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der Regalböden sind da. Es fehlt noch ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
 
 ## Phase 1 (lokal)
 
-- [ ] TD-12 - **Export und Import einer Sammlung** – [#11](https://github.com/tgd1975/kolophon/issues/11)
 - [ ] TD-14 - **Gesamtlauf als Funktionstest** – [#13](https://github.com/tgd1975/kolophon/issues/13)
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
 - [x] TD-16 - **Randfälle Erfassungs-App:** Freigaben im Posteingang, Nachfotos, Uhr, Vorschauen – [#25](https://github.com/tgd1975/kolophon/issues/25). [2026-12-31]
-- [x] TD-15 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
+- [x] TD-18 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
+- [x] TD-15 - **Ausgabenlimit bei Mistral:** als monatliches Limit der Organisation gesetzt, es deckelt alles, was über das Kontingent des Tarifs hinaus Geld kostet; ein eigenes Limit je Schlüssel entfällt. [2026-12-31]
+- [x] TD-12 - **Export und Import einer Sammlung:** in `sicherung/`, verschlüsselt sichern, prüfen und wiederherstellen – [#11](https://github.com/tgd1975/kolophon/issues/11). [2026-12-31]
 - [x] TD-11 - **Erfassungs-App:** in `apps/`, Aufnehmen, Posteingang und Verkauf – [#10](https://github.com/tgd1975/kolophon/issues/10). [2026-12-31]
 - [x] TD-9 - **Gold Verkauf, besondere Bücher, Kennzahlen:** in `pipeline/`, ISBN-Listen, Pakete, Sperren und Abfragen – [#8](https://github.com/tgd1975/kolophon/issues/8). [2026-12-31]
 - [x] TD-7 - **Lokale Umgebung und Testkasten:** in `lokal/`, der Testkasten läuft durch alle Schichten – [#6](https://github.com/tgd1975/kolophon/issues/6). [2026-12-31]

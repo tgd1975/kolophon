@@ -15,7 +15,7 @@ from .anmeldung import ANMELDUNGEN
 from .app import create_app
 from .dienste import Dienste
 from .pipeline import Pipelinestart
-from .speicher import Sammlung
+from .speicher import DatenVorhanden, Sammlung
 from .speicher.postgres import SpeicherInPostgres
 from .tabellen.spark import TabellenInSpark
 from .verwaltung import Verwaltungsfehler
@@ -154,7 +154,12 @@ def _ausfuehren(args: argparse.Namespace) -> int:
         return _sammlung_anlegen(args)
     speicher = baue_speicher()
     if args.befehl == "migrieren":
-        angewendet = speicher.migriere()
+        try:
+            angewendet = speicher.migriere(nur_ohne_daten=True)
+        except DatenVorhanden:
+            raise Verwaltungsfehler(
+                "Es sind Daten da: vor der Migration muss gesichert werden. Das macht "
+                "`kolophon-sicherung migrieren --ziel <Ordner>` (sicherung/README.md).") from None
         print(f"Angewendet: {', '.join(angewendet)}" if angewendet else "Nichts zu tun.")
     elif args.befehl == "schluessel-erzeugen":
         neu = verwaltung.erzeuge_schluessel(speicher, args.sammlung, args.name, datetime.now(UTC))

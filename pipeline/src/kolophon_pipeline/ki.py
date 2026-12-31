@@ -4,6 +4,7 @@ Jede Antwort steht in `ki_antworten`, auch eine ungültige. Nur eine gültige gi
 Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
 """
 import json
+import logging
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from . import ids
 from .konfiguration import Konfiguration
 from .modell import Anfrage, Bildmodell, ModellLehntAb, ModellNichtErreichbar
 from .tabellen import Tabellen
+
+protokoll = logging.getLogger("kolophon_pipeline")
 
 KOSTENLIMIT = "kostenlimit"
 NICHT_ERREICHBAR = "ki_nicht_erreichbar"
@@ -218,6 +221,8 @@ class KiDienst:
                 antwort = self.modell.frage(anfrage)
             except ModellNichtErreichbar as fehler:
                 self._ausgefallen = True
+                # Status oder Art des Fehlers, nie Inhalte: 401 und 402 beheben sich nicht von selbst
+                protokoll.warning("KI nicht erreichbar, der Rest wartet: %s", fehler)
                 self._festhalten(zeile, None, False, kosten=reserve if fehler.abgerechnet else 0.0)
                 return Offen(NICHT_ERREICHBAR)
             except ModellLehntAb:

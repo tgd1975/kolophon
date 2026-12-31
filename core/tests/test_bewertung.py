@@ -394,3 +394,7 @@ def test_unhashbare_merkmale_brechen_nichts_ab():
 def test_ereignisse_duerfen_ein_generator_sein():
     scan = von_hand("isbn_gescannt", ISBN)
     assert buch_aus_angaben("e1", iter([ki("titel", "Nebelsee")]), iter([scan])).isbn == ISBN
+
+
+def test_freigegeben_ohne_ausgabe_hebt_nichts_auf(bewerte):
+    assert _frei(bewerte, _doch(2), von_hand("freigegeben", True, 3))

@@ -39,12 +39,13 @@ Ports ändern: `KOLOPHON_TEST_SPARK_PORT`, `KOLOPHON_TEST_UC_PORT`, `KOLOPHON_TE
 Wo was liegt:
 
 - `data/<umgebung>/`: Bilder (entspricht dem Volume), Tabellen, Unity Catalog, PostgreSQL (nur für dich lesbar)
-- `~/.config/kolophon/`: Passwort von PostgreSQL und Token von Spark (nur für dich lesbar). Gehört mit in die
-  Sicherung.
+- `~/.config/kolophon/`: Passwort von PostgreSQL und Token von Spark (nur für dich lesbar). Wer `data/` als Ganzes
+  kopiert, braucht sie dazu. Zum Sichern dient [`sicherung/`](../sicherung/README.md), das beide nicht braucht.
 - `~/.cache/kolophon/`: Java-Pakete, Zwischendateien, Protokoll von Spark (`logs/<umgebung>/spark.log`)
 
 Unity Catalog merkt sich die Tabellen mit vollem Pfad: Der Datenordner lässt sich nicht einfach verschieben, und eine
-Sicherung gehört an denselben Pfad zurück.
+von Hand kopierte Fassung gehört an denselben Pfad zurück. Für eine Datei von [`sicherung/`](../sicherung/README.md)
+gilt das nicht: Sie lässt sich in jede leere Umgebung einspielen.
 
 Die Protokolle der Container zeigt `docker logs kolophon-<umgebung>-unitycatalog` (bzw. `-postgres`).
 
