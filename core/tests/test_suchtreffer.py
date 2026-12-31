@@ -30,6 +30,12 @@ def test_das_gewaehlte_zaehlt_immer():
     assert gleiche_ausgaben("Die Flut", [_ausgabe(), _ausgabe("Anders"), _ausgabe("Anders")], 1) == 2
 
 
+def test_ohne_autor_beim_gewaehlten_zaehlt_kein_genannter():
+    # Gleichnamige Bücher verschiedener Autoren wären sonst alle dasselbe
+    ausgaben = [_ausgabe(autoren=[]), _ausgabe(), _ausgabe(autoren=["Erfunden, Bert"]), _ausgabe(autoren=[])]
+    assert gleiche_ausgaben("Die Flut", ausgaben, 0) == 2
+
+
 def test_nur_derselbe_band_wie_beim_gewaehlten():
     baende = [_ausgabe(bandzaehlung=[n]) for n in ("Band 2", "Band 1", "2", "Band 3")]
     baende.append(_ausgabe())  # ohne Nummer: vielleicht ein anderer Band

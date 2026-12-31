@@ -20,15 +20,15 @@ def _autoren(ausgabe: Mapping) -> frozenset[frozenset[str]]:
 
 
 def gleiche_ausgaben(gelesen: str | None, ausgaben: Sequence[Mapping], gewaehlt: int) -> int:
-    """Die gewählte Ausgabe und alle, die nach Titel samt Teiltitel, Autoren (soweit beide welche
-    nennen) und Band dasselbe Buch sind. `gelesen`: der gelesene Titel."""
+    """Die gewählte Ausgabe und alle, die nach Titel samt Teiltitel, Autoren und Band dasselbe
+    Buch sind. Nennt eine andere keinen Autor, widerspricht das nicht. `gelesen`: der gelesene Titel."""
     eine = ausgaben[gewaehlt]
     titel, autoren, baende = _titel(eine), _autoren(eine), ausgabe_baende(eine, gelesen)
 
     def gleich(andere: Mapping) -> bool:
         namen = _autoren(andere)
         return (bool(titel) and _titel(andere) == titel
-                and (not autoren or not namen or namen == autoren)
+                and (not namen or namen == autoren)
                 and ausgabe_baende(andere, gelesen) == baende and not anderer_band(gelesen, andere))
 
     return 1 + sum(gleich(a) for platz, a in enumerate(ausgaben) if platz != gewaehlt)
