@@ -8,7 +8,7 @@ class Schaetzung:
     fotos: int
     ruecken: int
     erwartet_usd: float
-    hoechstens_usd: float  # jeder Aufruf schöpft seine Obergrenze aus
+    hoechstens_usd: float  # jeder Aufruf schöpft seine Obergrenze aus und wird wiederholt
     tageslimit_usd: float
 
 
@@ -28,7 +28,8 @@ def schaetze(fotos: int, ki: Mapping, pilot: Mapping) -> Schaetzung:
             continue
         erwartet += anzahl * kosten(annahme.get("eingabe_token", oben[0]),
                                     annahme.get("ausgabe_token", oben[1]))
-        hoechstens += anzahl * annahme.get("hoechstens_mal", 1) * kosten(*oben)
+        versuche = annahme.get("hoechstens_mal", 1) * ki["ungueltige_antworten_hoechstens"]
+        hoechstens += anzahl * versuche * kosten(*oben)
     return Schaetzung(fotos, ruecken, erwartet, hoechstens, ki["tageslimit_usd"])
 
 

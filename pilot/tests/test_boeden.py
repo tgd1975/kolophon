@@ -22,3 +22,15 @@ def test_die_wahl_haengt_nicht_an_der_reihenfolge(tmp_path):
 
 def test_bei_zwei_boeden_bleibt_einer_zurueck(tmp_path):
     assert sum(boeden.aufteilung(tmp_path / "a.json", ["K01.B1", "K01.B2"], 0.3).values()) == 1
+
+
+def test_gespeicherte_zuteilung_gilt_auch_wenn_neu_gerechnet_anderes_herauskaeme(tmp_path):
+    erste = [f"K{i:02}.B1" for i in range(3, 13)]
+    spaeter = erste + [f"A{i:02}.B1" for i in range(10)]
+    boeden.aufteilung(tmp_path / "a.json", erste, 0.3)
+    fortgesetzt = boeden.aufteilung(tmp_path / "a.json", spaeter, 0.3)
+    frisch = boeden.aufteilung(tmp_path / "b.json", spaeter, 0.3)
+    # Die Namen sind so gewählt, dass eine neue Rechnung die ersten anders zuteilte
+    assert any(frisch[n] != fortgesetzt[n] for n in erste)
+    alt = boeden.aufteilung(tmp_path / "c.json", erste, 0.3)
+    assert all(fortgesetzt[n] == alt[n] for n in erste)

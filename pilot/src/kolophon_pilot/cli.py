@@ -1,12 +1,14 @@
 """Der Befehl `kolophon-pilot`: einlesen, vorlage, auswerten. Anleitung in pilot/README.md."""
 import argparse
 import os
+import socket
 import sys
 import time
 import tomllib
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from kolophon_lokal.voraussetzungen import pruefe_ausgeschlossen
 from kolophon_pipeline import einstellungen, konfiguration, zeit
@@ -21,6 +23,23 @@ _REPOSITORY = Path(__file__).resolve().parents[3]
 _UMGEBUNG = ('Zuerst die lokale Umgebung: kolophon-lokal start --umgebung echt, dann eval '
              '"$(uv run --project lokal kolophon-lokal status --umgebung echt --env)". '
              "Siehe pilot/README.md.")
+_STAND = ("Läuft die lokale Umgebung? uv run --project lokal kolophon-lokal status --umgebung echt. "
+          "Danach denselben Befehl noch einmal.")
+
+
+def _pruefe_spark() -> None:
+    """Vor der Frage nach dem Start: Sonst lägen die Fotos schon ab, und der Lauf hinge."""
+    adresse = urlsplit(os.environ.get("SPARK_REMOTE", ""))
+    if adresse.scheme != "sc":
+        return
+    try:
+        socket.create_connection((adresse.hostname, adresse.port or 15002), timeout=3).close()
+    except OSError:
+        raise Abgelehnt(f"Spark antwortet nicht. {_STAND}") from None
+
+
+def _ist_datenbank(fehler: Exception) -> bool:
+    return isinstance(fehler, ConnectionError) or type(fehler).__module__.split(".")[0] in ("pyspark", "grpc")
 
 
 class Lokal:
@@ -48,6 +67,7 @@ class Lokal:
         if not os.environ.get(self._schluessel):
             return (f"{self._schluessel} ist nicht gesetzt. Den Schlüssel laden, siehe "
                     "pilot/README.md.")
+        _pruefe_spark()
         return None
 
     def tabellen(self):
@@ -55,6 +75,7 @@ class Lokal:
         from pyspark.sql import SparkSession
 
         katalog = self._einstellungen().katalog
+        _pruefe_spark()
         return SparkSpeicher(SparkSession.builder.getOrCreate(), katalog)
 
     def lauf(self, sammlung: str) -> int:
@@ -132,7 +153,7 @@ def _einlesen(args, anschluss, eingabe: Callable) -> int:
     offen = einlesen.neue(args.sammlung, gelesen, ablage)
     if len(offen) < len(gelesen):
         print(f"Schon eingelesen: {len(gelesen) - len(offen)} Ordner. Schon Gelesenes kostet nicht "
-              "noch einmal.")
+              "noch einmal; die Schätzung oben zählt alle Fotos und liegt deshalb zu hoch.")
     print("Gefragt werden Mistral (kostet) und die Buchkataloge.")
     if not _bestaetigt(eingabe):
         print("Abgebrochen: nichts geschrieben, kein Aufruf.")
@@ -140,8 +161,7 @@ def _einlesen(args, anschluss, eingabe: Callable) -> int:
     einlesen.schreibe(args.sammlung, offen, ablage, konfig.grenzen, zeit.jetzt())
     beginn = time.monotonic()
     if anschluss.lauf(args.sammlung) != 0:
-        print("Der Lauf ist abgebrochen. Nach dem Beheben denselben Befehl noch einmal; "
-              "nichts wird doppelt angelegt.", file=sys.stderr)
+        print(f"Der Lauf ist abgebrochen; nichts wird doppelt angelegt. {_STAND}", file=sys.stderr)
         return 1
     _zusammenfassung(Tabellen(anschluss.tabellen(), schema_name(args.sammlung)),
                      konfig.pipeline["meldungen"], time.monotonic() - beginn)
@@ -210,4 +230,11 @@ def main(argumente=None, *, anschluss=None, eingabe: Callable = input) -> int:
         return {"vorlage": _vorlage, "auswerten": _auswerten}[args.befehl](args, anschluss)
     except Abgelehnt as fehler:
         print(fehler, file=sys.stderr)
+        return 2
+    except Exception as fehler:
+        if not _ist_datenbank(fehler):
+            raise
+        # Ohne die Meldung der Datenbank: Sie kann Titel aus dem Bestand enthalten
+        print(f"Die Datenbank antwortet nicht oder meldet einen Fehler ({type(fehler).__name__}). {_STAND}",
+              file=sys.stderr)
         return 2
