@@ -42,6 +42,9 @@
 *.keystore
 *.p12
 *.pfx
+*.crt
+*.cer
+*.csr
 keystore.properties
 *.env
 *.pgpass

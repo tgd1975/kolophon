@@ -1,0 +1,80 @@
+# Server
+
+API für Erfassung und Verkauf nach [`contracts/`](../contracts/README.md). FastAPI; eigene Daten (Sammlungen,
+Schlüssel, Aufnahmen, Ereignisse) in PostgreSQL, Bilder und Übergabedateien in Ordnern je Sammlung, Tabellen der
+Pipeline über Spark Connect. Die Sperre bei besonderen Büchern kommt aus [`core/`](../core/).
+
+## Starten
+
+Vom Repository aus, mit der [lokalen Umgebung](../lokal/README.md):
+
+```sh
+uv run --project lokal kolophon-lokal start
+eval "$(uv run --project lokal kolophon-lokal status --env)"
+
+uv run --project server kolophon-server migrieren
+uv run --project server kolophon-server sammlung-anlegen probe --name "Probe" --zweck aufloesen
+uv run --project server kolophon-server schluessel-erzeugen probe --name "Testhandy"
+uv run --project server kolophon-server start --anmeldung geraeteschluessel
+```
+
+Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
+
+- Ohne `--anmeldung` (oder `KOLOPHON_ANMELDUNG`) startet nichts. Bisher gibt es nur `geraeteschluessel`.
+- Eine andere Adresse als der eigene Rechner geht nur mit `--adresse`, `--tls-zertifikat` und `--tls-schluessel`.
+- Solange die Pipeline für eine Sammlung nie gelaufen ist, fehlt `stand.json`: `info`, `results`, `changes` und die
+  Verkaufsaufrufe antworten 503. Aufnahmen und Ereignisse nimmt der Server trotzdem an.
+- Den Befehl der Pipeline nennt `config/server.toml` (`kolophon-pipeline lauf …`). Solange es ihn nicht gibt, legt
+  `sammlung-anlegen` die Sammlung trotzdem an und sagt das; der Server protokolliert jeden gescheiterten Lauf.
+
+## Verwalten
+
+| Befehl | Wirkung |
+| --- | --- |
+| `migrieren` | Datenbank auf den Stand des Programms bringen; ein zweiter Lauf ändert nichts |
+| `sammlung-anlegen <kennung> --name … --zweck aufloesen\|bibliothek` | Sammlung samt Ordnern anlegen, dann ein Lauf der Pipeline |
+| `schluessel-erzeugen <sammlung> --name …` | neuer Geräteschlüssel, im Klartext nur dieses eine Mal |
+| `schluessel-liste [<sammlung>]` | Kennungen, ohne die Schlüssel |
+| `schluessel-sperren <kennung>` | sperrt genau diesen Schlüssel |
+
+Ein Schlüssel gilt für eine Sammlung und bindet sich beim ersten Gebrauch an das Gerät.
+
+## Konfiguration
+
+| Ort | Inhalt |
+| --- | --- |
+| `config/server.toml` (`--konfig`, `KOLOPHON_SERVER_KONFIG`) | Anzeigename des Backends, Mindestversion der App, Pfadvorsatz, freier Platz, gleichzeitige Uploads, Befehl, Zeitgrenze und Protokoll der Pipeline |
+| `config/grenzen.toml` (`--grenzen`) | Höchstwerte für Uploads |
+| `KOLOPHON_BILDER` (`--bilder`), `KOLOPHON_KATALOG` (`--katalog`) | Wurzel der Ordner, Katalog der Tabellen |
+| `PGHOST` und die anderen `PG…`, `SPARK_REMOTE`, `SPARK_CONNECT_AUTHENTICATE_TOKEN` | Verbindungen |
+
+Eigene Werte wie Pfade deiner Umgebung gehören nicht ins Repository: Kopiere `config/server.toml` an einen Ort
+außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel für TLS liegen ebenfalls außerhalb.
+
+## Was du wissen solltest
+
+- **Protokoll:** je Aufruf Methode, Vorlage der Route, Status und Dauer. Nie Werte, Köpfe, Schlüssel oder
+  Fehlermeldungen; unerwartete Fehler stehen mit Art, Stelle und der Vorgangsnummer aus der Antwort darin. Die
+  Meldungen von `pyspark` mit Abfrage und Werten sind abgeschaltet.
+- **Läufe der Pipeline:** beim Start je Sammlung einer, dann nach jedem Abschluss und nach angenommenen Ereignissen.
+  Ein Server startet nie zwei zugleich; wird während eines Laufs angestoßen, folgt genau ein weiterer. Gegen einen
+  Lauf daneben (`sammlung-anlegen`, ein Lauf von vor dem Neustart) sichert sich die Pipeline selbst. Der Lauf bekommt
+  `KOLOPHON_KATALOG` des Servers und wird nach der Zeitgrenze abgebrochen.
+- **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
+  knapp, antwortet der Server mit 503.
+- **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt,
+  steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
+- **Parameter in Spark:** Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter, weil der Parser von
+  Delta sie fallen lässt. `tabellen/spark.py` gibt die Werte deshalb als Tabelle mit; im SQL-Text stehen sie nie.
+- **Noch offen:** `databricks-sql-connector` und die Anmeldung der Databricks App. Eine Sicherung vor `migrieren`
+  kommt mit #11. Eine Begrenzung der Anfragen (429) gibt es in Phase 1 nicht.
+
+## Tests
+
+```sh
+uv run --directory server pytest              # ohne Dienste
+uv run --directory server pytest -m dienste   # mit PostgreSQL und Spark aus lokal/, einige Minuten
+```
+
+Die Dienste-Tests starten die Testumgebung bei Bedarf selbst, arbeiten in eigenen Schemas und entfernen sie
+wieder. Zwei Läufe warten aufeinander; mit den Dienste-Tests von `lokal/` dürfen sie nicht gleichzeitig laufen.

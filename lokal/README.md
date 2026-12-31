@@ -83,6 +83,9 @@ eval "$(uv run --project lokal kolophon-lokal status --env)"
 
 Pipeline und Server verwenden als Client `pyspark-client`, nicht `pyspark` (beide liefern dasselbe Modul).
 
+Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter (`args`), Werte gehen deshalb als Tabelle mit
+(`spark.sql(text, werte=df)`) und nie in den SQL-Text.
+
 Ein Programm kommt mit einer Sitzung aus (`getOrCreate()`). Wer viele Sitzungen anlegt und wegwirft, kann sich in
 `pyspark` 4.1.0 verklemmen: Beim Aufräumen einer alten Sitzung schließt es den gemeinsamen Threadpool.
 
