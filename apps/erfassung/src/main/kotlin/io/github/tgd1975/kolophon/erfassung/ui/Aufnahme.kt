@@ -403,7 +403,8 @@ fun Markieren(modell: AppModell, stand: Stand, bildId: String) {
 private fun Antippbild(pfad: String, punkt: Punkt?, beiPunkt: (Punkt) -> Unit) {
     val verhaeltnis = remember(pfad) { seitenverhaeltnis(pfad) }
     Box(Modifier.fillMaxWidth().seitenverhaeltnisVon(verhaeltnis)) {
-        DateiBild(pfad, "Foto zum Antippen", Modifier.fillMaxSize())
+        // Bildschirmfüllend: Hier muss man die Bücher erkennen.
+        DateiBild(pfad, "Foto zum Antippen", Modifier.fillMaxSize(), KANTE_MAX)
         Canvas(
             Modifier
                 .fillMaxSize()

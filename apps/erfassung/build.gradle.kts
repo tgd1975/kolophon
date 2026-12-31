@@ -29,7 +29,7 @@ android {
         for (name in listOf(
             "pruefsumme_versuche", "vorschlaege_hoechstens", "verkauf_minuten", "uhr_richtig_sekunden",
             "freigabe_je_ereignis", "abgewiesene_je_lauf", "rohbild_versuche", "eintrag_bytes_hoechstens",
-            "eintrag_tiefe_hoechstens", "ausloesen_sekunden",
+            "eintrag_tiefe_hoechstens", "ausloesen_sekunden", "vorschau_kante",
         )) {
             buildConfigField("int", name.uppercase(), "${konfiguration.getValue(name)}")
         }

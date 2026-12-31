@@ -2,6 +2,7 @@ package io.github.tgd1975.kolophon.erfassung.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +53,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import java.io.File
 
 /** Eine Seite, die sich bei großer Schrift scrollen lässt. */
@@ -205,26 +207,42 @@ fun MitKamera(modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) {
 }
 
 /** Größer wird kein Bild geladen: Riesige Maße können in wenigen Bytes stecken. */
-private const val KANTE_MAX = 2_048
+internal const val KANTE_MAX = 2_048
 
-/** Liest zuerst nur die Maße und lädt dann verkleinert. null, wenn es kein Bild ist. */
-internal fun dekodiere(datei: File): ImageBitmap? {
+/**
+ * Liest zuerst nur die Maße und lädt dann verkleinert, bis keine Kante länger ist als kante.
+ * null, wenn es kein Bild ist oder der Speicher dafür nicht reicht.
+ */
+internal fun dekodiere(
+    datei: File,
+    kante: Int = KANTE_MAX,
+    lade: (String, BitmapFactory.Options) -> Bitmap? = BitmapFactory::decodeFile,
+): ImageBitmap? {
     if (!datei.exists()) return null
     val optionen = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(datei.path, optionen)
+    lade(datei.path, optionen)
     if (optionen.outWidth <= 0 || optionen.outHeight <= 0) return null
     var teiler = 1
-    while (maxOf(optionen.outWidth, optionen.outHeight) / teiler > KANTE_MAX) teiler *= 2
+    while (maxOf(optionen.outWidth, optionen.outHeight) / teiler > kante) teiler *= 2
     optionen.inJustDecodeBounds = false
     optionen.inSampleSize = teiler
-    return BitmapFactory.decodeFile(datei.path, optionen)?.asImageBitmap()
+    return try {
+        lade(datei.path, optionen)?.asImageBitmap()
+    } catch (_: OutOfMemoryError) {
+        null
+    }
 }
 
-/** Ein Bild aus dem Speicher der App. */
+/** Ein Bild aus dem Speicher der App; klein gezeigt wird es auch klein geladen. */
 @Composable
-fun DateiBild(pfad: String, beschreibung: String, modifier: Modifier = Modifier) {
-    val bild by produceState<ImageBitmap?>(null, pfad) {
-        value = withContext(Dispatchers.IO) { dekodiere(File(pfad)) }
+fun DateiBild(
+    pfad: String,
+    beschreibung: String,
+    modifier: Modifier = Modifier,
+    kante: Int = BuildConfig.VORSCHAU_KANTE,
+) {
+    val bild by produceState<ImageBitmap?>(null, pfad, kante) {
+        value = withContext(Dispatchers.IO) { dekodiere(File(pfad), kante) }
     }
     bild?.let { Image(it, beschreibung, modifier, contentScale = ContentScale.Fit) }
 }
@@ -237,7 +255,7 @@ fun ServerBild(modell: AppModell, sha256: String, beschreibung: String, modifier
             val datei = modell.dateien.vomServer(sha256, "klein")
             // Kommt das Bild erst mit dem laufenden Abgleich, erscheint es gleich danach.
             while (!datei.exists()) delay(1_000)
-            dekodiere(datei)
+            dekodiere(datei, BuildConfig.VORSCHAU_KANTE)
         }
     }
     bild?.let { Image(it, beschreibung, modifier, contentScale = ContentScale.Fit) }
