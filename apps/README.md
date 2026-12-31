@@ -11,7 +11,7 @@ Bisher gibt es die Erfassungs-App. Sie hält sich an den Vertrag in `contracts/`
 
 ## Stand der ersten Version
 
-Fotografiert wird von Hand, je Foto ein Tipp. Selbstauslösen beim Abfahren eines Kastens, Führung am Handy mit Lückenwarnung und die Buch-Automatik aus `docs/konzept.md` fehlen noch. Gebaut wird nur ein Debug-Paket; mit echter Kamera, HTTPS und dem Schlüsselspeicher eines Handys ist die App noch nicht erprobt.
+Fotografiert wird von Hand, je Foto ein Tipp. Ein ganzer Kasten geht von oben nach unten, je Foto ein Boden; „Nächster Boden“ sagt, dass das nächste Foto tiefer liegt. Selbstauslösen beim Abfahren eines Kastens, Führung am Handy mit Lückenwarnung und die Buch-Automatik aus `docs/konzept.md` fehlen noch. Gebaut wird nur ein Debug-Paket; mit echter Kamera, HTTPS und dem Schlüsselspeicher eines Handys ist die App noch nicht erprobt.
 
 ## Voraussetzungen
 

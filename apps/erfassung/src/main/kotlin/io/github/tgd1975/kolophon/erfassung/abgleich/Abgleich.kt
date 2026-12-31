@@ -74,6 +74,12 @@ object Ablage {
     /** Davor steht je ein Foto, in dem etwas vorgemerkt ist; bleibt auch nach dem Versand. */
     const val MARKIERT = "markiert/"
 
+    /** Mit diesem Bild beginnt ein neuer Boden; der Wert ist die Aufnahme. */
+    const val BODEN = "boden/"
+
+    /** Das nächste Foto dieser Aufnahme beginnt einen neuen Boden. */
+    const val BODEN_WARTET = "boden_wartet/"
+
     /** Davor steht je eine Aufnahme; der Wert ist das Foto, das der Server nicht nimmt. */
     const val ABGELEHNTES_BILD = "abgelehntes_bild/"
 
@@ -366,7 +372,12 @@ class Abgleich(
             aufnahme.id,
             AufnahmeAbschluss(
                 bilder.size,
-                bilder.map { BildAngabe(it.id, it.sha256, Zeit.text(it.aufgenommen.wand), it.seite, it.barcode) },
+                bilder.map {
+                    BildAngabe(
+                        it.id, it.sha256, Zeit.text(it.aufgenommen.wand), it.seite, it.barcode,
+                        naechster_boden = z.lies(Ablage.BODEN + it.id) != null,
+                    )
+                },
                 Zeit.text(requireNotNull(aufnahme.abgeschlossen).wand),
             ),
         )

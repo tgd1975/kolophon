@@ -205,7 +205,9 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                 val standort = requireNotNull(ort ?: einstellungen.standort)
                 val rohbilder = behaelter.rohbilder(requireNotNull(sammlung.value))
                 withContext(Dispatchers.IO + NonCancellable) {
-                    rohbilder.merke(kamerabild.jpeg, kamerabild.drehung, art, standort, seite, exemplar)
+                    speicher().merkeRohbild(
+                        rohbilder, kamerabild.jpeg, kamerabild.drehung, art, standort, seite, exemplar,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -264,6 +266,10 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                 danach()
             }
         }
+    }
+
+    fun naechsterBoden(aufnahme: String) {
+        speichern.launch { speicher().naechsterBoden(aufnahme) }
     }
 
     fun merkeBarcode(aufnahme: String, barcode: String) {

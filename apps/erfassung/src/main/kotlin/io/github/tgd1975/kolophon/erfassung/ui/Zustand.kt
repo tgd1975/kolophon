@@ -19,6 +19,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.daten.zusammengesetzt
 import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Paketinhalt
+import io.github.tgd1975.kolophon.erfassung.fach.bodenstand
 import io.github.tgd1975.kolophon.erfassung.fach.pakete
 import io.github.tgd1975.kolophon.erfassung.fach.Posteingang
 import io.github.tgd1975.kolophon.erfassung.fach.Sicht
@@ -44,12 +45,20 @@ data class Stand(
     /** Je Aufnahme das Bild, das der Server nicht nimmt. */
     val abgelehnteBilder: Map<String, String> = emptyMap(),
     val vorschlaegeGekuerzt: Boolean = false,
+    /** Bilder, mit denen ein Boden beginnt, je mit ihrer Aufnahme. */
+    val bodenwechsel: Map<String, String> = emptyMap(),
+    /** Aufnahmen, deren nächstes Foto einen Boden beginnt. */
+    val bodenWartet: Set<String> = emptySet(),
     /** Was vom Server kam, sich aber nicht lesen lässt. */
     val unlesbar: Int = 0,
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
     fun bilderVon(aufnahme: String) = bilder.filter { it.aufnahme == aufnahme }
+
+    fun bodenstand(aufnahme: String) = bodenstand(
+        bilderVon(aufnahme).map { it.id }, bodenwechsel.filterValues { it == aufnahme }.keys, aufnahme in bodenWartet,
+    )
 
     fun offene(art: String) = aufnahmen.lastOrNull { it.art == art && it.abgeschlossen == null }
 
@@ -95,6 +104,9 @@ private fun baue(
         abgelehnteBilder = aufnahmen.filter { it.endgueltig }
             .mapNotNull { a -> werte[Ablage.ABGELEHNTES_BILD + a.id]?.let { a.id to it } }.toMap(),
         vorschlaegeGekuerzt = vorschlaege?.weiter != null,
+        bodenwechsel = werte.filterKeys { it.startsWith(Ablage.BODEN) }.mapKeys { it.key.removePrefix(Ablage.BODEN) },
+        bodenWartet = werte.keys.filter { it.startsWith(Ablage.BODEN_WARTET) }
+            .map { it.removePrefix(Ablage.BODEN_WARTET) }.toSet(),
         pakete = pakete(buecher, ohne),
         markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),

@@ -68,7 +68,7 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 
 Du fährst den Kasten Boden für Boden ab, wie bei einem Panorama. Verarbeitet wird erst, wenn der ganze Kasten erfasst und hochgeladen ist.
 
-Stand der ersten Version: Ausgelöst wird von Hand. Selbstauslösen und Führung am Handy (Punkte 2 und 3) folgen später.
+Stand der ersten Version: Ausgelöst wird von Hand, und vor dem ersten Foto eines tieferen Bodens tippst du „Nächster Boden“ (von oben nach unten, je Foto ein Boden). Selbstauslösen und Führung am Handy (Punkte 2 und 3) folgen später.
 
 1. **Start:** Ein QR-Etikett je Kasten genügt. Die Böden erkennt die Pipeline an den Regalbrettern.
 2. **Abfahren:** Die App löst selbst aus, sobald sich das Bild weit genug verschoben hat. Sie nimmt einzelne scharfe Fotos auf, kein Video, weil kleine Schrift sonst verwischt.

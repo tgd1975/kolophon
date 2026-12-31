@@ -18,6 +18,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
+import java.io.File
 import java.net.InetAddress
 import java.time.Instant
 import java.time.ZoneOffset
@@ -203,8 +204,11 @@ class NachgestellterServer {
     }
 
     private fun abschluss(r: RecordedRequest, aufnahme: String): MockResponse {
-        val koerper = geprueft("api/AufnahmeAbschluss", r.body.clone().readUtf8())?.jsonObject
+        val roh = r.body.clone().readUtf8()
+        val gelesen = Json.parseToJsonElement(roh).jsonObject
+        geprueft("api/AufnahmeAbschluss", if (kenntBoden) roh else ohneBoden(gelesen).toString())
             ?: return fehler(422, "anfrage_ungueltig")
+        val koerper = gelesen
         val a = aufnahmen[aufnahme] ?: return fehler(404, "nicht_gefunden")
         val bilder = koerper.getValue("bilder").jsonArray.map { it.jsonObject }
         if (koerper.text("anzahl").toInt() != bilder.size) return fehler(422, "anfrage_ungueltig")
@@ -215,6 +219,15 @@ class NachgestellterServer {
         if (fehlende.isNotEmpty()) return fehler(409, "unvollstaendig", fehlende)
         a.abschluss = koerper
         return json(200, standVon(aufnahme, a))
+    }
+
+    // Bis der Vertrag `naechster_boden` kennt (Zweig pipeline), prüft das Schema den Körper ohne das Feld;
+    // danach von selbst mit.
+    private val kenntBoden = "naechster_boden" in File(Vertrag.wurzel, "api/schema.json").readText()
+
+    private fun ohneBoden(abschluss: JsonObject): JsonObject {
+        val bilder = abschluss.getValue("bilder").jsonArray.map { JsonObject(it.jsonObject - "naechster_boden") }
+        return JsonObject(abschluss + ("bilder" to JsonArray(bilder)))
     }
 
     private fun events(r: RecordedRequest): MockResponse {

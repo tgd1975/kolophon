@@ -248,4 +248,21 @@ class OberflaecheTest {
         modell { db.zugriff().schreibe(AblageZeile(Ablage.UHR_ABWEICHUNG, "3600000")) }
         zeige("Die Uhr des Handys weicht von der des Servers ab.")
     }
+
+    /** R1: Der Knopf beginnt den nächsten Boden, die Anzeige zählt mit. */
+    @Test
+    fun naechsterBodenImGanzenKasten() {
+        var aufnahme = ""
+        val modell = modell {
+            val speicher = app.behaelter.speicher(sammlung)
+            aufnahme = speicher.beginne("kasten", Standort("K03"))
+            speicher.fuegeHinzu(aufnahme, Umgebung.bildOhneServer())
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Kasten) }
+        zeige("Boden 1 · 1 Foto")
+        regel.onNodeWithText("Von oben nach unten, je Foto ein Boden.").assertExists()
+        regel.onNodeWithText("Nächster Boden").performScrollTo().performClick()
+        zeige("Boden 2 · 0 Fotos")
+        regel.onNodeWithText("Nächster Boden").assertIsNotEnabled()
+    }
 }

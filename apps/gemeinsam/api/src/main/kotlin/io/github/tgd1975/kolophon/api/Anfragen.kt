@@ -34,6 +34,8 @@ data class BildAngabe(
     val aufgenommen: String,
     val seite: String? = null,
     val barcode: String? = null,
+    /** Der Mensch hat vor diesem Bild den nächsten Boden darunter begonnen; false bleibt ungesendet. */
+    val naechster_boden: Boolean = false,
 )
 
 @Serializable

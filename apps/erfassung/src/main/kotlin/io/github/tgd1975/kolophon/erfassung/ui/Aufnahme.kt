@@ -42,6 +42,7 @@ import io.github.tgd1975.kolophon.api.Punkt
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.bereinigt
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
+import io.github.tgd1975.kolophon.erfassung.fach.Bodenstand
 import io.github.tgd1975.kolophon.kamera.Ausloeser
 import io.github.tgd1975.kolophon.kamera.Codeart
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
@@ -156,6 +157,19 @@ fun Kasten(modell: AppModell, stand: Stand) {
             Warnung("Dieser Kasten ist noch offen. Erst abschließen, dann beginnt der nächste.")
         }
         if (bilder.isEmpty()) Hinweis("Boden für Boden abfahren, die Fotos sollen sich überlappen.")
+        Hinweis("Von oben nach unten, je Foto ein Boden.")
+        val stelle = offen?.let { stand.bodenstand(it.id) } ?: Bodenstand(1, 0)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Boden ${stelle.boden} · ${anzahl(stelle.fotos, "Foto", "Fotos")}",
+                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            )
+            OutlinedButton(
+                { offen?.let { modell.naechsterBoden(it.id) } },
+                // Ein Boden ohne Foto lässt sich nicht mitteilen.
+                enabled = offen != null && bilder.isNotEmpty() && offen.id !in stand.bodenWartet,
+            ) { Text("Nächster Boden") }
+        }
         LetztesBild(modell, stand)
         Fusszeile(modell, stand)
         if (voll) Warnung("Mehr als $hoechstens Fotos nimmt der Server je Aufnahme nicht. Bitte abschließen.")

@@ -53,6 +53,32 @@ class Speicher(
         )
     }
 
+    /** Nach dem Auslösen: Das Rohbild liegt dauerhaft. Wartet ein Bodenwechsel, gehört er zu diesem Bild. */
+    suspend fun merkeRohbild(
+        rohbilder: Rohbilder,
+        jpeg: ByteArray,
+        drehung: Int,
+        art: String,
+        standort: Standort,
+        seite: String?,
+        exemplar: String?,
+    ): String {
+        val bild = rohbilder.merke(jpeg, drehung, art, standort, seite, exemplar)
+        if (art == "kasten") uebergibBodenwechsel(bild)
+        return bild
+    }
+
+    /** Das nächste Foto dieses Kastens beginnt den Boden darunter. */
+    suspend fun naechsterBoden(aufnahme: String) = z.schreibe(AblageZeile(Ablage.BODEN_WARTET + aufnahme, "1"))
+
+    private suspend fun uebergibBodenwechsel(bild: String) = db.withTransaction {
+        val offen = z.aufnahmen().lastOrNull { it.art == "kasten" && it.abgeschlossen == null }
+            ?: return@withTransaction
+        if (z.lies(Ablage.BODEN_WARTET + offen.id) == null) return@withTransaction
+        z.entferne(Ablage.BODEN_WARTET + offen.id)
+        z.schreibe(AblageZeile(Ablage.BODEN + bild, offen.id))
+    }
+
     suspend fun kennt(bild: String): Boolean = z.bild(bild) != null
 
     /**
@@ -134,13 +160,20 @@ class Speicher(
             val zeile = z.aufnahme(aufnahme) ?: return@withTransaction false
             if (zeile.abgeschlossen != null || z.bilder(aufnahme).isEmpty()) return@withTransaction false
             z.aendere(zeile.copy(abgeschlossen = jetzt))
+            z.entferne(Ablage.BODEN_WARTET + aufnahme)
             true
         }
     }
 
     /** Auf Wunsch des Menschen: Aufnahme samt Fotos löschen. */
     suspend fun verwerfe(aufnahme: String) {
-        val bilder = db.withTransaction { z.bilder(aufnahme).also { z.loescheAufnahme(aufnahme) } }
+        val bilder = db.withTransaction {
+            z.bilder(aufnahme).also { bilder ->
+                bilder.forEach { z.entferne(Ablage.BODEN + it.id) }
+                z.entferne(Ablage.BODEN_WARTET + aufnahme)
+                z.loescheAufnahme(aufnahme)
+            }
+        }
         bilder.forEach(::loescheDateien)
     }
 
@@ -158,6 +191,12 @@ class Speicher(
             // Ohne ein einziges Foto gibt es nichts abzuschließen.
             if (bild == null || bilder.size < 2) return@withTransaction null
             z.loescheBild(bild.id)
+            // Begann mit dem Bild ein Boden, beginnt er jetzt mit dem nächsten.
+            if (z.lies(Ablage.BODEN + bild.id) != null) {
+                z.entferne(Ablage.BODEN + bild.id)
+                bilder.firstOrNull { it.stelle > bild.stelle }
+                    ?.let { z.schreibe(AblageZeile(Ablage.BODEN + it.id, aufnahme)) }
+            }
             z.entferne(Ablage.ABGELEHNTES_BILD + aufnahme)
             z.aendere(zeile.copy(endgueltig = false, grund = null, versuche = 0))
             bild

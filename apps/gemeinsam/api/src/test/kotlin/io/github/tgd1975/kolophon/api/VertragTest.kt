@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +113,15 @@ class BeispieleLesenTest {
         assertEquals(muster("Barcode"), Werte.BARCODE.verankert())
         assertEquals(gemeinsam.unter("Text", "maxLength").jsonPrimitive.content, "${Werte.TEXT_MAX}")
         assertEquals(gemeinsam.unter("LangerTextOderLeer", "maxLength").jsonPrimitive.content, "${Werte.LANGTEXT_MAX}")
+    }
+
+    /** R1: `naechster_boden` steht nur im Körper, wenn es zutrifft. */
+    @Test
+    fun naechsterBodenNurWennEsZutrifft() {
+        val ohne = BildAngabe("b", "s", "2030-01-01T00:00:00Z")
+        assertFalse("naechster_boden" in VertragJson.encodeToString(BildAngabe.serializer(), ohne))
+        val mit = VertragJson.encodeToString(BildAngabe.serializer(), ohne.copy(naechster_boden = true))
+        assertTrue("\"naechster_boden\":true" in mit)
     }
 }
 
