@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn>=0.30,<1",
     "psycopg[binary]>=3.2,<4",
     "kolophon-contracts",
+    "kolophon-core",
 ]
 
 # Spark Connect wie in Databricks. Als Zusatz, weil sich pyspark-client und pyspark
@@ -28,6 +29,7 @@ dev = [
 
 [tool.uv.sources]
 kolophon-contracts = { path = "../contracts", editable = true }
+kolophon-core = { path = "../core", editable = true }
 kolophon-lokal = { path = "../lokal", editable = true }
 
 [build-system]

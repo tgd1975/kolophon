@@ -240,6 +240,19 @@ dev = [
 ]
 
 [[package]]
+name = "kolophon-core"
+version = "0.1.0"
+source = { editable = "../core" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "hypothesis", specifier = ">=6" },
+    { name = "pytest", specifier = ">=8" },
+]
+
+[[package]]
 name = "kolophon-lokal"
 version = "0.1.0"
 source = { editable = "../lokal" }
@@ -264,6 +277,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "kolophon-contracts" },
+    { name = "kolophon-core" },
     { name = "psycopg", extra = ["binary"] },
     { name = "uvicorn" },
 ]
@@ -288,6 +302,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "kolophon-contracts", editable = "../contracts" },
+    { name = "kolophon-core", editable = "../core" },
     { name = "pandas", marker = "extra == 'spark'", specifier = ">=2.2,<3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pyspark-client", marker = "extra == 'spark'", specifier = "==4.1.0" },

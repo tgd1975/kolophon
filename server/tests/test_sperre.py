@@ -67,6 +67,14 @@ def test_doch_verkaufen_gilt_sofort(gesperrt, ereignis):
     assert sende(gesperrt, ereignis) == [JA]
 
 
+def test_verarbeitete_entscheidung_zaehlt_weiter(welt, gesperrt):
+    """`besondere` allein genügt nicht: Die Entscheidung kommt aus den angenommenen Ereignissen."""
+    urteil = entscheidung("doch_verkaufen", arten=["selten"])
+    assert sende(gesperrt, urteil) == [JA]
+    welt.tabellen.schreibe("probe-a", "verarbeitet", {"ereignis": urteil["kennung"]})
+    assert sende(gesperrt, paket()) == [JA]
+
+
 def test_doch_verkaufen_im_selben_stapel(gesperrt):
     assert sende(gesperrt, entscheidung("doch_verkaufen", arten=["selten"]), paket()) == [JA, JA]
 

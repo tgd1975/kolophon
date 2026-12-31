@@ -1,9 +1,13 @@
 """Der einzige Weg zu den Regeln aus core/. Hier steht keine eigene Regel."""
+from kolophon_core.besondere import Grund
+from kolophon_core.ereignisse import AppEreignis
+from kolophon_core.isbn import isbn13
+from kolophon_core.sperre import pruefe_ereignis
+
+from . import zeit
 
 
 def isbn_gueltig(isbn: str) -> bool:
-    from kolophon_core.isbn import isbn13
-
     return isbn13(isbn) == isbn
 
 
@@ -11,18 +15,18 @@ def ablehnungsgrund(ereignis: dict, *, gruende: list[dict], angenommene: list[di
                     bilder: list[str], verarbeitet) -> str | None:
     """None heißt annehmen. `gruende` sind Zeilen aus `besondere` zum Exemplar,
     `angenommene` alle angenommenen Ereignisse, `bilder` die aus `verkauf.bilder`."""
-    from kolophon_core.ereignisse import AppEreignis
-    from kolophon_core.sperre import Grund, pruefe_ereignis
-
-    from . import zeit
-
-    def app_ereignis(e):
-        return AppEreignis(kennung=e["kennung"], geraet=e["geraet"],
-                           zeitpunkt=zeit.lies(e["zeitpunkt"]), art=e["art"], daten=e["daten"])
-
     return pruefe_ereignis(
-        app_ereignis(ereignis),
-        [Grund(art=g["art_des_werts"], zeitpunkt=zeit.lies(g["zeitpunkt"]), quelle=g["quelle"],
-               ausloeser=g["ausloeser"]) for g in gruende],
-        [app_ereignis(e) for e in angenommene],
-        bilder=bilder, verarbeitet=verarbeitet)
+        _app_ereignis(ereignis), [_grund(zeile) for zeile in gruende],
+        [_app_ereignis(e) for e in angenommene], bilder=bilder, verarbeitet=verarbeitet)
+
+
+def _app_ereignis(e: dict) -> AppEreignis:
+    return AppEreignis(kennung=e["kennung"], geraet=e["geraet"],
+                       zeitpunkt=zeit.lies(e["zeitpunkt"]), art=e["art"], daten=e["daten"])
+
+
+def _grund(zeile: dict) -> Grund:
+    return Grund(
+        art=zeile["art_des_werts"], zeitpunkt=zeit.lies(zeile["zeitpunkt"]),
+        quelle=zeile["quelle"], ausloeser=zeile["ausloeser"], grund=zeile["grund"],
+        beleg=zeile["beleg"], sicherheit=zeile["sicherheit"])
