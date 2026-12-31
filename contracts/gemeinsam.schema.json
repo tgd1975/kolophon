@@ -98,7 +98,7 @@
       ]
     },
     "WertArt": {
-      "description": "Art des Werts eines besonderen Buchs; unbestimmt: von Hand vorgemerkt ohne Angabe, oder die Angabe der KI war unbrauchbar",
+      "description": "Art des Werts eines besonderen Buchs; unbestimmt: von Hand vorgemerkt ohne Angabe",
       "enum": [
         "persoenlich",
         "bibliophil",
