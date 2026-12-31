@@ -1,0 +1,18 @@
+# Obergrenzen für Uploads und für die Verarbeitung. Jeder Wert ist eine Annahme und darf sich
+# mit dem Pilot ändern.
+
+# Größte Bilddatei in Byte. Annahme: Grenze von Mistral laut docs/konzept.md (20 MB).
+bild_bytes = 20_000_000
+
+# Meiste Pixel eines Bildes (Breite mal Höhe). Annahme.
+bild_pixel = 60_000_000
+
+# Meiste Bilder in einer Aufnahme. Annahme.
+bilder_je_aufnahme = 200
+
+# Größter JSON-Körper einer Anfrage in Byte. Annahme.
+json_bytes = 2_000_000
+
+# Meiste Buchrücken, die auf einem Foto erwartet werden. Darüber gilt der Anschluss an die
+# Nachbarfotos als unsicher. Annahme.
+funde_je_foto = 80

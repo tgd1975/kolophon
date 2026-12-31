@@ -1,0 +1,1 @@
+"""Lokale Umgebung von Kolophon."""

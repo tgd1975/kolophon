@@ -1,0 +1,95 @@
+# Regeln für den Verkaufsweg nach docs/konzept.md, Abschnitt „Verkauf“.
+#
+# Die erste passende Regel gewinnt. „wenn“ ist eine Liste von Alternativen; in einer
+# Alternative müssen alle Bedingungen gelten. Bedingungen: isbn (wahrscheinlich ja/nein),
+# fremdsprachig, gattung, merkmal (eines davon genügt), jahr_vor und jahr_ab (Name aus
+# schwellen.toml).
+
+hauptsprache = "de"
+
+[isbn_liste]
+blockgroesse = 100
+
+# Bezeichnungen für die Begründung
+[merkmale]
+buchclub = "Buchclub-Ausgabe"
+beschaedigt = "sichtbar beschädigt"
+sammlung = "Sammlung"
+erstausgabe_moeglich = "Erstausgabe möglich"
+
+# Steht vor dem Antiquariat, sonst käme ein altes Lexikon nie hier an.
+[[regel]]
+name = "lexikon_buchclub"
+weg = "spenden"
+hinweis = "spenden oder Altpapier"
+begruendung = "Altes Lexikon oder Buchclub-Ausgabe"
+wenn = [
+  { merkmal = ["buchclub"] },
+  { gattung = ["lexikon"], jahr_vor = "lexikon_alt_vor_jahr" },
+]
+
+# Vor den beschädigten Büchern: Ein beschädigter Kunstband wird angesehen, bevor er weg ist.
+[[regel]]
+name = "kunstband_sammlung_erstausgabe"
+weg = "antiquariat"
+hinweis = "Antiquariat ansehen lassen"
+begruendung = "Kunstband, Sammlung oder Erstausgabe möglich"
+wenn = [{ gattung = ["kunstband"] }, { merkmal = ["sammlung", "erstausgabe_moeglich"] }]
+
+# Ein neueres Buch ohne ISBN nimmt kein Ankäufer, beschädigt auch kein Antiquariat.
+[[regel]]
+name = "beschaedigt_neu_ohne_isbn"
+weg = "spenden"
+hinweis = "spenden oder Altpapier"
+begruendung = "Sichtbar beschädigt, neuer und ohne ISBN"
+wenn = [{ merkmal = ["beschaedigt"], isbn = false, jahr_ab = "antiquariat_vor_jahr" }]
+
+[[regel]]
+name = "fremdsprachig_ohne_isbn"
+weg = "antiquariat"
+hinweis = "Antiquariat mit passendem Schwerpunkt, sonst spenden"
+begruendung = "Fremdsprachig ohne ISBN"
+wenn = [{ fremdsprachig = true, isbn = false }]
+
+[[regel]]
+name = "antiquariat"
+weg = "antiquariat"
+hinweis = "Antiquariat ansehen lassen"
+begruendung = "Älter als etwa 1970"
+wenn = [{ jahr_vor = "antiquariat_vor_jahr" }]
+
+# Steht nach dem Antiquariat: Ein altes Buch wird angesehen, bevor es weg ist.
+[[regel]]
+name = "beschaedigt"
+weg = "spenden"
+hinweis = "spenden oder Altpapier"
+begruendung = "Sichtbar beschädigt"
+wenn = [{ merkmal = ["beschaedigt"] }]
+
+[[regel]]
+name = "fremdsprachig_mit_isbn"
+weg = "verkaufen"
+hinweis = "wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen"
+begruendung = "Fremdsprachig mit ISBN"
+wenn = [{ fremdsprachig = true, isbn = true }]
+
+[[regel]]
+name = "sachbuch_mit_isbn"
+weg = "verkaufen"
+hinweis = "scannen, dann momox, rebuy oder Studibuch"
+begruendung = "ISBN wahrscheinlich, neueres Sach- oder Fachbuch"
+wenn = [{ isbn = true, gattung = ["sachbuch", "fachbuch"] }]
+
+[[regel]]
+name = "belletristik_mit_isbn"
+weg = "verkaufen"
+hinweis = "scannen; bei schwachem Preis Bookbot"
+begruendung = "ISBN wahrscheinlich, Belletristik"
+wenn = [{ isbn = true, gattung = ["belletristik"] }]
+
+[[regel]]
+name = "isbn_sonst"
+weg = "verkaufen"
+hinweis = "scannen"
+begruendung = "ISBN wahrscheinlich"
+wenn = [{ isbn = true }]
