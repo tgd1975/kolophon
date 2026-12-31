@@ -13,6 +13,10 @@ luecke_ab_rueckenbreiten = 1.5
 # Annahme bis zum Pilot.
 massstab_abweichung_hoechstens = 0.25
 
+# Anschnitt: Ein Rahmen, der höchstens so weit vom linken oder rechten Bildrand entfernt ist (Anteil
+# der Bildbreite), zeigt vielleicht nur einen Teil des Rückens. Annahme bis zum Pilot.
+bildrand_hoechstens = 0.005
+
 # Verkauf: Vor diesem Jahr erschienen gilt als „älter als etwa 1970“. Annahme bis zum Pilot.
 antiquariat_vor_jahr = 1970
 

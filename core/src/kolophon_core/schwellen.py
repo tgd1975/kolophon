@@ -8,6 +8,7 @@ class Schwellen:
     ueberlappung_mindestens: float
     luecke_ab_rueckenbreiten: float
     massstab_abweichung_hoechstens: float
+    bildrand_hoechstens: float
     antiquariat_vor_jahr: int
     lexikon_alt_vor_jahr: int
     isbn_wahrscheinlich_ab_jahr: int

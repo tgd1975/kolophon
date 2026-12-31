@@ -91,3 +91,15 @@ def test_schrittweise_und_neu_gerechnet_ergeben_dasselbe(schwellen, grenzen):
         for a in antworten:
             eigene = [alles[f.kennung] for f in a.funde]
             assert len(set(eigene)) == len(eigene)
+
+
+def test_dieselben_fotos_noch_einmal_legen_nichts_neu_an(schwellen, grenzen):
+    """Die zweite Aufnahme bekommt dieselbe Antwort: gleiche Zeit, und sie kann zuerst kommen."""
+    titel = ("Alpha", "Birke", "Citrin", "Dohle")
+    erste = [regal("m", 0, "b1", *titel), regal("n", 0, "b2", "Citrin", "Dohle", "Esche")]
+    bilder = ["b1", "b2", "c1", "c2"]
+    bisher = ordne(erste, schwellen, grenzen, bilder=bilder[:2])
+    zweite = [regal("a", 0, "c1", *titel), regal("z", 0, "c2", "Citrin", "Dohle", "Esche")]
+    ergebnis = ordne(erste + zweite, schwellen, grenzen, bisher=bisher, bilder=bilder)
+    assert set(ergebnis.values()) == set(bisher.values())
+    assert [ergebnis[f"a-{i}"] for i in range(4)] == [ergebnis[f"m-{i}"] for i in range(4)]
