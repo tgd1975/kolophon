@@ -102,7 +102,10 @@ Je Zeile genau ein Kreuz (`x`):
 
 - Fehlt ein Buch ganz, kommt eine neue Zeile dazu: `übersehen`, `sprache` und, wenn du magst, `richtiger_titel`.
 - `sprache` ist ein Kürzel wie `de`, `en`, `ru`, `fr`, `it`, `es`. Ist sie falsch oder leer, berichtigen.
-- Die Spalte `exemplar` und die Datei `.stand.json` neben der CSV bleiben, wie sie sind.
+- Die CSV vor dem nächsten `vorlage` schließen, sonst überschreibt das Tabellenprogramm beim Speichern die neue
+  Fassung.
+- Die Spalte `exemplar` und die Datei `.stand.json` neben der CSV bleiben, wie sie sind. Zusätzliche eigene Spalten
+  bleiben nicht erhalten.
 - Hast du in einer CSV etwas geändert, überschreibt `vorlage` sie nicht. Liefert ein neuer Lauf für den Boden etwas
   anderes, kommt die ausgefüllte Datei unverändert nach `data/echt/pilot/pilot/veraltet/`. Die neue übernimmt die
   Kreuze bei unveränderten Büchern; geänderte sind leer.
@@ -141,25 +144,51 @@ Die Daten bleiben.
 
 ## Kasten im Bulk-Modus vergleichen
 
-Einen Kasten zusätzlich so aufnehmen, wie es die App im Bulk-Modus täte: Boden für Boden seitlich abfahren, ohne
-die Kamera zu drehen, mit vielen einzelnen Fotos, sodass jedes Buch auf zwei bis drei davon ist. Die Fotos kommen in
-einen eigenen Ordner, etwa `data/pilot-kasten/K01/B1/`, und in eine eigene Sammlung:
+Verglichen wird ein Kasten in zwei Aufnahmearten, jede in einer eigenen Sammlung:
+
+| Fotoordner | Sammlung | Fotos |
+| --- | --- | --- |
+| `data/pilot-kasten-normal/K01/B1/` … | `pilot-kasten-normal` | die normalen Fotos dieses Kastens, wie oben |
+| `data/pilot-kasten/K01/B1/` … | `pilot-kasten` | wie es die App im Bulk-Modus täte |
+
+Für den Bulk-Modus den Kasten Boden für Boden seitlich abfahren, ohne die Kamera zu drehen, mit vielen einzelnen
+Fotos, sodass jedes Buch auf zwei bis drei davon ist. Dann beide Sammlungen gleich durchlaufen, zuerst die normale:
+
+```sh
+( set -a; . ~/.config/kolophon/secrets.env; set +a
+  uv run --project pilot kolophon-pilot einlesen data/pilot-kasten-normal --sammlung pilot-kasten-normal )
+uv run --project pilot kolophon-pilot vorlage --sammlung pilot-kasten-normal
+```
+
+Jetzt die CSV ausfüllen, dann:
+
+```sh
+uv run --project pilot kolophon-pilot auswerten --sammlung pilot-kasten-normal --endgueltig
+```
+
+Dieselben Schritte für den Bulk-Modus, mit `data/pilot-kasten` und `--sammlung pilot-kasten`:
 
 ```sh
 ( set -a; . ~/.config/kolophon/secrets.env; set +a
   uv run --project pilot kolophon-pilot einlesen data/pilot-kasten --sammlung pilot-kasten )
 uv run --project pilot kolophon-pilot vorlage --sammlung pilot-kasten
+```
+
+Wieder die CSV ausfüllen, dann:
+
+```sh
 uv run --project pilot kolophon-pilot auswerten --sammlung pilot-kasten --endgueltig
 ```
 
-Zum Vergleich notieren, für denselben Kasten in beiden Arten:
+Zum Vergleich für beide Arten notieren:
 
 - die Zeit fürs Fotografieren, vom ersten bis zum letzten Foto,
 - die Dauer des Laufs, die `einlesen` am Ende nennt,
 - aus den beiden Berichten die Trefferquote und die KI-Kosten.
 
-Die Ergebnisse liegen in `data/echt/pilot/pilot_kasten/`. Die zweite Sammlung hat ihr eigenes Tageslimit: An einem
-Tag können beide zusammen das Doppelte ausgeben.
+Die Ergebnisse liegen in `data/echt/pilot/pilot_kasten_normal/` und `data/echt/pilot/pilot_kasten/`. Die normalen
+Fotos werden dabei noch einmal gelesen und kosten noch einmal. Jede Sammlung hat ihr eigenes Tageslimit: An einem
+Tag können alle drei zusammen das Dreifache ausgeben.
 
 ## Optionen
 
