@@ -151,6 +151,9 @@ class BodenwechselTest {
         foto()
         schliesseUndSendeKasten()
         assertEquals(listOf(null, "true"), zeichenDesKastens())
+        val regalfoto = server.aufnahmen.values.single { it.anlegen["art"]!!.jsonPrimitive.content == "regalfoto" }
+        val bild = regalfoto.abschluss!!.getValue("bilder").jsonArray.single().jsonObject
+        assertEquals("ein Regalfoto beginnt keinen Boden", null, bild["naechster_boden"])
     }
 
     /** A-42 */
