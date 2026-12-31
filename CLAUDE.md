@@ -9,6 +9,8 @@ Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehl
 - Schutz-Hooks testen: `python3 -m unittest discover -s .githooks`
 - Vertrag testen (Schemas, Beispiele, OpenAPI): `uv run --directory contracts pytest 2>&1 | cat`
 - Fachlogik testen: `uv run --directory core pytest 2>&1 | cat`
+- Server testen: `uv run --directory server pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen PostgreSQL und Spark, einige Minuten
+- Server starten (Schritte davor in `server/README.md`): `uv run --project server kolophon-server start --anmeldung geraeteschluessel`
 
 Lokale Umgebung (`lokal/`, braucht Java 17 und Docker, Einzelheiten in `lokal/README.md`):
 
