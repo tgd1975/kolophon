@@ -5,7 +5,7 @@ import pytest
 
 from conftest import lade
 from kolophon_core.besondere import (
-    Art, Hinweis, besondere_hinweise, besondere_regeln_lesen, reihen_hinweise,
+    Art, EigeneListenFehler, Hinweis, besondere_hinweise, besondere_regeln_lesen, reihen_hinweise,
 )
 from kolophon_core.buch import Buch
 from kolophon_core.hinweise import ki_hinweis
@@ -62,6 +62,23 @@ def test_eigene_listen_werden_dazugeladen(schwellen):
 def test_unbekannte_liste_wird_abgewiesen():
     with pytest.raises(ValueError):
         besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"ort": ["x"]}})
+
+
+@pytest.mark.parametrize("eigene, genannt", [
+    ({"themen": ["Musterwert"]}, "themen"),  # „[listen]“ vergessen
+    ({"merkmale": {"a": "Musterwert"}}, "merkmale"),
+    ({"listen": ["Musterwert"]}, "listen"),
+    ({"listen": {"themen": "Musterwert"}}, "themen"),
+    ({"listen": {"themen": {"Musterwert": 1}}}, "themen"),
+    ({"listen": {"themen": ["Musterwert", ""]}}, "themen"),
+    ({"listen": {"orte": ["  "]}}, "orte"),
+    ({"listen": {"namen": ["Musterwert", 7]}}, "namen"),
+])
+def test_eigene_listen_nur_mit_listen_nicht_leerer_texte(eigene, genannt):
+    """G2: Die Meldung nennt den Abschnitt und nie, was darin steht."""
+    with pytest.raises(EigeneListenFehler) as fehler:
+        besondere_regeln_lesen(lade("besondere.toml"), eigene)
+    assert genannt in str(fehler.value) and "Musterwert" not in str(fehler.value)
 
 
 def test_vollstaendige_reihe(besondere_regeln):

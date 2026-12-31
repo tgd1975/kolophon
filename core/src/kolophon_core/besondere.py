@@ -92,13 +92,31 @@ class BesondereRegeln:
     listen: Mapping[str, tuple[str, ...]]
 
 
+class EigeneListenFehler(ValueError):
+    """Die eigenen Listen sind unbrauchbar. Die Meldung nennt Abschnitte, nie, was darin steht."""
+
+
+def _nur_listen(quelle: Mapping, fehler: type[ValueError]) -> Iterable[tuple[str, list[str]]]:
+    listen = quelle.get("listen", {})
+    if not isinstance(listen, Mapping):
+        raise fehler("listen ist kein Abschnitt")
+    for name, werte in listen.items():
+        if name not in _LISTEN:
+            raise fehler(f"unbekannte Liste: {name}")
+        if not (isinstance(werte, (list, tuple)) and all(isinstance(w, str) and w.strip() for w in werte)):
+            raise fehler(f"{name} ist keine Liste nicht leerer Texte")
+        yield name, werte
+
+
 def besondere_regeln_lesen(daten: Mapping, eigene: Mapping | None = None) -> BesondereRegeln:
     """`daten` aus config/besondere.toml, `eigene` aus der Datei unter data/, falls vorhanden."""
+    # Sonst wirkte eine Liste ohne „[listen]“ oder unter falschem Namen einfach nicht
+    for name in eigene or {}:
+        if name != "listen":
+            raise EigeneListenFehler(f"unbekannter Abschnitt: {name}")
     listen: dict[str, tuple[str, ...]] = {name: () for name in _LISTEN}
-    for quelle in (daten, eigene or {}):
-        for name, werte in quelle.get("listen", {}).items():
-            if name not in _LISTEN:
-                raise ValueError(f"unbekannte Liste: {name}")
+    for quelle, fehler in ((daten, ValueError), (eigene or {}, EigeneListenFehler)):
+        for name, werte in _nur_listen(quelle, fehler):
             listen[name] = tuple(dict.fromkeys(listen[name] + tuple(werte)))
     unbekannt = {m for r in daten["merkmalregel"] for m in r["merkmale"]} - set(daten["merkmale"])
     if unbekannt:

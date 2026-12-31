@@ -24,9 +24,10 @@ braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
 nötig, `KOLOPHON_REGELN`, `KOLOPHON_PROMPTS` und `KOLOPHON_BESONDERE` (Vorgabe `data/besondere.toml`: eigene Themen,
-Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Fehlt die Vorgabedatei, warnt
-der Lauf; fehlt eine in `KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der
-Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
+Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Erlaubt ist nur
+`[listen]` mit den Listen von dort, jede aus nicht leeren Texten; sonst bricht der Lauf mit Exit 2 ab und nennt nur den
+Abschnitt. Fehlt die Vorgabedatei oder ergibt die Datei keinen Eintrag, warnt der Lauf; fehlt eine in
+`KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
 das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
