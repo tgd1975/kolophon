@@ -210,7 +210,7 @@ def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, ver
         pruefung = alle_gruende(
             [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
             zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), nachfoto_gescheitert=(), ungueltig=(),
+            nachfotos_offen=(), foto_gescheitert=(), ungueltig=(),
         )["e1"]
         ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
         assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN
@@ -237,6 +237,73 @@ def test_was_sich_nicht_pruefen_laesst_entscheidet_ein_mensch(bewerte, hindernis
     gesperrt = bewerte(angaben, [scan, doch], (replace(HINWEIS, art="bibliophil"),),
                        geprueft=False, hindernis=hindernis)
     assert not gesperrt.freigabe.darf and liste(gesperrt) == ()
+
+
+def _frei(bewerte, *ereignisse, ki_angaben=()):
+    """Ob `doch_verkaufen` die Prüfung noch ersetzt."""
+    angaben = [ki("gattung", "sachbuch"), *ki_angaben]
+    return bewerte(angaben, list(ereignisse), geprueft=False, hindernis=VON_HAND).freigabe.darf
+
+
+def _doch(minute):
+    return von_hand("entscheidung", ("doch_verkaufen", ()), minute)
+
+
+def _scan(minute, isbn=ISBN):
+    return von_hand("isbn_gescannt", isbn, minute)
+
+
+def _ausgabe(minute, ausgabe, **felder):
+    """Eine bestätigte Ausgabe kommt als mehrere Angaben mit einer Kennung."""
+    return [Ereignis(f"a-{minute}", "g", T + timedelta(minutes=minute), feld, wert)
+            for feld, wert in {"ausgabe": ausgabe, **felder}.items()]
+
+
+def test_der_erste_scan_hebt_keine_freigabe_auf(bewerte):
+    """N5: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand."""
+    assert _frei(bewerte, _doch(2), _scan(3))
+    # Auch nicht, wenn die KI oder der Katalog eine andere ISBN nannten: Das zählt nicht als „davor“
+    assert _frei(bewerte, _doch(2), _scan(3), ki_angaben=[ki("isbn", "9783000000027")])
+    assert not _frei(bewerte, _doch(2), _scan(3), _scan(4, "9783000000027"))
+    assert _frei(bewerte, _doch(2), _scan(3), _scan(4))
+
+
+def test_die_erste_bestaetigte_ausgabe_hebt_keine_freigabe_auf(bewerte):
+    """N5"""
+    erste = _ausgabe(3, "a1", titel="Nebelsee", verlag="Kellerpresse")
+    assert _frei(bewerte, _doch(2), *erste)
+    assert _frei(bewerte, _doch(2), *erste, *_ausgabe(4, "a1", titel="Nebelsee", verlag="Kellerpresse"))
+    assert not _frei(bewerte, _doch(2), *erste, *_ausgabe(4, "a2", titel="Nebelsee"))
+    assert not _frei(bewerte, *_ausgabe(1, "a1"), _doch(2), *_ausgabe(3, "a2"))
+    # Was sie nennt, kennt man: Dieselbe Angabe als Korrektur ist nichts Neues, eine andere schon
+    assert _frei(bewerte, _doch(2), *erste, von_hand("verlag", "Kellerpresse", 4))
+    assert not _frei(bewerte, _doch(2), *erste, von_hand("verlag", "Ein anderer Verlag", 4))
+
+
+def test_es_zaehlt_der_zeitpunkt_nicht_das_eintreffen(bewerte):
+    """T3"""
+    andere = _scan(1, "9783000000027")
+    for folge in ([_scan(3), _doch(2), andere], [andere, _doch(2), _scan(3)]):
+        assert not _frei(bewerte, *folge)
+    spaet = replace(von_hand("verlag", "Neu", 1), empfangen=T + timedelta(minutes=9))
+    assert _frei(bewerte, _doch(2), spaet)
+
+
+def test_zurueck_zum_alten_wert_ist_auch_eine_aenderung(bewerte):
+    verlag = [von_hand("verlag", "A", 1), von_hand("verlag", "B", 2), von_hand("verlag", "A", 4)]
+    assert not _frei(bewerte, *verlag, _doch(3))
+
+
+@pytest.mark.parametrize("urteil", ["behalten", "familie", "antiquariat", "archiv_bibliothek"])
+def test_zu_entschiedenen_buechern_steht_kein_hinweis(bewerte, urteil):
+    """P3: Sonst böte die App zu ihnen die Freigabe an."""
+    entschieden = von_hand("entscheidung", (urteil, None), 2)
+    for anders in ({"hindernis": VON_HAND}, {}):
+        assert bewerte(ereignisse=[entschieden], geprueft=False, **anders).hinweis is None
+    # Eine jüngere Vormerkung macht das Buch wieder unentschieden
+    wieder = bewerte(ereignisse=[entschieden, von_hand("vorgemerkt", ("geld", None), 3)],
+                     geprueft=False, hindernis=VON_HAND)
+    assert wieder.hinweis == VON_HAND
 
 
 def test_eine_entscheidung_ersetzt_keine_pruefung_die_noch_kommt(bewerte):

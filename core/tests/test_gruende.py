@@ -41,7 +41,7 @@ def pruefe(besondere_regeln, schwellen):
         ergebnis = alle_gruende(
             [buch], {"e1": ki}, {"e1": ereignisse}, regeln or besondere_regeln, schwellen,
             zeitpunkte={"e1": um(minuten)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), nachfoto_gescheitert=gescheitert, ungueltig=ungueltig,
+            nachfotos_offen=(), foto_gescheitert=gescheitert, ungueltig=ungueltig,
         )
         return ergebnis["e1"]
 
@@ -141,7 +141,7 @@ def test_alle_gruende_eines_bestands(schwellen):
     frueher = pruefe_bestand = alle_gruende(
         buecher, {"e1": [antwort(hinweis("persoenlich"))]}, {}, regeln, schwellen,
         zeitpunkte={b.exemplar: T for b in buecher}, bisher={}, katalog_offen=(), nachfotos_offen=(),
-        nachfoto_gescheitert=(), ungueltig=(),
+        foto_gescheitert=(), ungueltig=(),
     )
     assert {e: sorted(g.art for g in p.gruende) for e, p in pruefe_bestand.items()} == {
         "e1": ["historisch", "persoenlich"], "e2": ["regional_thematisch"],
@@ -151,7 +151,7 @@ def test_alle_gruende_eines_bestands(schwellen):
     spaeter = alle_gruende(
         [], {}, {}, regeln, schwellen, zeitpunkte={},
         bisher={e: p.gruende for e, p in frueher.items()}, katalog_offen=(), nachfotos_offen=(),
-        nachfoto_gescheitert=(), ungueltig=(),
+        foto_gescheitert=(), ungueltig=(),
     )
     assert {e: p.gruende for e, p in spaeter.items()} == {e: p.gruende for e, p in frueher.items()}
     assert not any(p.geprueft for p in spaeter.values())
@@ -160,7 +160,7 @@ def test_alle_gruende_eines_bestands(schwellen):
 def test_die_bisherigen_zeilen_duerfen_nicht_vergessen_werden(besondere_regeln, schwellen):
     with pytest.raises(TypeError):
         alle_gruende([], {}, {}, besondere_regeln, schwellen, zeitpunkte={}, katalog_offen=(),
-                     nachfotos_offen=(), nachfoto_gescheitert=(), ungueltig=())
+                     nachfotos_offen=(), foto_gescheitert=(), ungueltig=())
 
 
 def test_ein_neuer_text_derselben_regel_ergibt_keinen_zweiten_grund(pruefe):
@@ -185,7 +185,7 @@ def test_geprueft_erst_nach_regeln_und_katalog(besondere_regeln, schwellen):
     def geprueft(buecher, offen=(), nachfotos=()):
         return alle_gruende(buecher, {"e1": [antwort()]}, {}, besondere_regeln, schwellen,
                             zeitpunkte={"e1": T}, bisher={}, katalog_offen=offen,
-                            nachfotos_offen=nachfotos, nachfoto_gescheitert=(),
+                            nachfotos_offen=nachfotos, foto_gescheitert=(),
                             ungueltig=())["e1"].geprueft
 
     assert geprueft([buch()])
@@ -215,14 +215,15 @@ def test_eine_antwort_die_nicht_mehr_gilt_behaelt_ihre_gruende_und_prueft_nichts
     ({"titel_bekannt": False, "antwort_brauchbar": None}, (False, None)),  # erst die KI
     ({"titel_bekannt": False, "antwort_brauchbar": False}, (False, TITEL_FEHLT)),
     ({"antwort_brauchbar": False}, (False, VON_HAND)),
-    ({"nachfoto_gescheitert": True}, (False, VON_HAND)),
-    ({"nachfoto_gescheitert": True, "titel_bekannt": False}, (False, TITEL_FEHLT)),
-    ({"nachfoto_gescheitert": True, "antwort_brauchbar": None}, (False, None)),  # erst die KI
+    ({"foto_gescheitert": True}, (False, VON_HAND)),
+    ({"foto_gescheitert": True, "titel_bekannt": False}, (False, TITEL_FEHLT)),
+    ({"foto_gescheitert": True, "antwort_brauchbar": None}, (False, None)),  # erst die KI
+    ({"foto_gescheitert": True, "nachfotos_offen": True}, (False, None)),  # erst das nächste Foto
 ])
 def test_was_als_noch_nicht_geprueft_gilt(anders, erwartet):
     """GR1, B1: eine Stelle. Ein Hindernis löst sich nicht durch Warten."""
     stand = pruefstand(**{"bekannt": True, "katalog_offen": False, "nachfotos_offen": False,
-                          "nachfoto_gescheitert": False, "titel_bekannt": True,
+                          "foto_gescheitert": False, "titel_bekannt": True,
                           "antwort_brauchbar": True} | anders)
     assert (stand.geprueft, stand.hindernis) == erwartet
 

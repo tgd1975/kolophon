@@ -5,7 +5,7 @@ import logging
 import kolophon_contracts as vertrag
 from kolophon_core.isbn import isbn13
 
-from .. import zeit
+from .. import ids, zeit
 from ..kontext import Kontext
 
 protokoll = logging.getLogger("kolophon_pipeline")
@@ -68,6 +68,7 @@ def abschluesse(k: Kontext) -> list[dict]:
             ergebnis.append(daten)
         else:
             protokoll.warning("Aufnahme %s ist unbrauchbar und wird abgelegt", name)
+            _vermerke_ablegen(k, name)
             k.ablage.ablegen(k.sammlung, "eingang", name)
     return ergebnis
 
@@ -84,20 +85,57 @@ def ereignisdateien(k: Kontext) -> list[dict]:
     return ergebnis
 
 
-def _abgelegte(k: Kontext):
-    """Je abgelegter Aufnahme ihr Inhalt, soweit er noch eine Kennung und Bilder nennt."""
+_VERMERK = "aufnahme-"
+
+
+def _kennung(name: str) -> str | None:
+    """Die Kennung am Ende eines Dateinamens: Der Server benennt jede Datei nach ihr."""
+    kennung = name.removesuffix(".json")[-36:]
+    return kennung if vertrag.ist_gueltig("gemeinsam/Uuid", kennung) else None
+
+
+def _vermerke_ablegen(k: Kontext, name: str) -> None:
+    """Dass eine Aufnahme abgelegt ist und seit wann. In abgelegt/ liegen auch Ereignisse, und
+    nicht jede Datei nennt noch eine Zeit."""
+    if kennung := _kennung(name):
+        k.ablage.speichern(
+            k.sammlung, f"abgelegt/{_VERMERK}{kennung}.json",
+            ids.kanonisch({"abgelegt": zeit.schreiben(k.uhr())}).encode(), ueberschreiben=True)
+
+
+def _abgelegte_dateien(k: Kontext):
+    """Je Datei in abgelegt/ ihr Name und ihr Inhalt, soweit er ein Objekt ist."""
     for name in k.ablage.dateien(k.sammlung, "abgelegt"):
         daten = _json(k.lies(f"abgelegt/{name}"))
-        if (isinstance(daten, dict) and isinstance(daten.get("bilder"), list)
+        yield name, daten if isinstance(daten, dict) else {}
+
+
+def _abgelegte(k: Kontext):
+    """Je abgelegter Aufnahme ihr Inhalt, soweit er noch eine Kennung und Bilder nennt."""
+    for _, daten in _abgelegte_dateien(k):
+        if (isinstance(daten.get("bilder"), list)
                 and vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("aufnahme"))):
             yield daten
 
 
-def _abschluss_um(daten: dict):
+def _zeit(wert):
     try:
-        return zeit.lesen(daten["abgeschlossen"])
-    except (KeyError, TypeError, ValueError, AttributeError):
+        return zeit.lesen(wert)
+    except (TypeError, ValueError, AttributeError):
         return None
+
+
+def _abschluss_um(daten: dict):
+    return _zeit(daten.get("abgeschlossen"))
+
+
+def _aufnahme_um(daten: dict):
+    """Der Abschluss, sonst die späteste Zeit, die die Datei sonst noch nennt."""
+    if um := _abschluss_um(daten):
+        return um
+    bilder = daten.get("bilder") if isinstance(daten.get("bilder"), list) else []
+    zeiten = [daten.get("begonnen"), *(b.get("aufgenommen") for b in bilder if isinstance(b, dict))]
+    return max(filter(None, map(_zeit, zeiten)), default=None)
 
 
 def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
@@ -111,9 +149,18 @@ def abgelegte_aufnahmen(k: Kontext) -> list[tuple[str, list[str], object]]:
     ]
 
 
-def abgelegte_nachfotos(k: Kontext) -> list[tuple[str, str, object]]:
-    """Je abgelegter Aufnahme eines erfassten Buchs Kennung, Exemplar und Abschlusszeit oder None."""
+def abgelegte_nachfotos(k: Kontext) -> list[tuple[str, str | None, object]]:
+    """Je abgelegter Aufnahme Kennung, Exemplar und Zeit. Ohne Exemplar: Die Datei nennt keines
+    mehr. Ohne jede lesbare Zeit zählt, wann sie abgelegt wurde."""
+    nachfotos, vermerkt = {}, {}
+    for name, daten in _abgelegte_dateien(k):
+        if not (kennung := _kennung(name)):
+            continue
+        if name.startswith(_VERMERK):
+            vermerkt[kennung] = _zeit(daten.get("abgelegt"))
+        elif vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("exemplar")):
+            nachfotos[kennung] = (daten["exemplar"], _aufnahme_um(daten))
     return [
-        (daten["aufnahme"], daten["exemplar"], _abschluss_um(daten)) for daten in _abgelegte(k)
-        if vertrag.ist_gueltig("gemeinsam/Uuid", daten.get("exemplar"))
-    ]
+        (kennung, exemplar, um or vermerkt.get(kennung) or k.uhr())
+        for kennung, (exemplar, um) in nachfotos.items()
+    ] + [(kennung, None, um) for kennung, um in vermerkt.items() if kennung not in nachfotos]

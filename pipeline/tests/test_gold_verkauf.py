@@ -15,6 +15,7 @@ from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbi
 from kolophon_pipeline import bestand, ids, konfiguration, lauf
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.schritte import gold_verkauf
+from kolophon_pipeline.vorbereiten import fuer_modell
 
 GOLD = ("verkauf", "isbn_listen", "pakete", "besondere", "kennzahlen")
 HINWEIS = {"art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken sichtbar",
@@ -951,3 +952,235 @@ def test_offene_und_fehlerhafte_ereignisse_gelten_nicht_als_verarbeitet():
         offene=[x("offen")], abgelehnt=frozenset({"fehlerhaft"}), exemplare={"e1": None},
         ziele={"gut": {"e1"}, "fehlerhaft": {"e1"}, "halb": {"e1", "e2"}})
     assert gold_verkauf._beruecksichtigt(b) == {"gut", "ohne-ziel"}
+
+
+# --- Was eine Freigabe aufhebt ---
+
+def _freigegeben_ohne_brauchbare_antwort(welt) -> tuple[str, str]:
+    """Ein Buch, zu dem nie eine brauchbare Einordnung kommt, von Hand freigegeben."""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    welt.lauf()
+    x = _titel(welt)[titel]
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert _verkauf(welt)[x]["hinweis"] != VON_HAND
+    return x, titel
+
+
+def test_der_erste_scan_nach_der_freigabe_bringt_das_buch_in_die_liste(welt):
+    """N5"""
+    x, titel = _freigegeben_ohne_brauchbare_antwort(welt)
+    _scannen(welt, _titel(welt), [titel], minute=2)
+    welt.lauf()
+    assert x in _gelistet(welt)
+    _ereignis(welt, "isbn_gescannt", {"exemplar": x, "isbn": nachgestellt.isbn_zu("Gibt es nirgends")}, 3)
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+
+
+def test_die_erste_bestaetigte_ausgabe_hebt_die_freigabe_nicht_auf(welt):
+    """N5"""
+    x, titel = _freigegeben_ohne_brauchbare_antwort(welt)
+    _scannen(welt, _titel(welt), [titel], minute=2)
+    welt.lauf()
+    zweiter = sorted(t for t in _titel(welt) if t != titel)[0]
+    welt.modell.einordnungen[zweiter] = {"unsinn": True}
+    je = {z["titel"]: z["ausgabe"] for z in welt.zeilen("ausgaben")}
+    for minute, ausgabe in ((3, je[titel]), (4, je[titel])):
+        _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": x, "ausgabe": ausgabe}, minute)
+        welt.lauf()
+        assert x in _gelistet(welt), minute
+    _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": x, "ausgabe": je[zweiter]}, 5)
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+
+
+# --- Fotos zu einem Buch ---
+
+def _verarbeitet(welt) -> set[str]:
+    return {z["ereignis"] for z in welt.zeilen("verarbeitet")}
+
+
+def _regal_mit_scans(welt) -> str:
+    buecher = _regal(welt)
+    _scannen(welt, buecher)
+    welt.lauf()
+    return buecher[sorted(buecher)[0]]
+
+
+def _zwei_bilder(welt, x, *antworten):
+    return lege_buch_ab(welt, [("vorderseite", seitenbild("Vorne"), antworten[0]),
+                               ("impressum", seitenbild("Hinten"), antworten[1])],
+                        exemplar=x, zeit="2026-11-02T10:20:00Z")
+
+
+def _bilddatei(welt, bild: bytes):
+    return welt.ablage.ordner(welt.sammlung) / "bilder" / f"{ids.sha256(bild)}.jpg"
+
+
+def test_ein_gescheitertes_von_zwei_bildern_genuegt(welt):
+    x = _regal_mit_scans(welt)
+    aufnahme = _zwei_bilder(welt, x, seite(), {"unsinn": True})
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    assert aufnahme in _verarbeitet(welt)
+
+
+class _EinBildFehlt:
+    """Das Modell ist nur für dieses Bild nicht erreichbar."""
+
+    def __init__(self, modell, sha256):
+        self.modell, self.sha256 = modell, sha256
+
+    def __getattr__(self, name):
+        return getattr(self.modell, name)
+
+    def frage(self, anfrage):
+        if anfrage.aufgabe == "seite_lesen" and ids.sha256(anfrage.bild) == self.sha256:
+            raise ModellNichtErreichbar("aus", abgerechnet=False)
+        return self.modell.frage(anfrage)
+
+
+def test_ein_halb_gelesenes_nachfoto_ist_nicht_verarbeitet(welt):
+    x = _regal_mit_scans(welt)
+    aufnahme = _zwei_bilder(welt, x, seite(), seite())
+    echt = welt.modell
+    welt.modell = _EinBildFehlt(echt, ids.sha256(fuer_modell(seitenbild("Hinten"), welt.konfig)))
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == PRUEFUNG_AUSSTEHT
+    assert aufnahme not in _verarbeitet(welt)
+    welt.modell = echt
+    welt.lauf()
+    assert x in _gelistet(welt) and aufnahme in _verarbeitet(welt)
+
+
+def test_ein_abgelegtes_nachfoto_das_noch_einmal_kommt_wird_gelesen(welt):
+    x = _regal_mit_scans(welt)
+    bild = seitenbild("Nachfoto")
+
+    def hochladen():
+        return lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=x, zeit="2026-11-02T10:20:00Z")
+
+    hochladen()
+    _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert x not in _gelistet(welt)
+    _bilddatei(welt, bild).unlink()
+    hochladen()
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+def test_ein_abgelegtes_nachfoto_zu_einem_unbekannten_buch_bleibt_offen(welt):
+    _regal_mit_scans(welt)
+    bild = seitenbild("Nachfoto")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=str(uuid.uuid4()),
+                            zeit="2026-11-02T10:20:00Z")
+    _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert aufnahme not in _verarbeitet(welt)
+
+
+def _nur_gescannt(welt) -> str:
+    """Ein Buch, das es nur durch einen Scan am Regal gibt."""
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    _ereignis(welt, "isbn_gescannt", {"isbn": nachgestellt.isbn_zu(titel),
+                                      "standort": {"raum": None, "kasten": "K01", "boden": None}})
+    welt.lauf()
+    exemplar, = (e["exemplar"] for e in welt.zeilen("exemplare"))
+    return exemplar
+
+
+@pytest.mark.parametrize("abgelegt", [False, True], ids=["gelesen", "abgelegt"])
+def test_ein_nachfoto_zu_einem_nur_gescannten_buch_wird_verarbeitet(welt, abgelegt):
+    """A-B1: Sonst blendet der Server das Buch für immer aus."""
+    x = _nur_gescannt(welt)
+    bild = seitenbild("Nachfoto")
+    aufnahme = lege_buch_ab(welt, [("vorderseite", bild, seite())], exemplar=x, zeit="2026-11-02T10:20:00Z")
+    if abgelegt:
+        _bilddatei(welt, bild).write_bytes(b"anders")
+    welt.lauf()
+    assert aufnahme in _verarbeitet(welt)
+    assert [e["exemplar"] for e in welt.zeilen("exemplare")] == [x]
+    hinweis = _verkauf(welt)[x]["hinweis"]
+    assert hinweis == VON_HAND if abgelegt else hinweis not in (VON_HAND, PRUEFUNG_AUSSTEHT)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor
+
+
+def test_eine_gescheiterte_seite_der_ersten_einzelaufnahme_entscheidet_ein_mensch(welt):
+    """N1: Was auf ihr zu sehen war, hat niemand gesehen."""
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("Vorne"), seite(titel=titel)),
+                                   ("rueckseite", seitenbild("Hinten"), {"unsinn": True})],
+                            barcode=nachgestellt.isbn_zu(titel))
+    welt.lauf()
+    x, = (e["exemplar"] for e in welt.zeilen("exemplare"))
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    assert aufnahme not in _verarbeitet(welt)  # dort stehen nur Nachfotos
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+# --- Abgelegte Aufnahmen ---
+
+def _abgelegtes_nachfoto(welt, x, aendern) -> None:
+    aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite())], exemplar=x,
+                            zeit="2026-11-02T10:20:00Z")
+    datei = welt.ablage.ordner(welt.sammlung) / "eingang" / f"{aufnahme}.json"
+    inhalt = json.loads(datei.read_text())
+    aendern(inhalt)
+    datei.write_text(json.dumps(inhalt))
+
+
+def test_ohne_lesbaren_abschluss_zaehlt_die_zeit_der_aufnahme(welt):
+    x = _regal_mit_scans(welt)
+    _doch(welt, x, 5)  # vor dem Nachfoto
+    _abgelegtes_nachfoto(welt, x, lambda a: a.update(abgeschlossen="unlesbar"))
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 40)
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+def test_ohne_jede_lesbare_zeit_braucht_es_eine_entscheidung_nach_dem_ablegen(welt):
+    x = _regal_mit_scans(welt)
+    _doch(welt, x, 5)
+
+    def alle_zeiten_kaputt(a):
+        a.update(abgeschlossen=None, begonnen="unlesbar")
+        for bild in a["bilder"]:
+            bild["aufgenommen"] = 7
+
+    _abgelegtes_nachfoto(welt, x, alle_zeiten_kaputt)
+    welt.lauf()
+    assert x not in _gelistet(welt)
+    welt.uhr.weiter(days=1)  # Es zählt, wann abgelegt wurde, nicht die Uhr dieses Laufs
+    _ereignis(welt, "entscheidung_besonders",
+              {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []}, 40)
+    welt.lauf()
+    assert x not in _gelistet(welt)  # getroffen, bevor abgelegt wurde
+    welt.ereignis("entscheidung_besonders", {"exemplar": x, "entscheidung": "doch_verkaufen", "arten": []},
+                  zeit="2026-11-03T13:00:00Z")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+@pytest.mark.parametrize("inhalt", [b"\x00kaputt", b"{}", b"[1]"])
+def test_eine_ganz_unlesbare_aufnahme_blendet_ihr_buch_nicht_fuer_immer_aus(welt, inhalt):
+    """N4: Welches Buch es war, weiß nur der Server; die Kennung steht im Dateinamen."""
+    aufnahme, ereignis = str(uuid.uuid4()), str(uuid.uuid4())
+    welt.ablage.speichern(welt.sammlung, f"eingang/{aufnahme}.json", inhalt)
+    welt.ablage.speichern(welt.sammlung, f"ereignisse/{ereignis}.json", inhalt)
+    welt.lauf()
+    welt.lauf()
+    # Ein unlesbares Ereignis bleibt offen: Es könnte eine Vormerkung sein
+    assert aufnahme in _verarbeitet(welt) and ereignis not in _verarbeitet(welt)
+    davor = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == davor

@@ -92,7 +92,7 @@ def bewerten(k: Kontext, b) -> None:
         {n: e.ereignisse for n, e in b.exemplare.items()}, k.konfig.besondere, k.konfig.schwellen,
         zeitpunkte={n: e.zeit for n, e in b.exemplare.items()}, bisher=_bisher(k),
         katalog_offen=b.katalog_offen(), nachfotos_offen=b.nachfotos_offen,
-        nachfoto_gescheitert=b.nachfotos_gescheitert, ungueltig=ungueltig)
+        foto_gescheitert=b.fotos_gescheitert, ungueltig=ungueltig)
 
     aufnahmen = {a["aufnahme"]: a["abgeschlossen"] for a in b.aufnahmen}
     for n, e in b.exemplare.items():

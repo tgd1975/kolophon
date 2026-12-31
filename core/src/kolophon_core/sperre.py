@@ -22,6 +22,9 @@ PRUEFUNG_AUSSTEHT = "Prüfung auf besondere Bücher steht aus"
 # Was ein Mensch in diesen Feldern ändert, ändert nichts daran, was über das Buch bekannt ist
 _NICHT_AM_BUCH = frozenset(
     {"entscheidung", "vorgemerkt", "status", "standort", "paket", "angenommen", "freigegeben"})
+# Was erst nach der Freigabe entsteht, wenn man das Buch dafür in der Hand hat: Das erste hebt
+# sie nicht auf, nur etwas anderes als davor
+_ERSTES_HEBT_NICHTS_AUF = frozenset({"isbn_gescannt", "ausgabe"})
 
 
 @dataclass(frozen=True)
@@ -166,13 +169,26 @@ def pruefe_ereignis(
 
 
 def angaben_geaendert(ereignisse: Iterable[Ereignis]) -> datetime | None:
-    """Wann ein Mensch zuletzt etwas Neues über das Buch gesagt hat: Korrektur, bestätigte
-    Ausgabe oder Scan. Dasselbe noch einmal zählt nicht."""
+    """Wann ein Mensch zuletzt etwas über das Buch gesagt hat, das eine Freigabe aufhebt.
+
+    Eine Korrektur, die etwas erstmals oder anders nennt; ein Scan oder eine bestätigte Ausgabe,
+    die vom vorigen Scan oder der vorigen Ausgabe abweicht. „Davor“ ist nach `zeitpunkt` und nur,
+    was ein Mensch gesagt hat: Was die KI las oder der Katalog nannte, zählt nicht.
+    """
+    eigene = einmalig(ereignisse, lambda e: (e.kennung, e.feld))
+    ausgaben = {e.kennung for e in eigene if e.feld == "ausgabe"}
     bisher: dict[str, object] = {}
     um = None
-    for e in einmalig(ereignisse, lambda e: (e.kennung, e.feld)):
-        if e.feld not in _NICHT_AM_BUCH and (e.feld not in bisher or bisher[e.feld] != e.wert):
-            bisher[e.feld], um = e.wert, e.zeitpunkt
+    for e in eigene:
+        if e.feld in _NICHT_AM_BUCH:
+            continue
+        neu, anders = e.feld not in bisher, e.feld in bisher and bisher[e.feld] != e.wert
+        bisher[e.feld] = e.wert
+        # Von einer Ausgabe zählt, welche es ist; ihre Angaben sind damit bekannt
+        if e.kennung in ausgaben and e.feld != "ausgabe":
+            continue
+        if anders or neu and e.feld not in _ERSTES_HEBT_NICHTS_AUF:
+            um = e.zeitpunkt
     return um
 
 

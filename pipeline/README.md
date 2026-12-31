@@ -83,13 +83,18 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   hochgeladenen Fotos zu ihm noch warten, sein Titel bekannt ist und die Antwort von `buch_einordnen` zu den jetzigen
   Angaben brauchbar ist. Vorher steht es in keiner Liste und keinem Paket (`core`, `hinweise.pruefstand`).
 - **Löst sich das nicht durch Warten,** nennt `verkauf.hinweis`, was zu tun ist: „Titel eintragen“, oder „Von Hand
-  prüfen“, wenn nie eine brauchbare Antwort kam, das Rückenbild da ist, sich aber nicht öffnen lässt, oder ein
-  Nachfoto endgültig gescheitert ist. Solange etwas aussteht, auch die Antwort der KI, steht dort keines von beiden.
-  Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung, wenn es jünger ist als jede Aufnahme, Korrektur,
-  bestätigte Ausgabe und jeder Scan, die Neues zum Buch nennen (`core`, `sperre.angaben_geaendert`). Fehlt das
-  Rückenbild ganz, wartet das Buch: Die Datei kann noch kommen.
-- **Nachfotos** stehen in `verarbeitet`, sobald alle ihre Bilder fertig sind oder die Aufnahme abgelegt ist. Bis
-  dahin lässt der Server das Buch weg.
+  prüfen“, wenn nie eine brauchbare Antwort kam, das Rückenbild da ist, sich aber nicht öffnen lässt, oder ein Foto
+  des Buchs endgültig gescheitert ist, ein Nachfoto oder eine Seite der ersten Einzelaufnahme. Solange etwas
+  aussteht, auch die Antwort der KI, steht dort keines von beiden; ist zum Buch `behalten` oder Ähnliches
+  entschieden, bleibt die Spalte leer. Fehlt das Rückenbild ganz, wartet das Buch: Die Datei kann noch kommen.
+- **Freigabe:** Ein `doch_verkaufen` des Menschen ersetzt dann die Prüfung, wenn es jünger ist als die letzte
+  Änderung am Buch (contracts/, „Verfall der Freigabe“; `core`, `sperre.angaben_geaendert`).
+- **Nachfotos** stehen in `verarbeitet`, sobald alle ihre Bilder fertig und eingerechnet sind oder die Aufnahme
+  abgelegt ist, auch wenn die abgelegte Datei kein Exemplar mehr nennt. Bis dahin lässt der Server das Buch weg.
+  Nach einem Update dieser Regeln einmal einen Lauf anstoßen (`kolophon-pipeline lauf`): Erst er trägt ein, was
+  frühere Läufe nicht eingetragen haben.
+- **Abgelegte Aufnahmen** vermerkt die Pipeline in `abgelegt/aufnahme-<aufnahme>.json` mit der Zeit des Ablegens.
+  Sie zählt nur, wenn die Datei selbst keine lesbare Zeit mehr nennt (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
   dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.
