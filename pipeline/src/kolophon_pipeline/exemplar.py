@@ -61,6 +61,12 @@ class Exemplar:
         return standorte(self)[-1]
 
     @property
+    def paket(self) -> str | None:
+        """Ein Paket wirkt erst nach der Prüfung auf besondere Bücher; die Bibliothek verkauft nichts."""
+        frei = self.bewertung is not None and self.bewertung.freigabe.darf
+        return self.menschlich("paket") if frei else None
+
+    @property
     def status(self) -> str:
         return str(status_mit_sperre(self.angaben))
 

@@ -2,7 +2,7 @@
 from collections.abc import Iterable
 
 from kolophon_core.hinweise import gruende_von_hand
-from kolophon_core.ki_angaben import ki_angaben
+from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben
 from kolophon_core.korrekturen import KiAngabe, aktueller_stand
 from kolophon_core.sperre import sperrangaben
 from kolophon_core.status import Status, status_verlauf
@@ -15,8 +15,8 @@ from .exemplar import Exemplar
 from .kontext import Kontext
 
 # Was `angabe_korrigiert` an einer Ausgabe ändern kann
-_AUSGABE_KORRIGIERBAR = frozenset(ausgaben.FELDER) - {"themen", "orte", "reihe_baende",
-                                                      "originalschreibweise", "umschrift"}
+_AUSGABE_KORRIGIERBAR = frozenset(AUSGABEFELDER) - {"themen", "orte", "reihe_baende",
+                                                    "originalschreibweise", "umschrift"}
 
 
 def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -> None:
@@ -71,7 +71,7 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     if korrigiert:
         grundlage = b.ausgaben.get(basis, {})
         werte = {}
-        for feld in ausgaben.FELDER:
+        for feld in AUSGABEFELDER:
             angabe = e.stand.get(feld)
             # Bei bestätigter Ausgabe kommt Unbestätigtes aus ihr, nicht aus der Lesung
             aus_stand = angabe is not None and (angabe.bestaetigt or not bestaetigte)

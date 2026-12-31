@@ -5,13 +5,6 @@ from dataclasses import dataclass
 from . import ids
 from .kataloge.basis import Suche, satz
 
-# Spalten einer Ausgabe außer Kennung, Quelle und Katalognummer
-FELDER = (
-    "autoren", "uebersetzer", "illustratoren", "titel", "originaltitel", "originalsprache", "reihe",
-    "band", "verlag", "auflage", "erscheinungsjahr", "druckjahr", "isbn", "sprache",
-    "originalschreibweise", "umschrift", "themen", "orte", "reihe_baende",
-)
-
 
 @dataclass(frozen=True)
 class Wahl:

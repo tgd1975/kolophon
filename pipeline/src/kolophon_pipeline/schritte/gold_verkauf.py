@@ -33,15 +33,11 @@ def _buch(e: Exemplar) -> dict:
     return {"titel": angaben.text(e.wert("titel")), "autoren": angaben.texte(e.wert("autoren"))}
 
 
-def _paket(e: Exemplar) -> str | None:
-    return e.menschlich("paket") if e.bewertung.freigabe.darf else None
-
-
 def _verkauf(b: Bestand, bilder: dict[str, list[str]], e: Exemplar) -> dict:
     bw = e.bewertung
     angenommen = e.menschlich("angenommen")
     return {
-        "exemplar": e.kennung, **_buch(e), **_ort(e), "paket": _paket(e),
+        "exemplar": e.kennung, **_buch(e), **_ort(e), "paket": e.paket,
         "ruecken_sha256": e.ruecken_sha256, "bilder": bilder.get(e.kennung, []),
         "status": str(bw.status), "weg": None if bw.weg is None else str(bw.weg),
         "hinweis": bw.hinweis, "begruendung": bw.begruendung,
@@ -71,7 +67,7 @@ def _pakete(exemplare: list[Exemplar]) -> list[dict]:
     return [
         {"exemplar": e.kennung, "paket": e.stand["paket"].wert,
          "zugeordnet": e.stand["paket"].zeitpunkt, "ereignis": e.stand["paket"].kennung}
-        for e in exemplare if _paket(e) is not None
+        for e in exemplare if e.paket is not None
     ]
 
 
