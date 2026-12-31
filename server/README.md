@@ -65,7 +65,9 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   beim Beenden des Servers bekommt er Strg+C.
 - **Ohne Spark:** Ist sein Port zu, antwortet der Server binnen Sekunden mit 503; antwortet er nicht, nach
   `tabellen_zeitgrenze_sekunden`. Aufnahmen und Bilder nimmt er weiter an.
-- **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Wird der Platz unter der Wurzel
+- **Uploads:** Höchstens vier Bilder liegen zugleich im Speicher, weitere warten. Stockt ein Körper länger als
+  `upload_stueck_sekunden` oder dauert er länger als `upload_sekunden`, antwortet der Server mit 503 und gibt den
+  Platz frei. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt
   (offene Ereignisse und abgeschlossene Nachfotos), steht nur in `src/kolophon_server/verkauf/ausstehend.py`.

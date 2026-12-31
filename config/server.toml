@@ -9,6 +9,10 @@ basispfad = ""              # "/api", wenn die Databricks App die Anmeldung per 
 mindestens_frei_bytes = 1_000_000_000
 # Höchstens so viele Uploads liegen zugleich im Speicher, weitere warten
 bilder_gleichzeitig = 4
+# So lange darf ein Körper stocken und so lange insgesamt dauern, sonst 503: Kein Upload hält
+# seinen Platz für immer
+upload_stueck_sekunden = 30
+upload_sekunden = 600
 # Antwortet Spark so lange nicht, bekommt die App 503. Ist sein Port zu, sofort
 tabellen_zeitgrenze_sekunden = 30
 

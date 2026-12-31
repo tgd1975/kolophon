@@ -1,10 +1,12 @@
 """Körper und Abfragewerte lesen: Grenzen schon beim Lesen, dann gegen den Vertrag."""
+import asyncio
 import json
 import math
 import re
 
 import kolophon_contracts as vertrag
 
+from .einstellungen import Einstellungen
 from .fehler import Fehler
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -12,18 +14,31 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 _HOECHSTE_TIEFE = 32
 
 
-async def lies_koerper(request, grenze: int) -> bytes:
-    """Bricht ab, sobald es zu viel wird, ohne den Rest zu lesen."""
+async def lies_koerper(request, grenze: int, zeiten: Einstellungen = Einstellungen()) -> bytes:
+    """Bricht ab, sobald es zu viel wird oder zu lange dauert, ohne den Rest zu lesen.
+
+    `zeiten`: aus den Einstellungen. Jedes Stück und der ganze Körper haben eine Frist, sonst hielte
+    eine stockende Verbindung ihren Platz für immer. 503: Die App versucht es später noch einmal.
+    """
     laenge = request.headers.get("content-length", "")
     if laenge.isdecimal() and int(laenge) > grenze:
         raise Fehler("zu_gross")
+    uhr = asyncio.get_running_loop().time
+    ende = uhr() + zeiten.upload_sekunden
+    strom = request.stream()
     teile, groesse = [], 0
-    async for stueck in request.stream():
+    while True:
+        try:
+            stueck = await asyncio.wait_for(
+                anext(strom), min(zeiten.upload_stueck_sekunden, ende - uhr()))
+        except StopAsyncIteration:
+            return b"".join(teile)
+        except TimeoutError:
+            raise Fehler("nicht_bereit") from None
         groesse += len(stueck)
         if groesse > grenze:
             raise Fehler("zu_gross")
         teile.append(stueck)
-    return b"".join(teile)
 
 
 def lies_json(daten: bytes):

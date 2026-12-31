@@ -10,7 +10,8 @@ router = APIRouter()
 @router.post("/v1/events")
 async def senden(request: Request, wer: Zugang = Depends(zugang)):
     dienste = request.app.state.dienste
-    koerper = eingabe.lies_json(await eingabe.lies_koerper(request, dienste.grenzen.json_bytes))
+    koerper = eingabe.lies_json(await eingabe.lies_koerper(
+        request, dienste.grenzen.json_bytes, dienste.einstellungen))
     # Nur die Hülle: Jedes Ereignis wird einzeln geprüft, ein fehlerhaftes hält keines auf
     huelle = koerper
     if isinstance(koerper, dict) and isinstance(koerper.get("ereignisse"), list):
