@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-21
+Nächste Kennung: TD-23
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -8,6 +8,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 - [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der Regalböden sind da. Es fehlt noch ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** Anleitung kommt mit TD-14 – Phase 2 beginnt erst danach.
+- [ ] TD-22 - **Wie streng Bücher als besonders gelten:** Vorschlag in [#36](https://github.com/tgd1975/kolophon/issues/36) lesen und dort oder im Chat antworten – im Pilot war mehr als die Hälfte zurückgehalten.
 
 ## Phase 1 (lokal)
 
@@ -16,6 +17,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-21 - **Katalogsuche findet zu wenig:** nach einer leeren Suche folgen zwei lockerere – [#35](https://github.com/tgd1975/kolophon/issues/35). [2026-12-31]
 - [x] TD-20 - **Vorgemerktes Buch am falschen Standort gescannt:** das zweite Exemplar bleibt aus Listen und Paketen, bis ein Mensch entscheidet – [#34](https://github.com/tgd1975/kolophon/issues/34). [2026-12-31]
 - [x] TD-16 - **Randfälle Erfassungs-App:** Freigaben im Posteingang, Nachfotos, Uhr, Vorschauen – [#25](https://github.com/tgd1975/kolophon/issues/25). [2026-12-31]
 - [x] TD-18 - **Randfälle Gold Verkauf:** wann eine Freigabe gilt, unlesbare Fotos, eigene Listen – [#24](https://github.com/tgd1975/kolophon/issues/24). [2026-12-31]
