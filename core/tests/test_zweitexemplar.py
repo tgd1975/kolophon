@@ -130,3 +130,11 @@ def test_ein_behaltenes_zweites_exemplar_sperrt_andere_aber_nie_sein_vorbild():
     assert "alt" not in ergebnis
     assert sorted(g.ausloeser for g in ergebnis["zwei"]) == [
         "persoenlich/zweitexemplar/alt", "unbestimmt/zweitexemplar/eins"]
+
+
+def test_ein_selbst_vorgemerktes_zweites_exemplar_sperrt_auch_sein_vorbild():
+    eins = _buch("eins", gruende=[
+        Grund(Art.PERSOENLICH, T, "regel", "persoenlich/zweitexemplar/zwei"),
+        Grund(Art.BIBLIOPHIL, T, "hand", "ereignis-2")])
+    ergebnis = _gruende(eins, _buch("zwei"), vom_scan=("eins", "zwei"))
+    assert [g.ausloeser for g in ergebnis["zwei"]] == ["bibliophil/zweitexemplar/eins"]
