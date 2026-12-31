@@ -45,7 +45,9 @@ object AbgleichArbeit {
 
     class Arbeiter(context: Context, parameter: WorkerParameters) : CoroutineWorker(context, parameter) {
         override suspend fun doWork(): Result {
-            val lauf = (applicationContext as KolophonApp).behaelter.gleicheAb()
+            val behaelter = (applicationContext as KolophonApp).behaelter
+            behaelter.verarbeiteRohbilder()
+            val lauf = behaelter.gleicheAb()
             return if (lauf == null) Result.success() else ergebnis(lauf.ergebnis)
         }
     }

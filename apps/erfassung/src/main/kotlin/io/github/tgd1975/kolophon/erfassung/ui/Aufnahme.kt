@@ -128,10 +128,11 @@ fun Regalfoto(modell: AppModell, stand: Stand) {
         Text("${ortText(standort)} · ${anzahl(aufgenommen, "Foto", "Fotos")}")
         LetztesBild(modell, stand)
         Fusszeile(modell, stand)
+        if (modell.inArbeit > 0) Hinweis("Wird gespeichert …")
         Ausloeseknopf("Foto aufnehmen") { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "regalfoto") {
-                aufgenommen++
+            modell.nimmAuf(ausloeser, "regalfoto") { gelungen ->
+                if (gelungen) aufgenommen++
                 fertig()
             }
         }
@@ -158,7 +159,7 @@ fun Kasten(modell: AppModell, stand: Stand) {
         if (voll) Warnung("Mehr als $hoechstens Fotos nimmt der Server je Aufnahme nicht. Bitte abschließen.")
         Ausloeseknopf("Foto aufnehmen", aktiv = !voll) { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "kasten", danach = fertig)
+            modell.nimmAuf(ausloeser, "kasten") { fertig() }
         }
         if (modell.inArbeit > 0) Hinweis("Wird gespeichert …")
         Reihe {
@@ -215,8 +216,8 @@ fun Einzelbuch(modell: AppModell, stand: Stand, exemplar: String?) {
         Fusszeile(modell, stand)
         Ausloeseknopf("${seiteText(seite)} aufnehmen", aktiv = ort != null) { fertig ->
             modell.meldung = null
-            modell.nimmAuf(ausloeser, "buch", seite, exemplar, ort) {
-                naechste()
+            modell.nimmAuf(ausloeser, "buch", seite, exemplar, ort) { gelungen ->
+                if (gelungen) naechste()
                 fertig()
             }
         }

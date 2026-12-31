@@ -19,13 +19,12 @@ import io.github.tgd1975.kolophon.erfassung.fach.Speicher
 import io.github.tgd1975.kolophon.erfassung.fach.Verbunden
 import io.github.tgd1975.kolophon.erfassung.fach.verbinde
 import io.github.tgd1975.kolophon.kamera.Ausloeser
-import io.github.tgd1975.kolophon.kamera.Bildaufbereitung
-import io.github.tgd1975.kolophon.kamera.Bildgrenzen
-import io.github.tgd1975.kolophon.kamera.Guetegrenzen
 import io.github.tgd1975.kolophon.kamera.Gueteproblem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,8 +33,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 sealed interface Seite {
@@ -64,9 +61,6 @@ data class Zuletzt(val bild: String, val probleme: List<Gueteproblem>)
 
 /** Außerhalb des Modells, damit eine begonnene Speicherung nie abgebrochen wird. */
 private val speichern = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-/** Ein Bild nach dem anderen: Reihenfolge und Speicherbedarf bleiben im Rahmen. */
-private val nacheinander = Mutex()
 
 class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     private val behaelter = (anwendung as KolophonApp).behaelter
@@ -163,6 +157,7 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
                 is Verbunden.Ja -> {
                     sammlung.value = ergebnis.info.sammlung.kennung
                     verbindung = liesVerbindung()
+                    holeNach()
                     gleicheAb()
                     // Bei der ersten Einrichtung gibt es noch nichts, wohin man zurück könnte.
                     if (seite == Seite.Einrichtung) oeffne(Seite.Aufnehmen)
@@ -183,8 +178,8 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
     }
 
     /**
-     * Löst aus und speichert im Hintergrund, damit die Kamera gleich wieder frei ist. Bei einem
-     * Kasten und einem Buch wandert das Bild in die offene Aufnahme, ein Regalfoto ist gleich fertig.
+     * Löst aus, legt das Rohbild ab und trägt es im Hintergrund ein. danach(true) heißt: Das Bild
+     * übersteht ab jetzt auch den Tod der App; erst dann zählt es.
      */
     fun nimmAuf(
         ausloeser: Ausloeser,
@@ -193,58 +188,60 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         exemplar: String? = null,
         /** Ein Nachscan bleibt am Standort seines Buchs, ohne den aktiven zu ändern. */
         ort: Standort? = null,
-        danach: () -> Unit,
+        danach: (gelungen: Boolean) -> Unit,
     ) {
         viewModelScope.launch {
-            val kamerabild = try {
-                ausloeser.loeseAus()
+            val bild = try {
+                val kamerabild = ausloeser.loeseAus()
+                val standort = requireNotNull(ort ?: einstellungen.standort)
+                val rohbilder = behaelter.rohbilder(requireNotNull(sammlung.value))
+                withContext(Dispatchers.IO + NonCancellable) {
+                    rohbilder.merke(kamerabild.jpeg, kamerabild.drehung, art, standort, seite, exemplar)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 meldung = "Das Foto ist nicht gelungen. Bitte noch einmal."
-                danach()
+                danach(false)
                 return@launch
             }
-            danach()
-            val speicher = speicher()
-            val standort = requireNotNull(ort ?: einstellungen.standort)
-            val grenzen = stand.value.info?.grenzen
-            val kennung = requireNotNull(sammlung.value)
-            inArbeit++
-            speichern.launch {
-                var neu: Zuletzt? = null
-                try {
-                    nacheinander.withLock {
-                        val fertig = Bildaufbereitung.bereite(
-                            kamerabild.jpeg,
-                            kamerabild.drehung,
-                            Bildgrenzen(grenzen?.bild_bytes ?: 8_000_000, grenzen?.bild_pixel ?: 16_000_000),
-                        )
-                        val offen = if (art == "regalfoto") {
-                            null
-                        } else {
-                            behaelter.datenbank(kennung).zugriff().aufnahmen()
-                                .lastOrNull { it.art == art && it.abgeschlossen == null && it.exemplar == exemplar }?.id
-                        }
-                        val aufnahme = offen ?: speicher.beginne(art, standort, exemplar)
-                        val bild = speicher.fuegeHinzu(aufnahme, fertig, seite)
-                        if (art == "regalfoto") speicher.schliesse(aufnahme)
-                        neu = Zuletzt(
-                            bild,
-                            fertig.guete.probleme(
-                                Guetegrenzen(BuildConfig.ZU_DUNKEL_UNTER, BuildConfig.UNSCHARF_UNTER),
-                            ),
-                        )
+            danach(true)
+            trageEin(bild, art == "regalfoto")
+        }
+    }
+
+    private fun trageEin(bild: String?, senden: Boolean) {
+        inArbeit++
+        speichern.launch {
+            var gelungen = false
+            try {
+                gelungen = behaelter.verarbeiteRohbilder()
+                if (senden) gleicheAb()
+            } finally {
+                withContext(Dispatchers.Main) {
+                    if (!gelungen) {
+                        meldung = "Ein Foto liegt am Handy, ließ sich aber noch nicht eintragen. " +
+                            "Die App holt das nach."
+                    } else if (bild != null) {
+                        zuletzt = Zuletzt(bild, behaelter.guete[bild].orEmpty())
                     }
-                    if (art == "regalfoto") gleicheAb()
-                } catch (e: Exception) {
-                    meldung = "Das Foto konnte nicht gespeichert werden."
-                } finally {
-                    withContext(Dispatchers.Main) {
-                        neu?.let { zuletzt = it }
-                        inArbeit--
-                    }
+                    inArbeit--
                 }
             }
         }
+    }
+
+    /** Was beim letzten Mal nicht mehr eingetragen wurde. */
+    private fun holeNach() {
+        val kennung = sammlung.value ?: return
+        viewModelScope.launch {
+            val offen = withContext(Dispatchers.IO) { behaelter.rohbilder(kennung).offene() }
+            if (offen.isNotEmpty()) trageEin(null, senden = true)
+        }
+    }
+
+    init {
+        holeNach()
     }
 
     fun schliesse(aufnahme: String, barcode: String? = null, danach: () -> Unit) {

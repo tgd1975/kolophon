@@ -10,6 +10,13 @@ class Dateien(private val wurzel: File) {
 
     fun vorschau(bild: String) = File(wurzel, "vorschau/$bild.jpg")
 
+    /** Das Bild, wie es die Kamera geliefert hat, bis es eingetragen ist. */
+    fun rohbild(bild: String) = File(wurzel, "roh/$bild.jpg")
+
+    fun auftrag(bild: String) = File(wurzel, "roh/$bild.json")
+
+    fun auftraege(): List<File> = File(wurzel, "roh").listFiles { f -> f.name.endsWith(".json") }?.toList().orEmpty()
+
     /** Vom Server geholte Bilder, benannt nach Prüfsumme und Größe. */
     fun vomServer(sha256: String, groesse: String) = File(wurzel, "server/$sha256-$groesse")
 

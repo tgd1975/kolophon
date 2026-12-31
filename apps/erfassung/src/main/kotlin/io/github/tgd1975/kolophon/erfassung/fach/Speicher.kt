@@ -12,6 +12,7 @@ import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Dateien
 import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
+import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import io.github.tgd1975.kolophon.kamera.FertigesBild
 import java.io.File
 import java.util.UUID
@@ -29,43 +30,91 @@ class Speicher(
     suspend fun beginne(art: String, standort: Standort, exemplar: String? = null): String {
         val id = neueKennung()
         val begonnen = uhr.jetzt()
-        db.withTransaction {
-            z.neu(
-                AufnahmeZeile(
-                    id, art, VertragJson.encodeToString(Standort.serializer(), standort), exemplar, geraet,
-                    naechsteReihenfolge(), begonnen,
-                ),
-            )
-        }
+        db.withTransaction { lege(id, art, standort, exemplar, begonnen) }
         return id
+    }
+
+    private suspend fun lege(
+        id: String,
+        art: String,
+        standort: Standort,
+        exemplar: String?,
+        begonnen: Zeitstempel,
+        abgeschlossen: Zeitstempel? = null,
+    ) {
+        // Ein ganzer Kasten geht über alle Böden: Boden und Platz wären falsch.
+        val ort = if (art == "kasten") standort.copy(boden = null, position = null) else standort
+        z.neu(
+            AufnahmeZeile(
+                id, art, VertragJson.encodeToString(Standort.serializer(), ort), exemplar, geraet,
+                naechsteReihenfolge(), begonnen, abgeschlossen,
+            ),
+        )
+    }
+
+    suspend fun kennt(bild: String): Boolean = z.bild(bild) != null
+
+    /**
+     * Trägt ein Bild der Kamera samt seiner Aufnahme in einem Schritt ein: Ein Regalfoto ist
+     * damit gleich abgeschlossen, bei Kasten und Buch wandert es in die offene Aufnahme.
+     */
+    suspend fun uebernimm(auftrag: Auftrag, bild: FertigesBild) {
+        val zeit = Zeitstempel(auftrag.wand, auftrag.basis, auftrag.start)
+        schreibeDateien(auftrag.bild, bild)
+        val ersetzt = db.withTransaction {
+            val regalfoto = auftrag.art == "regalfoto"
+            val offen = z.aufnahmen().lastOrNull {
+                !regalfoto && it.art == auftrag.art && it.abgeschlossen == null && it.exemplar == auftrag.exemplar
+            }
+            val aufnahme = offen?.id ?: auftrag.aufnahme.also {
+                lege(it, auftrag.art, auftrag.standort, auftrag.exemplar, zeit, zeit.takeIf { regalfoto })
+            }
+            haengeAn(aufnahme, auftrag.bild, bild, auftrag.seite, zeit)
+        }
+        ersetzt.forEach(::loescheDateien)
     }
 
     /** Mit seite ersetzt das neue Bild ein früheres derselben Seite. */
     suspend fun fuegeHinzu(aufnahme: String, bild: FertigesBild, seite: String? = null): String {
         val id = neueKennung()
         val aufgenommen = uhr.jetzt()
-        // Erst die Dateien, dann die Zeile: Eine Zeile zeigt nie auf ein halbes Bild.
-        dateien.schreibe(dateien.original(id), bild.jpeg)
-        dateien.schreibe(dateien.vorschau(id), bild.vorschau)
+        schreibeDateien(id, bild)
         val ersetzt = db.withTransaction {
             check(z.aufnahme(aufnahme)?.abgeschlossen == null) { "Die Aufnahme ist schon abgeschlossen" }
-            val vorhanden = z.bilder(aufnahme)
-            // Ein Foto mit Vormerkung bleibt und geht mit, sonst ginge sie verloren.
-            val (markiert, alte) = vorhanden.filter { seite != null && it.seite == seite }
-                .partition { z.lies(Ablage.MARKIERT + it.id) != null }
-            markiert.forEach { z.aendere(it.copy(seite = null, barcode = null)) }
-            alte.forEach { z.loescheBild(it.id) }
-            z.neu(
-                BildZeile(
-                    id, aufnahme, (vorhanden.maxOfOrNull { it.stelle } ?: 0) + 1,
-                    dateien.original(id).path, dateien.vorschau(id).path, Dateien.sha256(bild.jpeg),
-                    aufgenommen, seite,
-                ),
-            )
-            alte
+            haengeAn(aufnahme, id, bild, seite, aufgenommen)
         }
         ersetzt.forEach(::loescheDateien)
         return id
+    }
+
+    /** Erst die Dateien, dann die Zeile: Eine Zeile zeigt nie auf ein halbes Bild. */
+    private fun schreibeDateien(id: String, bild: FertigesBild) {
+        dateien.schreibe(dateien.original(id), bild.jpeg)
+        dateien.schreibe(dateien.vorschau(id), bild.vorschau)
+    }
+
+    /** Nur innerhalb einer Transaktion; liefert die ersetzten Bilder, deren Dateien weg dürfen. */
+    private suspend fun haengeAn(
+        aufnahme: String,
+        id: String,
+        bild: FertigesBild,
+        seite: String?,
+        aufgenommen: Zeitstempel,
+    ): List<BildZeile> {
+        val vorhanden = z.bilder(aufnahme)
+        // Ein Foto mit Vormerkung bleibt und geht mit, sonst ginge sie verloren.
+        val (markiert, alte) = vorhanden.filter { seite != null && it.seite == seite }
+            .partition { z.lies(Ablage.MARKIERT + it.id) != null }
+        markiert.forEach { z.aendere(it.copy(seite = null, barcode = null)) }
+        alte.forEach { z.loescheBild(it.id) }
+        z.neu(
+            BildZeile(
+                id, aufnahme, (vorhanden.maxOfOrNull { it.stelle } ?: 0) + 1,
+                dateien.original(id).path, dateien.vorschau(id).path, Dateien.sha256(bild.jpeg),
+                aufgenommen, seite,
+            ),
+        )
+        return alte
     }
 
     /** Der Barcode gehört zur Rückseite, ohne sie zum ersten Bild. */
