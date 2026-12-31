@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URI
 import java.net.URLEncoder
 import java.time.ZonedDateTime
@@ -78,8 +79,10 @@ class ApiKlient(
     fun ereignisse(ereignisse: List<Ereignis>): Antwort<EreignisAntwort> =
         sende("/v1/events", EreignisAntwort.serializer(), stapel(ereignisse))
 
-    fun bild(hash: String, groesse: String): Antwort<ByteArray> =
-        rufe("GET", "/v1/images/$hash?groesse=$groesse", {}) { it.lies(BILD_MAX) }
+    fun bild(hash: String, groesse: String): Antwort<ByteArray> {
+        val hoechstens = if (groesse == "klein") BILD_KLEIN_MAX else BILD_MAX
+        return rufe("GET", "/v1/images/$hash?groesse=$groesse", {}) { it.lies(hoechstens) }
+    }
 
     fun vorschlaege(ab: String?): Antwort<VerkaufsVorschlaege> {
         val seite = ab?.let { "?limit=500&ab=${URLEncoder.encode(it, "UTF-8")}" } ?: "?limit=500"
@@ -118,7 +121,10 @@ class ApiKlient(
     ): Antwort<T> {
         var verbindung: HttpURLConnection? = null
         try {
-            verbindung = URI(adresse.text + pfad).toURL().openConnection() as HttpURLConnection
+            val url = URI(adresse.text + pfad).toURL()
+            // 127.0.0.1 ist das Kabel zum Rechner: nie über einen eingestellten Proxy.
+            verbindung = (if (adresse.ueberUsb) url.openConnection(Proxy.NO_PROXY) else url.openConnection())
+                as HttpURLConnection
             verbindung.instanceFollowRedirects = false
             verbindung.useCaches = false
             verbindung.connectTimeout = zeitlimitMs
@@ -131,6 +137,9 @@ class ApiKlient(
             if (status !in 200..299) return abgelehnt(status, verbindung.errorStream, zeit)
             return try {
                 Antwort.Erfolg(verbindung.inputStream.use(lese), zeit)
+            } catch (_: ZuGross) {
+                // Ein eigener Fall: Das ist kein Netzausfall, der Rest soll weitergehen.
+                Antwort.Abgelehnt(status, "zu_gross", null, null, zeit)
             } catch (_: SerializationException) {
                 Antwort.Abgelehnt(status, null, null, null, zeit)
             } catch (_: IllegalArgumentException) {
@@ -161,10 +170,12 @@ class ApiKlient(
         while (true) {
             val n = read(block)
             if (n < 0) return aus.toByteArray()
-            if (aus.size() + n > hoechstens) throw IOException("Antwort zu groß")
+            if (aus.size() + n > hoechstens) throw ZuGross()
             aus.write(block, 0, n)
         }
     }
+
+    private class ZuGross : IOException("Antwort zu groß")
 
     private fun serverZeit(kopf: String?): Long? = kopf?.let {
         runCatching { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
@@ -174,6 +185,7 @@ class ApiKlient(
     companion object {
         private const val JSON_MAX = 32 * 1024 * 1024
         private const val BILD_MAX = 48 * 1024 * 1024
+        private const val BILD_KLEIN_MAX = 4 * 1024 * 1024
 
         /** Körper von POST /v1/events. Auch für die Größe eines Stapels. */
         fun stapel(ereignisse: List<Ereignis>): String = JsonObject(

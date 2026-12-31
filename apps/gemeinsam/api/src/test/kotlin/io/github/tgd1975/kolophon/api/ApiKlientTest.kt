@@ -12,6 +12,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.net.URI
+import java.net.SocketAddress
+import java.net.ProxySelector
+import java.net.Proxy
+import java.net.InetSocketAddress
+import java.io.IOException
+import okio.Buffer
 
 class ApiKlientTest {
     @get:Rule val ordner = TemporaryFolder()
@@ -101,5 +108,30 @@ class ApiKlientTest {
         )
         val koerper = server.takeRequest().body.readUtf8()
         assertEquals(emptyList<String>(), Vertrag.fehler("api/EreignisStapel", koerper))
+    }
+
+    /** 127.0.0.1 ist das Kabel: Ein eingestellter Proxy darf den Schlüssel nie sehen. */
+    @Test
+    fun ueberUsbGehtNichtsUeberEinenProxy() {
+        val vorher = ProxySelector.getDefault()
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI) =
+                listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("127.0.0.1", 1)))
+
+            override fun connectFailed(uri: URI, sa: SocketAddress, ioe: IOException) = Unit
+        })
+        try {
+            server.enqueue(json(200, Vertrag.beispiel("api/Info.json")))
+            assertTrue(klient().info() is Antwort.Erfolg)
+        } finally {
+            ProxySelector.setDefault(vorher)
+        }
+    }
+
+    @Test
+    fun einUebergrossesKleinesBildWirdAbgewiesenUndIstKeinNetzausfall() {
+        server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(5 * 1024 * 1024))))
+        val antwort = klient().bild("a".repeat(64), "klein")
+        assertEquals("zu_gross", (antwort as Antwort.Abgelehnt).code)
     }
 }

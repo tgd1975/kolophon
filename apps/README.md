@@ -39,8 +39,12 @@ Die App braucht beim ersten Mal eine Verbindung zum Server, sie holt dort die Sa
 
 Der Schlüssel liegt verschlüsselt am Handy und gilt nur für die eingestellte Adresse. Eine andere Adresse löscht ihn.
 
+`127.0.0.1` gehört allen Apps am Handy: Eine andere App könnte sich dort als Server ausgeben, solange das Kabel nicht verbunden ist. Bei Verdacht den Schlüssel am Server sperren und einen neuen eintragen.
+
 ## Was am Handy bleibt
 
 Jede Aufnahme liegt in einer Warteschlange, bis der Server sie bestätigt hat. Sie übersteht Netzausfall und Neustart. Deinstallieren löscht auch das noch nicht Gesendete.
+
+Nach der Bestätigung geht das Originalfoto. Am Handy bleiben eine verkleinerte Vorschau je Foto (zum Antippen beim Vormerken), die vom Server geholten Buchrücken und die letzten Rückmeldungen. Sie liegen im privaten Speicher der App und werden nicht in die Cloud gesichert. Was ein Abbruch verwaist liegen ließ, räumt die App beim nächsten Start weg.
 
 Die Schwellen für die Hinweise „unscharf“ und „dunkel“ und der Takt des Abgleichs stehen in `config/erfassung-app.json`. Sie werden beim Bauen übernommen.

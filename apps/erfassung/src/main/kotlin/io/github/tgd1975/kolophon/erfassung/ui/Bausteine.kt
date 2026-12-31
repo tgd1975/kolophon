@@ -204,8 +204,21 @@ fun MitKamera(modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) {
     }
 }
 
-private fun dekodiere(datei: File): ImageBitmap? =
-    datei.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+/** Größer wird kein Bild geladen: Riesige Maße können in wenigen Bytes stecken. */
+private const val KANTE_MAX = 2_048
+
+/** Liest zuerst nur die Maße und lädt dann verkleinert. null, wenn es kein Bild ist. */
+internal fun dekodiere(datei: File): ImageBitmap? {
+    if (!datei.exists()) return null
+    val optionen = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(datei.path, optionen)
+    if (optionen.outWidth <= 0 || optionen.outHeight <= 0) return null
+    var teiler = 1
+    while (maxOf(optionen.outWidth, optionen.outHeight) / teiler > KANTE_MAX) teiler *= 2
+    optionen.inJustDecodeBounds = false
+    optionen.inSampleSize = teiler
+    return BitmapFactory.decodeFile(datei.path, optionen)?.asImageBitmap()
+}
 
 /** Ein Bild aus dem Speicher der App. */
 @Composable
