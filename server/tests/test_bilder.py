@@ -8,6 +8,7 @@ from bildbau import jpeg, png, tiff, webp
 from conftest import lege_bild_hoch
 
 from kolophon_server.eingabe import lies_koerper
+from kolophon_server.einstellungen import Einstellungen
 from kolophon_server.fehler import Fehler
 
 AUFNAHME = daten.kennung("aufnahme")
@@ -88,14 +89,14 @@ class Strom:
 def test_abbruch_schon_beim_lesen(laenge, gelesen):
     strom = Strom(1000, laenge)
     with pytest.raises(Fehler) as fehler:
-        asyncio.run(lies_koerper(strom, 1000))
+        asyncio.run(lies_koerper(strom, 1000, Einstellungen()))
     assert fehler.value.code == "zu_gross" and strom.gelesen == gelesen
 
 
 def test_luegende_laenge_hilft_nicht():
     strom = Strom(1000, 10)
     with pytest.raises(Fehler):
-        asyncio.run(lies_koerper(strom, 1000))
+        asyncio.run(lies_koerper(strom, 1000, Einstellungen()))
     assert strom.gelesen == 11
 
 

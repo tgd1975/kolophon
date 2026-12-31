@@ -32,8 +32,8 @@ das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
 Buch noch nicht eingeordnet ist, steht nur im Protokoll). Exit 1:
-abgebrochen, 2: falscher Aufruf. Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung
-läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
+abgebrochen, 2: falscher Aufruf, 130: mit Strg+C beendet, etwa weil der Server endet; der nächste Lauf holt nach.
+Das Protokoll nennt Kennungen, Codes und Stellen im Programm, nie Werte. Je Sammlung läuft auf einem Rechner nur ein Lauf, ein zweiter wartet (Sperrdatei `.lauf.lock` im Ordner der Sammlung). Die Sperre
 hält der Python-Prozess: Bricht der Server `uv` nach seiner Zeitgrenze ab, läuft kein zweiter Lauf daneben. Liegt dort
 die Marke `.wiederherstellung-laeuft` einer abgebrochenen Wiederherstellung ([`sicherung/`](../sicherung/README.md)),
 läuft nichts.
@@ -164,8 +164,8 @@ Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie be
 Findet die genaue Suche nach Titel und Autor in allen befragten Katalogen nichts, folgen höchstens
 `fassungen_hoechstens` lockerere (`core`, `suchfassungen`), jede wieder durch die Kataloge: ohne Klammerzusätze,
 Bandangabe, Untertitel, zweite Sprache und die Zeichen `*?^`, erst mit dem Nachnamen des ersten Autors, dann ohne
-Autor. Wie viele Wörter des Titels dafür etwas sagen müssen, steht unter `[aussagekraft]`. Fällt dabei ein Katalog
-aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so gefunden wird, gilt nie ohne Wahl und ersetzt
+Autor. Wie viele Wörter des Titels dafür etwas sagen müssen, steht unter `[aussagekraft]`; reine Zahlentitel und
+sehr kurze Titel werden deshalb nur genau gesucht. Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so gefunden wird, gilt nie ohne Wahl und ersetzt
 keine zweite Lesung.
 
 **Bände:** Nur nach einer lockeren Suche sieht das Modell Untertitel und Bandzählung der Ausgaben (DNB, MARC 245 $b, $n

@@ -25,9 +25,13 @@ def migrieren(orte: wo.Orte, tabellen, datenbank, ziel: Path | None, passwort: C
         gpg.pruefe_neues_passwort(geheim)
     ablage = OrdnerAblage(orte.bilder)
     with contextlib.ExitStack() as sperren:
-        for sammlung in datenbank.sammlungen():
+        gesperrt = datenbank.sammlungen()
+        for sammlung in gesperrt:
             sperren.enter_context(ablage.lauf_sperre(sammlung))
         with datenbank.gesperrt() as stand:
+            if set(stand.sammlungen()) - set(gesperrt):  # für sie läuft die Pipeline vielleicht
+                raise Abgelehnt("Gerade ist eine Sammlung dazugekommen: den Befehl noch einmal "
+                                "aufrufen.")
             if stand.hat_daten():
                 if geheim is None:
                     raise Abgelehnt("Gerade sind Daten dazugekommen: den Befehl noch einmal aufrufen.")

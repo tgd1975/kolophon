@@ -166,12 +166,26 @@ def test_mitgelieferte_konfiguration():
         "--schema {schema} --zweck {zweck} --wurzel {wurzel}")
     assert werte.pipeline_zeitgrenze_sekunden > 0 and werte.mindestens_frei_bytes > 0
     assert werte.bilder_gleichzeitig == 4
+    # Die App gibt nach 30 s auf (apps/, ApiKlient.kt): Bis dahin muss die 503 bei ihr sein
+    assert werte.tabellen_zeitgrenze_sekunden < 30 and werte.upload_stueck_sekunden < 30
+
+
+def test_eigene_konfiguration_kommt_in_den_diensten_an(tmp_path):
+    (tmp_path / "server.toml").write_text(
+        "tabellen_zeitgrenze_sekunden = 7\ntabellen_offen_hoechstens = 5\n"
+        "[pipeline]\nnachfrist_sekunden = 3\n")
+    dienste = cli.baue_dienste(cli.parser().parse_args(
+        ["--konfig", str(tmp_path / "server.toml"), "--bilder", str(tmp_path / "bilder"),
+         "--katalog", "k", "migrieren"]))
+    assert (dienste.tabellen.zeitgrenze, dienste.tabellen.offen_hoechstens) == (7, 5)
+    assert dienste.pipeline.nachfrist == 3
 
 
 @pytest.mark.parametrize("inhalt", [
     '[pipeline]\nprotokoll = "lauf.log"', "[pipeline]\nzeitgrenze_sekunden = 0",
-    "mindestens_frei_bytes = -1", "bilder_gleichzeitig = 0",
-], ids=["relativ", "zeitgrenze", "platz", "gleichzeitig"])
+    "mindestens_frei_bytes = -1", "bilder_gleichzeitig = 0", "upload_sekunden = 0",
+    "upload_stueck_sekunden = 0", "tabellen_offen_hoechstens = 0", "beenden_sekunden = 0",
+], ids=["relativ", "zeitgrenze", "platz", "gleichzeitig", "upload", "stueck", "offen", "beenden"])
 def test_unsinnige_konfiguration(tmp_path, inhalt):
     from kolophon_server import einstellungen
 

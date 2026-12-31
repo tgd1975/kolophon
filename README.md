@@ -40,6 +40,7 @@ docs/         Konzept, Architektur, Entscheidungen
 ## Dokumentation
 
 - [Konzept](docs/konzept.md): was das System tut
+- [Funktionstest](docs/funktionstest.md): wann Phase 1 fertig ist und wie man es prüft
 - [Architektur und Engineering](docs/architektur.md): wie es gebaut, getestet und betrieben wird
 - [Entscheidungen](docs/entscheidungen/): eine Datei je Architekturentscheidung
 
