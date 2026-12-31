@@ -1,0 +1,17 @@
+{
+  "name": "rueckmeldungen",
+  "schicht": "technik",
+  "beschreibung": "Einträge für GET /v1/results. Nummern vergibt nur die Pipeline, je Sammlung streng steigend ab 1.",
+  "schluessel": [
+    "nummer"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "nummer", "typ": "BIGINT", "pflicht": true, "beschreibung": "Änderungsnummer"},
+    {"name": "art", "typ": "STRING", "pflicht": true, "beschreibung": "art des Eintrags"},
+    {"name": "kennung", "typ": "STRING", "pflicht": true, "beschreibung": "kennung des Eintrags"},
+    {"name": "geloescht", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "Eintrag entfällt"},
+    {"name": "daten", "typ": "STRING", "pflicht": false, "beschreibung": "daten als JSON laut api/schema.json; leer, wenn gelöscht"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit"}
+  ]
+}

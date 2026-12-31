@@ -1,0 +1,15 @@
+{
+  "name": "pakete",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Pakete; ein Buch liegt in höchstens einem.",
+  "schluessel": [
+    "exemplar"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "paket", "typ": "STRING", "pflicht": true, "beschreibung": "Kurzbezeichnung"},
+    {"name": "zugeordnet", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit"},
+    {"name": "ereignis", "typ": "STRING", "pflicht": true, "beschreibung": "Ereignis"}
+  ]
+}

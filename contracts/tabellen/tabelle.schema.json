@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tabellendefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "schicht", "beschreibung", "schluessel", "anhaengen", "spalten"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "schicht": { "enum": ["bronze", "silber", "gold_verkauf", "technik"] },
+    "beschreibung": { "type": "string", "minLength": 1 },
+    "schluessel": {
+      "description": "Spalten, die eine Zeile eindeutig machen",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string" }
+    },
+    "anhaengen": {
+      "description": "true: vorhandene Zeilen werden nie geändert oder gelöscht",
+      "type": "boolean"
+    },
+    "spalten": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "typ", "pflicht", "beschreibung"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "typ": {
+            "description": "Spark-SQL-Typ",
+            "enum": ["STRING", "BOOLEAN", "INT", "BIGINT", "DOUBLE", "TIMESTAMP", "ARRAY<STRING>"]
+          },
+          "pflicht": { "description": "true: NOT NULL", "type": "boolean" },
+          "beschreibung": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

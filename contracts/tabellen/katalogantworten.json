@@ -1,0 +1,17 @@
+{
+  "name": "katalogantworten",
+  "schicht": "bronze",
+  "beschreibung": "Rohantworten der Kataloge; Neuberechnung ohne neue Abfragen.",
+  "schluessel": [
+    "katalogantwort"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "katalogantwort", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung der Abfrage"},
+    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "etwa dnb, openlibrary"},
+    {"name": "anfrage", "typ": "STRING", "pflicht": true, "beschreibung": "Anfrage, wie gesendet, ohne Schlüssel"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Antwort"},
+    {"name": "status", "typ": "INT", "pflicht": false, "beschreibung": "HTTP-Status"},
+    {"name": "rohantwort", "typ": "STRING", "pflicht": false, "beschreibung": "Antwort, unverändert"}
+  ]
+}

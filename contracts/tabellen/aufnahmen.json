@@ -1,0 +1,22 @@
+{
+  "name": "aufnahmen",
+  "schicht": "bronze",
+  "beschreibung": "Eine Zeile je Abschlussdatei (eingang/<aufnahme>.json): Kasten, Regalfoto oder Buch.",
+  "schluessel": [
+    "aufnahme"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "aufnahme", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung der Aufnahme"},
+    {"name": "art", "typ": "STRING", "pflicht": true, "beschreibung": "kasten, regalfoto, buch"},
+    {"name": "geraet", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Geräts"},
+    {"name": "raum", "typ": "STRING", "pflicht": false, "beschreibung": "Raum"},
+    {"name": "kasten", "typ": "STRING", "pflicht": true, "beschreibung": "Kasten"},
+    {"name": "boden", "typ": "STRING", "pflicht": false, "beschreibung": "Boden laut Etikett, beim ganzen Kasten leer"},
+    {"name": "begonnen", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Beginn der Aufnahme"},
+    {"name": "abgeschlossen", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Abschluss"},
+    {"name": "anzahl", "typ": "INT", "pflicht": true, "beschreibung": "Zahl der Bilder"},
+    {"name": "bilder", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Bildkennungen in Reihenfolge"},
+    {"name": "vollstaendig", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "alle genannten Bilddateien sind vorhanden und ihre Prüfsummen stimmen"}
+  ]
+}

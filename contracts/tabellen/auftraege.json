@@ -1,0 +1,19 @@
+{
+  "name": "auftraege",
+  "schicht": "technik",
+  "beschreibung": "Stand je Foto.",
+  "schluessel": [
+    "bild"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "bild", "typ": "STRING", "pflicht": true, "beschreibung": "Bild"},
+    {"name": "aufnahme", "typ": "STRING", "pflicht": true, "beschreibung": "Aufnahme"},
+    {"name": "schritt", "typ": "STRING", "pflicht": true, "beschreibung": "Schritt der Pipeline"},
+    {"name": "stand", "typ": "STRING", "pflicht": true, "beschreibung": "wartet, verarbeitet, fehlgeschlagen"},
+    {"name": "versuche", "typ": "INT", "pflicht": true, "beschreibung": "Zahl der Versuche"},
+    {"name": "fehler", "typ": "STRING", "pflicht": false, "beschreibung": "letzte Fehlermeldung"},
+    {"name": "gemeldet", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "an die App gemeldet"},
+    {"name": "aktualisiert", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit"}
+  ]
+}

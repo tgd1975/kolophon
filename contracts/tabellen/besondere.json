@@ -1,0 +1,21 @@
+{
+  "name": "besondere",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Besondere Bücher mit Art, Grund und Beleg. Kein Geldwert. Die Entscheidung gilt je Exemplar und steht in jeder seiner Zeilen.",
+  "schluessel": [
+    "exemplar",
+    "quelle",
+    "art_des_werts"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "regel, ki, hand"},
+    {"name": "art_des_werts", "typ": "STRING", "pflicht": true, "beschreibung": "Art laut gemeinsam/WertArt; unbestimmt, wenn von Hand ohne Angabe"},
+    {"name": "grund", "typ": "STRING", "pflicht": false, "beschreibung": "Grund; bei regel und ki Pflicht"},
+    {"name": "beleg", "typ": "STRING", "pflicht": false, "beschreibung": "Beleg; bei regel und ki Pflicht"},
+    {"name": "sicherheit", "typ": "DOUBLE", "pflicht": false, "beschreibung": "0 bis 1"},
+    {"name": "entscheidung", "typ": "STRING", "pflicht": false, "beschreibung": "Entscheidung laut gemeinsam/Entscheidung"},
+    {"name": "entschieden", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "Zeit der Entscheidung"}
+  ]
+}

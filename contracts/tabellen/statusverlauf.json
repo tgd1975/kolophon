@@ -1,0 +1,17 @@
+{
+  "name": "statusverlauf",
+  "schicht": "silber",
+  "beschreibung": "Jeder Statuswechsel.",
+  "schluessel": [
+    "exemplar",
+    "zeitpunkt",
+    "status"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "status", "typ": "STRING", "pflicht": true, "beschreibung": "neuer Status"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit des Wechsels"},
+    {"name": "ereignis", "typ": "STRING", "pflicht": false, "beschreibung": "auslösendes Ereignis; leer, wenn die Pipeline den Status setzt"}
+  ]
+}

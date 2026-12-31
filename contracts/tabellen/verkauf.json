@@ -1,0 +1,19 @@
+{
+  "name": "verkauf",
+  "schicht": "gold_verkauf",
+  "beschreibung": "Verkaufsweg je Buch. Ein vorgemerktes Buch ohne Entscheidung ist zurueckgehalten.",
+  "schluessel": [
+    "exemplar"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "weg", "typ": "STRING", "pflicht": false, "beschreibung": "Weg aus den Regeln in config/; leer, solange zurückgehalten"},
+    {"name": "begruendung", "typ": "STRING", "pflicht": true, "beschreibung": "Regel und Grund"},
+    {"name": "isbn", "typ": "STRING", "pflicht": false, "beschreibung": "ISBN-13"},
+    {"name": "isbn_gescannt", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "ISBN vom Barcode"},
+    {"name": "gruppe", "typ": "STRING", "pflicht": false, "beschreibung": "Gruppe für die Ankaufsquote"},
+    {"name": "zurueckgehalten", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "kommt in keine Liste und kein Paket"},
+    {"name": "angenommen", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "vom Ankäufer genommen"}
+  ]
+}
