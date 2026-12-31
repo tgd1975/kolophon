@@ -742,6 +742,24 @@ def test_ohne_titel_wartet_ein_buch_auf_einen_menschen(welt, ausweg):
     assert x in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] != TITEL_FEHLT
 
 
+def test_solange_die_ki_noch_antwortet_gibt_auch_ein_mensch_nichts_frei(welt):
+    """G1: Ohne Titel, aber mit Rücken: Das Modell wird gefragt, nur heute nicht mehr."""
+    konfig = welt.konfig
+    welt.konfig = _zu_teuer(konfig, "buch_einordnen")
+    lege_buch_ab(welt, [("ruecken", seitenbild("Rücken ohne Schrift"), seite()),
+                        ("rueckseite", seitenbild("Rueckseite ohne alles"), seite())],
+                 barcode=nachgestellt.isbn_zu("Gibt es nirgends"))
+    welt.lauf()
+    x, = (e["exemplar"] for e in welt.zeilen("exemplare") if not e["buchruecken"])
+    _doch(welt, x, 1)
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == TITEL_FEHLT
+
+    welt.konfig = konfig  # Die Antwort ist da: Jetzt entscheidet der Mensch
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
 def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
     welt.lege_ab()
     titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]

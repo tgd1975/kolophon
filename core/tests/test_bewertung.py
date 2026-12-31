@@ -75,9 +75,10 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None,
+                steht_aus=False):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
-        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
+        return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis, steht_aus),
                                 verkaufsregeln, schwellen, aufgenommen=aufgenommen)
 
     return bewerte
@@ -267,6 +268,13 @@ def test_nach_einer_aenderung_der_angaben_braucht_es_eine_neue_entscheidung(bewe
     # Eine neue Aufnahme ist eine Änderung
     assert not frei(doch(2), aufgenommen=T + timedelta(minutes=3))
     assert frei(doch(2), aufgenommen=T + timedelta(minutes=1))
+
+
+def test_solange_die_ki_noch_antwortet_ersetzt_keine_entscheidung_die_pruefung(bewerte):
+    """G1: Die Antwort kann noch Gründe bringen, auch bei einem Buch ohne Titel."""
+    doch = von_hand("entscheidung", ("doch_verkaufen", ()))
+    ergebnis = bewerte(ereignisse=[doch], geprueft=False, hindernis=TITEL_FEHLT, steht_aus=True)
+    assert (ergebnis.freigabe.darf, ergebnis.hinweis) == (False, TITEL_FEHLT)
 
 
 def liste(ergebnis):
