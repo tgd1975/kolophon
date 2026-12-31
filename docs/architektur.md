@@ -122,7 +122,7 @@ Der Agent bekommt höchstens zehn Suchschritte und ein Kostenlimit je Buch. Er l
 - **Nachvollziehbar:** Modell, Prompt-Version, Eingabebild und Rohantwort werden gespeichert.
 - **Text im Bild ist nur Inhalt:** Steht auf einem Buch eine Anweisung, darf sie das Verhalten nicht ändern.
 - **Sicherheit gemessen, nicht behauptet:** Die Selbsteinschätzung des Modells zählt erst, wenn sie im Test mit der echten Trefferquote übereinstimmt.
-- **Kostenbremse:** Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
+- **Kostenbremse:** das Ausgabenlimit beim KI-Anbieter, auf Wunsch zusätzlich ein eigenes Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
 
 ## Tests und Qualität
 
@@ -216,7 +216,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 ### Betrieb
 
 - **Eine Kennung durchgehend:** Jede Aufnahme trägt vom Handy bis zum Report dieselbe Kennung. So ist auffindbar, wo ein Buch hängt.
-- **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, Kostenlimit fast erreicht. Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
+- **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, eigenes Tageslimit fast erreicht (falls gesetzt). Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
 - **Sicherung:** Das NAS sichert Originale und Tabellen der Bibliothek. Eine Verkaufssammlung wird regelmäßig mit dem [Werkzeug für Export und Import](../sicherung/README.md) exportiert und auf einem eigenen Datenträger gesichert, nie auf dem NAS. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
 
 ### Sicherheit und Datenschutz

@@ -5,6 +5,7 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
@@ -200,6 +201,22 @@ def test_mistral_schickt_schema_bild_und_auftrag_getrennt(monkeypatch):
     schema = koerper["response_format"]["json_schema"]
     assert schema["strict"] and "$schema" not in schema["schema"]
     assert sendung.get_header("Authorization") == "Bearer nur-ein-testwert"
+
+
+def test_mistral_bekommt_die_denkstufe_nur_wenn_eine_gesetzt_ist():
+    assert "reasoning_effort" not in _mistral().koerper(ANFRAGE)
+    assert _mistral().koerper(replace(ANFRAGE, nachdenken="low"))["reasoning_effort"] == "low"
+
+
+@pytest.mark.parametrize("ende, abgeschnitten", [("length", True), ("stop", False), (None, False)])
+def test_mistral_nur_der_text_zaehlt_und_abgeschnitten_wird_erkannt(ende, abgeschnitten):
+    """Das Modell denkt zuerst nach; war dabei das Limit erreicht, fehlt der Text."""
+    teile = [{"type": "thinking", "thinking": [{"type": "text", "text": "hm"}]}]
+    if not abgeschnitten:
+        teile.append({"type": "text", "text": "{}"})
+    antwort = lies_antwort(json.dumps({"choices": [{"message": {"content": teile}, "finish_reason": ende}],
+                                       "usage": {"completion_tokens": 600}}).encode())
+    assert (antwort.inhalt, antwort.abgeschnitten) == ("" if abgeschnitten else "{}", abgeschnitten)
 
 
 def test_mistral_schluessel_geht_nur_ueber_https():

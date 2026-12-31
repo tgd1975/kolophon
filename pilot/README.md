@@ -66,7 +66,8 @@ uv run --project pilot kolophon-pilot einlesen data/pilot-fotos --nur-schaetzen
 Die Klammern laden den Schlüssel nur für diesen einen Befehl.
 
 Zuerst stehen die geschätzten KI-Kosten da. Erst wenn du `ja` tippst, wird etwas geschrieben und gefragt. Die
-Schätzung rechnet mit den Annahmen in `config/pilot.toml` und den Preisen und dem Tageslimit in `config/ki.toml`.
+Schätzung rechnet mit den Annahmen in `config/pilot.toml` und den Preisen in `config/ki.toml`. Dort lässt sich auch ein
+eigenes Tageslimit setzen; ohne gilt das Ausgabenlimit bei Mistral.
 Sie zählt immer alle Fotos im Ordner, auch schon gelesene. Am Ende steht, wie lange der Lauf gedauert hat.
 
 Warten danach noch Fotos oder das Bestimmen (Tageslimit, Mistral oder ein Katalog nicht erreichbar) oder bricht
@@ -188,8 +189,8 @@ Zum Vergleich für beide Arten notieren:
 - aus den beiden Berichten die Trefferquote und die KI-Kosten.
 
 Die Ergebnisse liegen in `data/echt/pilot/pilot_kasten_normal/` und `data/echt/pilot/pilot_kasten/`. Die normalen
-Fotos werden dabei noch einmal gelesen und kosten noch einmal. Jede Sammlung hat ihr eigenes Tageslimit: An einem
-Tag können alle drei zusammen das Dreifache ausgeben.
+Fotos werden dabei noch einmal gelesen und kosten noch einmal. Ein eigenes Tageslimit in
+`config/ki.toml` gilt je Sammlung: An einem Tag können alle drei zusammen das Dreifache ausgeben.
 
 ## Optionen
 

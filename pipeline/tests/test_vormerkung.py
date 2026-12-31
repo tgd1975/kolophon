@@ -41,7 +41,7 @@ def test_offene_vormerkung_wird_gemeldet_und_nach_erledigung_geloescht(welt):
 
     welt.modell.finden[erstes] = funde
     prompts = dict(welt.konfig.prompts)
-    prompts["buchruecken_finden"] = replace(prompts["buchruecken_finden"], version="2")
+    prompts["buchruecken_finden"] = replace(prompts["buchruecken_finden"], version="neu")
     welt.konfig = replace(welt.konfig, prompts=prompts)
     welt.lauf(neu=True)
     assert _letzte(welt, "rueckmeldungen", "vormerkung", kennung) is None

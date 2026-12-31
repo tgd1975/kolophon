@@ -137,7 +137,7 @@ def _zusammenfassung(tabellen: Tabellen, meldungen: dict, sekunden: float, offen
             print(f"{anzahl} {einer if anzahl == 1 else mehrere}: "
                   f"{meldungen.get(code, 'noch nicht verarbeitet')}")
     if offen:
-        print(f"Bei {_buecher(offen)} wartet das Bestimmen noch (Tageslimit oder Katalog). "
+        print(f"Bei {_buecher(offen)} wartet das Bestimmen noch (Mistral, Katalog oder eigenes Tageslimit). "
               "Später denselben Befehl noch einmal.")
     kosten = sum(z["kosten_usd"] or 0.0 for z in tabellen.lesen("ki_antworten"))
     minuten, rest = divmod(round(sekunden), 60)
@@ -213,8 +213,8 @@ def _vorlage(args, anschluss) -> int:
                   f"vorlage/ verschoben nach {alt}. Die neue übernimmt die Kreuze bei unveränderten "
                   "Büchern, geänderte sind leer.")
         if warten := len(offen & {b.zeile["exemplar"] for b in boden.buecher}):
-            print(f"  Bei {_buecher(warten)} wartet das Bestimmen noch (Tageslimit oder Katalog); der "
-                  "Titel kann sich ändern. Besser zuerst `einlesen` noch einmal.")
+            print(f"  Bei {_buecher(warten)} wartet das Bestimmen noch (Mistral, Katalog oder eigenes "
+                  "Tageslimit); der Titel kann sich ändern. Besser zuerst `einlesen` noch einmal.")
     for name, alt in csvdatei.raeume_auf(ziel, {b.name for b in alle.boeden}, set(alle.wartet)):
         print(f"Den Boden {name} gibt es nicht mehr: Seine Vorlage ist aus dem Ordner vorlage/ "
               f"verschoben nach {alt}.")

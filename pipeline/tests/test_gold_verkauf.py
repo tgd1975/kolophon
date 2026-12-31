@@ -78,7 +78,7 @@ def _korrigieren(welt, exemplar, feld, wert, minute):
 def _zu_teuer(konfig, aufgabe):
     """Schon der teuerste Fall eines Aufrufs übersteigt das Tageslimit."""
     grenzen = konfig.ki["aufgaben"][aufgabe] | {"eingabe_token_hoechstens": 10**9}
-    return replace(konfig, ki=dict(konfig.ki, aufgaben=konfig.ki["aufgaben"] | {aufgabe: grenzen}))
+    return replace(konfig, ki=dict(konfig.ki, tageslimit_usd=2.0, aufgaben=konfig.ki["aufgaben"] | {aufgabe: grenzen}))
 
 
 def _fragen(welt, aufgabe="buch_einordnen"):

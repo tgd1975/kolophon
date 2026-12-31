@@ -32,7 +32,8 @@ class Mistral:
             url = "data:image/jpeg;base64," + base64.b64encode(anfrage.bild).decode()
             teile.append({"type": "image_url", "image_url": url})
         schema = {k: v for k, v in anfrage.schema.items() if k != "$schema"}
-        return {
+        nachdenken = {} if anfrage.nachdenken is None else {"reasoning_effort": anfrage.nachdenken}
+        return nachdenken | {
             "model": anfrage.modell,
             "temperature": 0,
             "max_tokens": anfrage.ausgabe_token_hoechstens,
@@ -85,12 +86,14 @@ def lies_antwort(roh: bytes) -> Antwort:
     try:
         daten = json.loads(roh)
         verbrauch = daten.get("usage") or {}
-        inhalt = daten["choices"][0]["message"]["content"]
+        wahl = daten["choices"][0]
+        inhalt = wahl["message"].get("content")  # fehlt vielleicht, wenn nur nachgedacht wurde
         if isinstance(inhalt, list):  # Modelle mit Nachdenkschritt liefern Teile
             inhalt = "".join(t.get("text", "") for t in inhalt if t.get("type") == "text")
         if inhalt is not None and not isinstance(inhalt, str):
             inhalt = None
         return Antwort(
-            inhalt, _token(verbrauch.get("prompt_tokens")), _token(verbrauch.get("completion_tokens")))
+            inhalt, _token(verbrauch.get("prompt_tokens")), _token(verbrauch.get("completion_tokens")),
+            abgeschnitten=wahl.get("finish_reason") in ("length", "model_length"))
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         return Antwort(None)

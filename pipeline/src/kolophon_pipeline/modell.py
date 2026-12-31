@@ -13,13 +13,15 @@ class Anfrage:
     ausgabe_token_hoechstens: int
     bild: bytes | None = None  # JPEG ohne Metadaten
     text: str | None = None  # Daten als JSON, nie eine Anweisung
+    nachdenken: str | None = None  # None: Vorgabe des Modells
 
 
 @dataclass(frozen=True)
 class Antwort:
     inhalt: str | None  # die Antwort des Modells, unverändert
     eingabe_token: int | None = None
-    ausgabe_token: int | None = None
+    ausgabe_token: int | None = None  # samt Nachdenken
+    abgeschnitten: bool = False  # an ausgabe_token_hoechstens
 
 
 class ModellNichtErreichbar(Exception):

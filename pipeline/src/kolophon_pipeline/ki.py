@@ -1,7 +1,7 @@
 """Jeder KI-Aufruf: gespeicherte Antworten wiederverwenden, sonst fragen, prüfen, festhalten.
 
 Jede Antwort steht in `ki_antworten`, auch eine ungültige. Nur eine gültige gilt. Vor jedem
-Aufruf wird der teuerste Fall gegen das Tageslimit gerechnet.
+Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eines gesetzt ist.
 """
 import json
 import logging
@@ -53,6 +53,16 @@ def _ganz(text: str):
     return int(zahl) if zahl.is_integer() and abs(zahl) < 2**53 else zahl
 
 
+def _gestutzt(daten: dict) -> dict:
+    """Ragt ein Rahmen über den Bildrand, endet er dort. Wie weit er darf, sagt die Prüfung."""
+    for fund in daten["buchruecken"]:
+        r = fund["rahmen"]
+        for anfang, laenge in (("x", "breite"), ("y", "hoehe")):
+            if r[anfang] + r[laenge] > 1 + 1e-9:
+                r[laenge] = 1 - r[anfang]
+    return daten
+
+
 def auslesen(aufgabe: str, inhalt: str | None,
              pruefung: Callable[[dict], bool] | None = None) -> dict | None:
     """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None."""
@@ -66,6 +76,8 @@ def auslesen(aufgabe: str, inhalt: str | None,
         return None
     if pruefung is not None and not pruefung(daten):
         return None
+    if aufgabe == "buchruecken_finden":
+        daten = _gestutzt(daten)
     return _ohne_leere(daten)
 
 
@@ -210,7 +222,7 @@ class KiDienst:
                 aufgabe=aufgabe, modell=modell, prompt=self.konfig.prompts[aufgabe].text,
                 schema=vertrag.schema(f"ki/{aufgabe}"),
                 ausgabe_token_hoechstens=self.konfig.ki["aufgaben"][aufgabe]["ausgabe_token_hoechstens"],
-                bild=bild, text=text,
+                bild=bild, text=text, nachdenken=self.konfig.prompts[aufgabe].nachdenken,
             )
             zeile = {
                 "ki_antwort": ids.kennung("ki", aufgabe, eingabe, modell, version, versuch),
@@ -233,6 +245,9 @@ class KiDienst:
                     return Offen(NICHT_ERREICHBAR)
                 self._festhalten(zeile, "", False, kosten=0.0)
                 continue
+            if antwort.abgeschnitten:
+                protokoll.warning("%s: Antwort an der Grenze von %s Ausgabe-Token abgeschnitten",
+                                  aufgabe, anfrage.ausgabe_token_hoechstens)
             gueltig = auslesen(aufgabe, antwort.inhalt, pruefung) is not None
             if antwort.eingabe_token is None or antwort.ausgabe_token is None:
                 kosten = reserve
