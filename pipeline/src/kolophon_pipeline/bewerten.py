@@ -4,17 +4,21 @@ Gefragt wird hier nichts; das macht der Schritt `einordnen`. Gerechnet wird aus 
 gespeicherten Antworten und den bisherigen Zeilen in `besondere`: Ein Grund geht nie verloren.
 """
 from collections.abc import Mapping
+from dataclasses import replace
 
 from kolophon_core.besondere import Grund
 from kolophon_core.bewertung import bewerte_exemplar
-from kolophon_core.hinweise import Einordnung, alle_gruende
+from kolophon_core.hinweise import Einordnung, alle_gruende, vereinigt
+from kolophon_core.isbn import isbn13
 from kolophon_core.korrekturen import aktueller_stand
 from kolophon_core.vertragsfelder import buch_aus_angaben
+from kolophon_core.zweitexemplar import Regalbuch, zweitexemplar_gruende
 
 from . import ids
-from .auswerten import angaben_der_ki
+from .auswerten import angaben_der_ki, geltende_isbn
 from .exemplar import Exemplar
 from .kontext import Kontext
+from .scanzuordnung import neue_kennung
 
 AUFGABE = "buch_einordnen"
 # Was das Modell über ein Buch erfährt; die Einordnung selbst gehört nicht dazu. Passt nicht alles
@@ -95,13 +99,36 @@ def bewerten(k: Kontext, b) -> None:
         foto_gescheitert=b.fotos_gescheitert, ungueltig=ungueltig)
 
     aufnahmen = {a["aufnahme"]: a["abgeschlossen"] for a in b.aufnahmen}
-    for n, e in b.exemplare.items():
+
+    def bewerte(n: str) -> None:
+        e = b.exemplare[n]
         aufgenommen = [aufnahmen[a] for a in e.aufnahmen] + [b.abgelegt_um.get(n)]
         e.bewertung = bewerte_exemplar(
             e.buch, angaben[n], e.ereignisse, pruefungen[n], k.konfig.verkauf, k.konfig.schwellen,
             aufgenommen=max(filter(None, aufgenommen), default=None))
         e.stand = aktueller_stand(angaben[n], e.ereignisse)
         e.angaben, e.verlauf = e.bewertung.angaben, e.bewertung.verlauf
+
+    for n in b.exemplare:
+        bewerte(n)
+    # Erst jetzt steht fest, welche Bücher gesperrt sind
+    for n, gruende in _zweitexemplare(b).items():
+        pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
+        bewerte(n)
+
+
+def _zweitexemplare(b) -> dict[str, tuple[Grund, ...]]:
+    """Gründe für Exemplare, die ein Scan am Regal angelegt hat."""
+    vom_scan = [n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)]
+    if not vom_scan:
+        return {}
+    buecher = {}
+    for n, e in b.exemplare.items():
+        isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt))
+        ort = e.standort
+        buecher[n] = Regalbuch(
+            e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit)
+    return zweitexemplar_gruende(buecher, vom_scan)
 
 
 def _bisher(k: Kontext) -> dict[str, list[Grund]]:
