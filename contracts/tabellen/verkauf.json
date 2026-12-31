@@ -20,7 +20,7 @@
     {"name": "bilder", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Fotos, auf denen das Buch zu sehen ist"},
     {"name": "status", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/Status"},
     {"name": "weg", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Verkaufsweg; leer, wenn zurückgehalten, weg oder ohne Regel"},
-    {"name": "hinweis", "typ": "STRING", "pflicht": false, "beschreibung": "was zu tun ist, aus der Regel"},
+    {"name": "hinweis", "typ": "STRING", "pflicht": false, "beschreibung": "was zu tun ist: aus der Regel, oder damit die Prüfung auf besondere Bücher möglich wird"},
     {"name": "begruendung", "typ": "STRING", "pflicht": true, "beschreibung": "Regel und Grund"},
     {"name": "isbn", "typ": "STRING", "pflicht": false, "beschreibung": "ISBN-13"},
     {"name": "isbn_aus_scan", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "isbn stammt vom Barcode"},

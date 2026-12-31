@@ -25,6 +25,16 @@ def welt(tmp_path, kleiner_kasten):
     shutil.rmtree(tmp_path / "ablage", ignore_errors=True)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def keine_eigenen_listen(tmp_path_factory):
+    """Kein Test liest data/: Die eigenen Listen sind für alle eine leere Datei im Temporären."""
+    datei = tmp_path_factory.mktemp("eigene") / "besondere.toml"
+    datei.write_text("", encoding="utf-8")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("KOLOPHON_BESONDERE", str(datei))
+        yield datei
+
+
 @pytest.fixture(autouse=True)
 def kein_netz(request, monkeypatch):
     """Ohne die Marke `dienste` baut kein Test eine Verbindung auf."""

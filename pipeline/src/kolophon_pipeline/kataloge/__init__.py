@@ -5,6 +5,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from kolophon_core.isbn import sprache_der_gruppe
+
 from .. import ids
 from ..tabellen import Tabellen
 from .basis import Katalog, Suche
@@ -33,6 +35,10 @@ class KatalogDienst:
         self._zuletzt: dict[str, float] = {}
         self._treffer: dict[tuple[str, str], Treffer] = {}  # schon Ausgelesenes
         self._ausgefallen: set[str] = set()
+
+    def sprache_fuer(self, sprache: str | None, isbn: str | None) -> str | None:
+        """Für die Reihenfolge: die erkannte Sprache, sonst die der Ländergruppe der ISBN."""
+        return sprache or sprache_der_gruppe(isbn, self.konfig["sprache_je_isbn_gruppe"])
 
     def quellen(self, sprache: str | None) -> list[str]:
         reihenfolge = self.konfig["reihenfolge"]

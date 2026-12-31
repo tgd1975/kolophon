@@ -12,8 +12,9 @@ from .ki import KiDienst
 from .konfiguration import Konfiguration
 from .kontext import Kontext
 from .modell import Bildmodell
-from .schritte import (aenderungen, auftraege, bestimmen, eingang, ereignisse, finden, gold_verkauf,
-                       lesen, rueckmeldungen, seiten, silber, stand, thumbnails, verarbeitet)
+from .schritte import (aenderungen, auftraege, bestimmen, eingang, einordnen, ereignisse, finden,
+                       gold_verkauf, lesen, rueckmeldungen, seiten, silber, stand, thumbnails,
+                       verarbeitet)
 from .tabellen import Speicher, Tabellen
 
 protokoll = logging.getLogger("kolophon_pipeline")
@@ -30,6 +31,7 @@ SCHRITTE: tuple[tuple[str, Callable], ...] = (
     ("lesen", lesen.lauf),
     ("seiten", seiten.lauf),
     ("bestimmen", bestimmen.lauf),
+    ("einordnen", einordnen.lauf),
     ("silber", silber.lauf),
     ("gold_verkauf", _gold_und_verarbeitet),  # `verarbeitet` erst danach
     ("auftraege", auftraege.lauf),

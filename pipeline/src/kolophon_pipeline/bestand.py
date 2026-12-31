@@ -12,7 +12,7 @@ from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import gescannte_isbn
 
-from . import regale, scanzuordnung
+from . import bewerten, regale, scanzuordnung
 from .auswerten import ausgabe_bestimmen, auswerten
 from .bildstand import bildstand
 from .exemplar import Exemplar
@@ -34,10 +34,15 @@ class Bestand:
     offene: list[AppEreignis]
     buecher: dict[str, int]  # je Regalbild: Funde der jüngsten geltenden Antwort
     ortsscans: dict[str, str] = field(default_factory=dict)  # Scan am Regal -> Exemplar
+    ereignisse: list[AppEreignis] = field(default_factory=list)  # die hier gerechnet sind
+    ziele: dict[str, set[str]] = field(default_factory=dict)  # je Ereignis die Exemplare
+    abgelehnt: frozenset[str] = frozenset()  # fehlerhafte Ereignisse
+    nachfotos_offen: set[str] = field(default_factory=set)  # Exemplare, deren Fotos noch warten
 
     def katalog_offen(self) -> set[str]:
         """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
-        return {n for n, e in self.exemplare.items() if e.wahl.abfrage == "offen"}
+        # Auch solange die Wahl der Ausgabe aussteht: Danach ist über das Buch mehr bekannt
+        return {n for n, e in self.exemplare.items() if e.wahl.abfrage == "offen" or e.wahl_offen}
 
 
 def _einmal_je_exemplar(eintraege: list) -> list:
@@ -104,9 +109,10 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
     hole = hole or k.kataloge.gespeichert
     waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
     b, fertige = _grundlage(k)
-    ereignisse = app_ereignisse(k)
+    ereignisse = b.ereignisse = app_ereignisse(k)
     regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
+    b.nachfotos_offen = {e for e, _ in scanzuordnung.wartende_aufnahmen(k, b) if e}
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
@@ -123,9 +129,14 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
 
     zuordnung = je_exemplar(ereignisse, b.regale.rahmen, b.ausgaben)
     b.offene = list(zuordnung.offen)
+    b.abgelehnt = frozenset(zuordnung.abgelehnt)
+    for kennung, eigene in zuordnung.je_exemplar.items():
+        for x in eigene:
+            b.ziele.setdefault(x.kennung, set()).add(kennung)
     for kennung, e in b.exemplare.items():
         e.ereignisse = list(zuordnung.je_exemplar.get(kennung, ())) + e.barcodes
         auswerten(b, e, korrekturen, k.konfig.schwellen, start)
+    bewerten.bewerten(k, b)
     return b
 
 

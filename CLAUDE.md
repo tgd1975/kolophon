@@ -10,7 +10,7 @@ Stand: Phase 1 (lokal) wird gebaut, Schritte in `TODO.md`. Build- und Testbefehl
 - Vertrag testen (Schemas, Beispiele, OpenAPI): `uv run --directory contracts pytest 2>&1 | cat`
 - Fachlogik testen: `uv run --directory core pytest 2>&1 | cat`
 - Pipeline testen, ohne Dienste: `uv run --directory pipeline pytest 2>&1 | cat`
-- Pipeline gegen die lokale Testumgebung: `uv run --directory pipeline pytest -m dienste 2>&1 | cat` – rund 7 Minuten
+- Pipeline gegen die lokale Testumgebung: `uv run --directory pipeline pytest -m dienste 2>&1 | cat` – rund 11 Minuten
 - Pilot-Werkzeug testen: `uv run --directory pilot pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen die lokale Testumgebung, rund 3 Minuten
 - Server testen: `uv run --directory server pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen PostgreSQL und Spark, einige Minuten
 - Server starten (Schritte davor in `server/README.md`): `uv run --project server kolophon-server start --anmeldung geraeteschluessel`

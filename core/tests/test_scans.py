@@ -75,3 +75,12 @@ def test_eine_getroffene_zuordnung_bleibt():
     # Das zugeordnete Buch ist vergeben, auch für einen früheren Scan
     assert ordne([scan("s0", minuten=-1, kasten="K01"), scan("s1", kasten="K01")], [buch("b")],
                  bisher={"s1": "b"}) == {"s0": "neu-s0", "s1": "b"}
+
+
+def test_der_genannte_boden_entscheidet_nicht_die_kennung():
+    buecher = [buch("a", boden="B2"), buch("z", boden="B1")]
+    assert ordne([scan("s", kasten="K01", boden="B1")], buecher) == {"s": "z"}
+
+
+def test_ein_buch_ohne_raum_passt_zum_scan_mit_raum():
+    assert ordne([scan("s", kasten="K01", raum="Keller")], [buch("da")]) == {"s": "da"}

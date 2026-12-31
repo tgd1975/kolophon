@@ -8,8 +8,8 @@ from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.korrekturen import Ereignis, KiAngabe, aktueller_stand
 from kolophon_core.sperre import (
-    Entscheidung, Entscheidungsart, Grund, Sperrangaben, ablehnungsgrund, pruefe_ereignis,
-    sperrangaben, status_mit_sperre, verkaufsfreigabe,
+    Entscheidung, Entscheidungsart, Grund, Sperrangaben, ablehnungsgrund, geltende_entscheidung,
+    pruefe_ereignis, sperrangaben, status_mit_sperre, urteil_zum_grund, verkaufsfreigabe,
 )
 from kolophon_core.hinweise import gruende_von_hand
 from kolophon_core.status import Status, status_verlauf
@@ -578,3 +578,24 @@ def test_sortierung_vertraegt_gemischte_typen():
          posten(3, ordnung=("K01", None, "7"))], 100,
     )
     assert [e.exemplar for e in bloecke[0]] == ["e0003", "e0002", "e0001"]
+
+
+def test_die_entscheidung_gilt_erst_wenn_kein_grund_offen_ist():
+    behalten = entscheidung(Entscheidungsart.BEHALTEN, 5)
+    assert geltende_entscheidung(sperre()) is None
+    assert geltende_entscheidung(sperre(hinweise=(HINWEIS,), entscheidung=behalten)) == "behalten"
+    nur_geld = entscheidung(Entscheidungsart.DOCH_VERKAUFEN, 5, frozenset({Art.GELD}))
+    assert geltende_entscheidung(sperre(hinweise=(HINWEIS,), entscheidung=nur_geld)) is None
+
+
+def test_ein_urteil_steht_nur_bei_den_gruenden_die_es_traegt():
+    doch = entscheidung(Entscheidungsart.DOCH_VERKAUFEN, 5, frozenset({Art.SELTEN}))
+    angaben = sperre(entscheidung=doch)
+    andere = Grund(Art.GELD, T, "regel", "geld/x")
+    assert urteil_zum_grund(HINWEIS, angaben) == doch
+    assert urteil_zum_grund(andere, angaben) is None
+    assert urteil_zum_grund(HINWEIS, sperre()) is None
+    # wer danach noch einmal vormerkt, hat noch etwas gesehen
+    frueh = Grund(Art.SELTEN, T + timedelta(minutes=4), "hand", "v1")
+    spaet = Grund(Art.SELTEN, T + timedelta(minutes=5), "hand", "v2")
+    assert urteil_zum_grund(frueh, angaben) == doch and urteil_zum_grund(spaet, angaben) is None

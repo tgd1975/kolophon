@@ -1,12 +1,16 @@
 """Tabellen im Speicher, feste Uhr und ein Lauf mit nachgestellten Antworten: ohne Netz."""
+import contextlib
 import copy
 import io
 import json
 import os
+import sqlite3
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import kolophon_contracts as vertrag
 from kolophon_lokal.regalbilder import erzeuge_kasten
 from PIL import Image, ImageDraw
 
@@ -47,6 +51,30 @@ class Speicher:
         for z in zeilen:
             del self.daten[(schema, tabelle)][schluessel(tabelle, z)]
 
+    def abfragen(self, schema, sql):
+        """In SQLite: Die Abfragen der Pipeline kommen mit dem aus, was auch Spark kann."""
+        return in_sqlite(sql, {t: self.lesen(schema, t) for t in vertrag.tabellen()})
+
+
+def in_sqlite(sql: str, tabellen: dict[str, list[dict]]) -> list[dict]:
+    with contextlib.closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        for name, zeilen in tabellen.items():
+            if f"{{{name}}}" not in sql:
+                continue
+            spalten = [s["name"] for s in vertrag.tabelle(name)["spalten"]]
+            db.execute(f"CREATE TABLE {name} ({', '.join(spalten)})")
+            db.executemany(
+                f"INSERT INTO {name} VALUES ({', '.join('?' * len(spalten))})",
+                [[_fuer_sqlite(z[s]) for s in spalten] for z in zeilen])
+        return [dict(z) for z in db.execute(sql.format(**{t: t for t in tabellen}))]
+
+
+def _fuer_sqlite(wert):
+    if isinstance(wert, list):
+        return json.dumps(wert)
+    return wert.isoformat() if isinstance(wert, datetime) else wert
+
 
 class Uhr:
     """Steht, außer der Test stellt sie weiter."""
@@ -70,7 +98,10 @@ class Welt:
     """Eine Sammlung mit Ablage, Tabellen, nachgestelltem Modell und Katalogen."""
 
     def __init__(self, wurzel: Path, kasten: list[dict], *, speicher=None, sammlung=SAMMLUNG):
-        self.konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+        konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+        # Der nachgestellte Katalog kennt je Titel genau eine Ausgabe: Mit dem Wert aus config/
+        # wäre jedes Buch „selten“ und gesperrt (test_gold_verkauf prüft das)
+        self.konfig = replace(konfig, schwellen=replace(konfig.schwellen, selten_hoechstens_treffer=0))
         self.kasten = kasten
         self.sammlung = sammlung
         self.ablage = OrdnerAblage(wurzel)
