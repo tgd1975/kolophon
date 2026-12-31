@@ -49,6 +49,7 @@ class NachgestellterServer {
     var stand: Long? = 1_700_000_000_000L
     var jsonBytes = 1_000_000L
     var netzAus = false
+    var faehigkeiten = listOf("captures", "results", "changes", "events", "images", "verkauf")
 
     val aufnahmen = LinkedHashMap<String, Aufnahme>()
     val ereignisse = LinkedHashMap<String, JsonObject>()
@@ -156,7 +157,7 @@ class NachgestellterServer {
         val letzte = { liste: List<JsonObject> -> liste.maxOfOrNull { it.text("nummer").toLong() } ?: 0 }
         val standText = stand?.let { "\"${Zeit.text(it)}\"" } ?: "null"
         val koerper = """{"backend":"lokal","version":"0.1.0","api":"v1","mindestversion_app":"0.1.0",
-            "faehigkeiten":["captures","results","changes","events","images","verkauf"],
+            "faehigkeiten":[${faehigkeiten.joinToString(",") { "\"$it\"" }}],
             "sammlung":{"kennung":"$sammlung","name":"Probesammlung","zweck":"aufloesen"},
             "stand":$standText,"datenbestand":"$datenbestand",
             "letzte_aenderung":${letzte(aenderungen)},"letzte_rueckmeldung":${letzte(rueckmeldungen)},

@@ -3,6 +3,7 @@ package io.github.tgd1975.kolophon.erfassung.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -240,6 +241,7 @@ fun Einrichtung(modell: AppModell, stand: Stand) {
 @Composable
 fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
     var weg by remember { mutableStateOf<String?>(null) }
+    var ohne by remember { mutableStateOf<String?>(null) }
     Blatt {
         GrosserKnopf("Jetzt abgleichen") { modell.gleicheAb() }
         lauf?.ursache?.let { Warnung(ursacheText(it)) } ?: lauf?.let { Hinweis("Der letzte Abgleich war vollständig.") }
@@ -255,6 +257,11 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
                         "${bilder.count { it.hochgeladen }} von ${bilder.size} übertragen",
                 )
                 a.grund?.let { Warnung(ursacheText(it)) }
+                val abgelehnt = bilder.firstOrNull { it.id == stand.abgelehnteBilder[a.id] }
+                if (abgelehnt != null) {
+                    DateiBild(abgelehnt.vorschau, "Das Foto, das der Server nicht nimmt", Modifier.height(120.dp))
+                    if (bilder.size > 1) OutlinedButton({ ohne = a.id }) { Text("Ohne dieses Foto abschließen") }
+                }
                 if (a.endgueltig) {
                     Hinweis("Wird nicht von selbst wiederholt. Die Fotos bleiben am Handy.")
                     Reihe {
@@ -284,6 +291,17 @@ fun Warteschlange(modell: AppModell, stand: Stand, lauf: Lauf?) {
                 Text("${eingabeText(e.art)} · ${datumText(e.zeit.wand)}")
                 Warnung(ursacheText(e.grund ?: "schema"))
                 TextButton({ modell.vergiss(e.kennung) }) { Text("Ausblenden") }
+            }
+        }
+    }
+    ohne?.let { id ->
+        Frage("Ohne dieses Foto?", "Weglassen", { ohne = null }, {
+            modell.lasseWeg(id)
+            ohne = null
+        }) {
+            Text("Das Foto wird vom Handy gelöscht, die übrigen werden gesendet.")
+            if (stand.abgelehnteBilder[id] in stand.markiert) {
+                Warnung("In diesem Foto ist ein Buch vorgemerkt. Die Vormerkung geht damit verloren.")
             }
         }
     }

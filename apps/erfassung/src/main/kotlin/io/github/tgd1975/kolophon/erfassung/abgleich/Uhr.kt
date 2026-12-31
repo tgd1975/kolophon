@@ -3,6 +3,7 @@ package io.github.tgd1975.kolophon.erfassung.abgleich
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.daten.Zeitstempel
 import kotlin.math.abs
 
@@ -30,7 +31,7 @@ object Uhrkorrektur {
     const val SPIELRAUM = 5 * 60_000L
 
     /** So nah an der Uhr des Servers gilt die Uhr wieder als richtig. */
-    const val RICHTIG = 60_000L
+    const val RICHTIG = BuildConfig.UHR_RICHTIG_SEKUNDEN * 1_000L
 
     fun istRichtig(jetzt: Zeitstempel, serverZeit: Long): Boolean = abs(jetzt.wand - serverZeit) <= RICHTIG
 

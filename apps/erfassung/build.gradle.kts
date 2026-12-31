@@ -26,6 +26,12 @@ android {
         buildConfigField("double", "ZU_DUNKEL_UNTER", "${konfiguration.getValue("zu_dunkel_unter")}d")
         buildConfigField("double", "UNSCHARF_UNTER", "${konfiguration.getValue("unscharf_unter")}d")
         buildConfigField("int", "ABGLEICH_SEKUNDEN", "${konfiguration.getValue("abgleich_sekunden")}")
+        for (name in listOf(
+            "pruefsumme_versuche", "vorschlaege_hoechstens", "verkauf_minuten", "uhr_richtig_sekunden",
+            "freigabe_je_ereignis",
+        )) {
+            buildConfigField("int", name.uppercase(), "${konfiguration.getValue(name)}")
+        }
     }
     androidResources { localeFilters += listOf("de") }
     buildFeatures {

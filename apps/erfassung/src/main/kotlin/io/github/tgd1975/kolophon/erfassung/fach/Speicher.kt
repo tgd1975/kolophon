@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
+import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.abgleich.Ablage
 import io.github.tgd1975.kolophon.erfassung.abgleich.Uhr
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
@@ -145,13 +146,29 @@ class Speicher(
 
     suspend fun erneut(aufnahme: String) = db.withTransaction {
         z.aufnahme(aufnahme)?.let { z.aendere(it.copy(endgueltig = false, grund = null, versuche = 0)) }
-        Unit
+        z.entferne(Ablage.ABGELEHNTES_BILD + aufnahme)
+    }
+
+    /** Schließt eine Aufnahme ohne das Foto ab, das der Server nicht nimmt. */
+    suspend fun lasseWeg(aufnahme: String) {
+        val weg = db.withTransaction {
+            val zeile = z.aufnahme(aufnahme) ?: return@withTransaction null
+            val bilder = z.bilder(aufnahme)
+            val bild = bilder.firstOrNull { it.id == z.lies(Ablage.ABGELEHNTES_BILD + aufnahme) }
+            // Ohne ein einziges Foto gibt es nichts abzuschließen.
+            if (bild == null || bilder.size < 2) return@withTransaction null
+            z.loescheBild(bild.id)
+            z.entferne(Ablage.ABGELEHNTES_BILD + aufnahme)
+            z.aendere(zeile.copy(endgueltig = false, grund = null, versuche = 0))
+            bild
+        }
+        weg?.let(::loescheDateien)
     }
 
     suspend fun gib(eingabe: Eingabe) {
         // Eine große Freigabe geht in Teilen, damit kein Ereignis die Grenze eines Körpers sprengt.
-        val teile = if (eingabe is Eingabe.Freigegeben && eingabe.exemplare.size > FREIGABE_JE_EREIGNIS) {
-            eingabe.exemplare.chunked(FREIGABE_JE_EREIGNIS).map { eingabe.copy(exemplare = it) }
+        val teile = if (eingabe is Eingabe.Freigegeben && eingabe.exemplare.size > BuildConfig.FREIGABE_JE_EREIGNIS) {
+            eingabe.exemplare.chunked(BuildConfig.FREIGABE_JE_EREIGNIS).map { eingabe.copy(exemplare = it) }
         } else {
             listOf(eingabe)
         }
@@ -180,9 +197,5 @@ class Speicher(
     private fun loescheDateien(bild: BildZeile) {
         bild.datei?.let { File(it).delete() }
         File(bild.vorschau).delete()
-    }
-
-    private companion object {
-        const val FREIGABE_JE_EREIGNIS = 200
     }
 }

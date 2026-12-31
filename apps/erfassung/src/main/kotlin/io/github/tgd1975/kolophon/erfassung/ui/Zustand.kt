@@ -38,10 +38,12 @@ data class Stand(
     val listen: List<IsbnListe> = emptyList(),
     val besondere: List<BesonderesBuch> = emptyList(),
     val vorschlaege: List<VerkaufsVorschlag> = emptyList(),
-    val verkaufStand: String? = null,
     val pakete: List<Paketinhalt> = emptyList(),
     /** Fotos, in denen etwas vorgemerkt ist. */
     val markiert: Set<String> = emptySet(),
+    /** Je Aufnahme das Bild, das der Server nicht nimmt. */
+    val abgelehnteBilder: Map<String, String> = emptyMap(),
+    val vorschlaegeGekuerzt: Boolean = false,
     val erreicht: Long? = null,
     val uhrAbweichung: Long? = null,
 ) {
@@ -81,7 +83,9 @@ private fun baue(
         listen = Sicht.listen(listen?.listen.orEmpty(), ohne, buecher),
         besondere = Sicht.besondere(besondere?.buecher.orEmpty().distinctBy { it.exemplar }, ereignisse),
         vorschlaege = vorschlaege?.eintraege.orEmpty().distinctBy { it.exemplar }.filter { it.exemplar !in ohne },
-        verkaufStand = listen?.stand ?: vorschlaege?.stand,
+        abgelehnteBilder = aufnahmen.filter { it.endgueltig }
+            .mapNotNull { a -> werte[Ablage.ABGELEHNTES_BILD + a.id]?.let { a.id to it } }.toMap(),
+        vorschlaegeGekuerzt = vorschlaege?.weiter != null,
         pakete = pakete(buecher, ohne),
         markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet(),
         erreicht = werte[Ablage.ERREICHT]?.toLongOrNull(),

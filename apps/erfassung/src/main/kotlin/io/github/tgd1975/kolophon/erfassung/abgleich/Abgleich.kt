@@ -15,8 +15,10 @@ import io.github.tgd1975.kolophon.api.VerkaufsVorschlag
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.erfassung.BuildConfig
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
+import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.Dateien
 import io.github.tgd1975.kolophon.erfassung.daten.Datenbank
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
@@ -30,7 +32,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
 enum class Ergebnis {
@@ -45,6 +50,13 @@ enum class Ergebnis {
 }
 
 data class Lauf(val ergebnis: Ergebnis, val ursache: String? = null)
+
+/** Schwellen aus config/. */
+data class Schwellen(
+    val pruefsummeVersuche: Int = BuildConfig.PRUEFSUMME_VERSUCHE,
+    val vorschlaegeHoechstens: Int = BuildConfig.VORSCHLAEGE_HOECHSTENS,
+    val verkaufMinuten: Int = BuildConfig.VERKAUF_MINUTEN,
+)
 
 /** Namen der Werte in der Tabelle ablage. */
 object Ablage {
@@ -61,6 +73,14 @@ object Ablage {
 
     /** Davor steht je ein Foto, in dem etwas vorgemerkt ist; bleibt auch nach dem Versand. */
     const val MARKIERT = "markiert/"
+
+    /** Davor steht je eine Aufnahme; der Wert ist das Foto, das der Server nicht nimmt. */
+    const val ABGELEHNTES_BILD = "abgelehntes_bild/"
+
+    /** Davor steht je ein Ereignis, dessen Zeit nach einer falschen Uhr berichtigt ist. */
+    internal const val BERICHTIGT = "berichtigt/"
+    internal const val VERKAUF_MARKE = "verkauf_marke"
+    internal const val VERKAUF_GEHOLT = "verkauf_geholt"
     internal const val DATENBESTAND = "datenbestand"
     internal const val SEIT_RUECKMELDUNG = "seit_rueckmeldung"
     internal const val SEIT_AENDERUNG = "seit_aenderung"
@@ -76,6 +96,7 @@ class Abgleich(
     private val klient: ApiKlient,
     private val uhr: Uhr,
     private val sammlung: String,
+    private val schwellen: Schwellen = Schwellen(),
 ) {
     private val z = db.zugriff()
 
@@ -114,13 +135,16 @@ class Abgleich(
             }
         }
 
-        holeRueckmeldungen(info.letzte_rueckmeldung)
-        holeAenderungen(info.letzte_aenderung)
-        if ("verkauf" in info.faehigkeiten && info.sammlung.zumAufloesen) holeVerkauf()
+        if ("results" in info.faehigkeiten) holeRueckmeldungen(info.letzte_rueckmeldung)
+        if ("changes" in info.faehigkeiten) holeAenderungen(info.letzte_aenderung)
+        if ("verkauf" in info.faehigkeiten && info.sammlung.zumAufloesen) holeVerkauf(info)
         vergissVerarbeitete(info)
         if ("images" in info.faehigkeiten) holeBilder()
-        return Lauf(Ergebnis.FERTIG, if (zeitFalsch) ZEIT_FALSCH else null)
+        return Lauf(Ergebnis.FERTIG, if (zeitFalsch) ZEIT_FALSCH else abgewiesen)
     }
+
+    /** Warum der Server Eingaben gar nicht erst angenommen hat. */
+    private var abgewiesen: String? = null
 
     /** Vorübergehendes und Sperrendes beenden den Lauf, damit die Reihenfolge erhalten bleibt. */
     private fun stoerung(antwort: Antwort<*>): Lauf? = when (antwort) {
@@ -172,9 +196,9 @@ class Abgleich(
     /** true, wenn etwas wegen der Uhr abgelehnt wurde. */
     private suspend fun sende(info: Info): Boolean {
         // Eingaben zuerst: Sie sind klein, und eine Vormerkung soll bald sperren.
-        val ereignisse = sendeEreignisse(info)
+        val ereignisse = "events" in info.faehigkeiten && sendeEreignisse(info)
         var aufnahmen = false
-        for (aufnahme in z.aufnahmen()) {
+        for (aufnahme in if ("captures" in info.faehigkeiten) z.aufnahmen() else emptyList()) {
             if (aufnahme.abgeschlossen == null || aufnahme.fertig || aufnahme.endgueltig) continue
             aufnahmen = sendeAufnahme(aufnahme, zweiterVersuch = false) || aufnahmen
         }
@@ -189,21 +213,38 @@ class Abgleich(
         var rest = z.ereignisse().filter { it.zustand == Zustand.WARTET && it.sammlung == sammlung }
         var hoechstens = EREIGNISSE_JE_STAPEL
         var zeitFalsch = false
+        var einzeln = 0
+        abgewiesen = null
         while (rest.isNotEmpty()) {
             val stapel = packe(rest, hoechstens, info.grenzen.json_bytes)
             val antwort = klient.ereignisse(stapel.map { it.alsEreignis() })
-            if (antwort is Antwort.Abgelehnt && antwort.status == 413 && stapel.size > 1) {
-                hoechstens = stapel.size / 2
+            if (antwort is Antwort.Abgelehnt && stoerung(antwort) == null) {
+                // Der Server nimmt den Stapel als Ganzes nicht: teilen, bis das eine gefunden ist.
+                if (stapel.size > 1) {
+                    hoechstens = stapel.size / 2
+                    continue
+                }
+                // Es bleibt für später liegen; Fotos und Rückmeldungen gehen trotzdem.
+                z.aendere(stapel.single().copy(grund = antwort.code, meldung = antwort.meldung))
+                abgewiesen = antwort.code
+                rest = rest.drop(1)
+                hoechstens = EREIGNISSE_JE_STAPEL
+                if (++einzeln >= ABGEWIESENE_JE_LAUF) break
                 continue
             }
             val ergebnisse = wert(antwort).ergebnisse
             val serverZeit = (antwort as Antwort.Erfolg).serverZeit ?: uhr.jetzt().wand
             for (ergebnis in ergebnisse) {
                 val zeile = stapel.getOrNull(ergebnis.stelle) ?: continue
+                // Schon da, nur mit der Zeit vor dem Berichtigen: Die Antwort war verloren gegangen.
+                val schonDa = ergebnis.grund == "inhalt_abweichend" &&
+                    z.lies(Ablage.BERICHTIGT + zeile.kennung) != null
                 val neu = when {
-                    ergebnis.ergebnis == "angenommen" || ergebnis.ergebnis == "bekannt" -> zeile.copy(
-                        zustand = Zustand.GESENDET, grund = null, meldung = null, angenommenAm = serverZeit,
-                    )
+                    schonDa || ergebnis.ergebnis == "angenommen" || ergebnis.ergebnis == "bekannt" -> {
+                        // Danach sieht der Server manches anders: Verkaufsdaten neu holen.
+                        z.entferne(Ablage.VERKAUF_GEHOLT)
+                        zeile.copy(zustand = Zustand.GESENDET, grund = null, meldung = null, angenommenAm = serverZeit)
+                    }
                     ergebnis.ergebnis != "abgelehnt" -> zeile
                     ergebnis.grund in Werte.GRUENDE_ENDGUELTIG ->
                         zeile.copy(zustand = Zustand.ABGELEHNT, grund = ergebnis.grund, meldung = ergebnis.meldung)
@@ -232,6 +273,12 @@ class Abgleich(
     private suspend fun endgueltig(aufnahme: AufnahmeZeile, grund: String?): Boolean {
         z.aendere(aufnahme.copy(endgueltig = true, grund = grund ?: "antwort_unlesbar"))
         return false
+    }
+
+    /** Ein Foto, das der Server nie nimmt: Der Mensch kann den Rest ohne es abschließen. */
+    private suspend fun abgelehnt(aufnahme: AufnahmeZeile, bild: BildZeile, grund: String?): Boolean {
+        schreibe(Ablage.ABGELEHNTES_BILD + aufnahme.id, bild.id)
+        return endgueltig(aufnahme, grund)
     }
 
     private suspend fun wegenUhr(aufnahme: AufnahmeZeile): Boolean {
@@ -286,7 +333,8 @@ class Abgleich(
 
         for (bild in z.bilder(aufnahme.id)) {
             if (bild.hochgeladen) continue
-            val datei = bild.datei?.let(::File)?.takeIf { it.exists() } ?: return endgueltig(aufnahme, "datei_fehlt")
+            val datei = bild.datei?.let(::File)?.takeIf { it.exists() }
+                ?: return abgelehnt(aufnahme, bild, "datei_fehlt")
             val antwort = klient.bildHochladen(aufnahme.id, bild.id, datei, bild.sha256)
             val falsch = when (antwort) {
                 is Antwort.Erfolg -> antwort.wert.sha256 != bild.sha256
@@ -294,7 +342,7 @@ class Abgleich(
                     stoerung(antwort)?.let { throw Abbruch(it) }
                     val abgelehnt = antwort as Antwort.Abgelehnt
                     if (abgelehnt.status == 404) return vonVorn(aufnahme, zweiterVersuch)
-                    if (abgelehnt.code != "pruefsumme_falsch") return endgueltig(aufnahme, abgelehnt.code)
+                    if (abgelehnt.code != "pruefsumme_falsch") return abgelehnt(aufnahme, bild, abgelehnt.code)
                     true
                 }
             }
@@ -303,7 +351,7 @@ class Abgleich(
                 val versuche = aufnahme.versuche + 1
                 aufnahme = aufnahme.copy(versuche = versuche, grund = "pruefsumme_falsch")
                 z.aendere(aufnahme)
-                if (versuche >= VERSUCHE) return endgueltig(aufnahme, "pruefsumme_falsch")
+                if (versuche >= schwellen.pruefsummeVersuche) return abgelehnt(aufnahme, bild, "pruefsumme_falsch")
                 throw Abbruch(Lauf(Ergebnis.SPAETER, "pruefsumme_falsch"))
             }
             z.aendere(bild.copy(hochgeladen = true))
@@ -322,21 +370,22 @@ class Abgleich(
                 Zeit.text(requireNotNull(aufnahme.abgeschlossen).wand),
             ),
         )
-        if (antwort is Antwort.Erfolg && antwort.wert.stand == "abgeschlossen") {
-            // Erst jetzt ist alles bestätigt: Die Originale dürfen weg, die Vorschauen bleiben.
-            z.aendere(aufnahme.copy(fertig = true, grund = null))
-            for (bild in bilder) {
-                z.aendere(bild.copy(datei = null, hochgeladen = true))
-                bild.datei?.let { File(it).delete() }
-            }
-            return false
-        }
+        if (antwort is Antwort.Erfolg && antwort.wert.stand == "abgeschlossen") return fertig(aufnahme, bilder)
         if (antwort is Antwort.Erfolg) throw Abbruch(Lauf(Ergebnis.SPAETER, "antwort_unlesbar"))
         stoerung(antwort)?.let { throw Abbruch(it) }
         val abgelehnt = antwort as Antwort.Abgelehnt
         return when {
             abgelehnt.code == ZEIT_FALSCH -> wegenUhr(aufnahme)
             abgelehnt.status == 404 -> vonVorn(aufnahme, zweiterVersuch)
+            abgelehnt.code == "konflikt" -> {
+                // Etwa ging die Antwort verloren, und inzwischen ist der Abschluss ein anderer.
+                val stand = wert(klient.aufnahmeStand(aufnahme.id))
+                if (stand.stand == "abgeschlossen" && bilder.all { it.id in stand.bilder }) {
+                    fertig(aufnahme, bilder)
+                } else {
+                    endgueltig(aufnahme, abgelehnt.code)
+                }
+            }
             abgelehnt.code == "unvollstaendig" -> {
                 val fehlende = abgelehnt.details?.fehlende.orEmpty().toSet()
                 bilder.filter { fehlende.isEmpty() || it.id in fehlende }
@@ -346,6 +395,16 @@ class Abgleich(
             }
             else -> endgueltig(aufnahme, abgelehnt.code)
         }
+    }
+
+    /** Erst jetzt ist alles bestätigt: Die Originale dürfen weg, die Vorschauen bleiben. */
+    private suspend fun fertig(aufnahme: AufnahmeZeile, bilder: List<BildZeile>): Boolean {
+        z.aendere(aufnahme.copy(fertig = true, grund = null))
+        for (bild in bilder) {
+            z.aendere(bild.copy(datei = null, hochgeladen = true))
+            bild.datei?.let { File(it).delete() }
+        }
+        return false
     }
 
     private suspend fun merkeUhrfehler(serverZeit: Long) {
@@ -381,7 +440,9 @@ class Abgleich(
             Zeitstempel(Uhrkorrektur.berichtige(zeit, abweichung, jetzt, fehler), jetzt.basis, jetzt.start)
         for (e in ereignisse) {
             val grund = e.grund.takeIf { it != ZEIT_FALSCH }
-            z.aendere(e.copy(zeit = neu(e.zeit, e.abweichung), abweichung = null, grund = grund))
+            val zeit = neu(e.zeit, e.abweichung)
+            if (zeit.wand != e.zeit.wand) schreibe(Ablage.BERICHTIGT + e.kennung, "")
+            z.aendere(e.copy(zeit = zeit, abweichung = null, grund = grund))
         }
         for (a in aufnahmen) {
             z.aendere(
@@ -452,7 +513,12 @@ class Abgleich(
         }
     }
 
-    private suspend fun holeVerkauf() {
+    /** Nur, wenn sich etwas getan haben kann; Regeln des Servers wirken auch ohne neuen Stand. */
+    private suspend fun holeVerkauf(info: Info) {
+        val marke = "${info.stand}|${info.datenbestand}"
+        val geholt = z.lies(Ablage.VERKAUF_GEHOLT)?.toLongOrNull()
+        val frisch = geholt != null && uhr.jetzt().wand - geholt in 0 until schwellen.verkaufMinuten * 60_000L
+        if (frisch && marke == z.lies(Ablage.VERKAUF_MARKE)) return
         val eintraege = mutableListOf<VerkaufsVorschlag>()
         var ab: String? = null
         var stand: String? = null
@@ -461,15 +527,17 @@ class Abgleich(
             eintraege += seite.eintraege
             stand = seite.stand
             ab = seite.weiter.takeIf { seite.eintraege.isNotEmpty() }
-        } while (ab != null && eintraege.size < VORSCHLAEGE_HOECHSTENS)
+        } while (ab != null && eintraege.size < schwellen.vorschlaegeHoechstens)
         val listen = wert(klient.isbnListen())
         val besondere = wert(klient.besondere())
         db.schreibeLang(
             Ablage.VORSCHLAEGE,
-            VertragJson.encodeToString(VerkaufsVorschlaege.serializer(), VerkaufsVorschlaege(stand, eintraege, null)),
+            VertragJson.encodeToString(VerkaufsVorschlaege.serializer(), VerkaufsVorschlaege(stand, eintraege, ab)),
         )
         db.schreibeLang(Ablage.LISTEN, VertragJson.encodeToString(IsbnListen.serializer(), listen))
         db.schreibeLang(Ablage.BESONDERE, VertragJson.encodeToString(Besondere.serializer(), besondere))
+        schreibe(Ablage.VERKAUF_MARKE, marke)
+        schreibe(Ablage.VERKAUF_GEHOLT, uhr.jetzt().wand.toString())
     }
 
     /**
@@ -479,7 +547,8 @@ class Abgleich(
     private suspend fun holeBilder() {
         val texte = z.eintraege().map { it.daten } +
             listOfNotNull(db.liesLang(Ablage.BESONDERE), db.liesLang(Ablage.VORSCHLAEGE))
-        val summen = texte.flatMap { text -> RUECKENBILD.findAll(text).map { it.groupValues[1] } }.toSet()
+        val summen = LinkedHashSet<String>()
+        texte.forEach { rueckenbilder(Json.parseToJsonElement(it), summen) }
         for (summe in summen) {
             val datei = dateien.vomServer(summe, "klein")
             if (datei.exists()) continue
@@ -499,16 +568,36 @@ class Abgleich(
         val stand = info.stand?.let { runCatching { Zeit.millis(it) }.getOrNull() } ?: return
         for (e in z.ereignisse()) {
             val angenommen = e.angenommenAm ?: continue
-            if (e.zustand == Zustand.GESENDET && stand > angenommen) z.loescheEreignis(e.kennung)
+            // stand ist der Beginn des Laufs, vor dem Lesen der Ereignisse. Der Date-Kopf kennt nur
+            // ganze Sekunden: Erst ab der folgenden ist sicher, dass der Lauf danach begann.
+            if (e.zustand == Zustand.GESENDET && stand >= angenommen + 1_000) {
+                z.loescheEreignis(e.kennung)
+                z.entferne(Ablage.BERICHTIGT + e.kennung)
+            }
+        }
+    }
+
+    /** Alle ruecken_bild in einer Antwort; die Prüfsumme kann so nur Hex sein. */
+    private fun rueckenbilder(element: JsonElement, gefunden: MutableSet<String>) {
+        when (element) {
+            is JsonObject -> element.forEach { (name, wert) ->
+                if (name == "ruecken_bild" && wert is JsonPrimitive && wert.isString && PRUEFSUMME.matches(wert.content)) {
+                    gefunden += wert.content
+                } else {
+                    rueckenbilder(wert, gefunden)
+                }
+            }
+            is JsonArray -> element.forEach { rueckenbilder(it, gefunden) }
+            else -> {}
         }
     }
 
     private companion object {
+        /** Grenze des Vertrags für einen Stapel. */
         const val EREIGNISSE_JE_STAPEL = 500
-        const val VERSUCHE = 3
-        const val VORSCHLAEGE_HOECHSTENS = 20_000
 
-        /** Das Feld heißt in allen Antworten gleich; die Prüfsumme kann so nur Hex sein. */
-        val RUECKENBILD = Regex("\"ruecken_bild\"\\s*:\\s*\"([0-9a-f]{64})\"")
+        /** So viele einzeln abgewiesene Eingaben, dann wartet der Rest auf den nächsten Lauf. */
+        const val ABGEWIESENE_JE_LAUF = 3
+        val PRUEFSUMME = Regex("[0-9a-f]{64}")
     }
 }

@@ -269,6 +269,13 @@ class AppModell(anwendung: Application) : AndroidViewModel(anwendung) {
         }
     }
 
+    fun lasseWeg(aufnahme: String) {
+        speichern.launch {
+            speicher().lasseWeg(aufnahme)
+            gleicheAb()
+        }
+    }
+
     fun vergiss(ereignis: String) {
         speichern.launch { speicher().vergiss(ereignis) }
     }

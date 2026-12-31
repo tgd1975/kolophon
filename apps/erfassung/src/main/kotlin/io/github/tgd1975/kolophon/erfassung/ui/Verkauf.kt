@@ -124,6 +124,9 @@ fun Verkauf(modell: AppModell, stand: Stand) {
             }
             else -> {
                 if (stand.vorschlaege.isEmpty()) item { Text("Noch keine Vorschläge.") }
+                if (stand.vorschlaegeGekuerzt) {
+                    item { Warnung("Es sind mehr. Am Handy sind nur die ersten ${stand.vorschlaege.size}.") }
+                }
                 items(stand.vorschlaege, key = { it.exemplar }) { v ->
                     Karte(beiKlick = { modell.oeffne(Seite.Buch(v.exemplar)) }) {
                         Text(v.titel ?: "Titel unlesbar", style = MaterialTheme.typography.titleMedium)
