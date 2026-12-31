@@ -11,7 +11,7 @@ from datetime import datetime
 from .besondere import Art, Grund, art_der_vormerkung
 from .ereignisse import AppEreignis, Ereignisart, Rahmen, je_exemplar
 from .hinweise import gruende_von_hand
-from .korrekturen import Angabe, aktueller_stand
+from .korrekturen import Angabe, Ereignis, aktueller_stand, einmalig
 from .status import GESPERRT_BIS_ZUR_ENTSCHEIDUNG, Status
 from .vormerkung import (
     Entscheidung, Entscheidungsart, deckt, entscheidung_aus, unentschieden,
@@ -19,6 +19,9 @@ from .vormerkung import (
 
 
 PRUEFUNG_AUSSTEHT = "Prüfung auf besondere Bücher steht aus"
+# Was ein Mensch in diesen Feldern ändert, ändert nichts daran, was über das Buch bekannt ist
+_NICHT_AM_BUCH = frozenset(
+    {"entscheidung", "vorgemerkt", "status", "standort", "paket", "angenommen", "freigegeben"})
 
 
 @dataclass(frozen=True)
@@ -162,10 +165,22 @@ def pruefe_ereignis(
     return ablehnungsgrund(neu.art, neu.daten, angaben)
 
 
-def will_doch_verkaufen(stand: Mapping[str, Angabe]) -> bool:
-    """Ein Mensch hat zu diesem Exemplar `doch_verkaufen` entschieden, zuletzt."""
+def angaben_geaendert(ereignisse: Iterable[Ereignis]) -> datetime | None:
+    """Wann ein Mensch zuletzt etwas Neues über das Buch gesagt hat: Korrektur, bestätigte
+    Ausgabe oder Scan. Dasselbe noch einmal zählt nicht."""
+    bisher: dict[str, object] = {}
+    um = None
+    for e in einmalig(ereignisse, lambda e: (e.kennung, e.feld)):
+        if e.feld not in _NICHT_AM_BUCH and (e.feld not in bisher or bisher[e.feld] != e.wert):
+            bisher[e.feld], um = e.wert, e.zeitpunkt
+    return um
+
+
+def will_doch_verkaufen(stand: Mapping[str, Angabe], *, seit: datetime | None) -> bool:
+    """Ein Mensch hat zu diesem Exemplar `doch_verkaufen` entschieden, zuletzt und jünger als
+    `seit`, die letzte Änderung der Angaben."""
     urteil = stand.get("entscheidung")
-    if urteil is None or not urteil.bestaetigt:
+    if urteil is None or not urteil.bestaetigt or seit is not None and urteil.zeitpunkt <= seit:
         return False
     entscheidung = entscheidung_aus(urteil.wert, urteil.zeitpunkt)
     return entscheidung is not None and entscheidung.art == Entscheidungsart.DOCH_VERKAUFEN

@@ -75,10 +75,10 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
         return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
-                                verkaufsregeln, schwellen)
+                                verkaufsregeln, schwellen, aufgenommen=aufgenommen)
 
     return bewerte
 
@@ -241,6 +241,32 @@ def test_was_sich_nicht_pruefen_laesst_entscheidet_ein_mensch(bewerte, hindernis
 def test_eine_entscheidung_ersetzt_keine_pruefung_die_noch_kommt(bewerte):
     doch = von_hand("entscheidung", ("doch_verkaufen", ("selten",)))
     assert not bewerte(ereignisse=[doch], geprueft=False).freigabe.darf
+
+
+def test_nach_einer_aenderung_der_angaben_braucht_es_eine_neue_entscheidung(bewerte):
+    """G1: Die Entscheidung galt dem, was damals über das Buch bekannt war."""
+    def frei(*ereignisse, **anders):
+        return bewerte([ki("gattung", "sachbuch")], list(ereignisse), geprueft=False,
+                       hindernis=VON_HAND, **anders).freigabe.darf
+
+    def doch(minute):
+        return von_hand("entscheidung", ("doch_verkaufen", ()), minute)
+
+    scan = von_hand("isbn_gescannt", ISBN, 1)
+    assert frei(scan, doch(2))
+    verlag = von_hand("verlag", "Ein anderer Verlag", 3)
+    assert not frei(scan, doch(2), verlag)
+    assert not frei(scan, doch(3), verlag)  # gleich alt ist nicht jünger
+    assert frei(scan, doch(2), verlag, doch(4))
+    # Dasselbe noch einmal zu nennen ändert nichts
+    assert frei(scan, doch(2), von_hand("isbn_gescannt", ISBN, 3))
+    assert not frei(scan, doch(2), von_hand("isbn_gescannt", "9783000000027", 3))
+    # Was am Buch nichts ändert, auch nicht
+    assert frei(doch(2), von_hand("status", "verkaufen", 3), von_hand("paket", "P1", 4),
+                von_hand("standort", (("kasten", "K02"),), 5))
+    # Eine neue Aufnahme ist eine Änderung
+    assert not frei(doch(2), aufgenommen=T + timedelta(minutes=3))
+    assert frei(doch(2), aufgenommen=T + timedelta(minutes=1))
 
 
 def liste(ergebnis):

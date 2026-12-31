@@ -1,6 +1,7 @@
 """Alles zu einem Exemplar auf einmal: Stand, Weg, Status und Freigabe."""
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 
 from .besondere import Grund
 from .buch import Buch
@@ -8,8 +9,8 @@ from .hinweise import Pruefung, gruende_von_hand, vereinigt
 from .korrekturen import Angabe, Ereignis, KiAngabe, aktueller_stand
 from .schwellen import Schwellen
 from .sperre import (
-    PRUEFUNG_AUSSTEHT, Freigabe, Sperrangaben, sperrangaben, sperrgrund, status_mit_sperre,
-    verkaufsfreigabe, will_doch_verkaufen,
+    PRUEFUNG_AUSSTEHT, Freigabe, Sperrangaben, angaben_geaendert, sperrangaben, sperrgrund,
+    status_mit_sperre, verkaufsfreigabe, will_doch_verkaufen,
 )
 from .status import Status, Verlauf, status_verlauf, wirksamer_status
 from .verkauf import verkaufsweg
@@ -43,14 +44,21 @@ def bewerte_exemplar(
     pruefung: Pruefung,
     regeln: Verkaufsregeln,
     schwellen: Schwellen,
+    *,
+    aufgenommen: datetime | None = None,
 ) -> Bewertung:
-    """`buch` aus `vertragsfelder.buch_aus_angaben`, `pruefung` aus `hinweise.alle_gruende`."""
+    """`buch` aus `vertragsfelder.buch_aus_angaben`, `pruefung` aus `hinweise.alle_gruende`,
+    `aufgenommen`: Abschluss der jüngsten Aufnahme des Buchs."""
     ereignisse = list(ereignisse)
     stand = aktueller_stand(ki_angaben, ereignisse)
     gruende = vereinigt(pruefung.gruende, gruende_von_hand(ereignisse))
     regel = verkaufsweg(buch, regeln, schwellen)
-    # Was sich nicht prüfen lässt, entscheidet ein Mensch: Sein `doch_verkaufen` ersetzt die Prüfung
-    geprueft = pruefung.geprueft or bool(pruefung.hindernis) and will_doch_verkaufen(stand)
+    # Was sich nicht prüfen lässt, entscheidet ein Mensch: Sein `doch_verkaufen` ersetzt die
+    # Prüfung, aber nur für die Angaben, die er dabei kannte, und nicht, solange die KI noch antwortet
+    seit = max(filter(None, (angaben_geaendert(ereignisse), aufgenommen)), default=None)
+    geprueft = pruefung.geprueft or (
+        bool(pruefung.hindernis) and not pruefung.antwort_steht_aus
+        and will_doch_verkaufen(stand, seit=seit))
     # Ohne Prüfung gibt es noch keinen Weg, dem der Status folgen könnte
     folgt = regel.weg if geprueft else Status.OFFEN
     verlauf = status_verlauf(ereignisse, weg=folgt)

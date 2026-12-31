@@ -703,6 +703,43 @@ def test_nach_ungueltigen_antworten_entscheidet_ein_mensch(welt):
     assert x in _gelistet(welt) and _verkauf(welt)[x]["weg"] == "verkaufen"
 
 
+def _doch(welt, exemplar, minute, *arten):
+    _ereignis(welt, "entscheidung_besonders",
+              {"exemplar": exemplar, "entscheidung": "doch_verkaufen", "arten": list(arten)}, minute)
+
+
+def test_eine_alte_entscheidung_ersetzt_keine_neue_pruefung(welt):
+    """G1: KI-Grund entschieden, dann eine Korrektur, und die neue Einordnung ist unbrauchbar."""
+    welt.lege_ab()
+    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    welt.modell.einordnungen[titel] = _antwort(HINWEIS)
+    welt.lauf()
+    x = _titel(welt)[titel]
+    _scannen(welt, _titel(welt), [titel])
+    _doch(welt, x, 1, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+    welt.modell.einordnungen[titel] = {"unsinn": True}
+    _korrigieren(welt, x, "verlag", "Ein anderer Verlag", 5)
+    welt.lauf()
+    zeile = _verkauf(welt)[x]
+    assert x not in _gelistet(welt) and (zeile["hinweis"], zeile["weg"]) == (VON_HAND, None)
+
+    _doch(welt, x, 9, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+    # Auch ein neues Foto ist eine Änderung, selbst wenn die Frage dieselbe bleibt
+    lege_buch_ab(welt, [("vorderseite", seitenbild("Nachfoto"), seite(titel=titel))], exemplar=x,
+                 zeit="2026-11-02T10:30:00Z")
+    welt.lauf()
+    assert x not in _gelistet(welt) and _verkauf(welt)[x]["hinweis"] == VON_HAND
+    _doch(welt, x, 40, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
 def test_warum_ein_buch_nicht_eingeordnet_wurde_steht_im_protokoll(welt, caplog):
     """P6: nur Kennung und Code."""
     welt.konfig = _zu_teuer(welt.konfig, "buch_einordnen")

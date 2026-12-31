@@ -7,7 +7,7 @@ import logging
 from itertools import groupby
 
 from .. import bestand
-from ..bewerten import AUFGABE, anfrage, bewerten
+from ..bewerten import AUFGABE, anfrage, bewerten, nichts_zu_fragen
 from ..exemplar import Exemplar
 from ..ki import Offen
 from ..kontext import Kontext
@@ -23,7 +23,7 @@ def _faellig(k: Kontext, b) -> list[tuple[str, str, Exemplar]]:
     faellig = []
     for kennung, e in b.exemplare.items():
         eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
-        if kennung in offen or (text == "{}" and not e.ruecken_sha256):
+        if kennung in offen or nichts_zu_fragen(text, e):
             continue
         if k.ki.gespeichert(AUFGABE, eingabe) is None or k.ki.neu:
             faellig.append((eingabe, text, e))

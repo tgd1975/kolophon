@@ -79,6 +79,7 @@ class Pruefung:
     gruende: tuple[Grund, ...]  # die bisherigen und die neuen
     geprueft: bool  # nach `pruefstand`
     hindernis: str | None = None
+    antwort_steht_aus: bool = False  # die KI antwortet noch: Das Hindernis entscheidet noch niemand
 
 
 def ki_hinweis(roh) -> Hinweis | None:
@@ -151,7 +152,7 @@ def alle_gruende(
     Eingabe, für neue Gründe aus Regeln. `bisher`: je Exemplar die Zeilen in `besondere`.
     `katalog_offen`: Exemplare, deren Katalogabfrage noch aussteht. `nachfotos_offen`: mit
     hochgeladenen, noch nicht verarbeiteten Fotos. `ungueltig`: Zu den jetzigen Angaben kam
-    nie eine Antwort, die passt, und es wird nicht mehr gefragt.
+    keine Antwort, die passt, und es kommt auch keine mehr.
 
     Wann ein Buch geprüft ist, sagt `pruefstand`.
     """
@@ -187,5 +188,5 @@ def alle_gruende(
             antwort_brauchbar=brauchbar)
         neu += gruende_von_hand(ereignisse.get(exemplar, ()))
         ergebnis[exemplar] = Pruefung(
-            vereinigt(bisher.get(exemplar, ()), neu), stand.geprueft, stand.hindernis)
+            vereinigt(bisher.get(exemplar, ()), neu), stand.geprueft, stand.hindernis, brauchbar is None)
     return ergebnis

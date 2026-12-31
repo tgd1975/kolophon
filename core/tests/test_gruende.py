@@ -221,6 +221,13 @@ def test_was_als_noch_nicht_geprueft_gilt(anders, erwartet):
     assert (stand.geprueft, stand.hindernis) == erwartet
 
 
+def test_eine_ausstehende_antwort_ist_kein_fall_fuer_einen_menschen(pruefe):
+    """G1: Auch ohne Titel; die Antwort kann noch Gründe bringen."""
+    assert pruefe(Buch("e1")).antwort_steht_aus
+    assert not pruefe(Buch("e1"), [antwort()]).antwort_steht_aus
+    assert not pruefe(Buch("e1"), ungueltig={"e1"}).antwort_steht_aus
+
+
 def test_ohne_titel_oder_nach_ungueltigen_antworten_ist_nichts_geprueft(pruefe):
     ohne = pruefe(Buch("e1"), [antwort(hinweis())])
     assert (ohne.geprueft, ohne.hindernis) == (False, TITEL_FEHLT)

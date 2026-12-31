@@ -59,6 +59,11 @@ def anfrage(e: Exemplar, grenzen: Mapping) -> tuple[str, str]:
     return _kopf(e.kennung) + inhalt, text
 
 
+def nichts_zu_fragen(text: str, e: Exemplar) -> bool:
+    """Ohne Angaben und ohne Rückenbild fragt niemand: Auf eine Antwort ist nicht zu warten."""
+    return text == "{}" and not e.ruecken_sha256
+
+
 def bewerten(k: Kontext, b) -> None:
     """Setzt bei jedem Exemplar des Bestands `bewertung`, Stand, Angaben und Verlauf."""
     if k.zweck == "bibliothek":
@@ -66,9 +71,9 @@ def bewerten(k: Kontext, b) -> None:
     eingaben = k.ki.eingaben(AUFGABE, _KOPF)
     angaben, einordnungen, ungueltig = {}, {}, set()
     for n, e in b.exemplare.items():
-        eingabe = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])[0]
+        eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
         aktuell = k.ki.gespeichert(AUFGABE, eingabe)
-        if aktuell is None and k.ki.aufgegeben(AUFGABE, eingabe):
+        if aktuell is None and (nichts_zu_fragen(text, e) or k.ki.aufgegeben(AUFGABE, eingabe)):
             ungueltig.add(n)
         gilt = aktuell.zeile["ki_antwort"] if aktuell else None
         antworten = [a for eingabe in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, eingabe)]
@@ -87,9 +92,11 @@ def bewerten(k: Kontext, b) -> None:
         zeitpunkte={n: e.zeit for n, e in b.exemplare.items()}, bisher=_bisher(k),
         katalog_offen=b.katalog_offen(), nachfotos_offen=b.nachfotos_offen, ungueltig=ungueltig)
 
+    aufnahmen = {a["aufnahme"]: a["abgeschlossen"] for a in b.aufnahmen}
     for n, e in b.exemplare.items():
         e.bewertung = bewerte_exemplar(
-            e.buch, angaben[n], e.ereignisse, pruefungen[n], k.konfig.verkauf, k.konfig.schwellen)
+            e.buch, angaben[n], e.ereignisse, pruefungen[n], k.konfig.verkauf, k.konfig.schwellen,
+            aufgenommen=max((aufnahmen[a] for a in e.aufnahmen), default=None))
         e.stand = aktueller_stand(angaben[n], e.ereignisse)
         e.angaben, e.verlauf = e.bewertung.angaben, e.bewertung.verlauf
 
