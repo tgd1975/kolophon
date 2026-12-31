@@ -231,3 +231,43 @@ def test_zu_viele_offene_lesevorgaenge_enden_sofort_mit_503(monkeypatch):
         except Fehler:
             assert time.monotonic() < ende
             time.sleep(0.02)
+
+
+def test_scheitert_der_start_des_fadens_bleibt_kein_platz_belegt(monkeypatch):
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: Traege(lambda: None))
+    tabellen = TabellenInSpark("k", offen_hoechstens=1)
+
+    def kein_faden(_):
+        raise RuntimeError("can't start new thread")
+
+    with monkeypatch.context() as m:
+        m.setattr(threading.Thread, "start", kein_faden)
+        with pytest.raises(Fehler, match="nicht_bereit"):
+            tabellen.lies("probe-a", "SELECT * FROM {verkauf}")
+    assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []
+
+
+@pytest.mark.parametrize("erstes_scheitert", [False, True], ids=["gelingt", "scheitert"])
+def test_der_platz_ist_frei_bevor_das_ergebnis_da_ist(monkeypatch, erstes_scheitert):
+    """Sonst bekäme das nächste Lesen derselben Anfrage keinen und endete mit 503."""
+    class LangsamFrei(threading.BoundedSemaphore):
+        def release(self, n=1):
+            time.sleep(0.2)
+            super().release(n)
+
+    def erstmals():
+        if erstes_scheitert and sitzung.gelesen == 1:
+            raise ValueError("Tabelle fehlt")
+
+    sitzung = Traege(erstmals)
+    monkeypatch.delenv("SPARK_REMOTE", raising=False)
+    monkeypatch.setattr(TabellenInSpark, "_neue_sitzung", lambda _: sitzung)
+    tabellen = TabellenInSpark("k", offen_hoechstens=1)
+    tabellen._plaetze = LangsamFrei(1)
+    if erstes_scheitert:
+        with pytest.raises(Fehler):
+            tabellen.lies("probe-a", "SELECT * FROM {verkauf}")
+    else:
+        assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []
+    assert tabellen.lies("probe-a", "SELECT * FROM {verkauf}") == []

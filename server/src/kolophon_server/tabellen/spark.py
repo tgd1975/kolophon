@@ -56,19 +56,25 @@ def _pruefe_erreichbar() -> None:
 
 def _mit_frist(sekunden: float, aufgabe: Callable, fertig: Callable):
     """Das Ergebnis, sonst TimeoutError. Die Aufgabe läuft dann verlassen weiter: In einem Faden,
-    den niemand abwartet, hält sie weder die Anfrage noch das Ende des Servers auf. `fertig` ruft
-    der Faden an ihrem wirklichen Ende."""
+    den niemand abwartet, hält sie weder die Anfrage noch das Ende des Servers auf. `fertig` läuft
+    an ihrem wirklichen Ende, und zwar bevor der Aufrufer das Ergebnis hat: Sein nächstes Lesen
+    braucht den Platz schon."""
     ausgang: queue.SimpleQueue = queue.SimpleQueue()
 
     def arbeite():
+        ergebnis = fehler = None
         try:
-            ausgang.put((aufgabe(), None))
-        except BaseException as fehler:  # auch er gehört dem Aufrufer
-            ausgang.put((None, fehler))
-        finally:
-            fertig()
+            ergebnis = aufgabe()
+        except BaseException as gefangen:  # auch er gehört dem Aufrufer
+            fehler = gefangen
+        fertig()
+        ausgang.put((ergebnis, fehler))
 
-    threading.Thread(target=arbeite, daemon=True).start()
+    try:
+        threading.Thread(target=arbeite, daemon=True).start()
+    except BaseException:  # ohne Faden gäbe niemand den Platz zurück
+        fertig()
+        raise
     try:
         ergebnis, fehler = ausgang.get(timeout=sekunden)
     except queue.Empty:
