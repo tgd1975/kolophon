@@ -38,13 +38,17 @@ In dieser Reihenfolge, jeder wiederholbar:
 | --- | --- |
 | `eingang`, `ereignisse` | `aufnahmen`, `fotos`, `buchseiten`, `ereignisse` |
 | `finden`, `lesen`, `seiten` | `ki_antworten`, `buchruecken` und die Ausschnitte |
-| `katalog`, `waehlen` | `katalogantworten`; das Modell wählt nur aus den Treffern |
+| `bestimmen` | `katalogantworten`; das Modell wählt nur aus den Treffern. Hier entsteht der Bestand des Laufs |
 | `silber` | `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
 | `gold_verkauf` | noch leer (#8), deshalb steht noch nichts in `verarbeitet` |
 | `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
 
 Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
 einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
+
+Ein Scan am Regal nennt nur ISBN und Standort; `core` ordnet ihn zu. Die Zuordnung steht als Zeile `isbn_gescannt` in
+`korrekturen` und gilt in späteren Läufen weiter. Solange am Standort eine Aufnahme oder eine Katalogabfrage aussteht,
+bleibt ein Scan offen, der zu keinem Buch dort passt.
 
 ## Kosten
 

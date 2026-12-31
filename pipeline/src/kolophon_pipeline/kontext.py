@@ -1,6 +1,7 @@
 """Was die Schritte eines Laufs teilen."""
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from .ablage import OrdnerAblage
 from .kataloge import KatalogDienst
@@ -22,6 +23,8 @@ class Kontext:
     gruende: dict[str, str] = field(default_factory=dict)  # je Bild: warum es in diesem Lauf wartet
     unlesbar: set[str] = field(default_factory=set)  # Bilder, die sich nicht öffnen lassen
     gedreht: dict[str, bytes | None] = field(default_factory=dict)  # je Ausschnitt, um 180 Grad
+    abschluesse: list[dict] | None = None  # je Lauf einmal gelesen
+    bestand: Any = None  # `bestand.Bestand`, je Lauf einmal
 
     def lies(self, datei: str) -> bytes | None:
         return self.ablage.lesen(self.sammlung, datei)

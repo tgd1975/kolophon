@@ -55,8 +55,13 @@ def ereignis_gueltig(daten, sammlung: str, name: str) -> bool:
 
 
 def abschluesse(k: Kontext) -> list[dict]:
-    """Die brauchbaren Abschlussdateien. Unbrauchbare wandern nach abgelegt/."""
-    ergebnis = []
+    """Die brauchbaren Abschlussdateien. Unbrauchbare wandern nach abgelegt/.
+
+    Je Lauf einmal gelesen: Was danach eintrifft, holt der nächste Lauf, für alle Schritte gleich.
+    """
+    if k.abschluesse is not None:
+        return k.abschluesse
+    ergebnis = k.abschluesse = []
     for name in k.ablage.dateien(k.sammlung, "eingang"):
         daten = _json(k.lies(f"eingang/{name}"))
         if abschluss_gueltig(daten, k.sammlung, name):

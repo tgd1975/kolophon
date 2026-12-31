@@ -34,6 +34,7 @@ class KatalogDienst:
         self._puffer: list[dict] = []
         self._zeilen: dict[tuple[str, str], list[dict]] | None = None
         self._zuletzt: dict[str, float] = {}
+        self._treffer: dict[tuple[str, str], Treffer] = {}  # schon Ausgelesenes
         self._ausgefallen: set[str] = set()
 
     def quellen(self, sprache: str | None) -> list[str]:
@@ -52,13 +53,17 @@ class KatalogDienst:
 
     def gespeichert(self, quelle: str, suche: Suche) -> Treffer | None:
         """Ohne Abfrage. None: noch keine brauchbare Antwort."""
-        for z in self._je_abfrage().get((quelle, self._url(quelle, suche)), ()):
+        schluessel = (quelle, self._url(quelle, suche))
+        if schluessel in self._treffer:
+            return self._treffer[schluessel]
+        for z in self._je_abfrage().get(schluessel, ()):
             if z["status"] == 200:
                 try:
                     saetze = self.kataloge[quelle].lies(z["rohantwort"] or "")
                 except ValueError:
                     continue
-                return Treffer(tuple(saetze), z["katalogantwort"])
+                self._treffer[schluessel] = Treffer(tuple(saetze), z["katalogantwort"])
+                return self._treffer[schluessel]
         return None
 
     def frage(self, quelle: str, suche: Suche) -> Treffer | None:

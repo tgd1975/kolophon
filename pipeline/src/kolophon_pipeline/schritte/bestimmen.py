@@ -1,4 +1,7 @@
-"""Das Modell wählt die Ausgabe, nur aus der Liste des Katalogs."""
+"""Kataloge fragen und das Modell die Ausgabe wählen lassen, nur aus den Treffern.
+
+Dabei wird der Bestand des Laufs zusammengesetzt; die folgenden Schritte nehmen ihn.
+"""
 from .. import bestand
 from ..ki import Offen
 from ..kontext import Kontext
@@ -12,6 +15,7 @@ def lauf(k: Kontext) -> None:
         return None if isinstance(ergebnis, Offen) else ergebnis
 
     try:
-        bestand.zusammensetzen(k, waehle=waehle)
+        k.bestand = bestand.zusammensetzen(k, hole=k.kataloge.frage, waehle=waehle)
     finally:
+        k.kataloge.spuelen()
         k.ki.spuelen()

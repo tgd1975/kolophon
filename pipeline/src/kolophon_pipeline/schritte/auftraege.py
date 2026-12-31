@@ -5,7 +5,7 @@ from .dateien import abgelegte_aufnahmen, abschluesse
 
 
 def lauf(k: Kontext) -> None:
-    b = bestand.zusammensetzen(k)
+    b = bestand.holen(k)
     bisher = {z["bild"]: z for z in k.tabellen.lesen("auftraege")}
     fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
     zeilen: dict[str, dict] = {}

@@ -1,9 +1,9 @@
 """Einträge für den Abgleich: Ausgaben und Exemplare."""
 from .. import bestand
-from ..bestand import Bestand, Exemplar
+from ..bestand import Bestand
+from ..exemplar import Exemplar, standorte
 from ..kontext import Kontext
 from . import angaben, nummern
-from .silber import standorte
 
 _AUSGABE_TEXTE = ("titel", "originaltitel", "reihe", "band", "verlag", "auflage",
                   "originalschreibweise", "umschrift", "katalognummer")
@@ -40,7 +40,7 @@ def _exemplar(e: Exemplar) -> dict:
 
 
 def lauf(k: Kontext) -> None:
-    b: Bestand = bestand.zusammensetzen(k)
+    b: Bestand = bestand.holen(k)
     wann = {}
     for e in b.exemplare.values():
         if e.ausgabe in b.ausgaben:

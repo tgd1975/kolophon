@@ -7,7 +7,7 @@ from .dateien import abschluesse, protokoll
 def lauf(k: Kontext) -> None:
     bekannt = {a["aufnahme"] for a in k.tabellen.lesen("aufnahmen")}
     aufnahmen, fotos, seiten = [], [], []
-    for datei in abschluesse(k):
+    for datei in list(abschluesse(k)):
         aufnahme = datei["aufnahme"]
         if aufnahme in bekannt:
             continue
@@ -17,6 +17,7 @@ def lauf(k: Kontext) -> None:
         if any(ids.sha256(i) != b["sha256"] for i, b in zip(inhalte, datei["bilder"])):
             protokoll.warning("Aufnahme %s: Prüfsumme falsch, wird abgelegt", aufnahme)
             k.ablage.ablegen(k.sammlung, "eingang", f"{aufnahme}.json")
+            abschluesse(k).remove(datei)  # Für die folgenden Schritte ist sie abgelegt
             continue
         standort = datei["standort"]
         for platz, (bild, inhalt) in enumerate(zip(datei["bilder"], inhalte), start=1):

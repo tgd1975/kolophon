@@ -1,10 +1,10 @@
 """Einträge für den Posteingang: Fotos, Böden, Kästen, Bücher und offene Vormerkungen."""
 from .. import bestand, ids, zeit
-from ..bestand import Bestand, Exemplar
+from ..bestand import Bestand
+from ..exemplar import Exemplar, standorte
 from ..kontext import Kontext
 from . import angaben, nummern
 from .dateien import abgelegte_aufnahmen, abschluesse
-from .silber import standorte
 
 
 def _fotos(k: Kontext, b: Bestand) -> list[tuple]:
@@ -146,7 +146,7 @@ def _vormerkungen(b: Bestand) -> list[tuple]:
 
 
 def lauf(k: Kontext) -> None:
-    b = bestand.zusammensetzen(k)
+    b = bestand.holen(k)
     soll = _fotos(k, b) + _boeden_und_kaesten(k, b)
     soll += [_buch(b, b.exemplare[n]) for n in sorted(b.exemplare)]
     nummern.fortschreiben(k, "rueckmeldungen", soll + _vormerkungen(b))

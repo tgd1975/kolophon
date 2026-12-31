@@ -40,7 +40,8 @@ def von_hand(exemplar: str, werte: dict) -> dict:
 
 
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
-              verlag: str | None, sprache: str | None, isbn: str | None) -> Wahl:
+              verlag: str | None, sprache: str | None, isbn: str | None,
+              isbn_herkunft: str = "gescannten ISBN") -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
@@ -66,7 +67,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
-        return Wahl(**wahl, gewaehlt=0, begruendung="Einziger Treffer zur gescannten ISBN")
+        return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
     text = ids.kanonisch({
         "buch": {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn},
         "ausgaben": [
