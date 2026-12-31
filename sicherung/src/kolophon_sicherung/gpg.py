@@ -3,6 +3,10 @@
 Das Passwort geht über eine eigene Pipe an gpg, nie in die Befehlszeile, die Umgebung oder ein
 Protokoll. Ohne Konfiguration des Benutzers (`--no-options`) und ohne gemerkte Passwörter
 (`--no-symkey-cache`): Sonst öffnete auch ein falsches Passwort eine eben geschriebene Datei.
+
+Jeder Aufruf hat einen eigenen, leeren Ordner statt `~/.gnupg`: Eine Datei, die nur an den
+öffentlichen Schlüssel des Besitzers verschlüsselt ist, ginge sonst ohne das Passwort auf, und
+jeder mit diesem Schlüssel könnte einen Bestand unterschieben. Solche Dateien werden abgelehnt.
 """
 import contextlib
 import os
@@ -24,6 +28,30 @@ _VERSCHLUESSELN = (
 _BLOCK = 1 << 20
 UNLESBAR = ("Die Datei lässt sich nicht entschlüsseln: falsches Passwort, beschädigt, gekürzt oder "
             "keine Sicherung von Kolophon.")
+FREMD = ("Die Datei ist (auch) für einen öffentlichen Schlüssel verschlüsselt. So eine schreibt "
+         "Kolophon nicht, sie ist keine Sicherung.")
+# Nur für neue Sicherungen; beim Lesen zählt allein, ob das Passwort stimmt
+MINDESTLAENGE = 12
+
+
+def pruefe_neues_passwort(passwort: str) -> None:
+    pruefe_passwort(passwort)
+    if len(passwort) < MINDESTLAENGE:
+        raise Abgelehnt(f"Ein neues Passwort braucht mindestens {MINDESTLAENGE} Zeichen. Gut sind vier "
+                        "bis fünf zufällige Wörter oder ein Passwortmanager.")
+
+
+@contextmanager
+def _leerer_ordner() -> Iterator[str]:
+    """Verschwindet am Ende auch bei einem Abbruch, samt dem Agenten, den gpg dafür startet."""
+    with tempfile.TemporaryDirectory(prefix="kolophon-gpg-") as ordner:  # Rechte 0700
+        try:
+            yield ordner
+        finally:
+            for was in ("--kill", "all"), ("--remove-socketdir",):
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    subprocess.run(["gpgconf", "--homedir", ordner, *was], capture_output=True,
+                                   timeout=10)
 
 
 def pruefe_passwort(passwort: str) -> None:
@@ -32,7 +60,8 @@ def pruefe_passwort(passwort: str) -> None:
 
 
 @contextmanager
-def _starte(argumente: tuple, passwort: str, meldungen: BinaryIO, **rohre) -> Iterator[subprocess.Popen]:
+def _starte(argumente: tuple, passwort: str, meldungen: BinaryIO, heim: str,
+            **rohre) -> Iterator[subprocess.Popen]:
     pruefe_passwort(passwort)
     lesen, schreiben = os.pipe()
     try:
@@ -42,7 +71,8 @@ def _starte(argumente: tuple, passwort: str, meldungen: BinaryIO, **rohre) -> It
             os.close(schreiben)
         try:
             prozess = subprocess.Popen(
-                [PROGRAMM, *_IMMER, "--passphrase-fd", str(lesen), "--status-fd", "2", *argumente],
+                [PROGRAMM, *_IMMER, "--homedir", heim, "--passphrase-fd", str(lesen),
+                 "--status-fd", "2", *argumente],
                 stderr=meldungen, pass_fds=(lesen,), **rohre)
         except FileNotFoundError:
             raise Abgelehnt("gpg (GnuPG) fehlt: sudo apt install gnupg") from None
@@ -66,8 +96,8 @@ def _zustaende(meldungen: BinaryIO) -> set[str]:
 def verschluesseln(ziel: BinaryIO, passwort: str) -> Iterator[BinaryIO]:
     """Was in den gelieferten Strom geschrieben wird, landet verschlüsselt in `ziel`."""
     fehler = "Das Verschlüsseln ist gescheitert (ist der Datenträger voll?)."
-    with tempfile.TemporaryFile() as meldungen:
-        with _starte(_VERSCHLUESSELN, passwort, meldungen, stdin=subprocess.PIPE,
+    with _leerer_ordner() as heim, tempfile.TemporaryFile() as meldungen:
+        with _starte(_VERSCHLUESSELN, passwort, meldungen, heim, stdin=subprocess.PIPE,
                      stdout=ziel) as prozess:
             try:
                 yield prozess.stdin
@@ -89,13 +119,15 @@ def entschluesseln(quelle: Path, passwort: str) -> Iterator[BinaryIO]:
     gpg liefert Text aus, bevor es ihn geprüft hat: Wer hier liest, darf nichts davon verwenden,
     was er nicht anders geprüft hat (siehe `archiv.lies`).
     """
-    with tempfile.TemporaryFile() as meldungen:
-        with _starte(("--decrypt", "--", str(quelle)), passwort, meldungen, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.PIPE) as prozess:
+    with _leerer_ordner() as heim, tempfile.TemporaryFile() as meldungen:
+        with _starte(("--decrypt", "--", str(quelle)), passwort, meldungen, heim,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as prozess:
             def pruefe():
                 while prozess.stdout.read(_BLOCK):
                     pass
                 code, zustaende = prozess.wait(), _zustaende(meldungen)
+                if "ENC_TO" in zustaende:
+                    raise Abgelehnt(FREMD)
                 # Ohne DECRYPTION_OKAY war es gar nicht verschlüsselt: gpg liefe auch dann durch
                 if code or "DECRYPTION_OKAY" not in zustaende or "BADMDC" in zustaende:
                     raise Abgelehnt(UNLESBAR)

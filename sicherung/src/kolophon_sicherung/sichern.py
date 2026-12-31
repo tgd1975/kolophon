@@ -40,7 +40,7 @@ def sichere(sammlung: str, orte: wo.Orte, tabellen, datenbank, ziel: Path, passw
             melde=lambda text: None) -> Path:
     ziel = Path(ziel).resolve()
     pruefe_ziel(ziel)
-    gpg.pruefe_passwort(passwort)
+    gpg.pruefe_neues_passwort(passwort)
     try:
         schema = schema_name(sammlung)
     except ValueError:

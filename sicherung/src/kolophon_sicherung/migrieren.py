@@ -6,7 +6,7 @@ from pathlib import Path
 from kolophon_pipeline.ablage import OrdnerAblage
 
 from . import orte as wo
-from . import sichern
+from . import gpg, sichern
 from .fehler import Abgelehnt
 
 
@@ -26,6 +26,7 @@ def migrieren(orte: wo.Orte, tabellen, datenbank, ziel: Path | None, passwort: C
                 ziel = Path(ziel).resolve()
                 sichern.pruefe_ziel(ziel)
                 geheim = passwort()
+                gpg.pruefe_neues_passwort(geheim)
                 for sammlung in stand.sammlungen():
                     melde(f"Sichere vorher die Sammlung {sammlung} ...")
                     datei = sichern.schreibe(sammlung, orte, tabellen, stand, ziel, geheim, melde)

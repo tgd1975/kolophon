@@ -3,6 +3,9 @@ import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
 import pytest
 
@@ -19,6 +22,17 @@ MARKE = "Unverschlüsselt-darf-das-nirgends-stehen"
 def keine_eigenen_listen(monkeypatch):
     """Kein Test liest die eigenen Listen des Besitzers."""
     monkeypatch.delenv("KOLOPHON_BESONDERE", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def eigenes_gnupghome(monkeypatch):
+    """GnuPG nie im Ordner des Benutzers; kurzer Pfad, weil Sockets darin liegen."""
+    ordner = tempfile.mkdtemp(prefix="kg-")
+    monkeypatch.setenv("GNUPGHOME", ordner)
+    yield Path(ordner)
+    for was in ("--kill", "all"), ("--remove-socketdir",):
+        subprocess.run(["gpgconf", "--homedir", ordner, *was], capture_output=True)
+    shutil.rmtree(ordner, ignore_errors=True)
 
 
 def kennung(name) -> str:

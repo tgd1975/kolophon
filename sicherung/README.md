@@ -23,7 +23,8 @@ uv run --project sicherung kolophon-sicherung sichern <sammlung> --ziel /media/<
 
 Der Zielordner muss schon da sein: So landet nichts am Rechner, wenn der Datenträger nicht eingehängt ist. Die
 Datei heißt `<sammlung>-<Zeit in UTC>.sicherung.gpg`; Vorhandenes wird nie überschrieben, alte Sicherungen
-löscht das Werkzeug nicht. Das Passwort wird zweimal gefragt. Am Ende liest das Werkzeug die Datei noch einmal
+löscht das Werkzeug nicht. Das Passwort wird zweimal gefragt und braucht mindestens 12 Zeichen; gut sind vier bis
+fünf zufällige Wörter oder ein Passwortmanager. Am Ende liest das Werkzeug die Datei noch einmal
 vollständig zurück und gibt ihr erst dann den Namen.
 
 Server und Pipeline dürfen dabei laufen: Die Sicherung wartet auf einen laufenden Lauf, hält den nächsten auf und

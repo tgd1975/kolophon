@@ -16,7 +16,7 @@ import psycopg
 from kolophon_pipeline import einstellungen
 from kolophon_pipeline.ablage import Unvollstaendig
 
-from . import migrieren, orte as wo, sichern, wiederherstellen
+from . import gpg, migrieren, orte as wo, sichern, wiederherstellen
 from .datenbank import Datenbank
 from .fehler import Abgelehnt
 from .sicherung import pruefe
@@ -44,10 +44,13 @@ def _argumente(argumente):
 
 def _passwort(neu: bool = False) -> str:
     if not sys.stdin.isatty():
-        return sys.stdin.readline().rstrip("\n")
-    passwort = getpass.getpass("Passwort der Sicherung: ")
-    if neu and getpass.getpass("Noch einmal: ") != passwort:
-        raise Abgelehnt("Die beiden Eingaben sind verschieden. Nichts geschrieben.")
+        passwort = sys.stdin.readline().rstrip("\n")
+    else:
+        passwort = getpass.getpass("Passwort der Sicherung: ")
+    if neu:
+        gpg.pruefe_neues_passwort(passwort)  # vor der zweiten Eingabe
+        if sys.stdin.isatty() and getpass.getpass("Noch einmal: ") != passwort:
+            raise Abgelehnt("Die beiden Eingaben sind verschieden. Nichts geschrieben.")
     return passwort
 
 
