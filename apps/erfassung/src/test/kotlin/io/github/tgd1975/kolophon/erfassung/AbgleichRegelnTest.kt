@@ -10,6 +10,9 @@ import io.github.tgd1975.kolophon.erfassung.daten.Zustand
 import io.github.tgd1975.kolophon.erfassung.ui.beobachte
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import okhttp3.mockwebserver.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -129,6 +132,69 @@ class AbgleichRegelnTest {
         u.laufe()
         assertEquals(listOf(id(2)), server.ereignisse.values.map { it.toString().substringAfter("\"exemplar\":\"").take(36) })
         assertEquals(listOf("zu_gross"), ereignisse().filter { it.zustand == Zustand.WARTET }.map { it.grund })
+    }
+
+    /** N3: Hinter drei Abgewiesenen kommt die Vormerkung trotzdem im selben Lauf an. */
+    @Test
+    fun abgewieseneEingabenHaltenSpaetereNichtAuf() {
+        repeat(3) { gib(Eingabe.Vorgemerkt(exemplar = id(1 + it), grund = "x".repeat(400))) }
+        gib(Eingabe.Vorgemerkt(exemplar = id(9)))
+        server.jsonBytes = 500
+        u.laufe()
+        assertEquals(1, server.ereignisse.size)
+        assertEquals(3, ereignisse().count { it.zustand == Zustand.WARTET })
+    }
+
+    /** N3: Unter den Abgewiesenen kommt jede wieder an die Reihe. */
+    @Test
+    fun jedeAbgewieseneWirdWiederVersucht() {
+        repeat(3) { gib(Eingabe.Vorgemerkt(exemplar = id(1 + it), grund = "x".repeat(500))) }
+        gib(Eingabe.Vorgemerkt(exemplar = id(4), grund = "x".repeat(200)))
+        server.jsonBytes = 400
+        u.laufe()
+        // Jetzt passt die vierte durch die Grenze, die drei großen nicht.
+        server.jsonBytes = 620
+        repeat(2) { u.laufe() }
+        assertTrue(server.ereignisse.values.any { id(4) in it.toString() })
+    }
+
+    /** SN2: Was am Handy nicht mehr lesbar wäre, wird nicht gespeichert und zählt als unlesbar. */
+    @Test
+    fun zuGrosseUndZuTiefeEintraegeWerdenNichtGespeichert() {
+        fun eintrag(n: Int, daten: String) = Json.parseToJsonElement(
+            """{"nummer":$n,"art":"buch","kennung":"${id(n)}","zeitpunkt":"2027-01-01T00:00:00Z",
+            "geloescht":false,"daten":$daten}""",
+        ) as JsonObject
+        server.rueckmeldungen += eintrag(1, """{"titel":"${"x".repeat(5_000)}"}""")
+        server.rueckmeldungen += eintrag(2, """{"a":""" + "[".repeat(40) + "]".repeat(40) + "}")
+        // Ein Server, der sich nicht an den Vertrag hält: an der Schemaprüfung vorbei.
+        val seite = """{"eintraege":${server.rueckmeldungen},"naechste":2,"weitere":false}"""
+        server.stoerung = {
+            if (it == "GET /v1/results") {
+                MockResponse().setHeader("Content-Type", "application/json").setBody(seite)
+            } else {
+                null
+            }
+        }
+        val abgleich = Abgleich(
+            u.db, u.dateien, u.klient(), u.uhr, "probe-a", Schwellen(eintragBytes = 2_000, eintragTiefe = 16),
+        )
+        runBlocking { abgleich.laufe() }
+        val gespeichert = runBlocking { u.zugriff.eintraege() }
+        assertEquals(2, gespeichert.size)
+        assertTrue(gespeichert.all { it.daten.length < 100 })
+        assertEquals(2, stand().unlesbar)
+    }
+
+    /** TN4: Geht die Uhr weit neben der des Servers, steht das im Stand. */
+    @Test
+    fun abweichendeUhrStehtImStand() {
+        u.uhr.vorlauf = 3_600_000
+        u.laufe()
+        assertTrue(stand().uhrAbweichung!! > 3_000_000)
+        u.uhr.vorlauf = 0
+        u.laufe()
+        assertEquals(null, stand().uhrAbweichung)
     }
 
     /** T6: Uhr 1 h vor, abgelehnt; später angenommen, Antwort verloren; dann wird die Uhr richtig gestellt. */

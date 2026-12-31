@@ -95,6 +95,9 @@ data class EreignisZeile(
     val abweichung: Long? = null,
 )
 
+/** Steht statt der Daten eines Eintrags, der zu groß war, um ihn zu speichern. */
+const val ABGEWIESEN = "null"
+
 object Quelle {
     const val RUECKMELDUNG = "rueckmeldung"
     const val AENDERUNG = "aenderung"

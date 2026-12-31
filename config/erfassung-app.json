@@ -6,5 +6,9 @@
   "verkauf_minuten": 5,
   "uhr_richtig_sekunden": 60,
   "freigabe_je_ereignis": 200,
-  "abgleich_sekunden": 20
+  "abgleich_sekunden": 20,
+  "abgewiesene_je_lauf": 3,
+  "rohbild_versuche": 3,
+  "eintrag_bytes_hoechstens": 1000000,
+  "eintrag_tiefe_hoechstens": 32
 }

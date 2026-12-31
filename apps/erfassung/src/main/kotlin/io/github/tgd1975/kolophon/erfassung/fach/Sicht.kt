@@ -14,6 +14,7 @@ import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
+import io.github.tgd1975.kolophon.erfassung.daten.ABGEWIESEN
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EintragZeile
 import io.github.tgd1975.kolophon.erfassung.daten.EreignisZeile
@@ -372,7 +373,7 @@ object Sicht {
             // Eine Art, die diese App noch nicht kennt, ist kein Fehler.
             else -> null
         }
-        leser != null && lies(leser, e.daten) == null
+        e.daten == ABGEWIESEN || leser != null && lies(leser, e.daten) == null
     }
 
     /** ISBN-Listen ohne diese und ohne gesperrte Bücher; leere Listen entfallen. */

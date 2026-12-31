@@ -28,7 +28,8 @@ android {
         buildConfigField("int", "ABGLEICH_SEKUNDEN", "${konfiguration.getValue("abgleich_sekunden")}")
         for (name in listOf(
             "pruefsumme_versuche", "vorschlaege_hoechstens", "verkauf_minuten", "uhr_richtig_sekunden",
-            "freigabe_je_ereignis",
+            "freigabe_je_ereignis", "abgewiesene_je_lauf", "rohbild_versuche", "eintrag_bytes_hoechstens",
+            "eintrag_tiefe_hoechstens",
         )) {
             buildConfigField("int", name.uppercase(), "${konfiguration.getValue(name)}")
         }

@@ -16,6 +16,7 @@ import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Werte
 import io.github.tgd1975.kolophon.api.Zeit
 import io.github.tgd1975.kolophon.erfassung.BuildConfig
+import io.github.tgd1975.kolophon.erfassung.daten.ABGEWIESEN
 import io.github.tgd1975.kolophon.erfassung.daten.AblageZeile
 import io.github.tgd1975.kolophon.erfassung.daten.AufnahmeZeile
 import io.github.tgd1975.kolophon.erfassung.daten.BildZeile
@@ -56,6 +57,9 @@ data class Schwellen(
     val pruefsummeVersuche: Int = BuildConfig.PRUEFSUMME_VERSUCHE,
     val vorschlaegeHoechstens: Int = BuildConfig.VORSCHLAEGE_HOECHSTENS,
     val verkaufMinuten: Int = BuildConfig.VERKAUF_MINUTEN,
+    val abgewieseneJeLauf: Int = BuildConfig.ABGEWIESENE_JE_LAUF,
+    val eintragBytes: Int = BuildConfig.EINTRAG_BYTES_HOECHSTENS,
+    val eintragTiefe: Int = BuildConfig.EINTRAG_TIEFE_HOECHSTENS,
 )
 
 /** Namen der Werte in der Tabelle ablage. */
@@ -216,10 +220,12 @@ class Abgleich(
     )
 
     private suspend fun sendeEreignisse(info: Info): Boolean {
+        // Neue zuerst: Was der Server schon einmal nicht genommen hat, hält sie nicht auf.
         var rest = z.ereignisse().filter { it.zustand == Zustand.WARTET && it.sammlung == sammlung }
+            .sortedBy { it.grund != null }
         var hoechstens = EREIGNISSE_JE_STAPEL
         var zeitFalsch = false
-        var einzeln = 0
+        var wiederAbgewiesen = 0
         abgewiesen = null
         while (rest.isNotEmpty()) {
             val stapel = packe(rest, hoechstens, info.grenzen.json_bytes)
@@ -230,12 +236,16 @@ class Abgleich(
                     hoechstens = stapel.size / 2
                     continue
                 }
-                // Es bleibt für später liegen; Fotos und Rückmeldungen gehen trotzdem.
-                z.aendere(stapel.single().copy(grund = antwort.code, meldung = antwort.meldung))
+                // Es bleibt für später liegen; Fotos und Rückmeldungen gehen trotzdem. Ans Ende
+                // gestellt, kommt unter den Abgewiesenen jede wieder an die Reihe.
+                val zeile = stapel.single()
+                val ende = (z.letzteReihenfolge() ?: 0) + 1
+                z.aendere(zeile.copy(grund = antwort.code, meldung = antwort.meldung, reihenfolge = ende))
                 abgewiesen = antwort.code
                 rest = rest.drop(1)
                 hoechstens = EREIGNISSE_JE_STAPEL
-                if (++einzeln >= ABGEWIESENE_JE_LAUF) break
+                // Nur erneute Versuche sind begrenzt.
+                if (zeile.grund != null && ++wiederAbgewiesen >= schwellen.abgewieseneJeLauf) break
                 continue
             }
             val ergebnisse = wert(antwort).ergebnisse
@@ -496,12 +506,28 @@ class Abgleich(
         zeitpunkt: String,
         daten: JsonObject?,
     ) {
+        // Auch die übrigen Spalten dürfen keine Zeile sprengen.
+        val schluessel = kennung.takeIf { it.length <= KURZ } ?: Dateien.sha256(kennung.toByteArray())
         if (daten == null) {
-            z.loescheEintrag(quelle, art, kennung)
+            z.loescheEintrag(quelle, art.take(KURZ), schluessel)
         } else {
             val neu = quelle == Quelle.RUECKMELDUNG
-            z.setze(EintragZeile(quelle, art, kennung, nummer, zeitpunkt, daten.toString(), neu))
+            val text = speicherbar(daten) ?: ABGEWIESEN
+            z.setze(EintragZeile(quelle, art.take(KURZ), schluessel, nummer, zeitpunkt.take(KURZ), text, neu))
         }
+    }
+
+    /** null, wenn sich der Eintrag am Handy nicht mehr lesen ließe: zu tief geschachtelt oder zu groß. */
+    private fun speicherbar(daten: JsonObject): String? {
+        // Ebene für Ebene, ohne Rekursion: Sie ist es, die an der Tiefe scheitert.
+        var ebene: List<JsonElement> = listOf(daten)
+        var tiefe = 0
+        while (ebene.isNotEmpty()) {
+            if (++tiefe > schwellen.eintragTiefe) return null
+            ebene = ebene.flatMap { (it as? JsonObject)?.values ?: it as JsonArray }
+                .filter { it is JsonObject || it is JsonArray }
+        }
+        return daten.toString().takeIf { it.toByteArray().size <= schwellen.eintragBytes }
     }
 
     private suspend fun hole(
@@ -607,8 +633,8 @@ class Abgleich(
         /** Grenze des Vertrags für einen Stapel. */
         const val EREIGNISSE_JE_STAPEL = 500
 
-        /** So viele einzeln abgewiesene Eingaben, dann wartet der Rest auf den nächsten Lauf. */
-        const val ABGEWIESENE_JE_LAUF = 3
+        /** Höchstlänge der Spalten neben den Daten eines Eintrags. */
+        const val KURZ = 200
         val PRUEFSUMME = Regex("[0-9a-f]{64}")
     }
 }
