@@ -1,0 +1,218 @@
+"""Modell und Kataloge: Anfrageform, Antworten lesen, Ausfälle. Kein Aufruf geht ins Netz."""
+import io
+import json
+import urllib.error
+import urllib.request
+from urllib.parse import parse_qs, urlsplit
+
+import kolophon_contracts as vertrag
+import pytest
+
+from hilfen import Speicher, Uhr, WURZEL, CONFIG
+from kolophon_pipeline import konfiguration
+from kolophon_pipeline.kataloge import KatalogDienst, netz, vorhandene
+from kolophon_pipeline.kataloge.basis import Suche
+from kolophon_pipeline.mistral import Mistral, lies_antwort
+from kolophon_pipeline.modell import Anfrage, ModellLehntAb, ModellNichtErreichbar
+from kolophon_pipeline.tabellen import Tabellen
+
+DNB = """<?xml version="1.0"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><records><record><recordData>
+<record xmlns="http://www.loc.gov/MARC21/slim">
+ <controlfield tag="001">1000000001</controlfield>
+ <datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783000000010</subfield></datafield>
+ <datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield><subfield code="h">fre</subfield></datafield>
+ <datafield tag="100" ind1="1" ind2=" "><subfield code="a">Erfunden, Erna</subfield><subfield code="4">aut</subfield></datafield>
+ <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Ausgedacht, Anton</subfield><subfield code="4">trl</subfield></datafield>
+ <datafield tag="245" ind1="1" ind2="0"><subfield code="a">\x98Die\x9c Schule der Nebel</subfield></datafield>
+ <datafield tag="264" ind1=" " ind2="1"><subfield code="b">Erfundener Verlag</subfield><subfield code="c">[1998]</subfield></datafield>
+</record></recordData></record></records></searchRetrieveResponse>"""
+
+BNF = """<?xml version="1.0"?>
+<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:records><srw:record>
+<srw:recordData><oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/">
+ <dc:identifier>https://catalogue.bnf.fr/ark:/12148/cb00000000x</dc:identifier>
+ <dc:identifier>ISBN 9783000000010</dc:identifier>
+ <dc:title>L'école des brumes / Erna Inventée</dc:title>
+ <dc:creator>Inventée, Erna (1950-....). Auteur du texte</dc:creator>
+ <dc:contributor>Imaginé, Antoine. Traducteur</dc:contributor>
+ <dc:publisher>Éditions inventées (Paris)</dc:publisher>
+ <dc:date>1998</dc:date><dc:language>fre</dc:language>
+</oai_dc:dc></srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>"""
+
+OPEN_LIBRARY = json.dumps({"docs": [{"title": "Werk", "author_name": ["Erna Erfunden"], "editions": {
+    "docs": [{"key": "/books/OL1M", "title": "The School of Mists", "publisher": ["Invented Press"],
+              "publish_date": ["March 1998"], "isbn": ["3000000013", "9783000000010"],
+              "language": ["eng"]}]}}]})
+
+
+def test_dnb_liest_marc():
+    (satz,) = vorhandene()["dnb"].lies(DNB)
+    assert satz["titel"] == "Die Schule der Nebel"
+    assert (satz["autoren"], satz["uebersetzer"]) == (["Erfunden, Erna"], ["Ausgedacht, Anton"])
+    assert (satz["verlag"], satz["erscheinungsjahr"]) == ("Erfundener Verlag", 1998)
+    assert (satz["isbn"], satz["sprache"], satz["originalsprache"]) == ("9783000000010", "de", "fr")
+    assert (satz["quelle"], satz["katalognummer"]) == ("dnb", "1000000001")
+
+
+def test_bnf_liest_dublin_core():
+    (satz,) = vorhandene()["bnf"].lies(BNF)
+    assert satz["titel"] == "L'école des brumes"
+    assert (satz["autoren"], satz["uebersetzer"]) == (["Inventée, Erna"], ["Imaginé, Antoine"])
+    assert (satz["verlag"], satz["erscheinungsjahr"], satz["sprache"]) == ("Éditions inventées", 1998, "fr")
+    assert (satz["isbn"], satz["katalognummer"]) == ("9783000000010", "12148/cb00000000x")
+
+
+def test_open_library_liest_die_passende_ausgabe():
+    (satz,) = vorhandene()["openlibrary"].lies(OPEN_LIBRARY)
+    assert (satz["titel"], satz["autoren"], satz["verlag"]) == (
+        "The School of Mists", ["Erna Erfunden"], "Invented Press")
+    assert (satz["erscheinungsjahr"], satz["isbn"], satz["sprache"], satz["katalognummer"]) == (
+        1998, "9783000000010", "en", "OL1M")
+
+
+@pytest.mark.parametrize("name", ["dnb", "bnf", "openlibrary"])
+@pytest.mark.parametrize("antwort", [
+    "", "<html>Fehlerseite</html>", '<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>', '{"docs": 1}', "[" * 9999,
+])
+def test_unbrauchbare_katalogantwort(name, antwort):
+    with pytest.raises(ValueError):
+        vorhandene()[name].lies(antwort)
+
+
+@pytest.mark.parametrize("name", ["dnb", "bnf", "openlibrary"])
+def test_abfrage_bleibt_ein_wert(name):
+    """Gelesenes kann die Abfrage nicht umbauen: Anführungszeichen und Steuerzeichen fallen weg."""
+    boese = 'x" or mat=alle &recordSchema=x\n'
+    url = vorhandene()[name].url(Suche(titel=boese, autor=boese), 5)
+    teile = urlsplit(url)
+    assert url.startswith("https://") and teile.netloc in (
+        "services.dnb.de", "catalogue.bnf.fr", "openlibrary.org")
+    werte = parse_qs(teile.query)
+    for abfrage in werte.get("query", []):
+        assert abfrage.count('"') == 4 and "\n" not in abfrage
+    assert werte.get("recordSchema", ["x"])[0] != "x" or name == "openlibrary"
+
+
+def _dienst(abruf, speicher):
+    konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+    tabellen = Tabellen(speicher, "probe")
+    return KatalogDienst(tabellen, konfig.kataloge, abruf, Uhr(), schlaf=lambda s: None)
+
+
+def test_ausfall_wird_einmal_je_lauf_bemerkt_und_spaeter_nachgeholt():
+    speicher, abrufe = Speicher(), []
+
+    def aus(url):
+        abrufe.append(url)
+        raise netz.KatalogNichtErreichbar("URLError")
+
+    dienst = _dienst(aus, speicher)
+    assert dienst.frage("openlibrary", Suche(titel="a")) is None
+    assert dienst.frage("openlibrary", Suche(titel="b")) is None
+    dienst.spuelen()
+    assert len(abrufe) == 1
+
+    dienst = _dienst(lambda url: (200, OPEN_LIBRARY), speicher)
+    assert dienst.frage("openlibrary", Suche(titel="a")).saetze[0]["katalognummer"] == "OL1M"
+    dienst.spuelen()
+    assert sorted(z["status"] or 0 for z in speicher.lesen("probe", "katalogantworten")) == [0, 200]
+    # Gespeichertes geht nie noch einmal hinaus
+    assert _dienst(None, speicher).gespeichert("openlibrary", Suche(titel="a")) is not None
+
+
+def test_dauerhafter_fehler_wird_nicht_endlos_gefragt():
+    speicher, abrufe = Speicher(), []
+
+    def kaputt(url):
+        abrufe.append(url)
+        return 503, ""
+
+    for _ in range(5):
+        dienst = _dienst(kaputt, speicher)
+        dienst.frage("openlibrary", Suche(titel="a"))
+        dienst.spuelen()
+    assert len(abrufe) == 3
+
+
+def test_anfragen_an_eine_quelle_haben_abstand():
+    konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+    pausen = []
+    dienst = KatalogDienst(Tabellen(Speicher(), "probe"), konfig.kataloge,
+                           lambda url: (200, OPEN_LIBRARY), Uhr(), schlaf=pausen.append)
+    dienst.frage("openlibrary", Suche(titel="a"))
+    dienst.frage("openlibrary", Suche(titel="b"))
+    assert len(pausen) == 1 and pausen[0] == pytest.approx(
+        konfig.kataloge["openlibrary"]["abstand_sekunden"], abs=0.2)
+
+
+# --- Mistral ---
+
+ANFRAGE = Anfrage(aufgabe="ruecken_lesen", modell="erfunden-1", prompt="Lies den Rücken.",
+                  schema=vertrag.schema("ki/ruecken_lesen"), ausgabe_token_hoechstens=600, bild=b"\xff\xd8x")
+
+
+class _Netz:
+    """Statt `urlopen`: merkt sich die Sendung und liefert, was vorgegeben ist."""
+
+    def __init__(self, antwort):
+        self.antwort, self.sendungen = antwort, []
+
+    def __call__(self, sendung, timeout):
+        self.sendungen.append(sendung)
+        if isinstance(self.antwort, Exception):
+            raise self.antwort
+        return io.BytesIO(self.antwort)
+
+
+def _mistral():
+    return Mistral("https://api.example.invalid/v1/chat/completions", "nur-ein-testwert", 5)
+
+
+def test_mistral_schickt_schema_bild_und_auftrag_getrennt(monkeypatch):
+    netz_ersatz = _Netz(json.dumps({"choices": [{"message": {"content": '{"a":1}'}}],
+                                    "usage": {"prompt_tokens": 11, "completion_tokens": 3}}).encode())
+    monkeypatch.setattr(urllib.request, "urlopen", netz_ersatz)
+    antwort = _mistral().frage(ANFRAGE)
+    assert (antwort.inhalt, antwort.eingabe_token, antwort.ausgabe_token) == ('{"a":1}', 11, 3)
+    (sendung,) = netz_ersatz.sendungen
+    koerper = json.loads(sendung.data)
+    assert (koerper["model"], koerper["max_tokens"], koerper["temperature"]) == ("erfunden-1", 600, 0)
+    assert koerper["messages"][0] == {"role": "system", "content": "Lies den Rücken."}
+    (bild,) = koerper["messages"][1]["content"]
+    assert bild["image_url"].startswith("data:image/jpeg;base64,")
+    schema = koerper["response_format"]["json_schema"]
+    assert schema["strict"] and "$schema" not in schema["schema"]
+    assert sendung.get_header("Authorization") == "Bearer nur-ein-testwert"
+
+
+def test_mistral_schluessel_geht_nur_ueber_https():
+    with pytest.raises(ValueError):
+        Mistral("http://api.example.invalid", "x", 5)
+
+
+def _http(code):
+    return urllib.error.HTTPError("https://x", code, "Text mit nur-ein-testwert", {}, io.BytesIO(b""))
+
+
+@pytest.mark.parametrize("fehler, erwartet, abgerechnet", [
+    (_http(401), ModellNichtErreichbar, False),
+    (_http(429), ModellNichtErreichbar, False),
+    (_http(500), ModellNichtErreichbar, False),
+    (_http(400), ModellLehntAb, None),
+    (TimeoutError(), ModellNichtErreichbar, True),
+    (urllib.error.URLError("weg"), ModellNichtErreichbar, False),
+])
+def test_mistral_fehler_nennen_keine_inhalte(monkeypatch, fehler, erwartet, abgerechnet):
+    monkeypatch.setattr(urllib.request, "urlopen", _Netz(fehler))
+    with pytest.raises(erwartet) as gefangen:
+        _mistral().frage(ANFRAGE)
+    assert "testwert" not in str(gefangen.value)
+    if abgerechnet is not None:
+        assert gefangen.value.abgerechnet == abgerechnet
+
+
+@pytest.mark.parametrize("roh", [b"", b"[]", b'{"choices": []}', b'{"choices": [{}]}'])
+def test_mistral_unerwartete_form_ergibt_eine_leere_antwort(roh):
+    assert lies_antwort(roh).inhalt is None
