@@ -19,7 +19,14 @@
           "sicherheit": null
         },
         {
-          "art_des_werts": null,
+          "art_des_werts": "bibliophil",
+          "grund": "Signiert",
+          "beleg": "Signatur im Impressum",
+          "quelle": "ki",
+          "sicherheit": 0.6
+        },
+        {
+          "art_des_werts": "unbestimmt",
           "grund": null,
           "beleg": null,
           "quelle": "hand",
@@ -27,7 +34,8 @@
         }
       ],
       "entscheidung": null,
-      "entschieden": null
+      "entschieden": null,
+      "notiz": null
     }
   ]
 }

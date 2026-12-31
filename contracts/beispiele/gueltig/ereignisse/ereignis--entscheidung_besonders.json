@@ -6,7 +6,10 @@
   "art": "entscheidung_besonders",
   "daten": {
     "exemplar": "00000000-0000-4000-8000-000000000021",
-    "entscheidung": "behalten",
+    "entscheidung": "doch_verkaufen",
+    "arten": [
+      "bibliophil"
+    ],
     "notiz": null
   }
 }

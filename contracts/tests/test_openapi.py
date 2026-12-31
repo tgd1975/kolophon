@@ -17,6 +17,7 @@ AUFRUFE = {
     ("get", "/v1/changes"),
     ("post", "/v1/events"),
     ("get", "/v1/images/{hash}"),
+    ("get", "/v1/verkauf/vorschlaege"),
     ("get", "/v1/verkauf/listen"),
     ("get", "/v1/verkauf/besondere"),
     ("get", "/v1/verkauf/kennzahlen"),

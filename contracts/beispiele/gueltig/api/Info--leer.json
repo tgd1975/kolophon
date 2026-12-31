@@ -19,5 +19,11 @@
   "stand": null,
   "datenbestand": "00000000-0000-4000-8000-000000000061",
   "letzte_aenderung": 0,
-  "letzte_rueckmeldung": 0
+  "letzte_rueckmeldung": 0,
+  "grenzen": {
+    "bild_bytes": 1000000,
+    "bild_pixel": 1000000,
+    "bilder_je_aufnahme": 100,
+    "json_bytes": 100000
+  }
 }

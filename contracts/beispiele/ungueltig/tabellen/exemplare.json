@@ -20,5 +20,8 @@
   "breite_relativ": 0.05,
   "hoehe_relativ": 0.8,
   "signiert": null,
-  "widmung": null
+  "widmung": null,
+  "gattung": null,
+  "merkmale": [],
+  "katalogtreffer": null
 }

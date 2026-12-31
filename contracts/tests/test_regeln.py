@@ -93,7 +93,9 @@ def test_unlesbares_buch_im_posteingang():
     assert not vertrag.ist_gueltig("api/BuchMeldung", buch | {"titel": ""})
 
 
-@pytest.mark.parametrize("aufgabe", ["buchruecken_finden", "ruecken_lesen", "ausgabe_waehlen"])
+@pytest.mark.parametrize(
+    "aufgabe", ["buchruecken_finden", "ruecken_lesen", "ausgabe_waehlen", "seite_lesen", "buch_einordnen"]
+)
 def test_ki_antworten_sind_geschlossen_und_ohne_verweise(aufgabe):
     """Für strukturierte Ausgaben: jedes Objekt geschlossen, jedes Feld Pflicht, kein $ref."""
 
@@ -140,7 +142,7 @@ def test_aenderungsnummern_sind_bigint(name):
 
 def test_hoechstens_100_isbn_je_liste():
     eintrag = {"isbn": "9780000000002", "exemplar": UUID, "titel": None, "standort": {"kasten": "K01"}, "paket": None}
-    seite = {"stand": ZEIT, "listen": [{"liste": 1, "weg": "ankauf", "eintraege": [eintrag] * 100}]}
+    seite = {"stand": ZEIT, "listen": [{"liste": 1, "weg": "verkaufen", "eintraege": [eintrag] * 100}]}
     vertrag.pruefe("api/IsbnListen", seite)
     seite["listen"][0]["eintraege"].append(eintrag)
     assert not vertrag.ist_gueltig("api/IsbnListen", seite)

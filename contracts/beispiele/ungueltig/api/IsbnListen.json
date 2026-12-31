@@ -3,7 +3,7 @@
   "listen": [
     {
       "liste": 1,
-      "weg": "ankauf",
+      "weg": "verkaufen",
       "eintraege": [
         {
           "isbn": "123",

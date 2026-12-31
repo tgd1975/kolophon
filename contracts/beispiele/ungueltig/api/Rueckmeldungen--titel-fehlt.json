@@ -100,8 +100,36 @@
       "kennung": "00000000-0000-4000-8000-000000000022",
       "geloescht": true,
       "daten": null
+    },
+    {
+      "nummer": 6,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000023",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000023",
+        "aufnahme": null,
+        "standort": {
+          "kasten": "K03",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 3
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": null,
+        "titel": "Die Gezeiten",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": null
+      }
     }
   ],
-  "naechste": 5,
+  "naechste": 6,
   "weitere": false
 }

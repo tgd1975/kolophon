@@ -1,0 +1,42 @@
+{
+  "stand": "2030-03-04T09:20:00Z",
+  "eintraege": [
+    {
+      "exemplar": "00000000-0000-4000-8000-000000000021",
+      "standort": {
+        "kasten": "K03",
+        "boden": "B2"
+      },
+      "titel": "Die Gezeiten der Papierstadt",
+      "autoren": [
+        "Aurelia Fantasius"
+      ],
+      "ruecken_bild": null,
+      "weg": "verkaufen",
+      "hinweis": "scannen",
+      "begruendung": "ISBN wahrscheinlich, Belletristik",
+      "zurueckgehalten": false,
+      "isbn": "9780000000002",
+      "status": "verkaufen"
+    },
+    {
+      "exemplar": "00000000-0000-4000-8000-000000000022",
+      "standort": {
+        "kasten": "K03",
+        "boden": "B2"
+      },
+      "titel": "Die Gezeiten der Papierstadt",
+      "autoren": [
+        "Aurelia Fantasius"
+      ],
+      "ruecken_bild": null,
+      "weg": "verkaufen",
+      "hinweis": null,
+      "begruendung": "ISBN wahrscheinlich, Belletristik",
+      "zurueckgehalten": true,
+      "isbn": "9780000000002",
+      "status": "zurueckgehalten"
+    }
+  ],
+  "weiter": "seite-2"
+}

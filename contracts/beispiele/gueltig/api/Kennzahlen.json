@@ -25,6 +25,11 @@
       "art_des_werts": "bibliophil",
       "anzahl": 2,
       "offen": 1
+    },
+    {
+      "art_des_werts": "unbestimmt",
+      "anzahl": 1,
+      "offen": 1
     }
   ],
   "offene_pruefungen": 9,
