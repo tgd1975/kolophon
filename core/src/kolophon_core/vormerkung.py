@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from .besondere import Art
+
 
 class Entscheidungsart(StrEnum):
     BEHALTEN = "behalten"
@@ -20,6 +22,17 @@ class Entscheidung:
     art: Entscheidungsart
     zeitpunkt: datetime
     arten: frozenset[str] = frozenset()  # Arten der Gründe, die er dabei gesehen hat
+
+
+def entscheidung_aus(wert, zeitpunkt: datetime) -> Entscheidung | None:
+    """Aus dem Wert des Felds "entscheidung". Unbekanntes heißt „nicht entschieden“."""
+    wert = wert if isinstance(wert, tuple) else (wert, None)
+    if len(wert) != 2 or wert[0] not in tuple(Entscheidungsart):
+        return None
+    arten = wert[1] if isinstance(wert[1], tuple) else ()
+    return Entscheidung(
+        Entscheidungsart(wert[0]), zeitpunkt, frozenset(a for a in arten if a in tuple(Art))
+    )
 
 
 def deckt(entscheidung: Entscheidung | None, art: str) -> bool:

@@ -20,9 +20,12 @@ class Ereignis:
     zeitpunkt: datetime
     feld: str
     wert: Wert
+    empfangen: datetime | None = None  # beim Server, Spalte `ereignisse.empfangen`
 
     def __post_init__(self):
         _mit_zeitzone(self.zeitpunkt)
+        if self.empfangen is not None:
+            _mit_zeitzone(self.empfangen)
 
 
 @dataclass(frozen=True)

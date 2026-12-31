@@ -106,7 +106,7 @@ Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus 
 | `antiquariat` | `antiquariat` | ja |
 | `doch_verkaufen` für alle Gründe | aus dem Verkaufsweg | nein |
 
-`abgegeben` bleibt `abgegeben`, spätere Gründe wirken darauf nicht zurück. Ein jüngeres `status_geaendert` gilt über der Tabelle, hebt aber keine Sperre auf.
+`abgegeben` bleibt `abgegeben`, spätere Gründe wirken darauf nicht zurück. Nur ein Mensch nimmt es zurück, mit `status_geaendert` und nur auf `offen`. Ein jüngeres `status_geaendert` gilt über der Tabelle, hebt aber keine Sperre auf.
 
 Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 

@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from .besondere import art_der_vormerkung
 from .korrekturen import Ereignis, einmalig
-from .vormerkung import Entscheidung, Entscheidungsart, unentschieden
+from .vormerkung import Entscheidung, Entscheidungsart, entscheidung_aus, unentschieden
 
 
 class Status(StrEnum):
@@ -22,23 +22,6 @@ class Status(StrEnum):
 
 _IM_UMLAUF = {Status.OFFEN, Status.ZURUECKGEHALTEN, Status.VERKAUFEN, Status.ANTIQUARIAT,
               Status.SPENDEN, Status.ENTNOMMEN}
-_ERLAUBT = {
-    # Ohne Status von Hand steht ein Buch über den Weg der Regeln schon in der Liste
-    Status.OFFEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    # Solange die Sperre gilt, verhindert sie das Abgeben, siehe GESPERRT_BIS_ZUR_ENTSCHEIDUNG
-    Status.ZURUECKGEHALTEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    Status.VERKAUFEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    Status.ANTIQUARIAT: _IM_UMLAUF | {Status.ABGEGEBEN},
-    Status.SPENDEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    # Zurücklegen, weitergeben oder doch verkaufen, auch nach einer Entscheidung (contracts/: Ein
-    # jüngerer Status von Hand gilt). Die Sperre besonderer Bücher hebt das nicht auf.
-    Status.ENTNOMMEN: _IM_UMLAUF | {Status.ABGEGEBEN},
-    # Das Buch ist weg
-    Status.ABGEGEBEN: set(),
-    Status.VORHANDEN: {Status.ABGEGEBEN},
-}
-
-
 # Solange ein vorgemerktes Buch unentschieden ist, kommt es in keinen dieser Status
 GESPERRT_BIS_ZUR_ENTSCHEIDUNG = frozenset(
     {Status.VERKAUFEN, Status.ANTIQUARIAT, Status.SPENDEN, Status.ABGEGEBEN}
@@ -61,8 +44,18 @@ class Verlauf:
 
 
 def wechsel_erlaubt(von: Status, nach: Status) -> bool:
-    """Wechsel von Hand. Denselben Status noch einmal zu setzen, ändert nichts."""
-    return von == nach or nach in _ERLAUBT[von]
+    """Wechsel von Hand. Denselben Status noch einmal zu setzen, ändert nichts.
+
+    Ein jüngerer Status von Hand gilt (contracts/); die Sperre besonderer Bücher hebt er
+    nicht auf. Abgegeben nimmt nur ein Mensch zurück, und nur auf „offen“.
+    """
+    if von == nach:
+        return True
+    if von == Status.ABGEGEBEN:
+        return nach == Status.OFFEN
+    if von == Status.VORHANDEN:
+        return nach == Status.ABGEGEBEN
+    return nach in _IM_UMLAUF | {Status.ABGEGEBEN}
 
 
 def status_nach_entscheidung(art: Entscheidungsart, weg: Status) -> Status:
@@ -93,16 +86,17 @@ def status_verlauf(
     Entscheidung „doch verkaufen“.
     """
     status, wechsel, abgelehnt, von_hand = start, [], [], False
-    marken: list[tuple[datetime, str]] = []  # Vormerkungen von Hand: wann und welche Art
+    marken: list[tuple[datetime, str, datetime]] = []  # von Hand: wann, Art, eingetroffen
     entscheidung = None
     zaehlen = ("status", "entscheidung", "vorgemerkt")
     for ereignis in einmalig(e for e in ereignisse if e.feld in zaehlen):
         nach = None
         if ereignis.feld == "vorgemerkt":
-            marken.append((ereignis.zeitpunkt, art_der_vormerkung(ereignis.wert)))
+            marken.append(
+                (ereignis.zeitpunkt, art_der_vormerkung(ereignis.wert), _eingang(ereignis)))
         elif ereignis.feld == "entscheidung":
             # Eine unbekannte Entscheidung heißt: nicht entschieden
-            entscheidung = _entscheidung(ereignis)
+            entscheidung = entscheidung_aus(ereignis.wert, ereignis.zeitpunkt)
             if entscheidung is None:
                 abgelehnt.append(ereignis)
             elif status not in (Status.ABGEGEBEN, Status.VORHANDEN):
@@ -110,9 +104,13 @@ def status_verlauf(
                 if not _offen(marken, entscheidung):
                     nach, von_hand = status_nach_entscheidung(entscheidung.art, weg), True
         else:
-            ziel = _wert(Status, ereignis.wert)
+            ziel = next((s for s in Status if s.value == ereignis.wert), None)
+            bekannt = marken
+            if ziel == Status.ABGEGEBEN:
+                # Der Server hat es angenommen: Was erst später eintraf, nimmt es nicht zurück
+                bekannt = [m for m in marken if m[2] <= _eingang(ereignis)]
             gesperrt = ziel != status and (
-                (ziel in GESPERRT_BIS_ZUR_ENTSCHEIDUNG and _offen(marken, entscheidung))
+                (ziel in GESPERRT_BIS_ZUR_ENTSCHEIDUNG and _offen(bekannt, entscheidung))
                 or (ziel == Status.VERKAUFEN and entscheidung is not None
                     and entscheidung.art != Entscheidungsart.DOCH_VERKAUFEN)
             )
@@ -130,18 +128,10 @@ def _offen(marken: list, entscheidung: Entscheidung | None) -> bool:
     """Ist eine Vormerkung von Hand noch nicht entschieden?"""
     if not marken:
         return False
-    zeitpunkt, art = max(marken)
-    return unentschieden({a for _, a in marken}, zeitpunkt, art, entscheidung)
+    zeitpunkt, art, _ = max(marken)
+    return unentschieden({a for _, a, _ in marken}, zeitpunkt, art, entscheidung)
 
 
-def _entscheidung(ereignis: Ereignis) -> Entscheidung | None:
-    wert = ereignis.wert if isinstance(ereignis.wert, tuple) else (ereignis.wert, None)
-    art = _wert(Entscheidungsart, wert[0]) if len(wert) == 2 else None
-    if art is None:
-        return None
-    arten = wert[1] if isinstance(wert[1], tuple) else ()
-    return Entscheidung(art, ereignis.zeitpunkt, frozenset(a for a in arten if isinstance(a, str)))
-
-
-def _wert(aufzaehlung, wert):
-    return next((e for e in aufzaehlung if e.value == wert), None)
+def _eingang(ereignis: Ereignis) -> datetime:
+    """Ohne Angabe gilt ein Ereignis als sofort beim Server."""
+    return ereignis.empfangen or ereignis.zeitpunkt

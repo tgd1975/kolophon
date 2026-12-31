@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -26,6 +27,7 @@ def ereignis(kennung, minuten, wert):
         (S.ANTIQUARIAT, S.ABGEGEBEN), (S.SPENDEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.OFFEN),
         (S.OFFEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.ABGEGEBEN), (S.ENTNOMMEN, S.VERKAUFEN),
         (S.ZURUECKGEHALTEN, S.ABGEGEBEN), (S.VERKAUFEN, S.VERKAUFEN), (S.VORHANDEN, S.ABGEGEBEN),
+        (S.ABGEGEBEN, S.OFFEN),
     ],
 )
 def test_erlaubt(von, nach):
@@ -35,7 +37,7 @@ def test_erlaubt(von, nach):
 @pytest.mark.parametrize(
     "von, nach",
     [
-        (S.ABGEGEBEN, S.OFFEN), (S.ABGEGEBEN, S.VERKAUFEN), (S.OFFEN, S.VORHANDEN),
+        (S.ABGEGEBEN, S.VERKAUFEN), (S.ABGEGEBEN, S.ENTNOMMEN), (S.OFFEN, S.VORHANDEN),
         (S.VORHANDEN, S.VERKAUFEN),
     ],
 )
@@ -45,7 +47,7 @@ def test_nicht_erlaubt(von, nach):
 
 def test_verlauf_aus_ereignissen_in_beliebiger_reihenfolge():
     alle = [ereignis("a", 1, "verkaufen"), ereignis("b", 2, "abgegeben"),
-            ereignis("c", 3, "offen"), ereignis("d", 4, "quatsch"),
+            ereignis("c", 3, "spenden"), ereignis("d", 4, "quatsch"),
             Ereignis("e", "g", T, "titel", "kein Status")]
     erwartet = status_verlauf(alle)
     assert erwartet.status == S.ABGEGEBEN
@@ -188,3 +190,33 @@ def test_derselbe_status_waehrend_der_sperre_ist_keine_ablehnung():
     verlauf = status_verlauf(
         [ereignis("a", 1, "verkaufen"), vormerkung("b", 2), ereignis("c", 3, "verkaufen")])
     assert verlauf.status == S.VERKAUFEN and verlauf.abgelehnt == ()
+
+
+def test_abgegeben_nimmt_nur_ein_mensch_und_nur_auf_offen_zurueck():
+    alle = [ereignis("a", 1, "abgegeben"), urteil("b", 2, "behalten"), ereignis("c", 3, "verkaufen")]
+    assert status_verlauf(alle).status == S.ABGEGEBEN
+    zurueck = status_verlauf(alle + [ereignis("d", 4, "offen")])
+    assert zurueck.status == S.OFFEN and zurueck.von_hand
+
+
+def angekommen(e, minuten):
+    return replace(e, empfangen=T + timedelta(minutes=minuten))
+
+
+def test_eine_spaet_eingetroffene_vormerkung_nimmt_abgegeben_nicht_zurueck():
+    """Der Server hat „abgegeben“ angenommen, bevor er die ältere Vormerkung kannte."""
+    abgegeben = angekommen(ereignis("a", 10, "abgegeben"), 11)
+    spaet = angekommen(vormerkung("v", 5), 20)
+    verlauf = status_verlauf([spaet, abgegeben])
+    assert verlauf.status == S.ABGEGEBEN and verlauf.abgelehnt == ()
+    # War sie vorher da, sperrt sie
+    frueh = angekommen(vormerkung("v", 5), 6)
+    assert status_verlauf([frueh, abgegeben]).abgelehnt == (abgegeben,)
+    # Nur „abgegeben“ ist unwiderruflich
+    verkaufen = angekommen(ereignis("b", 10, "verkaufen"), 11)
+    assert status_verlauf([spaet, verkaufen]).abgelehnt == (verkaufen,)
+
+
+def test_empfangen_ohne_zeitzone_wird_abgewiesen():
+    with pytest.raises(ValueError):
+        replace(ereignis("a", 1, "offen"), empfangen=datetime(2030, 1, 1))
