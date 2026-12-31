@@ -133,7 +133,9 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 - `status_geaendert` außer auf `verkaufen`
 - `ankauf_gemeldet`
 
-Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. In den Antworten des Servers zu Listen und Vorschlägen fehlt es von selbst; ein zweites Exemplar dieses Buchs („Zweites Exemplar“) fällt erst mit dem Lauf heraus, der auf die Annahme folgt. In der Paketansicht und in dem, was die App am Handy gespeichert hat, blendet sie ein Buch mit eigenem, abgeschlossenem Nachfoto selbst aus, bis jedes Bild der Aufnahme als `foto` mit `verarbeitet` oder `fehlgeschlagen` gemeldet ist.
+Ebenso ein Exemplar mit einem Nachfoto (Aufnahme mit `exemplar`), dessen Abschluss angenommen, das aber nicht verarbeitet ist. In den Antworten des Servers zu Listen und Vorschlägen fehlt es von selbst. In der Paketansicht und in dem, was die App am Handy gespeichert hat, blendet sie ein Buch mit eigenem, abgeschlossenem Nachfoto selbst aus, bis jedes Bild der Aufnahme als `foto` mit `verarbeitet` oder `fehlgeschlagen` gemeldet ist.
+
+Das gilt nur für das genannte Exemplar. Ein zweites Exemplar desselben Buchs („Zweites Exemplar“) fällt erst mit dem nächsten Lauf heraus.
 
 Ein Nachfoto, das der Server endgültig nicht annimmt, blendet nichts aus: Es wartet in der Warteschlange auf den Menschen. Ausnahme ist ein Buch, das in seinem eigenen Nachfoto vorgemerkt wurde. Die App blendet es ab dem Vormerken aus, auch wenn die Aufnahme noch offen oder endgültig abgelehnt ist, denn der Server kann die Vormerkung bis dahin keinem Exemplar zuordnen.
 
@@ -145,7 +147,18 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 
 **Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Herausnehmen darf und soll sie vorher; eingetragen wird erst nach `verkauf`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
 
-**Zweites Exemplar:** Steht beim Scan am Regal der falsche Standort, legt er ein Buch ein zweites Mal an. Ein so angelegtes Exemplar bekommt darum Gründe mit `quelle: regel`, wenn ein gesperrtes Buch der Sammlung dieselbe geltende oder gescannte ISBN hat oder nach Titel und Autor dasselbe ist: ohne Artikel, Akzente und Satzzeichen, auch in Umschrift, ein unbekannter Autor widerspricht nicht, verschiedene Bandnummern schon; ohne Titel zählt nur die ISBN. Je Gegenstück und Art seiner Gründe (ohne Gründe `unbestimmt`) eine Zeile, `ausloeser` `<art>/zweitexemplar/<exemplar>`; der Text nennt Kasten, Boden und Titel des Gegenstücks. Diese Gründe machen ein Buch nicht zum Gegenstück: Es zählt nur, was auch ohne sie gesperrt ist, und nie eines ohne eigenen Grund, das seinen von eben diesem Exemplar hat. Gesperrt, entschieden und freigegeben wird wie bei jedem Grund. Solange zu einem so vergleichbaren Buch die Prüfung aussteht, gilt auch das angelegte Exemplar als noch nicht geprüft; dabei entsteht keine Zeile in `besondere`. Nicht gewartet wird auf ein Buch mit Hindernis oder eines, das nach `doch_verkaufen` frei ist, und zwei warten nie aufeinander.
+**Zweites Exemplar:** Ein gesperrtes Buch kann noch einmal im Bestand stehen, vor allem weil beim Scan am Regal der falsche Standort eingestellt ist. Dann bekommt das andere Exemplar Gründe mit `quelle: regel`.
+
+- **Gleiche ISBN** (geltende oder gescannte): gilt für jedes Exemplar, auch ohne Scan. Ein echtes Doppel wird damit auch gefragt.
+- **Titel und Autor:** gilt nur für Exemplare mit eigener gescannter ISBN (Scan oder Barcode) und für die vom Scan am Regal angelegten, auch nachdem jemand die ISBN geleert hat.
+  - Titel ohne Artikel, Akzente und Satzzeichen, auch in Umschrift. Ein Untertitel nach einem Doppelpunkt, den nur eine Seite hat, zählt nicht.
+  - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben.
+  - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
+  - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
+- **Gegenstück** ist nur, was auch ohne Gründe dieser Art gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
+- **Zeilen:** je Gegenstück und Art seiner Gründe (ohne Gründe `unbestimmt`) eine, `ausloeser` `<art>/zweitexemplar/<exemplar>`. Der Text nennt Kasten, Boden und Titel des Gegenstücks. Gesperrt, entschieden und freigegeben wird wie bei jedem Grund.
+- **Warten:** Solange zu einem gleichen Buch (dieselbe Regel) die Prüfung aussteht, gilt auch dieses Exemplar als noch nicht geprüft, ohne Zeile in `besondere`, auch wenn das andere schon `doch_verkaufen` trägt. Es zählt nur der eigene Prüfstand des anderen, nie sein Warten. Auf ein Buch mit Hindernis wird nicht gewartet.
+- **Bis zum Lauf:** Ein Ereignis oder Nachfoto zum ersten Buch hält der Server nur für dieses zurück. Das zweite fällt erst mit dem Lauf heraus, der es verarbeitet.
 
 `vorgemerkt` mit `punkt`, an dem kein Rücken gefunden wird, sperrt alle Bücher des Bildes. Ist auf einem verarbeiteten Bild gar kein Buch gefunden, meldet `results` eine offene `vormerkung`; findet sich später eines, sperrt sie es und die Meldung entfällt.
 
