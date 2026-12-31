@@ -182,14 +182,74 @@ class SichtTest {
         assertEquals(listOf(id(1), id(2)), danach.erkannt.map { it.exemplar })
     }
 
+    /**
+     * contracts/README.md, „Freigabe": Mit ausgabe wirkt sie wie ausgabe_bestaetigt und läge über
+     * jeder älteren Korrektur; null heißt nur „gesehen".
+     */
     @Test
-    fun dieFreigabeBestaetigtNurSicheres() {
+    fun dieFreigabeBestaetigtNurSicheresOhneKorrektur() {
         fun buch(erkennung: String) = Buch(
             id(1), id(500), Standort("K03", "B2"), erkennung,
             ausgabe = Kandidat(id(700), "dnb", null, emptyList(), "Titel", null, null, null, null, "de", null),
         )
         assertEquals(id(700), ausgabeZurFreigabe(buch("sicher")))
         assertEquals(null, ausgabeZurFreigabe(buch("unsicher")))
-        assertEquals(id(700), ausgabeZurFreigabe(buch("unsicher").copy(bestaetigt = true)))
+        assertEquals("schon bestätigt", null, ausgabeZurFreigabe(buch("sicher").copy(bestaetigt = true)))
+    }
+
+    @Test
+    fun eigeneKorrekturWirdNichtUeberschrieben() {
+        val korrektur = eingabe(1, Eingabe.AngabeKorrigiert(id(1), "titel", JsonPrimitive("Richtig")), 2_000)
+        val buch = Sicht.buecher(listOf(buchEintrag(1).mitAusgabe("dnb")), listOf(korrektur)).getValue(id(1))
+        assertEquals("Richtig", buch.titel)
+        assertEquals(null, ausgabeZurFreigabe(buch))
+    }
+
+    @Test
+    fun verarbeiteteKorrekturWirdNichtUeberschrieben() {
+        // Die Pipeline leitet für eine Korrektur eine eigene Ausgabe mit quelle hand ab.
+        val meldung = buchEintrag(1).mitAusgabe("dnb")
+        assertEquals(id(700), ausgabeZurFreigabe(Sicht.buecher(listOf(meldung), emptyList()).getValue(id(1))))
+        val eigene = listOf(meldung, ausgabeEintrag(701, "hand"), exemplarEintrag(1, id(701)))
+        assertEquals(null, ausgabeZurFreigabe(Sicht.buecher(eigene, emptyList()).getValue(id(1))))
+        // Auch wenn die andere Ausgabe noch nicht geladen ist.
+        val andere = listOf(meldung, exemplarEintrag(1, id(702)))
+        assertEquals(null, ausgabeZurFreigabe(Sicht.buecher(andere, emptyList()).getValue(id(1))))
+        val vonHandGemeldet = listOf(buchEintrag(1).mitAusgabe("hand"))
+        assertEquals(null, ausgabeZurFreigabe(Sicht.buecher(vonHandGemeldet, emptyList()).getValue(id(1))))
     }
 }
+
+private fun EintragZeile.mitAusgabe(quelle: String) = copy(
+    daten = daten.replace(
+        "\"ausgabe\":null",
+        """"ausgabe":{"ausgabe":"${id(700)}","quelle":"$quelle","katalognummer":null,"autoren":["A"],
+            "titel":"Titel","verlag":null,"auflage":null,"erscheinungsjahr":null,"isbn":null,"sprache":"de",
+            "begruendung":null}""",
+    ),
+)
+
+internal fun ausgabeEintrag(
+    n: Int,
+    quelle: String,
+    titel: String? = "Titel",
+    autoren: List<String> = listOf("A"),
+) = EintragZeile(
+    Quelle.AENDERUNG, "ausgabe", id(n), n.toLong(), Zeit.text(2_000),
+    """{"ausgabe":"${id(n)}","autoren":[${autoren.joinToString(",") { "\"$it\"" }}],"uebersetzer":[],
+        "illustratoren":[],"titel":${titel?.let { "\"$it\"" }},"originaltitel":null,"originalsprache":null,
+        "reihe":null,"band":null,"verlag":null,"auflage":null,"erscheinungsjahr":null,"druckjahr":null,
+        "isbn":null,"sprache":"de","originalschreibweise":null,"umschrift":null,"quelle":"$quelle",
+        "katalognummer":null}""",
+    false,
+)
+
+internal fun exemplarEintrag(n: Int, ausgabe: String?, gelesen: String = "null") = EintragZeile(
+    Quelle.AENDERUNG, "exemplar", id(n), 100L + n, Zeit.text(2_000),
+    """{"exemplar":"${id(n)}","ausgabe":${ausgabe?.let { "\"$it\"" }},"aufnahme":"${id(500)}",
+        "standort":{"kasten":"K03","boden":"B2"},"status":"offen","erkennung":"sicher","bestaetigt":false,
+        "gelesen":{"autor":$gelesen,"titel":$gelesen,"verlag":$gelesen,"sprache":null},"zustand":null,
+        "signiert":null,"widmung":null,"isbn_gescannt":null,"vorgemerkt":false,"entscheidung":null,"paket":null,
+        "angenommen":null,"ruecken_bild":null}""",
+    false,
+)

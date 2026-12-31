@@ -50,6 +50,8 @@ data class Buch(
     val signiert: Boolean? = null,
     val widmung: String? = null,
     val rueckenBild: String? = null,
+    /** Ein Mensch hat etwas berichtigt, eben oder schon verarbeitet. */
+    val korrigiert: Boolean = false,
     /** Weitere eigene Korrekturen, Feld und Wert als Text. */
     val korrekturen: Map<String, String> = emptyMap(),
     /** Eine eigene Eingabe ist noch nicht beim Server. */
@@ -59,9 +61,12 @@ data class Buch(
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
 }
 
-/** Eine unsichere Ausgabe bestätigt niemand nebenbei: Sie wird nur beim Buch selbst gewählt. */
+/**
+ * Die Ausgabe, die eine Freigabe bestätigt, sonst null („nur gesehen"). Unsicheres bestätigt niemand
+ * nebenbei. Bestätigtes braucht es nicht, und über einer Korrektur läge die Bestätigung als jüngere.
+ */
 fun ausgabeZurFreigabe(buch: Buch): String? =
-    buch.ausgabe?.ausgabe?.takeIf { buch.bestaetigt || buch.erkennung == "sicher" }
+    buch.ausgabe?.ausgabe?.takeIf { !buch.bestaetigt && !buch.korrigiert && buch.erkennung == "sicher" }
 
 /** Die Reihenfolge des Vertrags: Kasten, Boden, Reihe, Position, Kennung; Leeres zuerst. */
 val nachStandort: Comparator<Buch> = compareBy<Buch>(
@@ -80,6 +85,9 @@ private fun JsonObject.text(name: String): String? =
 
 private fun <T> lies(leser: DeserializationStrategy<T>, daten: String): T? =
     runCatching { VertragJson.decodeFromString(leser, daten) }.getOrNull()
+
+/** quelle der Ausgabe, die die Pipeline aus Korrekturen ableitet. */
+private const val VON_HAND = "hand"
 
 object Sicht {
     fun buecher(
@@ -118,6 +126,7 @@ object Sicht {
         sprache = m.ausgabe?.sprache ?: m.sprache,
         isbn = m.ausgabe?.isbn,
         ausgabe = m.ausgabe, vorschlaege = m.vorschlaege, vorgemerkt = m.vorgemerkt, rueckenBild = m.ruecken_bild,
+        korrigiert = m.ausgabe?.quelle == VON_HAND,
     )
 
     private fun mitExemplar(bisher: Buch?, x: Exemplar, a: Ausgabe?, neuer: Boolean): Buch {
@@ -140,6 +149,9 @@ object Sicht {
             signiert = x.signiert,
             widmung = x.widmung,
             rueckenBild = x.ruecken_bild ?: basis.rueckenBild,
+            // Eine andere Ausgabe als die gemeldete heißt: Jemand hat schon gewählt oder berichtigt.
+            korrigiert = basis.korrigiert || a?.quelle == VON_HAND ||
+                x.ausgabe != null && basis.ausgabe != null && x.ausgabe != basis.ausgabe.ausgabe,
         )
     }
 
@@ -156,7 +168,7 @@ object Sicht {
         val exemplar = daten.text("exemplar")
         when (zeile.art) {
             "ausgabe_bestaetigt" -> aendere(exemplar) { bestaetige(it, daten.text("ausgabe")) }
-            "angabe_korrigiert" -> aendere(exemplar) { korrigiere(it, daten) }
+            "angabe_korrigiert" -> aendere(exemplar) { korrigiere(it, daten).copy(korrigiert = true) }
             "isbn_gescannt" -> aendere(exemplar) { it.copy(isbn = daten.text("isbn")) }
             "freigegeben" -> daten["exemplare"]?.jsonArray?.forEach { eintrag ->
                 val gesehen = eintrag.jsonObject
