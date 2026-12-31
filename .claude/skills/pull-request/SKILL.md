@@ -16,12 +16,12 @@ Claude macht alle Schritte selbst, auch das Zusammenführen, ohne Rückfrage. Nu
 
    Liegen eigene Änderungen schon im Haupt-Ordner, nur diese hinübernehmen: `git stash push -u -- <Dateien>`, im Worktree `git stash pop`.
 2. **Testen:** Tests und Prüfungen aus `CLAUDE.md` ausführen. Gibt es für einen Baustein noch keine, das im Pull Request sagen.
-3. **Committen:** Zuerst `git status --short` und den Unterschied ganz lesen. Dateien einzeln nennen, nie `git add -A`, nie `git add -f`. Kurzer deutscher Satz ohne Präfix, was die Änderung tut, wie in `git log`.
+3. **Committen:** Zuerst `git status --short` und den Unterschied ganz lesen. Nichts, was `CLAUDE.md` unter „Öffentliches Repository“ ausschließt, auch nicht in Tests, Beispielen und Commit-Texten. Dateien einzeln nennen, nie `git add -A`, nie `git add -f`. Kurzer deutscher Satz ohne Präfix, was die Änderung tut, wie in `git log`.
 4. **Reihenfolge:** Ändert ein älterer offener Pull Request dieselben Dateien, auf dessen Merge warten. Danach `git merge origin/main`, kein Rebase, kein Force-Push.
 5. **Prüfen lassen, vor dem ersten Push.** Was gepusht ist, gilt als veröffentlicht.
    - Unterschied und Verlauf ins Scratchpad schreiben: `git diff origin/main...HEAD` und `git log -p origin/main..HEAD`. Der Verlauf zeigt auch, was ein späterer Commit wieder entfernt.
    - `pr-pruefer` und `sicherheitspruefer` immer starten, die übrigen nach der Tabelle im Skill `regie`. `sicherheitspruefer` und `architekturpruefer` haben kein Bash: ihnen die Dateien nennen, dazu den Text für den Pull Request.
-   - Befunde beheben. Danach prüft nur, wer einen blockierenden Befund hatte, die Änderung nach.
+   - Befunde beheben. Danach prüft nur, wer einen blockierenden Befund hatte, die Änderung nach. Der `sicherheitspruefer` sieht jede Korrektur an, außer sie übernimmt nur einen von ihm oder `pr-pruefer` vorgeschlagenen Wortlaut; die liest Claude selbst gegen.
    - Steht Privates oder ein Geheimnis in einem Commit, den Zweig vor dem Push ohne diesen Commit neu aufbauen. Ein Folgecommit reicht nicht.
 6. **Anlegen:** `git push -u origin <kurzname>`, dann `gh pr create --base main --title "…" --body-file <Datei im Scratchpad>` mit:
    - Anlass und `Closes #<Issue>`, ohne Issue der Auftrag in einem Satz
@@ -31,7 +31,8 @@ Claude macht alle Schritte selbst, auch das Zusammenführen, ohne Rückfrage. Nu
    - was geprüft wurde und was nicht prüfbar war
 7. **Warten:** Gibt es automatische Prüfungen, `gh pr checks <nr> --watch`. Rot: `gh run view <id> --log-failed`, beheben. Jede Änderung vor dem nächsten Push wie in Schritt 5 ansehen. Nach zwei erfolglosen Versuchen melden.
 8. **Zusammenführen:** `gh pr merge <nr> --merge`, wenn alles zutrifft:
-   - kein gestarteter Prüfer hat einen offenen blockierenden Befund, und das gilt für den aktuellen Commit
+   - kein Befund des `sicherheitspruefer` ist offen, und kein anderer Prüfer hat einen offenen Befund, der falsches Verhalten oder einen Regelbruch bedeutet
+   - jeder Commit nach der Prüfung wurde nach Schritt 5 angesehen
    - Tests und automatische Prüfungen sind grün, soweit es sie gibt
    - bei Prompt, Modell oder Bildzuschnitt ist die Auswertung nach Skill `prompt-aendern` bestanden
    - es ist der eigene Pull Request, ohne Konflikt
