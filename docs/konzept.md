@@ -442,7 +442,7 @@ Das MVP entsteht in zwei Phasen: zuerst lokal, dann in der Cloud ([Entscheidung 
 
 ### Vorab: Zugriff testen
 
-Ein kleiner Test in Databricks, bevor viel gebaut ist: Erreicht der Zugang Mistral und die Kataloge, und klappt die Anmeldung an einer Databricks App vom Handy aus? Phase 1 wartet nicht auf das Ergebnis. Es entscheidet, wie Phase 2 aussieht:
+Ein kleiner Test in Databricks, bevor viel gebaut ist: Erreicht der Zugang Mistral und die Kataloge, und klappt die Anmeldung an einer Databricks App vom Handy aus? Außerdem zeigt er, welche Spark-Version Serverless-Version 5 verwendet. Phase 1 wartet nicht auf das Ergebnis. Es entscheidet, wie Phase 2 aussieht:
 
 | Ergebnis | Weg in Phase 2 |
 | --- | --- |
@@ -480,7 +480,7 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 3. **Testkasten:** Der künstliche Kasten aus Phase 1 läuft in einer eigenen Testsammlung. Dabei werden Anmeldung, Kontingent, Laufzeit und der 24-Stunden-Stopp geprüft.
 4. **Lokal anhalten:** Es wird nichts mehr erfasst oder entschieden. Die Warteschlangen am Handy sind leer, alle Jobs fertig.
 5. **Übernehmen:** Das Werkzeug aus Phase 1 kopiert die ganze Sammlung unverändert: Fotos, alle Schichten und die Datenbank des Servers, mit denselben Kennungen und Änderungsnummern. So gehen auch Vormerkungen von Hand, Standorte, gescannte ISBNs und Pakete mit. Nur die Geräteschlüssel werden neu vergeben.
-6. **Vergleichen:** Anzahl und Inhalt stimmen in jeder Tabelle überein, besonders bei den vorgemerkten Büchern. Zur Probe berechnet die Cloud Silber und Gold aus den gespeicherten Antworten noch einmal, ohne neue Aufrufe an KI oder Kataloge. Jede Abweichung wird erklärt oder behoben.
+6. **Vergleichen:** Anzahl und Inhalt stimmen in jeder Tabelle überein, besonders bei den vorgemerkten Büchern. Zur Probe berechnet die Cloud Silber und Gold aus den gespeicherten Antworten in ein eigenes Schema noch einmal, ohne neue Aufrufe an KI oder Kataloge. Jede Abweichung wird erklärt oder behoben.
 7. **Umstellen:** Die Erfassungs-App bekommt die neue Adresse und einen neuen Schlüssel, die lokalen Schlüssel werden gesperrt. Ab dann wird nur noch in der Cloud erfasst.
 8. **Dashboard:** Die Kennzahlen gibt es lokal schon als Abfragen, die Seiten dazu entstehen erst in Databricks.
 
