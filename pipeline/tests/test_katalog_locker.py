@@ -7,7 +7,9 @@ import pytest
 
 from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import ausgaben, konfiguration
-from kolophon_pipeline.kataloge import KatalogDienst
+from kolophon_pipeline.kataloge import KatalogDienst, vorhandene
+from kolophon_pipeline.kataloge.basis import Suche
+from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.tabellen import Tabellen
 
 LEERES_SRU = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"/>'
@@ -180,9 +182,9 @@ def test_die_wahl_sieht_das_ganze_gelesene():
     # Mit Autor gefunden und gewählt: so viele Ausgaben dieses Buchs
     (1, "Aurelia Fantasius (Hg.)", 0, 1),
     (3, "Aurelia Fantasius (Hg.)", 0, 3),
-    # Ohne Autor: Mehrere Treffer können verschiedene Bücher sein, die Zahl sagt nichts
+    # Ohne Autor gefunden: dieselbe Regel wie mit
     (1, "Erfundener Verlag", 0, 1),
-    (3, "Erfundener Verlag", 0, None),
+    (3, "Erfundener Verlag", 0, 3),
     # Nichts davon ist dieses Buch: wie bisher nicht gefunden
     (3, "Aurelia Fantasius (Hg.)", None, 0),
     (3, "Erfundener Verlag", None, 0),
@@ -190,6 +192,58 @@ def test_die_wahl_sieht_das_ganze_gelesene():
 def test_treffer_nach_lockerer_suche(anzahl, autor, index, treffer):
     ergebnis = _bestimmen(_dienst(Katalog(anzahl=anzahl)), autor=autor, wahl=Wahl(index))
     assert len(ergebnis.kandidaten) == anzahl and ergebnis.treffer == treffer
+
+
+def test_nach_lockerer_suche_zaehlt_nur_dasselbe_buch():
+    """Sonst machte ein fremdes Buch mit demselben Titel das gewählte „häufig“."""
+    autoren = iter([["Aurelia Fantasius"], ["Fantasius, Aurelia"], ["Bert Erfunden"]])
+    katalog = Katalog(anzahl=3)
+
+    def mit_autoren(url):
+        status, roh = katalog(url)
+        daten = json.loads(roh) if roh else {"docs": []}
+        for werk in daten["docs"]:
+            werk["author_name"] = next(autoren)
+        return status, json.dumps(daten)
+
+    ergebnis = _bestimmen(_dienst(mit_autoren), autor="Erfundener Verlag")
+    assert len(ergebnis.kandidaten) == 3 and ergebnis.treffer == 2
+
+
+def test_faellt_in_der_lockeren_suche_ein_katalog_aus_bleiben_die_treffer_leer():
+    abruf = Katalog()
+    abruf.gestoert = lambda quelle, titel, autor: quelle == "dnb" and autor == AUTOR
+    ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius (Hg.)", sprache="de")
+    assert (ergebnis.abfrage, ergebnis.treffer, ergebnis.gewaehlt, ergebnis.locker) == (
+        "offen", None, 0, True)
+
+
+_FELDER = ("&limit=5&fields=key%2Ctitle%2Cauthor_name%2Ceditions%2Ceditions.key%2Ceditions.title"
+           "%2Ceditions.publisher%2Ceditions.publish_date%2Ceditions.isbn%2Ceditions.language")
+_DNB = "https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query="
+_DNB_ENDE = "&recordSchema=MARC21-xml&maximumRecords=5"
+_BNF = "https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query="
+_BNF_ENDE = "&recordSchema=dublincore&maximumRecords=5"
+_OL = "https://openlibrary.org/search.json?"
+
+
+@pytest.mark.parametrize("suche, dnb, bnf, ol", [
+    (Suche(titel="Die Flut: wohin? *", autor="Aurelia Fantasius (Hg.)"),
+     "tit%3D%22Die+Flut%3A+wohin%3F+%2A%22+and+per%3D%22Aurelia+Fantasius+%28Hg.%29%22+and+mat%3Dbooks",
+     "bib.title+all+%22Die+Flut%3A+wohin%3F+%2A%22+and+bib.author+all+%22Aurelia+Fantasius+%28Hg.%29%22",
+     "title=Die+Flut%3A+wohin%3F+%2A&author=Aurelia+Fantasius+%28Hg.%29"),
+    (Suche(titel="Die Flut 2. Band"),
+     "tit%3D%22Die+Flut+2.+Band%22+and+mat%3Dbooks", "bib.title+all+%22Die+Flut+2.+Band%22",
+     "title=Die+Flut+2.+Band"),
+    (Suche(isbn="9783000000010"),
+     "num%3D9783000000010", "bib.isbn+all+%229783000000010%22", "isbn=9783000000010"),
+], ids=["titel-und-autor", "nur-titel", "isbn"])
+def test_die_adressen_der_genauen_suche_bleiben(suche, dnb, bnf, ol):
+    """Die Adresse ist der Schlüssel der gespeicherten Antworten."""
+    kataloge = vorhandene()
+    assert kataloge["dnb"].url(suche, 5) == _DNB + dnb + _DNB_ENDE
+    assert kataloge["bnf"].url(suche, 5) == _BNF + bnf + _BNF_ENDE
+    assert kataloge["openlibrary"].url(suche, 5) == _OL + ol + _FELDER
 
 
 def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
@@ -205,8 +259,8 @@ def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
 class Dnb:
     """Die DNB findet die Bände nur unter dem Titel ohne Bandangabe. `baende`: (245 $n, 245 $p)."""
 
-    def __init__(self, *baende, titel=TITEL):
-        self.baende, self.titel = baende, titel
+    def __init__(self, *baende, titel=TITEL, satz_titel=None):
+        self.baende, self.titel, self.satz_titel = baende, titel, satz_titel or titel
 
     def __call__(self, url):
         abfrage = parse_qs(urlsplit(url).query).get("query", [""])[0]
@@ -215,7 +269,7 @@ class Dnb:
         saetze = "".join(
             '<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{nummer}</controlfield>'
-            f'<datafield tag="245" ind1="1" ind2="0"><subfield code="a">{self.titel}</subfield>'
+            f'<datafield tag="245" ind1="1" ind2="0"><subfield code="a">{self.satz_titel}</subfield>'
             + (f'<subfield code="n">{n}</subfield>' if n else "")
             + (f'<subfield code="p">{p}</subfield>' if p else "")
             + '</datafield><datafield tag="490" ind1="0" ind2=" ">'
@@ -235,7 +289,8 @@ def test_nach_lockerer_suche_sieht_das_modell_die_baende():
     erste, zweite = wahl.texte[0]["ausgaben"]
     assert (erste["band"], zweite["band"]) == ("Band 1, Die Ebbe", "Band 2")
     assert erste["reihe"] == "Erfundene Reihe ; 17"
-    assert (ergebnis.gewaehlt, ergebnis.treffer, ergebnis.begruendung) == (1, 2, "erfunden")
+    # Band 1 ist ein anderes Buch als das gewählte: Er zählt nicht mit
+    assert (ergebnis.gewaehlt, ergebnis.treffer, ergebnis.begruendung) == (1, 1, "erfunden")
 
 
 def test_der_text_der_genauen_suche_bleibt_zeichen_fuer_zeichen():
@@ -280,6 +335,38 @@ def test_heisst_die_reihe_wie_das_werk_zaehlt_ihre_nummer():
 def test_ohne_bandzaehlung_der_ausgabe_bleibt_die_wahl_beim_modell():
     # Die 17 der Verlagsreihe ist keine Bandzählung des Werks
     assert _baende(Wahl(), (None, None)).gewaehlt == 0
+
+
+def test_die_genaue_suche_prueft_keine_baende():
+    """Sie bleibt, wie sie war: Was sie findet, entscheidet allein das Modell."""
+    titel = f"{TITEL} 2. Band"
+    ergebnis = _bestimmen(_dienst(Dnb(("Band 1", None), titel=titel)), titel, wahl=Wahl(), sprache="de")
+    assert (ergebnis.locker, ergebnis.gewaehlt, ergebnis.treffer) == (False, 0, 1)
+
+
+def test_auch_der_band_im_titel_der_ausgabe_zaehlt():
+    dnb = Dnb((None, None), satz_titel=f"{TITEL} Band 1")
+    ergebnis = _bestimmen(_dienst(dnb), f"{TITEL} 2. Band", wahl=Wahl(), sprache="de")
+    assert ergebnis.kandidaten and ergebnis.gewaehlt is None
+
+
+@pytest.mark.parametrize("index, gewaehlt, treffer", [(0, None, 0), (1, 1, 1)])
+def test_baende_wie_die_bnf_sie_im_titel_nennt(index, gewaehlt, treffer):
+    titel = "Les marées imaginées"
+
+    def bnf(url):
+        if f'bib.title all "{titel}"' not in parse_qs(urlsplit(url).query).get("query", [""])[0]:
+            return 200, '{"docs": []}' if "openlibrary" in url else LEERES_SRU
+        daten = "".join(
+            '<srw:recordData><dc xmlns:dc="http://purl.org/dc/elements/1.1/">'
+            f"<dc:identifier>https://catalogue.bnf.fr/ark:/12148/cb{n}</dc:identifier>"
+            f"<dc:title>{titel}. {n}, {teil}</dc:title></dc></srw:recordData>"
+            for n, teil in ((1, "Le flux"), (2, "Le reflux")))
+        return 200, (f'<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/">{daten}'
+                     "</srw:searchRetrieveResponse>")
+
+    ergebnis = _bestimmen(_dienst(bnf), f"{titel} Tome 2", wahl=Wahl(index), sprache="fr")
+    assert (ergebnis.gewaehlt, ergebnis.treffer) == (gewaehlt, treffer)
 
 
 def test_der_text_mit_baenden_bleibt_unter_der_token_grenze():
@@ -369,3 +456,74 @@ def test_scheitert_die_wahl_endgueltig_gilt_das_buch_als_nicht_gefunden(welt: We
         welt.uhr.weiter(days=1)
     e = _buch(welt, lesung)
     assert not e["ausgabe"] and e["katalogtreffer"] == 0
+
+
+def _selten(welt, exemplar):
+    return [z for z in welt.zeilen("besondere")
+            if z["exemplar"] == exemplar and z["art_des_werts"] == "selten"]
+
+
+def test_solange_das_modell_ausfaellt_gibt_es_kein_selten(welt: Welt):
+    lesung = _mit_band(welt)
+    echtes = welt.modell.frage
+
+    def faellt_bei_der_wahl_aus(anfrage):
+        if anfrage.aufgabe == "ausgabe_waehlen" and lesung["titel"] in anfrage.text:
+            raise ModellNichtErreichbar("HTTP 503")
+        return echtes(anfrage)
+
+    welt.modell.frage = faellt_bei_der_wahl_aus
+    welt.lege_ab()
+    welt.lauf()
+    e = _buch(welt, lesung)
+    assert (e["ausgabe"], e["katalogtreffer"]) == (None, None)
+    assert not _selten(welt, e["exemplar"])
+
+    welt.modell.frage = echtes
+    welt.uhr.weiter(days=1)
+    welt.lauf()
+    e = _buch(welt, lesung)
+    assert e["ausgabe"] and e["katalogtreffer"] == 1
+    assert not _selten(welt, e["exemplar"])
+
+
+def _unbrauchbar_bei(welt, titel):
+    antworte = welt.modell.antworte
+    welt.modell.antworte = lambda a: ({"unbrauchbar": True} if a.aufgabe == "ausgabe_waehlen"
+                                      and titel in a.text else antworte(a))
+
+
+def _bis_aufgegeben(welt):
+    welt.lege_ab()
+    for _ in range(4):
+        welt.lauf()
+        welt.uhr.weiter(days=1)
+
+
+def test_fehlt_noch_ein_katalog_bleiben_die_treffer_auch_nach_aufgegebener_wahl_leer(welt: Welt):
+    lesung = _mit_band(welt)
+    echte = welt.kataloge
+    ohne_band = lesung["titel"].removesuffix(" 2. Band")
+
+    class DnbAus:
+        abrufe = echte.abrufe
+
+        def __call__(self, url):
+            werte = parse_qs(urlsplit(url).query)
+            if f'tit="{ohne_band}"' in werte.get("query", [""])[0]:
+                return 503, ""
+            return echte(url)
+
+    welt.kataloge = DnbAus()
+    _unbrauchbar_bei(welt, lesung["titel"])
+    _bis_aufgegeben(welt)
+    e = _buch(welt, lesung)
+    assert (e["ausgabe"], e["katalogtreffer"]) == (None, None)
+
+
+def test_nach_genauer_suche_bleiben_die_treffer_auch_nach_aufgegebener_wahl(welt: Welt):
+    lesung = next(x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de")
+    _unbrauchbar_bei(welt, lesung["titel"])
+    _bis_aufgegeben(welt)
+    exemplare = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == lesung["titel"]]
+    assert exemplare and all((e["ausgabe"], e["katalogtreffer"]) == (None, 1) for e in exemplare)

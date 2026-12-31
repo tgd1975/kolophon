@@ -47,7 +47,7 @@ class KatalogDienst:
 
     def fassungen(self, titel: str, autor: str | None) -> list[Suche]:
         """Die lockereren Suchen nach Titel und Autor, höchstens so viele, wie in config/ steht."""
-        lockerer = fassungen(titel, autor, **self.konfig["ohne_autor"])
+        lockerer = fassungen(titel, autor, **self.konfig["aussagekraft"])
         return [Suche(titel=f.titel, autor=f.autor) for f in lockerer[:self.konfig["fassungen_hoechstens"]]]
 
     def _je_abfrage(self) -> dict[tuple[str, str], list[dict]]:

@@ -5,9 +5,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from kolophon_core.suchfassungen import (
-    Fassung, anderer_band, fassungen, nachname, titel_bereinigt,
-)
+from kolophon_core.suchfassungen import Fassung, fassungen, nachname, titel_bereinigt
 
 NICHTSSAGEND = ("der", "die", "das", "und", "gesammelte", "werke", "gedichte", "roman")
 
@@ -81,7 +79,8 @@ def test_ohne_namen_kein_nachname(autor):
 
 
 def _fassungen(titel, autor):
-    return fassungen(titel, autor, nichtssagend=NICHTSSAGEND, woerter_mindestens=2)
+    return fassungen(titel, autor, nichtssagend=NICHTSSAGEND, zeichen_mindestens=3,
+                     woerter_mit_autor=1, woerter_ohne_autor=2)
 
 
 def test_erst_mit_nachname_dann_ohne_autor():
@@ -91,12 +90,25 @@ def test_erst_mit_nachname_dann_ohne_autor():
     )
 
 
-@pytest.mark.parametrize("titel", [
-    "Die Papierstadt",  # nur ein Wort, das etwas sagt
-    "Gesammelte Werke", "Die Gedichte", "Der Roman und die Gedichte", "1984 2000",
-])
+@pytest.mark.parametrize("titel", ["Die Papierstadt", "Rom Rom", "Papierstadt am", "Die Gesammelte Flut"])
 def test_ohne_autor_nur_wenn_der_titel_genug_sagt(titel):
     assert _fassungen(titel, "Aurelia Fantasius") == (Fassung(titel, "Fantasius"),)
+
+
+@pytest.mark.parametrize("titel", ["Gesammelte Werke", "Die Gedichte", "Der Roman und die Gedichte", "1984 2000"])
+def test_auch_mit_autor_muss_ein_wort_etwas_sagen(titel):
+    assert _fassungen(titel, "Aurelia Fantasius") == ()
+
+
+@pytest.mark.parametrize("autor", ["*", "?", "^", "12", "Aurelia *"])
+def test_ein_nachname_braucht_einen_buchstaben(autor):
+    assert nachname(autor) in (None, "Aurelia")
+    assert all(f.autor in (None, "Aurelia") for f in _fassungen("Gezeiten der Papierstadt", autor))
+
+
+def test_platzhalter_fallen_in_den_lockeren_fassungen_weg():
+    assert _fassungen("Gezeiten? der Papier* Stadt^", "Fanta?sius") == (
+        Fassung("Gezeiten der Papier Stadt", "Fantasius"), Fassung("Gezeiten der Papier Stadt", None))
 
 
 def test_nie_dieselbe_suche_wie_die_genaue():
@@ -128,36 +140,3 @@ def test_es_wird_nur_weggelassen(text):
         assert all(wort in rest for wort in _woerter(ergebnis)), (text, ergebnis)
     einmal = titel_bereinigt(text)
     assert titel_bereinigt(einmal) == einmal
-
-
-@pytest.mark.parametrize("gelesen, ausgabe, zaehlung, anderer", [
-    ("Die Flut 2. Band", "Die Flut", ["Band 1"], True),
-    ("Die Flut 2. Band", "Die Flut", ["Band 2"], False),
-    ("Die Flut Band II", "Die Flut", ["2"], False),
-    ("Die Flut Zweiter Band", "Die Flut", ["Band 3"], True),
-    ("Die Flut Bd. 2", "Die Flut", ["III."], True),
-    ("Die Flut (Band 2)", "Die Flut", ["[1]"], True),
-    ("Die Flut Band 2", "Die Flut Band 1", [], True),  # der Band steht im Titel der Ausgabe
-    ("Die Flut Band 2", "Die Flut", ["1-3"], False),
-    ("Die Flut Teil 1 und 2", "Die Flut", ["2"], False),
-    ("Die Flut Band 2", "Die Flut", ["Teil 1", "Band 2"], False),
-    ("Die Flut Band 2", "Die Flut", [], False),  # die Ausgabe nennt keinen
-    ("Die Flut Band 2", "Die Flut 1914", ["Anhang"], False),
-    ("Die Flut", "Die Flut", ["Band 1"], False),  # keiner gelesen
-    ("Die Flut Band 2", "Die Flut", ["ıv"], False),  # kein römisches i, kein Absturz
-])
-def test_widerspruch_zwischen_gelesenem_und_genanntem_band(gelesen, ausgabe, zaehlung, anderer):
-    assert anderer_band(gelesen, ausgabe, zaehlung) == anderer
-
-
-@pytest.mark.parametrize("reihe, band, anderer", [
-    # Heißt die Reihe wie das Werk, zählt ihre Nummer die Bände
-    ("Die Flut", "Band 6", True),
-    ("die Flut", "6", True),
-    ("Die Flut", "Band 2", False),
-    # Sonst ist es die Nummer einer Verlagsreihe und sagt nichts
-    ("Erfundene Taschenbücher", "Band 6", False),
-    (None, "Band 6", False),
-])
-def test_die_reihennummer_zaehlt_nur_wenn_die_reihe_das_werk_ist(reihe, band, anderer):
-    assert anderer_band("Die Flut 2. Band", "Die Ebbe", (), reihe, band) == anderer

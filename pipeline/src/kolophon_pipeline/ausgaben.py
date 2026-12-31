@@ -2,7 +2,8 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from kolophon_core.suchfassungen import anderer_band
+from kolophon_core.bandvergleich import anderer_band
+from kolophon_core.suchtreffer import gleiche_ausgaben
 
 from . import ids
 from .kataloge.basis import NUR_FUER_DIE_WAHL, Suche, satz
@@ -81,15 +82,6 @@ def _ausgaben(saetze: tuple[dict, ...]) -> tuple[tuple[dict, ...], list[dict]]:
     return tuple(z for z, _ in je.values()), [zusatz for _, zusatz in je.values()]
 
 
-def _treffer_nach_lockerer(fassung: Suche, index: int | None, anzahl: int) -> int | None:
-    """Was die Zahl der Kandidaten einer lockeren Suche über dieses Buch sagt, nach der Wahl."""
-    # Keiner ist dieses Buch: nicht gefunden, wie nach der genauen Suche
-    if index is None:
-        return 0
-    # Ohne Autor können mehrere Treffer verschiedene Bücher sein; ein einziger nicht
-    return anzahl if fassung.autor or anzahl == 1 else None
-
-
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
               grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
@@ -140,10 +132,11 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         # Solange die Wahl aussteht, sagt eine lockere Suche nichts: Ein Grund „selten“ verschwände nie mehr
         return Wahl(**wahl | ({"treffer": None} if fassung else {}))
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
-    if fassung and index is not None:
-        z = kandidaten[index]
-        if anderer_band(titel, z["titel"], zusaetze[index].get("bandzaehlung", ()), z["reihe"], z["band"]):
+    if fassung:
+        ganze = [z | zusatz for z, zusatz in zip(kandidaten, zusaetze)]
+        if index is not None and anderer_band(titel, ganze[index]):
             index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
-    if fassung and wahl["treffer"] is not None:
-        wahl["treffer"] = _treffer_nach_lockerer(fassung, index, len(kandidaten))
+        # Nach einer lockeren Suche zählt nur, was dasselbe Buch ist wie das gewählte
+        if wahl["treffer"] is not None:
+            wahl["treffer"] = 0 if index is None else gleiche_ausgaben(titel, ganze, index)
     return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)

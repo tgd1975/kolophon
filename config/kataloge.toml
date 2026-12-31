@@ -13,10 +13,12 @@ kennung = "catalog-client/1.0"
 # 0 schaltet das ab.
 fassungen_hoechstens = 2
 
-# Ohne Autor wird nur gesucht, wenn so viele Wörter des Titels etwas sagen: mindestens drei Zeichen,
+# Gesucht wird nur, wenn genug Wörter des bereinigten Titels etwas sagen: mindestens so viele Zeichen,
 # keine Zahl und nicht in der Liste. Sonst kämen beliebige Bücher. Annahmen bis zum Pilot.
-[ohne_autor]
-woerter_mindestens = 2
+[aussagekraft]
+zeichen_mindestens = 3
+woerter_mit_autor = 1
+woerter_ohne_autor = 2
 nichtssagend = [
   "der", "die", "das", "den", "dem", "des", "ein", "eine", "einer", "und", "oder", "von", "vom", "zum", "zur",
   "mit", "aus", "bei", "für", "über", "the", "and", "for", "les", "des", "une",
