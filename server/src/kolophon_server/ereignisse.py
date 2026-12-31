@@ -1,4 +1,8 @@
 """Ereignisse annehmen: je Ereignis ein Ergebnis, abgelehnte werden nicht gespeichert."""
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import cache, partial
+
 import kolophon_contracts as vertrag
 
 from . import eingabe, fachlogik, fehler, zeit
@@ -21,11 +25,22 @@ _MELDUNGEN = {
 _VERKAUFSARTEN = ("paket_zugeordnet", "ankauf_gemeldet", "status_geaendert")
 
 
+@dataclass(frozen=True)
+class _Lage:
+    """Was die Tabellen der Pipeline zur Sperre sagen."""
+
+    verarbeitet: set[str] = field(default_factory=set)
+    gruende: dict[str, list[dict]] = field(default_factory=dict)  # je Exemplar
+    bilder: dict[str, list[str]] = field(default_factory=dict)  # je Exemplar
+
+
 def nimm_an(dienste: Dienste, wer: Zugang, stapel: list) -> list[dict]:
+    # Erst beim ersten Ereignis, das sie braucht, und dann für den ganzen Stapel
+    lage = cache(partial(_lies_lage, dienste, wer.sammlung.kennung))
     ergebnisse = []
     try:
         for stelle, ereignis in enumerate(stapel):
-            ergebnisse.append(_ergebnis(stelle, ereignis, *_eines(dienste, wer, ereignis)))
+            ergebnisse.append(_ergebnis(stelle, ereignis, *_eines(dienste, wer, ereignis, lage)))
     finally:
         # Auch wenn der Stapel abbricht: Was angenommen ist, wird verarbeitet
         if any(e["ergebnis"] != "abgelehnt" for e in ergebnisse):
@@ -41,7 +56,8 @@ def _ergebnis(stelle: int, ereignis, ergebnis: str, grund: str | None) -> dict:
             "grund": grund, "meldung": _MELDUNGEN.get(grund)}
 
 
-def _eines(dienste: Dienste, wer: Zugang, ereignis) -> tuple[str, str | None]:
+def _eines(dienste: Dienste, wer: Zugang, ereignis,
+           lage: Callable[[], _Lage]) -> tuple[str, str | None]:
     """Die Reihenfolge der Prüfungen: erst was nie geht, dann Wiederholung, dann die Lage."""
     sammlung = wer.sammlung.kennung
     zeitpunkt = _zeitpunkt(ereignis)
@@ -53,7 +69,7 @@ def _eines(dienste: Dienste, wer: Zugang, ereignis) -> tuple[str, str | None]:
         return "abgelehnt", "geraet_falsch"
     vorhanden = dienste.speicher.ereignis(sammlung, ereignis["kennung"])
     if vorhanden is None:
-        grund = _ablehnung(dienste, wer, ereignis, zeitpunkt)
+        grund = _ablehnung(dienste, wer, ereignis, zeitpunkt, lage)
         if grund:
             return "abgelehnt", grund
         neu = Ereignis(ereignis["kennung"], ereignis, zeit.schreibe(dienste.uhr()))
@@ -79,7 +95,8 @@ def _zeitpunkt(ereignis):
         return None
 
 
-def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt) -> str | None:
+def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt,
+               lage: Callable[[], _Lage]) -> str | None:
     art, daten = ereignis["art"], ereignis["daten"]
     if zeit.in_der_zukunft(zeitpunkt, dienste.uhr()):
         return "zeit_falsch"
@@ -89,7 +106,7 @@ def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt) -> str 
     if isbn is not None and not fachlogik.isbn_gueltig(isbn):
         return "isbn_ungueltig"
     if wer.sammlung.zweck == "aufloesen" and art in _VERKAUFSARTEN:
-        return _sperre(dienste, wer, ereignis)
+        return _sperre(dienste, wer, ereignis, lage())
     return None
 
 
@@ -109,18 +126,25 @@ def _passt_zum_zweck(zweck: str, art: str, daten: dict) -> bool:
     return art not in ("paket_zugeordnet", "ankauf_gemeldet")
 
 
-def _sperre(dienste: Dienste, wer: Zugang, ereignis: dict) -> str | None:
-    """Trägt Gründe zusammen; ob sie sperren, entscheidet core/."""
-    sammlung = wer.sammlung.kennung
-    exemplar = ereignis["daten"]["exemplar"]
-    angenommene = [e.inhalt for e in dienste.speicher.ereignisse(
-        sammlung, ("vorgemerkt", "entscheidung_besonders"))]
-    gruende, bilder, verarbeitet = [], [], set()
+def _lies_lage(dienste: Dienste, sammlung: str) -> _Lage:
     stand = dienste.ablage.stand_wenn_da(sammlung)
-    if stand is not None and stand["stand"] is not None:
-        # Lesereihenfolge laut Vertrag: verarbeitet zuerst, verkauf zuletzt
-        verarbeitet = lesen.verarbeitet(dienste.tabellen, sammlung)
-        gruende = lesen.besondere_zu(dienste.tabellen, sammlung, exemplar)
-        bilder = lesen.verkauf_bilder(dienste.tabellen, sammlung, exemplar)
+    if stand is None or stand["stand"] is None:
+        return _Lage()
+    # Lesereihenfolge laut Vertrag: verarbeitet zuerst, verkauf zuletzt
+    verarbeitet = lesen.verarbeitet(dienste.tabellen, sammlung)
+    gruende: dict[str, list[dict]] = {}
+    for zeile in lesen.besondere(dienste.tabellen, sammlung):
+        gruende.setdefault(zeile["exemplar"], []).append(zeile)
+    bilder = {z["exemplar"]: z["bilder"] for z in lesen.verkauf(dienste.tabellen, sammlung)}
+    return _Lage(verarbeitet, gruende, bilder)
+
+
+def _sperre(dienste: Dienste, wer: Zugang, ereignis: dict, lage: _Lage) -> str | None:
+    """Trägt Gründe zusammen; ob sie sperren, entscheidet core/."""
+    exemplar = ereignis["daten"]["exemplar"]
+    # Je Ereignis neu: Eine Entscheidung im selben Stapel gilt sofort
+    angenommene = [e.inhalt for e in dienste.speicher.ereignisse(
+        wer.sammlung.kennung, ("vorgemerkt", "entscheidung_besonders"))]
     return fachlogik.ablehnungsgrund(
-        ereignis, gruende=gruende, angenommene=angenommene, bilder=bilder, verarbeitet=verarbeitet)
+        ereignis, gruende=lage.gruende.get(exemplar, []), angenommene=angenommene,
+        bilder=lage.bilder.get(exemplar, []), verarbeitet=lage.verarbeitet)

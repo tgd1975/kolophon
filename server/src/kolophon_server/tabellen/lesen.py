@@ -10,23 +10,12 @@ def verkauf(tabellen: Tabellen, sammlung: str) -> list[dict]:
     return tabellen.lies(sammlung, "SELECT * FROM {verkauf}")
 
 
-def verkauf_bilder(tabellen: Tabellen, sammlung: str, exemplar: str) -> list[str]:
-    zeilen = tabellen.lies(sammlung, "SELECT bilder FROM {verkauf} WHERE exemplar = :exemplar",
-                           {"exemplar": exemplar})
-    return [bild for z in zeilen for bild in z["bilder"]]
-
-
 def isbn_listen(tabellen: Tabellen, sammlung: str) -> list[dict]:
     return tabellen.lies(sammlung, "SELECT * FROM {isbn_listen} ORDER BY liste, platz, exemplar")
 
 
 def besondere(tabellen: Tabellen, sammlung: str) -> list[dict]:
     return tabellen.lies(sammlung, "SELECT * FROM {besondere}")
-
-
-def besondere_zu(tabellen: Tabellen, sammlung: str, exemplar: str) -> list[dict]:
-    return tabellen.lies(sammlung, "SELECT * FROM {besondere} WHERE exemplar = :exemplar",
-                         {"exemplar": exemplar})
 
 
 def kennzahlen(tabellen: Tabellen, sammlung: str) -> list[dict]:

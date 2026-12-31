@@ -46,6 +46,4 @@ def test_jede_abfrage_des_servers_laesst_sich_binden():
     for ruf in (lesen.verarbeitet, lesen.verkauf, lesen.isbn_listen, lesen.besondere,
                 lesen.kennzahlen):
         ruf(t, "probe-a")
-    lesen.verkauf_bilder(t, "probe-a", "e")
-    lesen.besondere_zu(t, "probe-a", "e")
     lesen.eintraege(t, "probe-a", "aenderungen", 0, 1, 2)

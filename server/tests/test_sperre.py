@@ -131,3 +131,10 @@ def test_lesereihenfolge(welt, gesperrt):
     sende(gesperrt, paket())
     gelesen = welt.tabellen.gelesen
     assert gelesen.index("verarbeitet") < gelesen.index("besondere") < gelesen.index("verkauf")
+
+
+def test_je_stapel_wird_nur_einmal_gelesen(welt, gesperrt):
+    """Ein nachgereichter Stapel darf nicht je Ereignis die Tabellen abfragen."""
+    andere = daten.ereignis("paket_zugeordnet", exemplar=daten.kennung("e2"), paket="P1")
+    assert sende(gesperrt, paket(), status("spenden"), andere) == [NEIN, NEIN, JA]
+    assert welt.tabellen.gelesen == ["verarbeitet", "besondere", "verkauf"]
