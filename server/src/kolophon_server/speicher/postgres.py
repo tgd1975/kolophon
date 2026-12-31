@@ -1,9 +1,11 @@
 """Eigene Daten in PostgreSQL. Ohne Angaben gelten PGHOST, PGDATABASE und so weiter.
 
 Jeder Zugriff nimmt seine eigene Verbindung: Die API läuft in mehreren Threads, und für
-wenige Geräte braucht es keinen Vorrat.
+wenige Geräte braucht es keinen Vorrat. Ein Stapel Ereignisse teilt sich eine (`buendel`).
 """
 import json
+import threading
+from contextlib import contextmanager
 from dataclasses import astuple
 from pathlib import Path
 
@@ -20,9 +22,29 @@ _SCHLUESSEL = "id, sammlung, name, angelegt, geraet, gesperrt"
 class SpeicherInPostgres:
     def __init__(self, conninfo: str = ""):
         self.conninfo = conninfo
+        self._lokal = threading.local()  # die Verbindung eines Bündels, je Faden
 
-    def _verbinde(self) -> psycopg.Connection:
-        return psycopg.connect(self.conninfo, connect_timeout=5, row_factory=dict_row)
+    def _neu(self, **mehr) -> psycopg.Connection:
+        return psycopg.connect(self.conninfo, connect_timeout=5, row_factory=dict_row, **mehr)
+
+    @contextmanager
+    def _verbinde(self):
+        offen = getattr(self._lokal, "db", None)
+        if offen is not None:
+            yield offen
+            return
+        with self._neu() as db:
+            yield db
+
+    @contextmanager
+    def buendel(self):
+        # autocommit: Was angenommen ist, bleibt, auch wenn der Stapel abbricht
+        with self._neu(autocommit=True) as db:
+            self._lokal.db = db
+            try:
+                yield
+            finally:
+                self._lokal.db = None
 
     def _zeilen(self, sql: str, *werte) -> list[dict]:
         with self._verbinde() as db:
@@ -136,11 +158,11 @@ class SpeicherInPostgres:
         return zeile and _ereignis(zeile)
 
     def ereignis_anlegen(self, sammlung, ereignis: Ereignis):
-        self._schreibe(
+        neu = self._schreibe(
             "INSERT INTO ereignisse (sammlung, kennung, art, inhalt, empfangen) "
             "VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", sammlung, ereignis.kennung,
-            ereignis.inhalt["art"], json.dumps(ereignis.inhalt), ereignis.empfangen)
-        return self.ereignis(sammlung, ereignis.kennung)
+            ereignis.inhalt["art"], json.dumps(ereignis.inhalt), ereignis.empfangen) == 1
+        return self.ereignis(sammlung, ereignis.kennung), neu
 
     def ereignisse(self, sammlung, arten):
         zeilen = self._zeilen(

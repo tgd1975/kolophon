@@ -5,7 +5,10 @@ from dataclasses import replace
 
 import pytest
 
-from nachgestellt import SpeicherImSpeicher
+import daten
+from conftest import GRENZEN, NUN, lege_bild_hoch
+from nachgestellt import PipelineAttrappe, SpeicherImSpeicher
+from pruefer import Api
 
 from kolophon_server.speicher import Aufnahme, Bild, Ereignis, Sammlung, Schluessel
 
@@ -97,10 +100,11 @@ def test_abschluss(speicher):
 def test_ereignisse(speicher):
     zwei = Ereignis(K2, {"art": "vorgemerkt", "daten": {"x": 0.5}}, "2030-01-01T12:00:00Z")
     eins = Ereignis(K1, {"art": "status_geaendert"}, "2030-01-01T12:00:00Z")
-    assert speicher.ereignis_anlegen("probe-a", zwei) == zwei
-    assert speicher.ereignis_anlegen("probe-a", eins) == eins
+    assert speicher.ereignis_anlegen("probe-a", zwei) == (zwei, True)
+    assert speicher.ereignis_anlegen("probe-a", eins) == (eins, True)
+    assert speicher.ereignis_anlegen("probe-a", eins) == (eins, False)
     anders = replace(eins, inhalt={"art": "freigegeben"})
-    assert speicher.ereignis_anlegen("probe-a", anders) == eins
+    assert speicher.ereignis_anlegen("probe-a", anders) == (eins, False)
     assert speicher.ereignis("probe-a", K1) == eins
     assert speicher.ereignis("probe-b", K1) is None
     assert speicher.ereignisse("probe-a", ["status_geaendert", "vorgemerkt"]) == [eins, zwei]
@@ -118,3 +122,82 @@ def test_migration_ist_wiederholbar(postgres_schema):
     speicher.sammlung_anlegen(A)
     assert speicher.migriere() == [] and speicher.ausstehende() == []
     assert speicher.sammlungen() == [A]
+
+
+@pytest.mark.dienste
+def test_ein_buendel_ist_eine_verbindung_und_schreibt_sofort(postgres_schema, monkeypatch):
+    import psycopg
+
+    from kolophon_server.speicher.postgres import SpeicherInPostgres
+
+    speicher, anderer = SpeicherInPostgres(postgres_schema), SpeicherInPostgres(postgres_schema)
+    speicher.migriere()
+    speicher.sammlung_anlegen(A)
+    echt, verbindungen = psycopg.connect, []
+
+    def zaehle(*argumente, **mehr):
+        verbindungen.append(1)
+        return echt(*argumente, **mehr)
+
+    monkeypatch.setattr(psycopg, "connect", zaehle)
+    ereignis = Ereignis(K1, {"art": "freigegeben"}, "2030-01-01T12:00:00Z")
+    with speicher.buendel():
+        assert speicher.ereignis_anlegen("probe-a", ereignis) == (ereignis, True)
+        assert speicher.ereignis("probe-a", K1) == ereignis
+        assert speicher.ereignisse("probe-a", ["freigegeben"]) == [ereignis]
+        assert len(verbindungen) == 1
+        # Schon für andere sichtbar: Ein Abbruch danach verliert nichts
+        assert anderer.ereignis("probe-a", K1) == ereignis
+    speicher.sammlungen()
+    assert len(verbindungen) == 3
+
+
+@pytest.mark.dienste
+def test_gleichzeitige_anfragen_gegen_postgresql(postgres_schema, tmp_path):
+    """Echte Gleichzeitigkeit: Jede Kennung zählt einmal, und nur einer gewinnt."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from kolophon_server import verwaltung
+    from kolophon_server.ablage import Ablage
+    from kolophon_server.app import create_app
+    from kolophon_server.dienste import Dienste
+    from kolophon_server.einstellungen import Einstellungen
+    from kolophon_server.speicher.postgres import SpeicherInPostgres
+
+    speicher = SpeicherInPostgres(postgres_schema)
+    speicher.migriere()
+    ablage = Ablage(tmp_path)
+    verwaltung.lege_sammlung_an(speicher, ablage, "probe-a", "A", "bibliothek")
+    schluessel = verwaltung.erzeuge_schluessel(speicher, "probe-a", "Test", NUN).klartext
+    app = create_app(Dienste(speicher=speicher, ablage=ablage, tabellen=None,
+                             pipeline=PipelineAttrappe(), grenzen=GRENZEN,
+                             einstellungen=Einstellungen(), uhr=lambda: NUN),
+                     anmeldung="geraeteschluessel")
+
+    def zugleich(anfragen):
+        with ThreadPoolExecutor(len(anfragen)) as faeden:
+            return list(faeden.map(lambda a: a(Api(app, schluessel)), anfragen))
+
+    def anlegen(art):
+        return lambda api: api.post("/v1/captures", json=daten.aufnahme(art=art))
+
+    antworten = zugleich([anlegen("kasten")] * 4 + [anlegen("buch")] * 4)
+    stati = sorted(a.status_code for a in antworten)
+    assert set(stati) <= {200, 201, 409} and stati.count(409) == 4
+    art = speicher.aufnahme("probe-a", daten.kennung("aufnahme")).inhalt["art"]
+
+    def bild(nummer):
+        return lambda api: lege_bild_hoch(api, nummer, name="bild1")
+
+    antworten = zugleich([bild(1), bild(2)] * 4)
+    assert sorted(a.status_code for a in antworten).count(409) == 4, art
+    assert len(speicher.bilder("probe-a", daten.kennung("aufnahme"))) == 1
+
+    def ereignis(wert):
+        e = daten.ereignis("status_geaendert", name="eins", exemplar=daten.kennung("e1"),
+                           status=wert)
+        return lambda api: api.post("/v1/events", json={"ereignisse": [e]})
+
+    antworten = zugleich([ereignis("vorhanden")] * 4 + [ereignis("abgegeben")] * 4)
+    ergebnisse = sorted(a.json()["ergebnisse"][0]["ergebnis"] for a in antworten)
+    assert ergebnisse == ["abgelehnt"] * 4 + ["angenommen"] + ["bekannt"] * 3

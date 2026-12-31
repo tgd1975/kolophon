@@ -196,3 +196,30 @@ def test_abbruch_mitten_im_stapel_stoesst_trotzdem_an(welt, api, monkeypatch):
     monkeypatch.setattr(welt.ablage, "schreibe_ereignis", beim_zweiten)
     assert api.post("/v1/events", json={"ereignisse": [erste, zweite]}).status_code == 500
     assert welt.pipeline.laeufe == ["probe-a"]
+
+
+def test_angestossen_wird_erst_wenn_die_ereignisse_da_sind(welt, api):
+    gesehen = []
+    welt.pipeline.beim_anstossen = lambda _: gesehen.append(
+        sorted(p.name for p in (welt.ordner() / "ereignisse").iterdir()))
+    stapel = [daten.ereignis("isbn_gescannt", name=n, isbn="9783000000010",
+                             standort={"kasten": "K01"}) for n in ("eins", "zwei")]
+    sende(api, *stapel)
+    assert gesehen == [sorted(f"{e['kennung']}.json" for e in stapel)]
+
+
+def test_ein_stapel_eine_verbindung_und_das_geraet_einmal(welt, api, monkeypatch):
+    aufrufe = []
+    for name in ("geraet_binden", "ereignis", "ereignis_anlegen"):
+        echt = getattr(welt.speicher, name)
+
+        def merke(*argumente, name=name, echt=echt):
+            aufrufe.append((name, welt.speicher.gebuendelt))
+            return echt(*argumente)
+
+        monkeypatch.setattr(welt.speicher, name, merke)
+    stapel = [daten.ereignis("isbn_gescannt", name=n, isbn="9783000000010",
+                             standort={"kasten": "K01"}) for n in ("a", "b", "c")]
+    assert sende(api, *stapel) == [("angenommen", None)] * 3
+    assert [a for a in aufrufe if a[0] == "geraet_binden"] == [("geraet_binden", True)]
+    assert all(gebuendelt for _, gebuendelt in aufrufe)

@@ -6,6 +6,7 @@ Spark. Jede Zeile, die ein Test hineinschreibt, muss zum Vertrag passen.
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from dataclasses import replace
 
 import kolophon_contracts as vertrag
@@ -19,6 +20,15 @@ class SpeicherImSpeicher:
         self._sammlungen, self._schluessel = {}, {}
         self._aufnahmen, self._bilder, self._ereignisse = {}, {}, {}
         self._sperre = threading.RLock()
+        self.gebuendelt = False
+
+    @contextmanager
+    def buendel(self):
+        self.gebuendelt = True
+        try:
+            yield
+        finally:
+            self.gebuendelt = False
 
     def ausstehende(self):
         return []
@@ -102,7 +112,8 @@ class SpeicherImSpeicher:
 
     def ereignis_anlegen(self, sammlung, ereignis: Ereignis):
         with self._sperre:
-            return self._ereignisse.setdefault((sammlung, ereignis.kennung), ereignis)
+            neu = (sammlung, ereignis.kennung) not in self._ereignisse
+            return self._ereignisse.setdefault((sammlung, ereignis.kennung), ereignis), neu
 
     def ereignisse(self, sammlung, arten):
         return [e for (s, _), e in sorted(self._ereignisse.items())
@@ -186,6 +197,9 @@ def _aus_sqlite(typ, wert):
 class PipelineAttrappe:
     def __init__(self):
         self.laeufe: list[str] = []
+        self.beim_anstossen = None  # Funktion(sammlung), etwa um die Ablage festzuhalten
 
     def anstossen(self, sammlung):
+        if self.beim_anstossen:
+            self.beim_anstossen(sammlung)
         self.laeufe.append(sammlung.kennung)

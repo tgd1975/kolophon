@@ -37,10 +37,13 @@ class _Lage:
 def nimm_an(dienste: Dienste, wer: Zugang, stapel: list) -> list[dict]:
     # Erst beim ersten Ereignis, das sie braucht, und dann für den ganzen Stapel
     lage = cache(partial(_lies_lage, dienste, wer.sammlung.kennung))
+    passt = cache(partial(geraet_passt, dienste.speicher, wer))  # je Gerät einmal
     ergebnisse = []
     try:
-        for stelle, ereignis in enumerate(stapel):
-            ergebnisse.append(_ergebnis(stelle, ereignis, *_eines(dienste, wer, ereignis, lage)))
+        with dienste.speicher.buendel():
+            for stelle, ereignis in enumerate(stapel):
+                ergebnisse.append(_ergebnis(
+                    stelle, ereignis, *_eines(dienste, wer, ereignis, passt, lage)))
     finally:
         # Auch wenn der Stapel abbricht: Was angenommen ist, wird verarbeitet
         if any(e["ergebnis"] != "abgelehnt" for e in ergebnisse):
@@ -56,7 +59,7 @@ def _ergebnis(stelle: int, ereignis, ergebnis: str, grund: str | None) -> dict:
             "grund": grund, "meldung": _MELDUNGEN.get(grund)}
 
 
-def _eines(dienste: Dienste, wer: Zugang, ereignis,
+def _eines(dienste: Dienste, wer: Zugang, ereignis, passt: Callable[[str], bool],
            lage: Callable[[], _Lage]) -> tuple[str, str | None]:
     """Die Reihenfolge der Prüfungen: erst was nie geht, dann Wiederholung, dann die Lage."""
     sammlung = wer.sammlung.kennung
@@ -65,7 +68,7 @@ def _eines(dienste: Dienste, wer: Zugang, ereignis,
         return "abgelehnt", "schema"
     if ereignis["sammlung"] != sammlung:
         return "abgelehnt", "sammlung_falsch"
-    if not geraet_passt(dienste.speicher, wer, ereignis["geraet"]):
+    if not passt(ereignis["geraet"]):
         return "abgelehnt", "geraet_falsch"
     vorhanden = dienste.speicher.ereignis(sammlung, ereignis["kennung"])
     if vorhanden is None:
@@ -73,8 +76,8 @@ def _eines(dienste: Dienste, wer: Zugang, ereignis,
         if grund:
             return "abgelehnt", grund
         neu = Ereignis(ereignis["kennung"], ereignis, zeit.schreibe(dienste.uhr()))
-        gespeichert = dienste.speicher.ereignis_anlegen(sammlung, neu)
-        ergebnis = "angenommen" if gespeichert == neu else "bekannt"
+        gespeichert, angelegt = dienste.speicher.ereignis_anlegen(sammlung, neu)
+        ergebnis = "angenommen" if angelegt else "bekannt"
     else:
         gespeichert, ergebnis = vorhanden, "bekannt"
     if gespeichert.inhalt != ereignis:
