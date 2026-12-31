@@ -236,6 +236,19 @@ def test_nach_einem_falschen_scan_nimmt_leer_die_isbn_aus_der_liste(bewerte):
     assert neu.isbn_gescannt == ISBN
 
 
+def test_eine_andere_isbn_von_hand_verwirft_den_scan_eine_bestaetigte_ausgabe_nicht(bewerte):
+    andere, sachbuch = "9783000000027", [ki("gattung", "sachbuch")]
+    scan = von_hand("isbn_gescannt", ISBN, 1)
+    assert bewerte(sachbuch, [scan, von_hand("isbn", andere, 2)]).isbn_gescannt is None
+    assert bewerte(sachbuch, [scan, von_hand("isbn", ISBN, 2)]).isbn_gescannt == ISBN
+    assert bewerte(sachbuch, [scan, von_hand("isbn", andere, 0)]).isbn_gescannt == ISBN
+    ausgabe = [Ereignis("m-ausgabe", "g", T + timedelta(minutes=2), feld, wert)
+               for feld, wert in (("ausgabe", "a1"), ("isbn", andere))]
+    assert bewerte(sachbuch, [scan, *ausgabe]).isbn_gescannt == ISBN
+    danach = von_hand("isbn", None, 3)
+    assert bewerte(sachbuch, [scan, *ausgabe, danach]).isbn_gescannt is None
+
+
 def test_unhashbare_merkmale_brechen_nichts_ab():
     buch = buch_aus_angaben("e1", [ki("merkmale", [["x"], {"a": 1}, "sammlung"]), ki("merkmale", [], 5)], [])
     assert buch.merkmale == {"sammlung"}
