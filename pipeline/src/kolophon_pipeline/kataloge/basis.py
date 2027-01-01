@@ -17,6 +17,9 @@ LISTEN = ("autoren", "uebersetzer", "illustratoren", "themen", "orte")
 # Was ein Satz über die Spalten von `ausgaben` hinaus tragen darf: die Bandzählung eines
 # mehrbändigen Werks (`band` ist die Nummer in der Reihe, dort gehört sie nicht hinein) und Untertitel
 NUR_FUER_DIE_WAHL = ("bandzaehlung", "teiltitel", "untertitel")
+# Auch das ist keine Spalte: `ausstattung` trägt unter `einband`, `umfang` und `masse` die Angaben im
+# Wortlaut des Katalogs. Die Rückmeldungen leiten daraus ab, woran man eine Ausgabe erkennt.
+NICHT_IN_DER_TABELLE = (*NUR_FUER_DIE_WAHL, "ausstattung")
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,9 @@ class Katalog(Protocol):
 
     def lies(self, antwort: str) -> list[dict]:
         """Sätze aus `satz`. Wirft ValueError bei einer unbrauchbaren Antwort."""
+
+    def weitere(self, antwort: str, hoechstens: int) -> bool:
+        """Nennt eine Antwort, die `lies` liest, mehr Treffer, als davon genommen werden?"""
 
 
 def suchtext(wert: str | None) -> str:
@@ -90,3 +96,22 @@ def xml(antwort: str):
         return ElementTree.fromstring(antwort)
     except ElementTree.ParseError:
         raise ValueError("kein XML") from None
+
+
+def ausstattung(**stellen) -> dict:
+    """Zum Anhängen an einen Satz: die Angaben je Art, ohne leere; ohne jede Angabe nichts."""
+    da = {name: [t for w in werte if (t := text(w))][:20] for name, werte in stellen.items()}
+    da = {name: werte for name, werte in da.items() if werte}
+    return {"ausstattung": da} if da else {}
+
+
+def weitere_sru(antwort: str, treffer: str, hoechstens: int) -> bool:
+    """`treffer`: das Element je Satz, wie `lies` es zählt."""
+    try:
+        wurzel = xml(antwort)
+    except ValueError:
+        return False
+    anzahl = (wurzel.findtext("{http://www.loc.gov/zing/srw/}numberOfRecords") or "").strip()
+    genommen = min(sum(1 for _ in wurzel.iter(treffer)), hoechstens)
+    # Länger ist Unsinn, und sehr lange Ziffernfolgen wandelt Python nicht um
+    return anzahl.isdecimal() and len(anzahl) <= 15 and int(anzahl) > genommen

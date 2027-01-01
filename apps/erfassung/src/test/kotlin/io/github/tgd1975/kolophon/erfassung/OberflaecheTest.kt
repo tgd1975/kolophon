@@ -15,6 +15,7 @@ import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -241,6 +242,79 @@ class OberflaecheTest {
         regel.runOnUiThread { modell.oeffne(Seite.Buch(id(2))) }
         zeige("Erfundenes Buch 2")
         regel.onNodeWithText(nachfotoOffen).assertDoesNotExist()
+    }
+
+    private fun ausgabe(n: Int, jahr: Int, mehr: String) =
+        """{"ausgabe":"${id(700 + n)}","quelle":"dnb","katalognummer":null,"autoren":["Aurelia Fantasius"],
+        "titel":"Die Gezeiten","verlag":"Muster Verlag","auflage":null,"erscheinungsjahr":$jahr,
+        "isbn":"978000000000$n","sprache":"de","begruendung":null$mehr}"""
+
+    private fun unsicher(n: Int, mehr: Boolean, vararg ausgaben: String, gewaehlt: String = "null") = eintrag(
+        "buch", n,
+        """{"exemplar":"${id(n)}","aufnahme":null,"standort":{"kasten":"K03"},"erkennung":"unsicher",
+        "bestaetigt":false,"autor":null,"titel":"Erfundenes Buch $n","verlag":null,"sprache":null,"schrift":null,
+        "ausgabe":$gewaehlt,"vorschlaege":[${ausgaben.joinToString()}],"mehr_ausgaben":$mehr,"vorgemerkt":false,
+        "ruecken_bild":null}""",
+    )
+
+    private val mehrSatz = "Der Katalog hat noch mehr Treffer. Deine Ausgabe ist vielleicht nicht dabei."
+
+    /** Issue 41: Woran man die eigene Ausgabe erkennt, und dass sie fehlen kann. */
+    @Test
+    fun ausgabenZeigenWasSieUnterscheidet() {
+        val erste = ausgabe(1, 2009, ""","einband":"gebunden","seiten":320,"hoehe_cm":21""")
+        val zweite = ausgabe(2, 2011, ""","einband":"broschiert","seiten":384,"hoehe_cm":21""")
+        // Die gewählte Ausgabe steht auch unter den Vorschlägen
+        val modell = modell { unsicher(1, true, erste, zweite, gewaehlt = erste) }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("2009 · Muster Verlag · gebunden · 320 Seiten")
+        // Merkmale und ISBN gehören zur selben Ausgabe
+        regel.onNode(hasText("2009 · Muster Verlag · gebunden · 320 Seiten") and hasText("ISBN 9780000000001"))
+            .assertExists()
+        regel.onNode(hasText("2011 · Muster Verlag · broschiert · 384 Seiten") and hasText("ISBN 9780000000002"))
+            .assertExists()
+        zeige(mehrSatz)
+        zeige("Quelle: Deutsche Nationalbibliothek")
+        // Vorgelesen wird ohne die Punkte dazwischen
+        regel.onNode(hasContentDescription("2009, Muster Verlag, gebunden, 320 Seiten")).assertExists()
+        // Was alle gemeinsam haben, steht nicht bei jeder Ausgabe, nur einmal im Kopf der Seite
+        assertEquals(1, regel.onAllNodes(hasText("Die Gezeiten")).fetchSemanticsNodes().size)
+        assertEquals(1, regel.onAllNodes(hasText("Aurelia Fantasius")).fetchSemanticsNodes().size)
+        assertEquals(2, regel.onAllNodes(hasText("Bestätigen")).fetchSemanticsNodes().size)
+        regel.onAllNodes(hasText("Bestätigen"))[1].performScrollTo().performClick()
+        regel.waitUntil(5_000) {
+            runBlocking { db.zugriff().ereignisse() }.any { it.art == "ausgabe_bestaetigt" && id(702) in it.daten }
+        }
+    }
+
+    @Test
+    fun beiEinerAusgabeBleibtDieKarteUndDerSatzNurWennErZutrifft() {
+        val modell = modell {
+            unsicher(1, false, ausgabe(1, 2009, ""","einband":"gebunden","seiten":320,"hoehe_cm":18.5"""))
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Muster Verlag · 2009 · gebunden · 320 Seiten · 18,5 cm · 9780000000001 · Deutsch · " +
+            "Deutsche Nationalbibliothek")
+        zeige("Die Gezeiten")
+        regel.onNodeWithText(mehrSatz).assertDoesNotExist()
+    }
+
+    /** Sicher erkannt, aber nicht bestätigt: Die eine Ausgabe steht zur Wahl, der Satz dabei. */
+    @Test
+    fun auchBeiEinemSicherenBuchStehtDerSatz() {
+        val modell = modell {
+            eintrag(
+                "buch", 1,
+                """{"exemplar":"${id(1)}","aufnahme":null,"standort":{"kasten":"K03"},"erkennung":"sicher",
+                "bestaetigt":false,"autor":null,"titel":"Erfundenes Buch 1","verlag":null,"sprache":null,
+                "schrift":null,"ausgabe":${ausgabe(1, 2009, "")},"vorschlaege":[],"mehr_ausgaben":true,
+                "vorgemerkt":false,"ruecken_bild":null}""",
+            )
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Ausgaben zur Wahl")
+        zeige(mehrSatz)
+        zeige("Bestätigen")
     }
 
     private fun besonders(n: Int) = runBlocking {

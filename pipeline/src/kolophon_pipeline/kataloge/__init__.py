@@ -1,8 +1,9 @@
 """Kataloge fragen. Jede Rohantwort liegt in `katalogantworten`; dieselbe Abfrage geht nie zweimal
 hinaus, außer die frühere ist gescheitert.
 """
+import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from kolophon_core.isbn import sprache_der_gruppe
@@ -16,6 +17,9 @@ from .dnb import Dnb
 from .netz import KatalogNichtErreichbar
 from .openlibrary import OpenLibrary
 
+protokoll = logging.getLogger("kolophon_pipeline")
+
+
 def vorhandene() -> dict[str, Katalog]:
     return {k.name: k for k in (Dnb(), Bnf(), OpenLibrary())}
 
@@ -24,6 +28,7 @@ def vorhandene() -> dict[str, Katalog]:
 class Treffer:
     saetze: tuple[dict, ...]
     katalogantwort: str
+    weitere: bool = False  # der Katalog nennt mehr Treffer, als `saetze` hat
 
 
 class KatalogDienst:
@@ -72,9 +77,31 @@ class KatalogDienst:
                 except ValueError:
                     continue
                 saetze = saetze[:self.konfig["treffer_hoechstens"]]  # Manche liefern mehr
-                self._treffer[schluessel] = Treffer(tuple(saetze), z["katalogantwort"])
+                self._treffer[schluessel] = Treffer(
+                    tuple(saetze), z["katalogantwort"], self._weitere(quelle, z["rohantwort"] or ""))
                 return self._treffer[schluessel]
         return None
+
+    def _weitere(self, quelle: str, antwort: str) -> bool:
+        """Nur ein Hinweis für die App: Er bricht keinen Lauf ab, sonst scheiterte jeder weitere an
+        derselben gespeicherten Antwort."""
+        try:
+            return self.kataloge[quelle].weitere(antwort, self.konfig["treffer_hoechstens"])
+        except Exception as fehler:
+            protokoll.warning("%s: mehr Treffer nicht gezählt (%s)", quelle, type(fehler).__name__)
+            return False
+
+    def gespeicherte_saetze(self) -> Iterator[dict]:
+        """Alle Sätze aller gespeicherten Antworten, ohne Abfrage."""
+        for (quelle, _), zeilen in self._je_abfrage().items():
+            if quelle not in self.kataloge:
+                continue
+            for z in zeilen:
+                if z["status"] == 200:
+                    try:
+                        yield from self.kataloge[quelle].lies(z["rohantwort"] or "")
+                    except ValueError:
+                        continue
 
     def frage(self, quelle: str, suche: Suche) -> Treffer | None:
         """Gespeichertes, sonst eine Abfrage mit einer Wiederholung. None: unbekannt."""

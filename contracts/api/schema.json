@@ -336,7 +336,11 @@
           "items": { "$ref": "#/$defs/Kandidat" }
         },
         "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
-        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "mehr_ausgaben": {
+          "description": "Der Katalog nennt mehr Treffer, als abgerufen wurden: Die eigene Ausgabe kann fehlen. Nur bei unbestätigten Büchern mit vorschlaegen oder ausgabe, und nicht, wenn eine davon die gescannte ISBN hat. Weggelassen heißt nein",
+          "type": "boolean"
+        }
       }
     },
     "VormerkungsMeldung": {
@@ -380,7 +384,13 @@
         "begruendung": {
           "description": "Begründung der Wahl, nur beim gewählten Vorschlag",
           "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer"
-        }
+        },
+        "einband": {
+          "description": "laut Katalog; null oder weggelassen: fehlt oder widerspricht sich",
+          "enum": ["gebunden", "broschiert", null]
+        },
+        "seiten": { "description": "Seitenzahl laut Katalog", "type": ["integer", "null"], "minimum": 1 },
+        "hoehe_cm": { "description": "Höhe laut Katalog in Zentimetern", "type": ["number", "null"], "exclusiveMinimum": 0 }
       }
     },
     "Aenderungen": {

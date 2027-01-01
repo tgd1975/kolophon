@@ -1,6 +1,10 @@
 package io.github.tgd1975.kolophon.erfassung.ui
 
+import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.erfassung.fach.EINBAENDE
+import io.github.tgd1975.kolophon.erfassung.fach.Unterschiede
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -138,3 +142,23 @@ fun quelleText(quelle: String) = mapOf(
     "regel" to "Regel",
     "hand" to "von Hand",
 )[quelle] ?: quelle
+
+private fun einbandText(k: Kandidat) = k.einband?.takeIf { it in EINBAENDE }
+
+private fun seitenText(k: Kandidat) = k.seiten?.let { anzahl(it, "Seite", "Seiten") }
+
+private fun hoeheText(k: Kandidat) =
+    k.hoehe_cm?.let { "${NumberFormat.getNumberInstance(OESTERREICH).format(it)} cm" }
+
+/** Einband, Seitenzahl und Höhe, soweit bekannt. */
+fun ausstattung(k: Kandidat): List<String> = listOfNotNull(einbandText(k), seitenText(k), hoeheText(k))
+
+/** Die Zeile einer möglichen Ausgabe: Jahr und Verlag immer, alles Weitere nur, wenn es unterscheidet. */
+fun merkmale(k: Kandidat, u: Unterschiede): List<String> = listOfNotNull(
+    k.erscheinungsjahr?.toString(),
+    k.verlag,
+    einbandText(k).takeIf { u.einband },
+    seitenText(k).takeIf { u.seiten },
+    hoeheText(k).takeIf { u.hoehe },
+    k.auflage?.takeIf { u.auflage },
+)

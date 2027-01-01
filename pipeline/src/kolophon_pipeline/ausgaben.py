@@ -1,11 +1,12 @@
 """Welche Ausgaben für ein Exemplar in Frage kommen und welche gewählt ist."""
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
 
 from . import ids
-from .kataloge.basis import NUR_FUER_DIE_WAHL, Suche, satz
+from .kataloge.basis import NICHT_IN_DER_TABELLE, NUR_FUER_DIE_WAHL, Suche, satz
 
 
 @dataclass(frozen=True)
@@ -19,12 +20,42 @@ class Wahl:
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
+    weitere: bool = False  # der Katalog nennt mehr Treffer als die `kandidaten`
 
 
 def zeile(saetze: dict) -> dict:
     """Die Kennung folgt aus Quelle und Katalognummer, sonst aus dem Inhalt."""
     nummer = saetze["katalognummer"] or ids.sha256(ids.kanonisch(saetze))
     return {"ausgabe": ids.kennung("ausgabe", saetze["quelle"], nummer), **saetze}
+
+
+def _spalten(roh: dict) -> dict:
+    """Ein Katalogsatz ohne das, was nicht in die Tabelle geht."""
+    return {n: w for n, w in roh.items() if n not in NICHT_IN_DER_TABELLE}
+
+
+def ausstattungen(saetze: Iterable[dict], kataloge: Mapping) -> dict[str, dict]:
+    """Je Ausgabe, woran man sie erkennt: `einband`, `seiten`, `hoehe_cm`, nur was bekannt ist.
+
+    Alle Antworten über denselben Katalogsatz zählen zusammen; widersprechen sie sich, bleibt das
+    Feld leer. `kataloge`: config/kataloge.toml mit den Wörtern für den Einband je Katalog.
+    """
+    je: dict[str, tuple[str, dict[str, list[str]]]] = {}
+    for roh in saetze:
+        if stellen := roh.get("ausstattung"):
+            z = zeile(_spalten(roh))
+            _, alle = je.setdefault(z["ausgabe"], (z["quelle"], {}))
+            for name, werte in stellen.items():
+                alle.setdefault(name, []).extend(werte)
+    ergebnis = {}
+    for ausgabe, (quelle, alle) in je.items():
+        bekannt = {
+            "einband": einband(alle.get("einband", ()), kataloge[quelle].get("einband", {})),
+            "seiten": seiten(alle.get("umfang", ())),
+            "hoehe_cm": hoehe_cm(alle.get("masse", ())),
+        }
+        ergebnis[ausgabe] = {n: w for n, w in bekannt.items() if w is not None}
+    return ergebnis
 
 
 def von_hand(exemplar: str, werte: dict) -> dict:
@@ -75,7 +106,7 @@ def _ausgaben(saetze: tuple[dict, ...]) -> tuple[tuple[dict, ...], list[dict]]:
     """Die Zeilen aus `ausgaben` ohne Doppelte und je Zeile, was nur die Wahl braucht."""
     je = {}
     for roh in saetze:
-        z = zeile({n: w for n, w in roh.items() if n not in NUR_FUER_DIE_WAHL})
+        z = zeile(_spalten(roh))
         je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}
     return tuple(z for z, _ in je.values()), [zusatz for _, zusatz in je.values()]
 
@@ -115,7 +146,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(abfrage=abfrage)
     kandidaten, zusaetze = _ausgaben(treffer.saetze)
     wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, abfrage=abfrage,
-                locker=fassung is not None)
+                locker=fassung is not None, weitere=treffer.weitere)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
