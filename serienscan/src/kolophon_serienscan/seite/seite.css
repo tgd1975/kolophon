@@ -27,6 +27,8 @@ main { padding: 1rem 1.25rem 3rem; }
 button { font: inherit; color: var(--text); background: var(--flaeche); border: 2px solid var(--rand);
   border-radius: .5rem; padding: .55rem 1.1rem; cursor: pointer; }
 button:hover, button:focus-visible { border-color: var(--haupt); }
+button:disabled { cursor: default; opacity: .5; }
+button:disabled:hover { border-color: var(--rand); }
 button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); font-weight: 600; }
 .warnung { margin: .75rem 1.25rem 0; padding: .6rem 1rem; border: 2px solid var(--frage);
   background: var(--frage-grund); border-radius: .5rem; }
@@ -63,6 +65,7 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .zaehler strong { font-size: 3.5rem; }
 .zweifel-zahl { font-size: 1.8rem; margin: .25rem 0; color: var(--frage); }
 .liste { padding-left: 1.2rem; margin: .25rem 0; }
+.liste button { margin: .2rem 0; }
 
 .frage { border: 2px solid var(--frage); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem 1rem; margin-bottom: 1rem; }

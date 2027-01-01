@@ -78,7 +78,10 @@ function spiele(art, ab) {
 }
 
 const buecherText = (n) => `${n} ${n === 1 ? "Buch" : "Bücher"}`;
-const wartenText = (n) => `${n} ${n === 1 ? "wartet" : "warten"} auf den Server`;
+const wartenText = (n) => `${n} ${n === 1 ? "Scan wartet" : "Scans warten"} auf den Server`;
+const fremdText = (n) => (n === 1
+  ? "1 Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im Datenordner und wird nicht gesendet."
+  : `${n} Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im Datenordner und werden nicht gesendet.`);
 
 const platz = (b) => [
   b.boden ? `Boden ${b.boden}` : null,
@@ -102,20 +105,37 @@ function ausgabeText(v) {
     v.isbn ? `ISBN ${v.isbn}` : "ohne ISBN"].filter(Boolean).join(" · ");
 }
 
+// Wählen allein sendet nichts, erst „Übernehmen“
+function ausgabeWahl(b) {
+  const auswahl = neu("select", { ariaLabel: "Ausgabe wählen" },
+    neu("option", { value: "" }, "Ausgabe wählen …"),
+    ...b.vorschlaege.map((v) => neu("option", { value: v.ausgabe }, ausgabeText(v))));
+  auswahl.value = b.gewaehlt || "";
+  const knopf = neu("button", { type: "button", className: "klein-knopf", disabled: true }, "Übernehmen");
+  auswahl.addEventListener("change", () => {
+    knopf.disabled = !auswahl.value || auswahl.value === b.gewaehlt;
+  });
+  knopf.addEventListener("click", () =>
+    sende("/api/ausgabe", { exemplar: b.exemplar, ausgabe: auswahl.value }));
+  const gewaehlt = b.vorschlaege.find((v) => v.ausgabe === b.gewaehlt);
+  const text = gewaehlt ? `Gewählt: ${ausgabeText(gewaehlt)}` : "Keine ISBN am Buch?";
+  return [neu("span", { className: "klein" }, text), auswahl, knopf];
+}
+
 function ohneScan(b) {
   const karte = neu("div", { className: "buch" }, ruecken(b), ...angaben(b));
-  if (b.gewaehlt) {
-    karte.append(neu("span", {}, "Ausgabe gewählt"));
-  } else if (b.vorschlaege.length) {
-    const auswahl = neu("select", { ariaLabel: "Ausgabe wählen" },
-      neu("option", { value: "" }, "Ausgabe wählen …"),
-      ...b.vorschlaege.map((v) => neu("option", { value: v.ausgabe }, ausgabeText(v))));
-    auswahl.addEventListener("change", () => {
-      if (auswahl.value) sende("/api/ausgabe", { exemplar: b.exemplar, ausgabe: auswahl.value });
-    });
-    karte.append(neu("span", { className: "klein" }, "Keine ISBN am Buch?"), auswahl);
+  if (b.vorschlaege.length) {
+    karte.append(...ausgabeWahl(b));
+  } else if (b.bestaetigt) {
+    karte.append(neu("span", { className: "klein" }, "Ausgabe bestätigt"));
   }
   return karte;
+}
+
+function wartetZeile(w) {
+  const knopf = neu("button", { type: "button" }, "Nicht mehr merken");
+  knopf.addEventListener("click", () => sende("/api/vergessen", { kennung: w.kennung }));
+  return neu("li", {}, [`ISBN ${w.isbn}`, w.titel, w.autor].filter(Boolean).join(" · "), " ", knopf);
 }
 
 function wahlKnopf(z, b, passt) {
@@ -153,8 +173,12 @@ function frage(z, offen) {
     klapp.addEventListener("toggle", () => (klapp.open ? offen.add(z.kennung) : offen.delete(z.kennung)));
     teil.append(klapp);
   }
+  if (!z.neu) {
+    teil.append(neu("p", { className: "klein" },
+      "„Neues Buch“ gibt es hier nicht: Ein Buch ohne Scan hat diese ISBN, der Server ordnet den Scan ihm zu."));
+  }
   teil.append(neu("p", { className: "knoepfe" },
-    klaerKnopf(z, "neu", "Neues Buch"), klaerKnopf(z, "verwerfen", "Verwerfen")));
+    z.neu ? klaerKnopf(z, "neu", "Neues Buch") : null, klaerKnopf(z, "verwerfen", "Verwerfen")));
   return teil;
 }
 const aufgeklappt = new Set();
@@ -164,6 +188,7 @@ function kastenName(k) {
 }
 
 function wahl(stand) {
+  $("wahl-wartend").textContent = stand.wartend ? wartenText(stand.wartend) : "";
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
@@ -207,6 +232,7 @@ function scannen(stand) {
       m.exemplar ? neu("p", { className: "titel" }, m.titel || "Titel nicht gelesen") : null,
       m.autor ? neu("p", {}, m.autor) : null,
       m.exemplar ? neu("p", {}, platz(m)) : null,
+      m.katalog ? neu("p", {}, `Laut Katalog: ${m.katalog}`) : null,
       neu("p", { className: "klein" }, `ISBN ${m.isbn}`));
     return [neu("div", { className: "treffer" }, m.exemplar && m.bild ? ruecken(m) : null, text)];
   });
@@ -231,6 +257,8 @@ function abschluss(stand) {
   zeichne("ohne", stand.ohne_scan, () => stand.ohne_scan.length
     ? stand.ohne_scan.map(ohneScan)
     : [neu("p", {}, "Alle Bücher dieses Kastens haben einen Scan.")]);
+  $("wartet-teil").hidden = !stand.wartet_am_server.length;
+  zeichne("wartet", stand.wartet_am_server, () => stand.wartet_am_server.map(wartetZeile));
   $("abgelehnt-teil").hidden = !stand.abgelehnt.length;
   zeichne("abgelehnt", stand.abgelehnt, () => stand.abgelehnt.map((a) =>
     neu("li", {}, `${a.isbn ? `ISBN ${a.isbn}` : "Ausgabe"}: ${a.meldung}`)));
@@ -249,6 +277,8 @@ function zeige(stand) {
     .filter(Boolean).join(" · ");
   $("hinweis").textContent = stand.server_hinweis || "";
   $("hinweis").hidden = !stand.server_hinweis;
+  $("fremd").textContent = stand.fremd ? fremdText(stand.fremd) : "";
+  $("fremd").hidden = !stand.fremd;
   if (Date.now() > meldungBis) $("meldung").hidden = true;
   $("ton").hidden = !(stand.phase === "scannen" && (!ton || ton.state !== "running"));
   if (stand.phase !== phase) {

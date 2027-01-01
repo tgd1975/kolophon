@@ -16,11 +16,13 @@
   </header>
   <p id="hinweis" class="warnung" role="alert" hidden></p>
   <p id="meldung" class="warnung" role="alert" hidden></p>
+  <p id="fremd" class="warnung" hidden></p>
 
   <main>
     <section id="wahl" hidden>
       <h2>Welchen Kasten scannst du?</h2>
       <div id="kaesten" class="kaesten"></div>
+      <p id="wahl-wartend" class="klein"></p>
       <p><button id="neu-laden" type="button">Bestand neu laden</button></p>
     </section>
 
@@ -60,6 +62,11 @@
       <div id="zweifel"></div>
       <h2>Noch ohne Scan</h2>
       <div id="ohne" class="buecher"></div>
+      <div id="wartet-teil" hidden>
+        <h2>Wartet am Server</h2>
+        <p class="klein">Neue Bücher, die der Server angenommen, aber noch nicht angelegt hat.</p>
+        <ul id="wartet" class="liste"></ul>
+      </div>
       <div id="abgelehnt-teil" hidden>
         <h2>Vom Server abgelehnt</h2>
         <ul id="abgelehnt" class="liste"></ul>
