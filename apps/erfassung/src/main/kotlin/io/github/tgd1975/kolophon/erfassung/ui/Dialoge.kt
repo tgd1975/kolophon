@@ -172,7 +172,10 @@ fun Entscheiden(modell: AppModell, stand: Stand, exemplar: String, beiEnde: () -
     // braucht weiter seine Gründe: Wer sie nicht gesehen hat, gibt nicht frei.
     val vorschlag = stand.hindernis(exemplar)
     val hindernis = vorschlag != null
-    val ohneGruende = vorschlag != null && stand.besondereDa && stand.buecher[exemplar]?.vorgemerkt != true
+    // Entschieden und beim Server ohne Grund: Dann hält nur noch die Entscheidung.
+    val nurEntschieden = besonderes == null && stand.buecher[exemplar]?.entscheidung != null
+    val ohneGruende = stand.besondereDa &&
+        (nurEntschieden || vorschlag != null && stand.buecher[exemplar]?.vorgemerkt != true)
     val freigebbar = geladen || ohneGruende
     // Kommt bei offenem Dialog ein Grund dazu, will er gesehen sein: neu wählen.
     var entscheidung by remember(arten, freigebbar) { mutableStateOf<String?>(null) }

@@ -50,9 +50,9 @@ fun HindernisInhalt(
     Warnung(vorschlag.hinweis.orEmpty())
     Text(
         if (titelFehlt) {
-            "Ohne Titel lässt sich nicht prüfen, ob das Buch besonders ist."
+            "Ohne Titel lässt sich das Buch nicht einordnen."
         } else {
-            "Die Prüfung auf besondere Bücher ist hier nicht gelungen."
+            "Das Einordnen ist hier nicht gelungen."
         },
     )
     Sicht.offenerTitel(stand.ereignisse, vorschlag.exemplar)?.let {

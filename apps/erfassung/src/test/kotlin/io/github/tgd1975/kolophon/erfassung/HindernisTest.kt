@@ -165,7 +165,7 @@ class HindernisTest {
         modell { vorschlaege(vorschlag(1, VON_HAND)) }
         zeige(VON_HAND)
         regel.onNodeWithText("Erfundenes Buch 1").assertExists()
-        regel.onNodeWithText("Die Prüfung auf besondere Bücher ist hier nicht gelungen.").assertExists()
+        regel.onNodeWithText("Das Einordnen ist hier nicht gelungen.").assertExists()
         regel.onNode(titelKnopf).assertDoesNotExist()
         fehlt("Noch keine Rückmeldungen.")
         entscheideDochVerkaufen()
@@ -176,7 +176,7 @@ class HindernisTest {
     fun titelEintragenFuehrtZurKorrekturUndDieFreigabeStehtDaneben() {
         modell { vorschlaege(vorschlag(1, TITEL_FEHLT, titel = null)) }
         zeige(TITEL_FEHLT)
-        regel.onNodeWithText("Ohne Titel lässt sich nicht prüfen, ob das Buch besonders ist.").assertExists()
+        regel.onNodeWithText("Ohne Titel lässt sich das Buch nicht einordnen.").assertExists()
         regel.onNodeWithText("Entscheiden").assertExists()
         vonHand { regel.onNode(titelKnopf).performScrollTo().performClick() }
         vonHand { regel.onNode(hasSetTextAction()).performTextInput("Neuer erfundener Titel") }
@@ -212,7 +212,7 @@ class HindernisTest {
     /** Erkannt werden genau die zwei Texte des Vertrags. */
     @Test
     fun andereTexteWerdenNurAngezeigt() {
-        val texte = listOf("Prüfung auf besondere Bücher steht aus", "scannen", "von hand prüfen")
+        val texte = listOf("Einordnung steht aus", "scannen", "von hand prüfen")
         val modell = modell {
             vorschlaege(*texte.mapIndexed { i, text -> vorschlag(i + 1, text) }.toTypedArray())
         }
@@ -238,6 +238,21 @@ class HindernisTest {
         zeige(VON_HAND)
         tippe("Entscheiden")
         regel.onNodeWithText("Doch verkaufen").assertIsNotEnabled()
+    }
+
+    /** Entschieden und ohne Gründe, etwa nach einem alten Grund der KI: Neu entscheiden geht ganz. */
+    @Test
+    fun einEntschiedenesBuchOhneGruendeLaesstSichDochVerkaufen() {
+        val modell = modell {
+            buch(1, vorgemerkt = true)
+            val speicher = app.behaelter.speicher(app.behaelter.einstellungen.sammlung!!.kennung)
+            speicher.gib(Eingabe.EntscheidungBesonders(id(1), "behalten", emptyList(), null))
+            besondere()
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Neu entscheiden")
+        tippe("Neu entscheiden")
+        regel.onNodeWithText("Doch verkaufen").assertIsEnabled()
     }
 
     /** `arten` nennt die Gründe des Buchs, und der Mensch sieht sie, bevor er freigibt. */
@@ -403,7 +418,7 @@ class HindernisTest {
             buch(1, vorgemerkt = false)
             vorschlaege(vorschlag(1, TITEL_FEHLT, titel = null))
         }
-        zeige("Ohne Titel lässt sich nicht prüfen")
+        zeige("Ohne Titel lässt sich das Buch nicht einordnen")
         regel.onNodeWithText("Entscheiden").assertExists()
         vonHand { regel.onNode(titelKnopf).performScrollTo().performClick() }
         regel.onNode(hasSetTextAction()).assertExists()
