@@ -1,0 +1,49 @@
+# Serien-Scan mit der Webcam (serienscan/). Maße in Bildpunkten der Kamera, mit der Logitech StreamCam
+# aus 15 cm rund 9,6 je Millimeter.
+
+[kamera]
+breite = 1920
+hoehe = 1080
+bilder_je_sekunde = 30
+# Bevorzugt wird eine angesteckte Kamera, deren Name eines dieser Wörter enthält; die eingebaute nie
+bevorzugt = ["logi", "brio"]
+eingebaut = ["integrated"]
+
+[fenster]
+kern = [720, 400]      # am besten hier: 75 × 42 mm
+rahmen = [1440, 810]   # geht auch: 150 × 84 mm; darin wird auch scharfgestellt
+
+[anzeige]
+breite = 1280
+hoehe = 720
+bilder_je_sekunde = 12
+jpeg_guete = 75
+
+[lesen]
+gleiche_lesungen = 2        # so oft muss dasselbe hintereinander gelesen werden
+weg_sekunden = 0.7          # so lange nichts Lesbares, und dieselbe ISBN zählt wieder
+dunkel = 45                 # mittlere Helligkeit (0 bis 255), darunter kommt der Hinweis
+ruhig = 4.0                 # so wenig ändert sich das Bild, wenn das Buch still gehalten wird
+still_sekunden = 0.4        # so lange still, bevor der Aufdruck gelesen wird
+versuche_je_bild = 3        # vergebliche Versuche am selben ruhigen Bild
+code_breite = [270, 900]    # so breit darf ein Strichcode sein
+faeden_opencv = 2
+faeden_ocr = 3
+ocr_seite = 960             # längste Seite, auf die die Texterkennung verkleinert
+
+[schaerfe]
+stufen_von = 180            # Objektiv von rund 10 cm bis fern; 15 cm liegt etwa bei 60
+stufen_bis = 15
+stufen_schritt = 15
+fein = [24, 18, 12, 6, 0, -6, -12, -18]  # danach rund um die beste Stufe
+je_stufe_sekunden = 0.25    # bis das Objektiv steht
+probe_sekunden = 10.0       # Zeit zum Lesen, bevor noch einmal gesucht wird
+
+[katalog]
+# Titel zur ISBN, nur wenn kein erfasstes Buch über die ISBN passt. Ohne Antwort in dieser Zeit: Zweifel.
+# Welche Kataloge in welcher Reihenfolge, steht in kataloge.toml.
+zeitlimit_sekunden = 4.0
+
+[server]
+zeitlimit_sekunden = 20.0
+erneut_senden_sekunden = 15.0   # so oft wird Liegengebliebenes wieder versucht

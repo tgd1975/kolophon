@@ -1,0 +1,125 @@
+"""Die gedruckte ISBN: Texterkennung am eigenen Rechner, nebenher, solange kein Strichcode da ist.
+
+Es gilt nur, was zweimal gleich gelesen wurde und eine richtige Prüfziffer hat. Stehen zwei
+verschiedene im Bild, bleibt es offen.
+"""
+import re
+import threading
+from collections.abc import Callable, Sequence
+
+import numpy as np
+from kolophon_core.isbn import isbn13
+
+_TRENNER = r"[-‐-―·.: ]{0,2}"
+_DREIZEHN = re.compile(rf"(?<!\d)97[89](?:{_TRENNER}\d){{10}}(?!\d)")
+_ZEHN = re.compile(rf"SBN\W{{0,5}}(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)")
+
+
+def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
+    """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor."""
+    text = "  ".join(zeilen)
+    roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
+    return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
+
+
+def rapidocr(konfig) -> Callable[[np.ndarray], list]:
+    """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
+    from rapidocr_onnxruntime import RapidOCR
+
+    leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1,
+                     det_limit_type="max", det_limit_side_len=konfig["ocr_seite"])
+
+    def lies(grau: np.ndarray) -> list:
+        ergebnis = leser(np.dstack([grau] * 3))[0] or ()
+        return [(ecken, text) for ecken, text, *_ in ergebnis]
+
+    return lies
+
+
+class Textleser:
+    """`gib` reicht ein Bild an den eigenen Faden; `isbn` steht erst nach zwei gleichen Lesungen.
+
+    `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
+    """
+
+    def __init__(self, ocr: Callable[[np.ndarray], list]):
+        self._ocr = ocr
+        self._auftrag: np.ndarray | None = None
+        self.isbn: str | None = None
+        self.zwei = False  # zwei verschiedene im letzten Bild
+        self.leerlauf = 0  # vergebliche Versuche am selben ruhigen Bild
+        self._ort = None  # wo zuletzt etwas stand
+        self._vorher: str | None = None
+        self._leer = 0
+        self._neu = threading.Event()
+        self._aus = False
+        self._faden: threading.Thread | None = None
+
+    def starte(self) -> None:
+        self._faden = threading.Thread(target=self._lauf, daemon=True)
+        self._faden.start()
+
+    def ende(self) -> None:
+        self._aus = True
+        self._neu.set()
+        if self._faden:
+            self._faden.join(5)
+
+    def gib(self, bild: np.ndarray) -> None:
+        self._auftrag = bild
+        self._neu.set()
+
+    def vergiss(self) -> None:
+        self.isbn = self._vorher = None
+        self.zwei = False
+
+    def abarbeiten(self) -> None:
+        if (bild := self._auftrag) is not None:
+            self._auftrag = None
+            self.lese(bild)
+
+    def _lauf(self) -> None:
+        while not self._aus:
+            self._neu.wait(0.5)
+            self._neu.clear()
+            if not self._aus:
+                self.abarbeiten()
+
+    def lese(self, bild: np.ndarray) -> None:
+        h, b = bild.shape
+        # Zur Bestätigung genügt die Zeile von vorhin
+        l, o, r, u = self._ort or (0, 0, b, h)
+        zeilen = self._ocr(bild[o:u, l:r])
+        isbns = isbns_im_text([text for _, text in zeilen])
+        self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
+        if len(isbns) > 1:
+            self.vergiss()
+            self.zwei = True
+            return
+        self.zwei = False
+        if not isbns:
+            self._leer += 1
+            self.leerlauf += 1
+            if self._leer >= 2:
+                self.vergiss()
+            return
+        self._leer = self.leerlauf = 0
+        isbn = isbns.pop()
+        if isbn == self._vorher:
+            self.isbn = isbn
+        elif self.isbn != isbn:
+            self.isbn = None
+        self._vorher = isbn
+
+    @staticmethod
+    def _zeile(zeilen: list, isbns: set[str], versatz: tuple, maße: tuple):
+        if len(isbns) != 1:
+            return None
+        treffer = [ecken for ecken, text in zeilen if isbns_im_text([text]) == isbns]
+        if not treffer:
+            return None
+        ecken = np.array(treffer[0])
+        (l, o), (r, u) = ecken.min(0) + versatz, ecken.max(0) + versatz
+        rand = 2 * (u - o) + 20
+        return tuple(int(x) for x in (
+            max(0, l - rand), max(0, o - rand), min(maße[0], r + rand), min(maße[1], u + rand)))

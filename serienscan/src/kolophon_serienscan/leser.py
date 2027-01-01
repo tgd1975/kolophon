@@ -1,0 +1,94 @@
+"""Bild für Bild: Strichcode, sonst der Aufdruck; gemeldet wird jedes Buch einmal.
+
+Kein Bild wird gespeichert. Gehalten wird nur das gemittelte Bild für die Texterkennung.
+"""
+import cv2
+import numpy as np
+
+from .aufdruck import Textleser
+from .strichcode import Strichcodeleser, breite
+from .zaehler import Zaehler
+
+
+class Leser:
+    def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe):
+        self._konfig, self._strichcode, self.text, self.schaerfe = konfig, strichcode, text, schaerfe
+        self._zaehler = Zaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
+        self.hinweis = ""
+        self._nummer = 0
+        self._code_zuletzt = float("-inf")
+        self._bewegt = 0.0
+        self._winzig = self._ruhig = None
+        self._hell = 0.0
+        self._kasten_bilder = 0
+
+    @property
+    def liegt(self) -> bool:
+        """Das Buch vor der Kamera ist schon gezählt."""
+        return self._zaehler.liegt is not None
+
+    def verarbeite(self, bild: np.ndarray, jetzt: float) -> str | None:
+        """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None."""
+        self._nummer += 1
+        # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
+        mitteln = self._nummer % 3 != 0
+        grau = bild[:, :, 2].copy() if mitteln else cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
+        fund = self._strichcode.lies(grau, self._nummer % 6 == 0)
+        self._beobachte(bild, grau, jetzt, mitteln)
+
+        isbn = None
+        zwei = len(fund.isbns) > 1
+        if fund.isbns:
+            self._code_zuletzt = jetzt
+            self.text.vergiss()
+            if not zwei:
+                isbn = next(iter(fund.isbns))
+        elif jetzt - self._code_zuletzt > self._konfig["weg_sekunden"] and not self.schaerfe.sucht:
+            # Text lesen kostet viel Rechenzeit: erst, wenn das Buch kurz still und ohne Strichcode
+            # da ist, und nach einigen Versuchen am selben Bild erst wieder, wenn sich etwas bewegt
+            if jetzt - self._bewegt <= self._konfig["still_sekunden"]:
+                self.text.leerlauf = 0
+            elif mitteln and self.text.leerlauf < self._konfig["versuche_je_bild"]:
+                self.text.gib(self._ruhig.astype(np.uint8))
+            isbn = self.text.isbn
+            zwei = self.text.zwei
+
+        self.schaerfe.schritt(grau, isbn, jetzt)
+        if zwei:
+            self._zaehler.verwirf()
+        neu = not self.schaerfe.sucht and self._zaehler.nimm(isbn, jetzt)
+        self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
+        self.hinweis = self._sage(zwei, fund.kasten if self._kasten_bilder > 4 else None)
+        return isbn if neu else None
+
+    def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
+        """Helligkeit, Bewegung und das gemittelte Bild."""
+        h, b = grau.shape
+        hell = float(bild[h // 4:h - h // 4:8, b // 4:b - b // 4:8].mean())
+        self._hell = 0.9 * self._hell + 0.1 * hell if self._nummer > 1 else hell
+        winzig = cv2.resize(bild, (64, 36), interpolation=cv2.INTER_AREA).astype(float)
+        if self._winzig is None or abs(winzig - self._winzig).mean() > self._konfig["ruhig"]:
+            self._bewegt = jetzt
+        self._winzig = winzig
+        # Über mehrere Bilder gemittelt rauscht es weniger
+        if mitteln or self._ruhig is None:
+            neu = self._bewegt == jetzt or self._ruhig is None or self.schaerfe.sucht
+            self._ruhig = grau.astype(np.float32) if neu else 0.7 * self._ruhig + 0.3 * grau
+
+    def _sage(self, zwei: bool, kasten) -> str:
+        if self.schaerfe.sucht:
+            return "Einmal einstellen: Buch 15 cm davor, still halten"
+        if zwei:
+            return "Zwei verschiedene ISBN im Bild"
+        if self.liegt:
+            return "Gelesen – nächstes Buch"
+        if self.schaerfe.vorlaeufig:
+            return "Lese, weiter still halten"
+        if kasten is not None:
+            kurz, lang = self._konfig["code_breite"]
+            if breite(kasten) < kurz:
+                return "Näher heran"
+            return "Etwas weiter weg" if breite(kasten) > lang else "Still halten, etwas vor oder zurück"
+        if self._hell < self._konfig["dunkel"]:
+            return "Zu dunkel, Licht aufs Buch"
+        return "Strichcode oder ISBN ins Kernfenster"
