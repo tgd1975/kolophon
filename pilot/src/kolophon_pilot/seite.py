@@ -109,6 +109,7 @@ def schreibe(ziel: Path, boden: Boden, alle: Gesammelt, *, ablage: OrdnerAblage,
         "Spalte nr. Blass mit dem Namen eines Bodens sind Bücher, die auf dessen Blatt stehen; ein ? "
         "gehört zu keinem Buch. Ein Buch ohne Rahmen ist eine neue Zeile mit einem Kreuz bei "
         "übersehen.</p>"
-        f"{_hinweise(boden, alle)}{fotos}<table><thead><tr><th>nr</th><th>Rücken</th><th>gelesen</th>"
-        f"<th>bestimmt</th><th>Sprache</th></tr></thead><tbody>{''.join(zeilen)}</tbody></table>"
+        f"{_hinweise(boden, alle)}{fotos}<table><thead><tr><th>nr</th><th>Rücken</th>"
+        f"<th>am Rücken gelesen</th><th>laut Katalog</th><th>Sprache</th></tr></thead>"
+        f"<tbody>{''.join(zeilen)}</tbody></table>"
         "</body></html>\n", encoding="utf-8")
