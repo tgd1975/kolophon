@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import kolophon_contracts as vertrag
@@ -128,6 +129,10 @@ def test_der_server_liest_das_ergebnis_richtig(
     buecher = {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare")
                if e["gelesen_titel"]}
     gesperrt, frei = buecher[titel[0]], set(buecher.values()) - {buecher[titel[0]]}
+    # Steht ein Titel zweimal im Kasten, sperrt das eine Buch auch das andere. Die Kennungen sind je
+    # Lauf andere, min() und max() träfen es also nur manchmal
+    haeufig = Counter(e["gelesen_titel"] for e in welt.zeilen("exemplare"))
+    einzeln = {n for t, n in buecher.items() if haeufig[t] == 1} & frei
     welt.ereignis("vorgemerkt", {"exemplar": gesperrt, "art_des_werts": "persoenlich",
                                  "grund": "Zettel im Buch"})
     for exemplar_titel, exemplar in sorted(buecher.items()):
@@ -172,7 +177,7 @@ def test_der_server_liest_das_ergebnis_richtig(
             assert hole(weg, schema)["eintraege"]
 
         # Eine Vormerkung über den Server: sofort aus der Liste, nach dem Lauf in der Tabelle
-        ziel = min(frei)
+        ziel = min(einzeln)
         def vor(sekunden):
             return (datetime.now(UTC) - timedelta(seconds=sekunden)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -191,7 +196,7 @@ def test_der_server_liest_das_ergebnis_richtig(
         assert {b["exemplar"] for b in buecher_} == {gesperrt, ziel}
 
         # Ein Nachfoto (G5): sofort aus der Liste, noch bevor die Pipeline es kennt
-        nachscan = max(frei)
+        nachscan = max(einzeln)
         aufnahme, nummer, bild = str(uuid.uuid4()), str(uuid.uuid4()), seitenbild("Nachfoto")
         welt.modell.seiten[ids.sha256(fuer_modell(bild, welt.konfig))] = {"unsinn": True}
         ruf("/v1/captures", {
