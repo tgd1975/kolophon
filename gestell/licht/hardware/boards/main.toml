@@ -1,0 +1,121 @@
+# Lötplan: Lochbrett 7 × 9 cm, ein Lötauge je Loch. Geschrieben von platine.py.
+# Quer gesehen: edakits Spalten A bis AD sind die Nummern 001 bis 030, seine Reihen 1 bis 24 die Buchstaben A bis X.
+[perfboard]
+kind = "pad-per-hole"
+holes = [30, 24]
+
+[place]
+J1 = { at = "Z9", rot = 270 }
+R1 = { at = "B18", rot = 90, span = 4 }
+D1 = { anode = "B13", cathode = "B12" }
+R2 = { at = "E18", rot = 90, span = 4 }
+D2 = { anode = "E13", cathode = "E12" }
+R3 = { at = "H18", rot = 90, span = 4 }
+D3 = { anode = "H13", cathode = "H12" }
+R4 = { at = "K18", rot = 90, span = 4 }
+D4 = { anode = "K13", cathode = "K12" }
+R5 = { at = "N18", rot = 90, span = 4 }
+D5 = { anode = "N13", cathode = "N12" }
+R6 = { at = "Q18", rot = 90, span = 4 }
+D6 = { anode = "Q13", cathode = "Q12" }
+R7 = { at = "T18", rot = 90, span = 4 }
+D7 = { anode = "T13", cathode = "T12" }
+R8 = { at = "W18", rot = 90, span = 4 }
+D8 = { anode = "W13", cathode = "W12" }
+R11 = { at = "Z18", rot = 90, span = 4 }
+D9 = { anode = "Z13", cathode = "Z12" }
+R12 = { at = "AC18", rot = 90, span = 4 }
+D10 = { anode = "AC13", cathode = "AC12" }
+R9 = { at = "V3", rot = 270, span = 4 }
+R10 = { at = "X8", rot = 270, span = 4 }
+
+[[wire]]
+net = "LED1"
+path = ["B13", "B14"]
+side = "bottom"
+
+[[wire]]
+net = "LED2"
+path = ["E13", "E14"]
+side = "bottom"
+
+[[wire]]
+net = "LED3"
+path = ["H13", "H14"]
+side = "bottom"
+
+[[wire]]
+net = "LED4"
+path = ["K13", "K14"]
+side = "bottom"
+
+[[wire]]
+net = "LED5"
+path = ["N13", "N14"]
+side = "bottom"
+
+[[wire]]
+net = "LED6"
+path = ["Q13", "Q14"]
+side = "bottom"
+
+[[wire]]
+net = "LED7"
+path = ["T13", "T14"]
+side = "bottom"
+
+[[wire]]
+net = "LED8"
+path = ["W13", "W14"]
+side = "bottom"
+
+[[wire]]
+net = "LED9"
+path = ["Z13", "Z14"]
+side = "bottom"
+
+[[wire]]
+net = "LED10"
+path = ["AC13", "AC14"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["B18", "AC18"]
+side = "bottom"
+
+[[wire]]
+net = "GND"
+path = ["B12", "AC12"]
+side = "bottom"
+
+[[wire]]
+net = "GND"
+path = ["Z9", "Z12"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["Z2", "U2"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["U2", "U18"]
+side = "top"
+
+[[wire]]
+net = "CC1"
+path = ["Z3", "V3"]
+side = "bottom"
+
+[[wire]]
+net = "GND"
+path = ["V7", "V12"]
+side = "bottom"
+
+[[wire]]
+net = "CC2"
+path = ["Z8", "X8"]
+side = "bottom"
+
