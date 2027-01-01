@@ -7,7 +7,6 @@ dem Zufallswert dieses Starts.
 import re
 import secrets
 from functools import lru_cache
-from http.cookies import SimpleCookie
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -68,8 +67,7 @@ class _Wache:
         if anfrage.url.path == "/start":
             wert = anfrage.query_params.get("zufall", "")
         else:
-            keks = SimpleCookie(anfrage.headers.get("cookie", "")).get(self._keks)
-            wert = keks.value if keks else ""
+            wert = anfrage.cookies.get(self._keks, "")
         return secrets.compare_digest(wert.encode(), self._zufall.encode())
 
 

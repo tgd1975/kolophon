@@ -201,3 +201,10 @@ def test_texte_werden_nie_als_html_eingesetzt():
 @pytest.mark.skipif(not shutil.which("node"), reason="node fehlt")
 def test_das_skript_ist_gueltiges_javascript():
     subprocess.run(["node", "--check", str(SEITE / "seite.js")], check=True)
+
+
+def test_kekse_anderer_programme_am_rechner_stoeren_nicht(aufbau):
+    """Kekse gelten je Rechner, nicht je Port: Auch krumme fremde kommen mit."""
+    seite = aufbau.seite(angemeldet=False)
+    kopf = {"Cookie": f'fremd={{"a": 1}}; kaputt[0]=x y; serienscan_8765={ZUFALL}'}
+    assert seite.get("/api/stand", headers=kopf).status_code == 200
