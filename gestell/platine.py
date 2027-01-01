@@ -24,6 +24,14 @@ TEXTE = {
     "top view – component side, A1 at the top left": "Oberseite, wo die Bauteile sitzen. Kante A kommt zur Wand",
     "bottom side – seen through the board from above, in the orientation of the top view": "Unterseite, von oben durch das Brett gesehen",
     "VBUS U2–U18": "B21–R21",
+    "Lochraster, a pad per hole, 30 × 24 holes (76.2 × 61.0 mm) – edakit perfboard": "24 × 30 Löcher, ohne den Rand des Bretts gezeichnet",
+    "LED: flat side = cathode, + = anode (long lead).": "LED: + ist das lange Bein, die flache Seite ist Minus.",
+    "Parts as seen from above; insulated wires in their colour, entering the board at the dots. The bridges are in the "
+    "bottom view.": "Rot: isolierter Draht, geht an den Punkten durch das Brett. Alle anderen Drähte liegen unten.",
+    "soldered lead": "Lötstelle",
+    "wire from the top": "Draht von oben",
+    "empty hole": "leeres Loch",
+    "bars: bridges, coloured by net": "Balken: blanke Drähte",
 }
 
 
@@ -82,6 +90,8 @@ def bilder():
         assert anzahl == 2 * (NUMMERN + REIHEN), f"{anzahl} Beschriftungen am Rand"
         for alt, neu in TEXTE.items():
             z = z.replace(f">{alt}<", f">{neu}<")
+        englisch = re.findall(r">([^<]*\b(?:the|hole|wire|lead|side)s?\b[^<]*)<", z)
+        assert not englisch, f"nicht übersetzt: {englisch}"
         (LICHT / f"loetplan-{ziel}.svg").write_text(z)
 
 

@@ -89,7 +89,13 @@ rect(Y(-115), Z(OBEN) - 38, 230 * k, 38, BUCH)
 text(Y(0), Z(OBEN) - 14, "← Buch frei verschieben →", "middle")
 rect(Y(-KB / 2), Z(KO["oben"]), KB * k, KH * k, DRUCK, 0.45)
 rect(Y(-KY), Z(KO["koerper_oben"]), 2 * KY * k, (KO["koerper_oben"] - UK) * k, DRUCK)
-poly([(Y(a), Z(b)) for a, b in ((-27, LENS - 13), (27, LENS - 13), (29, LENS), (-29, LENS))], KAM)
+poly(
+    [
+        (Y(a), Z(b))
+        for a, b in ((-21, LENS - 30), (21, LENS - 30), (21, LENS - 29), (29, LENS), (-29, LENS), (-21, LENS - 29))
+    ],
+    KAM,
+)
 rect(Y(-11), Z(LENS), 22 * k, 3 * k, "#4f8f96")
 for c in YH:  # Lichthalter an der Vorderwand, liegt vor der Schnittebene
     h2 = HL["halb"]
@@ -153,7 +159,7 @@ for z in HL["loch_z"]:
 rect(X(-P - 5), Z(SZ + 8), 5 * k, 16 * k, DRUCK)
 line(X(-P - 7), Z(SZ), X(7), Z(SZ), "#555", 3)
 o.append(
-    f'<path d="M{X(214)} {Z(50)} C{X(170)} {Z(50)} {X(190)} {Z(4)} {X(150)} {Z(4)} H{X(-34)}" fill="none" stroke="#8a2be2" stroke-width="3.5"/>'
+    f'<path d="M{X(HL["led"][0])} {Z(HL["led"][1])} C{X(172)} {Z(HL["led"][1])} {X(190)} {Z(4)} {X(150)} {Z(4)} H{X(-34)}" fill="none" stroke="#8a2be2" stroke-width="3.5"/>'
 )
 text(X(112), Z(4) - 9, "USB-Kabel der LEDs", "middle", "#6a1fb0", 13)
 poly([(X(a), Z(b)) for a, b in HL["rippe"]], DRUCK)

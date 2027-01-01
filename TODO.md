@@ -10,7 +10,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-22 - **Wie streng Bücher als besonders gelten:** Vorschlag in [#36](https://github.com/tgd1975/kolophon/issues/36) lesen und dort oder im Chat antworten – im Pilot wurde zu viel zurückgehalten.
 - [ ] TD-23 - **Prüfblätter des Pilots ankreuzen:** nach [pilot/README.md](pilot/README.md), „2. Prüfen“, je Buch ein Kreuz im Vergleich mit dem Regal – erst damit steht fest, wie gut Titel erkannt werden.
-- [ ] TD-24 - **Scan-Karton bauen:** nach [gestell/README.md](gestell/README.md).
+- [ ] TD-24 - **Scan-Karton bauen:** nach [gestell/README.md](gestell/README.md) – damit die Webcam ISBN scannt, ohne dass sie wer hält.
 
 ## Phase 1 (lokal)
 

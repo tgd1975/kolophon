@@ -41,14 +41,16 @@ Kante am offenen Rand, an der die Laschen umklappen.
    ausschneiden.
 3. Leuchtleiste am Tisch in den Lichthalter klemmen: Der Halter steht so, dass die Leiste unten ist. Platine daraufstellen,
    Reihe A oben. Links und rechts daneben je eine Schraube M4 × 12 mit Beilagscheibe eindrehen, die Scheibe klemmt den Rand.
-   Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen. USB-Kabel anstecken.
+   Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen.
 4. Lichthalter an die Vorderwand schrauben, **die Leiste zum offenen Rand**, bündig mit dem Falz. Außen kommen oben und
-   unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen.
+   unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken, sonst steht
+   der Stecker dem Schraubendreher im Weg.
 5. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen der dritte Gegenstreifen mit Muttern. Die
    Schrauben sitzen in der Mitte der Langlöcher, unter jeder eine Beilagscheibe. Der Abstandshalter zwischen Falz und Köcher
    gibt dabei die Höhe vor, danach kommt er heraus.
 6. USB-Kabel der LEDs durchs Kabelloch führen, Karton umdrehen. Das Kabel der Kamera von oben durchs Fenster und durchs
-   Kabelloch hinaus, die Kamera ohne Halterung mit der Linse nach oben in den Köcher stellen.
+   Kabelloch hinaus, die Kamera ohne Halterung mit der Linse nach oben in den Köcher stellen, **die breite Seite (58 mm)
+   entlang der Kamerawand**.
 7. Buch auflegen und das Bild ansehen. Wird es nicht scharf, den Karton auf die Seite legen und den Köcher verschieben
    (± 15 mm). Die Linse soll 120 mm unter dem Buch sitzen. Erst dann unten zuklappen.
 

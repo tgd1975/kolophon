@@ -3,7 +3,7 @@
   "name": "scan-licht",
   "version": "0.1",
   "date": "2027-01-01",
-  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, auf einer Europlatine von Hand gelötet.",
+  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, auf einem Lochbrett 7 × 9 cm von Hand gelötet.",
   "purpose": {
    "use": "private",
    "market": "EU",
