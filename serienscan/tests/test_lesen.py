@@ -53,6 +53,7 @@ def test_gemeldet_wird_nur_eine_isbn_mit_richtiger_pruefziffer(monkeypatch):
     (["ISBN 3-00-000000-3"], {ISBN}),
     (["ISBN 3-00-000000-0"], set()),
     (["978 3 000 00000 3", "Preis 12,80"], {ISBN}),
+    (["9 7 8 - 3 - 0 0 - 0 0 0 0 0 0 - 3"], {ISBN}),
     (["ISBN 978-3-00-000000-4"], set()),
     (["Auflage 12345678901234"], set()),
     (["ISBN 978-3-00-000000-3", "ISBN 978-3-00-000001-0"], {ISBN, ANDERE}),
@@ -61,8 +62,36 @@ def test_isbn_im_text(zeilen, erwartet):
     assert isbns_im_text(zeilen) == erwartet
 
 
-def test_zehnstellig_nur_mit_isbn_davor():
-    assert isbns_im_text(["Tel. 3-00-000000-3"]) == set()
+@pytest.mark.parametrize("zeile", ["ISBN3-00-I00000-7", "3-00-l00000-7", "ISBN 978-3-00-|00000-2"])
+def test_eine_alte_eins_sieht_aus_wie_ein_i(zeile):
+    assert isbns_im_text([zeile]) == {"9783001000002"}
+
+
+@pytest.mark.parametrize("zeile,erwartet", [
+    ("ISBNzur3000000003", {ISBN}), ("ISBN  ab  3-00-000000-3", {ISBN}),
+    ("ISBN siehe Seite 3000000003", set()), ("ISBNzur3000000004", set()),
+])
+def test_ein_wenig_fremdes_zwischen_isbn_und_nummer_stoert_nicht(zeile, erwartet):
+    """Unter einem Preisaufkleber scheint der alte Aufdruck durch."""
+    assert isbns_im_text([zeile]) == erwartet
+
+
+@pytest.mark.parametrize("zeile", ["3-00-000000-3", " 3-00-000000-3 ", "3–00–000000–3"])
+def test_zehnstellig_ohne_isbn_zaehlt_allein_in_der_zeile(zeile):
+    """Auf älteren Umschlägen steht nur die Nummer."""
+    assert isbns_im_text(["Ein Verlag", zeile]) == {ISBN}
+
+
+def test_zehnstellig_ohne_isbn_auch_mit_x():
+    assert isbns_im_text(["3-00-000007-X"]) == isbns_im_text(["ISBN 3-00-000007-X"])
+
+
+@pytest.mark.parametrize("zeile", [
+    "Tel. 3-00-000000-3", "3-00-000000-3 DM 20", "3000000003", "3 00 000000 3", "3-00-000000-4",
+    "3-00000000-3", "3-00-00-0000-3", "03-00-000000-3",
+])
+def test_sonst_zaehlt_zehnstellig_nur_mit_isbn_davor(zeile):
+    assert isbns_im_text([zeile]) == set()
 
 
 @pytest.mark.parametrize("zeile", ["19783000000003", "97830000000031"])

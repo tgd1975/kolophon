@@ -10,15 +10,23 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from kolophon_core.isbn import isbn13
 
-_TRENNER = r"[-‐-―·.: ]{0,2}"
-_DREIZEHN = re.compile(rf"(?<!\d)97[89](?:{_TRENNER}\d){{10}}(?!\d)")
-_ZEHN = re.compile(rf"SBN\W{{0,5}}(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)")
+_TRENNER = r"[-‐-―·.: ]{0,3}"
+_DREIZEHN = re.compile(rf"(?<!\d)9{_TRENNER}7{_TRENNER}[89](?:{_TRENNER}\d){{10}}(?!\d)")
+# Eine 1 in alter Schrift sieht aus wie ein großes I
+_EINS = re.compile(r"(?<=[\d‐-―-])[Il|](?=[\d‐-―-])")
+# Auf älteren Umschlägen steht die Nummer allein, ohne „ISBN“: vier Teile, drei Striche, sonst nichts
+_ALLEIN = re.compile(r"\d{1,5}[-‐-―]\d{1,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
+# Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät
+_ZEHN = re.compile(rf"SBN\D{{0,8}}(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)")
 
 
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
-    """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor."""
+    """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor oder allein in
+    einer Zeile, sonst ginge auch eine Telefonnummer durch."""
+    zeilen = [_EINS.sub("1", zeile) for zeile in zeilen]
     text = "  ".join(zeilen)
     roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
+    roh += [z for zeile in zeilen if _ALLEIN.fullmatch(z := zeile.strip())]
     return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
 
 
