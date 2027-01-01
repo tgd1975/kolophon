@@ -5,151 +5,157 @@ kind = "pad-per-hole"
 holes = [30, 24]
 
 [place]
-J1 = { at = "Z9", rot = 270 }
-R1 = { at = "B18", rot = 90, span = 4 }
-D1 = { anode = "B13", cathode = "B12" }
-R2 = { at = "E18", rot = 90, span = 4 }
-D2 = { anode = "E13", cathode = "E12" }
-R3 = { at = "H18", rot = 90, span = 4 }
-D3 = { anode = "H13", cathode = "H12" }
-R4 = { at = "K18", rot = 90, span = 4 }
-D4 = { anode = "K13", cathode = "K12" }
-R5 = { at = "N18", rot = 90, span = 4 }
-D5 = { anode = "N13", cathode = "N12" }
-R6 = { at = "Q18", rot = 90, span = 4 }
-D6 = { anode = "Q13", cathode = "Q12" }
-R7 = { at = "T18", rot = 90, span = 4 }
-D7 = { anode = "T13", cathode = "T12" }
-R8 = { at = "W18", rot = 90, span = 4 }
-D8 = { anode = "W13", cathode = "W12" }
-R11 = { at = "Z18", rot = 90, span = 4 }
-D9 = { anode = "Z13", cathode = "Z12" }
-R12 = { at = "AC18", rot = 90, span = 4 }
-D10 = { anode = "AC13", cathode = "AC12" }
-R9 = { at = "V3", rot = 270, span = 4 }
-R10 = { at = "X8", rot = 270, span = 4 }
-Q1 = { at = "S3", rot = 0 }
-RV1 = { at = "O4", rot = 0 }
-R14 = { at = "P5", rot = 0, span = 4 }
-R13 = { at = "O8", rot = 270, span = 4 }
+J1 = { at = "Z20", rot = 270 }
+R1 = { at = "B4", rot = 270, span = 4 }
+D1 = { anode = "B9", cathode = "B10" }
+R2 = { at = "E4", rot = 270, span = 4 }
+D2 = { anode = "E9", cathode = "E10" }
+R3 = { at = "H4", rot = 270, span = 4 }
+D3 = { anode = "H9", cathode = "H10" }
+R4 = { at = "K4", rot = 270, span = 4 }
+D4 = { anode = "K9", cathode = "K10" }
+R5 = { at = "N4", rot = 270, span = 4 }
+D5 = { anode = "N9", cathode = "N10" }
+R6 = { at = "Q4", rot = 270, span = 4 }
+D6 = { anode = "Q9", cathode = "Q10" }
+R7 = { at = "T4", rot = 270, span = 4 }
+D7 = { anode = "T9", cathode = "T10" }
+R8 = { at = "W4", rot = 270, span = 4 }
+D8 = { anode = "W9", cathode = "W10" }
+R11 = { at = "Z4", rot = 270, span = 4 }
+D9 = { anode = "Z9", cathode = "Z10" }
+R12 = { at = "AC4", rot = 270, span = 4 }
+D10 = { anode = "AC9", cathode = "AC10" }
+R9 = { at = "V14", rot = 90, span = 4 }
+R10 = { at = "X19", rot = 270, span = 4 }
+Q1 = { at = "S15", rot = 0 }
+RV1 = { at = "O16", rot = 0 }
+R14 = { at = "P17", rot = 0, span = 4 }
+R13 = { at = "O20", rot = 0, span = 4 }
+C1 = { at = "T19", rot = 270 }
 
 [[wire]]
 net = "LED1"
-path = ["B13", "B14"]
+path = ["B9", "B8"]
 side = "bottom"
 
 [[wire]]
 net = "LED2"
-path = ["E13", "E14"]
+path = ["E9", "E8"]
 side = "bottom"
 
 [[wire]]
 net = "LED3"
-path = ["H13", "H14"]
+path = ["H9", "H8"]
 side = "bottom"
 
 [[wire]]
 net = "LED4"
-path = ["K13", "K14"]
+path = ["K9", "K8"]
 side = "bottom"
 
 [[wire]]
 net = "LED5"
-path = ["N13", "N14"]
+path = ["N9", "N8"]
 side = "bottom"
 
 [[wire]]
 net = "LED6"
-path = ["Q13", "Q14"]
+path = ["Q9", "Q8"]
 side = "bottom"
 
 [[wire]]
 net = "LED7"
-path = ["T13", "T14"]
+path = ["T9", "T8"]
 side = "bottom"
 
 [[wire]]
 net = "LED8"
-path = ["W13", "W14"]
+path = ["W9", "W8"]
 side = "bottom"
 
 [[wire]]
 net = "LED9"
-path = ["Z13", "Z14"]
+path = ["Z9", "Z8"]
 side = "bottom"
 
 [[wire]]
 net = "LED10"
-path = ["AC13", "AC14"]
+path = ["AC9", "AC8"]
 side = "bottom"
 
 [[wire]]
 net = "VLED"
-path = ["B18", "AC18"]
+path = ["B4", "AC4"]
 side = "bottom"
 
 [[wire]]
 net = "GND"
-path = ["B12", "AC12"]
+path = ["B10", "AC10"]
 side = "bottom"
 
 [[wire]]
 net = "GND"
-path = ["Z9", "Z12"]
+path = ["S20", "AB20"]
 side = "bottom"
 
 [[wire]]
-net = "VBUS"
-path = ["Z2", "N2"]
-side = "bottom"
-
-[[wire]]
-net = "VBUS"
-path = ["S2", "S3"]
-side = "bottom"
-
-[[wire]]
-net = "VBUS"
-path = ["O2", "O4"]
-side = "bottom"
-
-[[wire]]
-net = "VLED"
-path = ["U3", "U5"]
-side = "bottom"
-
-[[wire]]
-net = "VLED"
-path = ["U5", "U18"]
-side = "top"
-
-[[wire]]
-net = "BASIS"
-path = ["T4", "T5"]
-side = "bottom"
-
-[[wire]]
-net = "DIM"
-path = ["M5", "P5"]
-side = "bottom"
-
-[[wire]]
-net = "FUSS"
-path = ["O6", "O8"]
+net = "GND"
+path = ["AA20", "AA10"]
 side = "bottom"
 
 [[wire]]
 net = "CC1"
-path = ["Z3", "V3"]
-side = "bottom"
-
-[[wire]]
-net = "GND"
-path = ["V7", "V12"]
+path = ["Z14", "V14"]
 side = "bottom"
 
 [[wire]]
 net = "CC2"
-path = ["Z8", "X8"]
+path = ["Z19", "X19"]
+side = "bottom"
+
+[[wire]]
+net = "GND"
+path = ["X20", "X23"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["Z13", "N13"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["O13", "O16"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["S13", "S15"]
+side = "bottom"
+
+[[wire]]
+net = "VLED"
+path = ["U15", "U14"]
+side = "bottom"
+
+[[wire]]
+net = "VLED"
+path = ["U14", "U4"]
+side = "top"
+
+[[wire]]
+net = "BASIS"
+path = ["T16", "T19"]
+side = "bottom"
+
+[[wire]]
+net = "DIM"
+path = ["O17", "P17"]
+side = "bottom"
+
+[[wire]]
+net = "FUSS"
+path = ["O18", "O20"]
 side = "bottom"
 

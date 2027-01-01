@@ -1,0 +1,80 @@
+{
+ "mpn": "ELKO-47U",
+ "manufacturer": "own",
+ "own": {
+  "what": "bin",
+  "notes": "Elko-Sortiment, aus dem Bestand"
+ },
+ "kind": "capacitor",
+ "package": "Elko stehend, Ø 5 × 11 mm",
+ "footprint": "CAP-TH_BD5.0-P2.00",
+ "pins": {
+  "1": {
+   "name": "+",
+   "type": "passive",
+   "role": "plus"
+  },
+  "2": {
+   "name": "-",
+   "type": "passive",
+   "role": "minus"
+  }
+ },
+ "values": {
+  "value_f": 4.7e-05,
+  "dielectric": "electrolytic",
+  "polarized": true,
+  "tolerance": 0.2
+ },
+ "limits": {
+  "v_max_v": 25,
+  "vr_max_v": 0
+ },
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.5,
+   "tol_mm": 0.1,
+   "hole_rec_mm": null,
+   "source": "Annahme: übliches Maß bei Ø 5"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": -1.27,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 1.27,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": "not known"
+ },
+ "sources": [
+  "47 µF, mindestens 16 V: Aufdruck",
+  "Annahme: 25 V, ±20 %, Ø 5 × 11 mm, Raster 2,0 bis 2,5 mm (übliche Werte)"
+ ],
+ "notes": "Gepolt: langes Bein = Plus, der helle Streifen mit dem Minuszeichen am Gehäuse = Minus."
+}

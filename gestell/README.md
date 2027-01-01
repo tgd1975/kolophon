@@ -17,7 +17,7 @@ gerechnet.
 - Druckteile aus [scan-karton.3mf](scan-karton.3mf), siehe unten
 - 8 Schrauben M3 × 20 mit Muttern für die Wände, 8 Beilagscheiben M3 für die Langlöcher
 - 4 Schrauben M3 × 8 mit flachem Kopf für die Platine
-- Leuchtleiste mit 10 LEDs und Trimmpoti für die Helligkeit, selbst gelötet: [licht/LOETEN.md](licht/LOETEN.md)
+- Leuchtleiste mit 10 LEDs und Drehpoti für die Helligkeit, selbst gelötet: [licht/LOETEN.md](licht/LOETEN.md)
 - USB-C-Kabel für die Leuchtleiste
 
 ## Drucken
@@ -28,7 +28,7 @@ gerechnet.
 | Platte | Teile | Zeit | Filament |
 |---|---|---:|---:|
 | Kamera | Köcher, 2 Gegenstreifen, Abstandshalter | 1 h 10 min | 42 g |
-| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für ein Drehpoti | 1 h 10 min | 36 g |
+| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für das Drehpoti | 1 h 10 min | 36 g |
 
 Ansichten und Erklärung aller Teile: [TEILE.md](TEILE.md). Die einzelnen STL-Dateien liegen in [stl/](stl/), schon so
 gedreht, wie sie gedruckt werden.
@@ -49,40 +49,44 @@ Kante am offenen Rand, an der die Laschen umklappen.
    Enden der Rippen zeigen zum Kartonboden. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Außen
    kommen oben und unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken,
    sonst steht der Stecker dem Schraubendreher im Weg.
-5. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit
+5. Drehpoti in die Vorderwand setzen, neben den Lichthalter auf die Seite ohne USB-Buchse. Die Zeichnung zeigt einen
+   Vorschlag, die Stelle ist frei. Ein Loch mit 7 mm machen, innen und außen je eine Scheibe aufkleben, das Poti von innen durchstecken und
+   außen festschrauben. Steht neben dem Gewinde eine kleine Nase vor, sie vorher abzwicken. Das Gewinde muss durch
+   11 mm reichen; ist es kürzer, das Loch 20 mm groß machen und beide Scheiben außen übereinander daraufkleben, dann sind es
+   nur 4 mm.
+6. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit
    Muttern. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Der Abstandshalter zwischen Falz und Köcher
    gibt dabei die Höhe vor, danach kommt er heraus.
-6. USB-Kabel der LEDs durchs Kabelloch führen, Karton umdrehen. Das Kabel der Kamera von oben durchs Fenster und durchs
+7. USB-Kabel der LEDs durchs Kabelloch führen, Karton umdrehen. Das Kabel der Kamera von oben durchs Fenster und durchs
    Kabelloch hinaus, die Kamera ohne Halterung mit der Linse nach oben in den Köcher stellen, **die breite Seite (58 mm)
    entlang der Kamerawand**.
-7. Buch auflegen und das Bild ansehen. Wird es nicht scharf, den Karton auf die Seite legen und den Köcher verschieben
-   (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Dabei auch die Helligkeit am
-   Trimmpoti einstellen, erst dann unten zuklappen.
+8. Buch auflegen und das Bild ansehen. Wird es nicht scharf, den Karton auf die Seite legen und den Köcher verschieben
+   (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Passt es, unten
+   zuklappen. Die Helligkeit stellst du außen am Drehpoti ein.
 
 ## Warum so
 
 - **Kein Anschlag:** Die ISBN steht an vielen verschiedenen Stellen, das Buch muss frei beweglich sein.
 - **Kamera an der langen Wand:** Die Klebenaht des Bodens bleibt ganz, und links und rechts vom Fenster bleibt genug Pappe.
 - **Licht unten an der Gegenwand:** Die LEDs sitzen tiefer als die Linse, leuchten also nicht hinein. Ihr Spiegelbild auf
-  glänzenden Umschlägen liegt knapp 30 mm außerhalb des Fensters. Gerechnet sind voll aufgedreht rund 70 bis 210 Lux im
+  glänzenden Umschlägen liegt rund 30 mm außerhalb des Fensters. Gerechnet sind voll aufgedreht rund 70 bis 210 Lux im
   Fenster, an der Kante zu den LEDs wirft die Pappe einen schmalen Schatten.
 
 ## Ändern
 
-Die Maße stehen in den Skripten, daraus entstehen Druckteile, Zeichnungen, Druckprojekt und PDF. Aus dem Hauptordner des Projekts:
+Die Maße stehen in den Skripten, daraus entstehen Druckteile, Zeichnungen, Druckprojekt und PDF. Sie prüfen
+selbst, ob alles Platz hat. Aus dem Hauptordner des Projekts:
 
 ```bash
-for s in halter koecher kleinteile platine zeichne druckprojekt ansichten pdf; do uv run --script gestell/$s.py 2>&1 | cat; done
+for s in halter koecher kleinteile platine loetbilder zeichne druckprojekt ansichten pdf; do uv run --script gestell/$s.py 2>&1 | cat; done
 ```
 
 `druckprojekt.py` braucht die Profile von Bambu Studio (Flatpak); mit `--slicen` slict es beide Platten zur Probe.
 Das prüft nur die Kommandozeile. Die Oberfläche von Bambu Studio ist strenger: die neue Datei dort einmal öffnen.
-`scan-karton.3mf` nur so erzeugen und nicht aus Bambu Studio gespeichert einchecken: Dabei können persönliche Angaben
+`scan-karton.3mf` nur so erzeugen und nicht aus Bambu Studio gespeichert einchecken, sonst können persönliche Angaben
 hineinkommen, die kein Hook erkennt.
 
-`platine.py` schreibt nur den Lötplan als Daten. Für die Bilder danach in `gestell/licht/` `edakit perfboard` und
-`edakit schematic draw` ausführen und `platine.py --bilder` starten: Es übernimmt den Schaltplan und die Lötbilder, diese mit
-der Beschriftung, die auf dem Lochbrett steht. Nach jeder Änderung
-an Texten oder Bildern `pdf.py` noch einmal laufen lassen, es braucht Google Chrome.
-
-Die Skripte prüfen selbst, ob Kamera, Platine und Lötstellen Platz haben und ob alle Teile auf dem Druckbett liegen.
+`platine.py` schreibt den Lötplan als Daten, `loetbilder.py` zeichnet daraus die Bilder je Lötschritt. Nach einer Änderung in
+`gestell/licht/` `edakit check`, `edakit sim` und `edakit perfboard` zum Prüfen ausführen, dann `edakit schematic draw` und
+`platine.py --schaltplan` für den Schaltplan. Nach jeder Änderung an Texten oder Bildern `pdf.py` noch einmal laufen lassen,
+es braucht Google Chrome.

@@ -1,9 +1,9 @@
 {
  "graph": {
   "name": "scan-licht",
-  "version": "0.2",
+  "version": "0.3",
   "date": "2027-01-01",
-  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, mit Poti stufenlos dimmbar, auf einem Lochbrett 7 × 9 cm von Hand gelötet.",
+  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, mit Drehpoti stufenlos dimmbar, auf einem Lochbrett 7 × 9 cm von Hand gelötet.",
   "purpose": {
    "use": "private",
    "market": "EU",
@@ -337,14 +337,14 @@
     "designator": "R13",
     "type": "resistor",
     "label": "Fußpunkt des Potis",
-    "part": "CF-47K",
-    "value": "47k",
+    "part": "CF-220K",
+    "value": "220k",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Hebt das untere Ende auf 5 V × 47 / 57 = 4,1 V, unbelastet. Ohne ihn blieben die LEDs auf dem halben Drehweg finster; so bleiben unten rund 10 %."
+    "notes": "Hebt das untere Ende auf 5 V × 220 / 270 = 4,1 V, unbelastet. Ohne ihn blieben die LEDs auf einem Teil des Drehwegs finster; so bleiben unten rund 10 %."
    },
    {
     "designator": "R14",
@@ -376,15 +376,28 @@
     "designator": "RV1",
     "type": "potentiometer",
     "label": "Helligkeit",
-    "part": "POTI-10K",
-    "value": "10k",
+    "part": "POTI-B50K",
+    "value": "50k",
     "pins": {
      "1": "1",
      "2": "2",
      "3": "3"
     },
     "bom": false,
-    "notes": "Trimmpoti auf dem Brett; wahlweise ein Drehpoti in der Kartonwand über drei Drähte"
+    "notes": "Drehpoti in der Kartonwand, über drei Litzen an P15, Q15 und R15"
+   },
+   {
+    "designator": "C1",
+    "type": "capacitor",
+    "label": "glättet das Licht",
+    "part": "ELKO-47U",
+    "value": "47µF",
+    "pins": {
+     "1": "+",
+     "2": "-"
+    },
+    "bom": false,
+    "notes": "An der Basis statt an 5 V: Der Transistor gibt die Glättung an alle LEDs weiter. 50 mV Störung auf 5 V, Anteil im LED-Strom ohne/mit C1, voll aufgedreht: 3,2 % / 0,1 % bei 1 kHz, 0,01 % bei 10 kHz; in Mittelstellung unter 0,1 % ab 100 Hz. Dafür geht das Licht verzögert an: in Mittelstellung nach rund 2 s, ganz unten nach 4 bis 5 s."
    }
   ],
   "nets": [
@@ -416,7 +429,8 @@
      "R10.2",
      "D9.2",
      "D10.2",
-     "R13.2"
+     "R13.2",
+     "C1.2"
     ],
     "v": [
      0,
@@ -590,7 +604,8 @@
     "name": "BASIS",
     "pins": [
      "R14.2",
-     "Q1.2"
+     "Q1.2",
+     "C1.1"
     ],
     "v": [
      0,
@@ -627,7 +642,8 @@
     "D10"
    ],
    "notes": [
-    "D1 bis D10 in einer Reihe, symmetrisch zur Mitte, senkrecht zur Platine"
+    "D1 bis D10 in einer Reihe, symmetrisch zur Mitte, senkrecht zur Platine",
+    "J1 mit Abstand zu den Schrauben in den Ecklöchern"
    ]
   }
  }

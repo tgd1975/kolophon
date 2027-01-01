@@ -1,5 +1,5 @@
 {
- "about": "USB-C 5 V, Poti von voll bis zur Mitte; ganz unten leuchten die LEDs mit unter 1 mA",
+ "about": "USB-C 5 V, Drehpoti von voll bis ein Fünftel zurück. Weiter unten leuchten die LEDs mit unter 1 mA weiter, das zählt hier nicht als an",
  "ambient_c": 30,
  "sources": {
   "J1": {
@@ -40,10 +40,10 @@
     "D10"
    ]
   },
-  "viertel": {
-   "about": "Poti ein Viertel zurück",
+  "zehntel": {
+   "about": "Poti ein Zehntel zurück",
    "pot": {
-    "RV1": 0.25
+    "RV1": 0.1
    },
    "leds_on": [
     "D1",
@@ -58,10 +58,10 @@
     "D10"
    ]
   },
-  "halb": {
-   "about": "Poti in der Mitte",
+  "fuenftel": {
+   "about": "Poti ein Fünftel zurück",
    "pot": {
-    "RV1": 0.5
+    "RV1": 0.2
    },
    "leds_on": [
     "D1",
