@@ -1,0 +1,95 @@
+{
+ "mpn": "POTI-B50K",
+ "manufacturer": "own",
+ "own": {
+  "what": "bin",
+  "notes": "Aus dem Bestand, Aufdruck B50K"
+ },
+ "kind": "potentiometer",
+ "package": "Drehpoti zum Durchstecken, Gewinde M7, über drei Litzen angelötet",
+ "footprint": "Litzen_3x_P2.54",
+ "pins": {
+  "1": {
+   "name": "1",
+   "type": "passive",
+   "role": "end_a"
+  },
+  "2": {
+   "name": "2",
+   "type": "passive",
+   "role": "wiper"
+  },
+  "3": {
+   "name": "3",
+   "type": "passive",
+   "role": "end_b"
+  }
+ },
+ "values": {
+  "value_ohm": 50000,
+  "tolerance": 0.2,
+  "adjust": "panel"
+ },
+ "limits": {
+  "p_max_w": 0.05,
+  "v_max_v": 50
+ },
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.6,
+   "tol_mm": 0.1,
+   "hole_rec_mm": null,
+   "source": "Annahme: dünne Litze, verzinnt"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": 0,
+    "y": 2.54,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 0,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "3": {
+    "x": 0,
+    "y": -2.54,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": "not known"
+ },
+ "sources": [
+  "Aufdruck B50K, Schaftgewinde M7",
+  "Annahme: ±20 %, 50 mW, 50 V (untere übliche Werte kleiner Drehpotis)"
+ ],
+ "notes": "Sitzt in der Kartonwand. Die drei Löcher auf dem Brett nehmen nur die Litzen auf. 1 = rechter, 3 = linker Anschluss, auf die Achse gesehen, Anschlüsse nach unten."
+}

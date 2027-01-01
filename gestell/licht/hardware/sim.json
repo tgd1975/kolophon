@@ -1,5 +1,5 @@
 {
- "about": "USB-C 5 V, alle LEDs an",
+ "about": "USB-C 5 V, Drehpoti von voll bis ein Fünftel zurück. Weiter unten leuchten die LEDs mit unter 1 mA weiter, das zählt hier nicht als an",
  "ambient_c": 30,
  "sources": {
   "J1": {
@@ -22,8 +22,47 @@
   }
  },
  "loads": {
-  "an": {
-   "about": "alle LEDs leuchten",
+  "voll": {
+   "about": "Poti ganz auf",
+   "pot": {
+    "RV1": 0.0
+   },
+   "leds_on": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10"
+   ]
+  },
+  "zehntel": {
+   "about": "Poti ein Zehntel zurück",
+   "pot": {
+    "RV1": 0.1
+   },
+   "leds_on": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10"
+   ]
+  },
+  "fuenftel": {
+   "about": "Poti ein Fünftel zurück",
+   "pot": {
+    "RV1": 0.2
+   },
    "leds_on": [
     "D1",
     "D2",
@@ -51,6 +90,8 @@
  },
  "report": [
   "VBUS",
+  "VLED",
+  "DIM",
   "CC1",
   "CC2",
   "LED1"

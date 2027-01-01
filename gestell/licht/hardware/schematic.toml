@@ -1,0 +1,18 @@
+# Schaltplan: durchgehende Drähte statt Namen an den Enden, je LED ein Zweig mit ihrem Widerstand
+style = "wires"
+frame = false
+
+[layout]
+rows = [
+  [ [ { title = "Versorgung", start = ["J1"] } ], [ { title = "Dimmer", start = ["Q1"] } ] ],
+  [ [ { title = "LED 1", start = ["R1"] },
+      { title = "LED 2", start = ["R2"] },
+      { title = "LED 3", start = ["R3"] },
+      { title = "LED 4", start = ["R4"] },
+      { title = "LED 5", start = ["R5"] },
+      { title = "LED 6", start = ["R6"] },
+      { title = "LED 7", start = ["R7"] },
+      { title = "LED 8", start = ["R8"] },
+      { title = "LED 9", start = ["R11"] },
+      { title = "LED 10", start = ["R12"] } ] ],
+]
