@@ -42,11 +42,13 @@ Kante am offenen Rand, an der die Laschen umklappen.
    langen Wänden je vier Löcher für M3 stechen.
 2. Abstandshalter an der Kamerawand in der Mitte an den Falz halten, das Kabelloch durch seinen Ausschnitt anzeichnen und
    ausschneiden.
-3. Leuchtleiste am Tisch auf den Lichthalter schrauben: die vier Ecklöcher im Brett auf 3 mm aufbohren, das Brett auf die
-   schrägen Rippen legen, Reihe A oben, und festschrauben. Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen.
-4. Lichthalter an die Vorderwand schrauben, **die Leiste zum offenen Rand**, bündig mit dem Falz. In jedem Langloch
-   sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Außen kommen oben und unten je ein Gegenstreifen hin, die Muttern
-   liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken, sonst steht der Stecker dem Schraubendreher im Weg.
+3. Leuchtleiste am Tisch auf den Lichthalter schrauben: das Brett auf die schrägen Rippen legen, Reihe A an der
+   Rückenplatte, und durch die vier Ecklöcher festschrauben. Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff,
+   nur handfest anziehen.
+4. Lichthalter an die Vorderwand schrauben, **der dicke Fuß der Rippen zum offenen Rand**, bündig mit dem Falz. Die schmalen
+   Enden der Rippen zeigen zum Kartonboden. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Außen
+   kommen oben und unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken,
+   sonst steht der Stecker dem Schraubendreher im Weg.
 5. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit
    Muttern. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Der Abstandshalter zwischen Falz und Köcher
    gibt dabei die Höhe vor, danach kommt er heraus.
@@ -54,7 +56,8 @@ Kante am offenen Rand, an der die Laschen umklappen.
    Kabelloch hinaus, die Kamera ohne Halterung mit der Linse nach oben in den Köcher stellen, **die breite Seite (58 mm)
    entlang der Kamerawand**.
 7. Buch auflegen und das Bild ansehen. Wird es nicht scharf, den Karton auf die Seite legen und den Köcher verschieben
-   (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Erst dann unten zuklappen.
+   (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Dabei auch die Helligkeit am
+   Trimmpoti einstellen, erst dann unten zuklappen.
 
 ## Warum so
 
