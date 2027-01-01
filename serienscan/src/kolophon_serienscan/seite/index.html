@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Serien-Scan</title>
+  <link rel="stylesheet" href="seite.css">
+  <script src="seite.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Serien-Scan</h1>
+    <span id="ort"></span>
+    <button id="ton" type="button" hidden>Ton einschalten</button>
+  </header>
+  <p id="hinweis" class="warnung" role="alert" hidden></p>
+  <p id="meldung" class="warnung" role="alert" hidden></p>
+  <p id="fremd" class="warnung" hidden></p>
+
+  <main>
+    <section id="wahl" hidden>
+      <h2>Welchen Kasten scannst du?</h2>
+      <div id="kaesten" class="kaesten"></div>
+      <p id="wahl-wartend" class="klein"></p>
+      <p><button id="neu-laden" type="button">Bestand neu laden</button></p>
+    </section>
+
+    <section id="scannen" hidden>
+      <div class="spalte-bild">
+        <div class="kamera">
+          <img id="bild" alt="Kamerabild">
+          <div id="rahmen" class="fenster rahmen"><span>geht auch</span></div>
+          <div id="kern" class="fenster kern"><span>am besten hier</span></div>
+        </div>
+        <p id="kamera-hinweis" class="kamera-hinweis" aria-live="polite"></p>
+        <p class="knoepfe">
+          <button id="fertig" type="button" class="haupt">Fertig</button>
+          <button id="spiegeln" type="button">Spiegeln</button>
+          <button id="schaerfe" type="button">Neu scharfstellen</button>
+        </p>
+      </div>
+      <div class="spalte-stand">
+        <div id="zuletzt" class="karte" aria-live="assertive">
+          <p id="kopf" class="kopf">Buch vor die Kamera halten</p>
+          <div id="treffer"></div>
+        </div>
+        <p class="zaehler"><strong id="gescannt">0</strong> von <span id="buecher">0</span> gescannt</p>
+        <p id="zweifel-zahl" class="zweifel-zahl"></p>
+        <ul id="zweifel-liste" class="liste"></ul>
+        <p id="wartend" class="klein"></p>
+      </div>
+    </section>
+
+    <section id="abschluss" hidden>
+      <p class="knoepfe">
+        <button id="weiter" type="button" class="haupt">Weiter scannen</button>
+        <button id="anderer" type="button">Anderer Kasten</button>
+      </p>
+      <p id="stand-kurz" class="zaehler"></p>
+      <h2 id="zweifel-titel">Zweifel</h2>
+      <div id="zweifel"></div>
+      <h2>Noch ohne Scan</h2>
+      <div id="ohne" class="buecher"></div>
+      <div id="wartet-teil" hidden>
+        <h2>Wartet am Server</h2>
+        <p class="klein">Neue Bücher, die der Server angenommen, aber noch nicht angelegt hat. „Nicht mehr merken“ nimmt ein Buch nur hier aus der Liste, der Server legt es trotzdem noch an.</p>
+        <ul id="wartet" class="liste"></ul>
+      </div>
+      <div id="abgelehnt-teil" hidden>
+        <h2>Vom Server abgelehnt</h2>
+        <ul id="abgelehnt" class="liste"></ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

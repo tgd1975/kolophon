@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-29
+Nächste Kennung: TD-30
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -10,17 +10,18 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-24 - **Scan-Karton bauen:** nach [gestell/README.md](gestell/README.md) – damit die Webcam ISBN scannt, ohne dass sie wer hält.
+- [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
 
 ## Phase 1 (lokal)
 
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 - [ ] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander** – [#31](https://github.com/tgd1975/kolophon/issues/31), nicht nötig für den Funktionstest, sinnvoll vor dem ersten großen Bestand
-- [ ] TD-27 - **Serien-Scan mit der Webcam:** ein Buch nach dem anderen vor die Kamera halten, ohne zu tippen; Zweifelsfälle am Schluss – [#43](https://github.com/tgd1975/kolophon/issues/43), kommt als Nächstes
 - [ ] TD-25 - **Mögliche Ausgaben zeigen, was sie unterscheidet** – [#41](https://github.com/tgd1975/kolophon/issues/41), hilft beim Bestätigen in der App
 - [ ] TD-26 - **Katalogsuche schreibt getrennt gelesene Wörter zusammen** – [#42](https://github.com/tgd1975/kolophon/issues/42), für Titel, die am Rücken auf mehreren Zeilen stehen
 
 ## Erledigt
 
+- [x] TD-27 - **Serien-Scan mit der Webcam:** ein Buch nach dem anderen vor die Kamera halten, ohne zu tippen; Zweifelsfälle am Schluss – [#43](https://github.com/tgd1975/kolophon/issues/43). [2027-01-01]
 - [x] TD-28 - **Webcam als Strichcode-Leser ausprobiert:** Strichcode und gedruckte ISBN werden gelesen, der Serien-Scan wird für die Webcam gebaut – [#43](https://github.com/tgd1975/kolophon/issues/43). [2027-01-01]
 - [x] TD-22 - **Automatische Einstufung besonderer Bücher gestrichen:** als besonders gilt ein Buch nur noch, wenn ein Mensch es vormerkt – [#36](https://github.com/tgd1975/kolophon/issues/36). [2027-01-01]
 - [x] TD-21 - **Katalogsuche findet zu wenig:** nach einer leeren Suche folgen zwei lockerere – [#35](https://github.com/tgd1975/kolophon/issues/35). [2026-12-31]

@@ -1,6 +1,6 @@
 # Vertrag
 
-Verbindlich für `server/`, `pipeline/`, `core/`, `synology/` und `apps/`. Geändert wird hier zuerst (Skill `api-aendern`).
+Verbindlich für `server/`, `pipeline/`, `core/`, `serienscan/`, `synology/` und `apps/`. Geändert wird hier zuerst (Skill `api-aendern`).
 
 | Ort | Inhalt |
 | --- | --- |

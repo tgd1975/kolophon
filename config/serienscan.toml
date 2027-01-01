@@ -1,0 +1,59 @@
+# Serien-Scan mit der Webcam (serienscan/). Maße in Bildpunkten der Kamera. Mit der Logitech StreamCam
+# sind es im Scan-Karton (gestell/, 12 cm) rund 12 je Millimeter, aus der Hand auf 15 cm rund 9,6.
+
+[kamera]
+breite = 1920
+hoehe = 1080
+bilder_je_sekunde = 30
+# Bevorzugt wird eine angesteckte Kamera, deren Name eines dieser Wörter enthält; die eingebaute nie
+bevorzugt = ["logi", "brio"]
+eingebaut = ["integrated"]
+
+[fenster]
+kern = [720, 400]      # am besten hier: im Karton 60 × 33 mm, auf 15 cm 75 × 42 mm
+# geht auch: im Karton 120 × 68 mm (das Fenster hat 160 × 80 mm), auf 15 cm 150 × 84 mm; darin wird
+# auch scharfgestellt
+rahmen = [1440, 810]
+
+[anzeige]
+breite = 1280
+hoehe = 720
+bilder_je_sekunde = 12
+jpeg_guete = 75
+
+[lesen]
+gleiche_lesungen = 2        # so oft muss dasselbe hintereinander gelesen werden, Strichcode wie Aufdruck
+leere_lesungen = 2          # so oft nichts im Aufdruck, und das Gelesene gilt nicht mehr
+grau_jedes = 3              # jedes so vielte Bild grau statt im Rotkanal
+gruendlich_jedes = 6        # jedes so vielte Bild auch vergrößert nach einem Strichcode absuchen
+hinweis_bilder = 4          # so viele Bilder ein unlesbarer Strichcode, bevor ein Hinweis kommt
+weg_sekunden = 0.7          # so lange nichts Lesbares, und dieselbe ISBN zählt wieder
+dunkel = 45                 # mittlere Helligkeit (0 bis 255), darunter kommt der Hinweis
+ruhig = 4.0                 # so wenig ändert sich das Bild, wenn das Buch still gehalten wird
+still_sekunden = 0.4        # so lange still, bevor der Aufdruck gelesen wird
+versuche_je_bild = 3        # vergebliche Versuche am selben ruhigen Bild
+code_breite = [270, 900]    # so breit darf ein Strichcode sein
+faeden_opencv = 2
+faeden_ocr = 3
+ocr_seite = 960             # längste Seite, auf die die Texterkennung verkleinert
+
+[schaerfe]
+stufen_von = 180            # Objektiv von rund 10 cm bis fern, 15 cm etwa bei 60; die 12 cm im Karton liegen dazwischen
+stufen_bis = 15
+stufen_schritt = 15
+fein = [24, 18, 12, 6, 0, -6, -12, -18]  # danach rund um die beste Stufe
+je_stufe_sekunden = 0.25    # bis das Objektiv steht
+probe_sekunden = 10.0       # Zeit zum Lesen, bevor noch einmal gesucht wird
+nah_faktor = 1.4            # so viel schärfer als im Mittel, damit ein Bildfeld als nah gilt
+nah_stufen = 1              # so viele Stufen hinter dem Nächsten zählt noch zum Buch
+fleck_helligkeit = 250      # heller ist ein Lichtfleck (0 bis 255)
+fleck_anteil = 0.01         # ab diesem Anteil zählt ein Bildfeld nicht
+
+[katalog]
+# Titel zur ISBN, nur wenn kein erfasstes Buch über die ISBN passt. Ohne Antwort in dieser Zeit: Zweifel.
+# Welche Kataloge in welcher Reihenfolge, steht in kataloge.toml.
+zeitlimit_sekunden = 4.0
+
+[server]
+zeitlimit_sekunden = 20.0
+erneut_senden_sekunden = 15.0   # so oft wird Liegengebliebenes wieder versucht

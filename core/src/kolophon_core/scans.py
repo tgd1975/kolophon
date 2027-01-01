@@ -51,8 +51,8 @@ def scans_zuordnen(
             key=lambda b: (b.standort.get("reihe") or 0, b.standort.get("position") or 0, b.exemplar))
         if passend:
             ziel = passend[0].exemplar
-        elif any(_im_kasten(o, scan.standort) for o in wartend) or any(
-            b.ausstehend and b.exemplar not in vergeben and _im_kasten(b.standort, scan.standort)
+        elif any(im_kasten(o, scan.standort) for o in wartend) or any(
+            b.ausstehend and b.exemplar not in vergeben and im_kasten(b.standort, scan.standort)
             for b in buecher
         ):
             continue
@@ -63,12 +63,13 @@ def scans_zuordnen(
     return ergebnis
 
 
-def _im_kasten(ort: Mapping, genannt: Mapping) -> bool:
+def im_kasten(ort: Mapping, genannt: Mapping) -> bool:
+    """Ein fehlender Raum passt zu jedem."""
     return ort.get("kasten") == genannt.get("kasten") and (
         not genannt.get("raum") or not ort.get("raum") or ort["raum"] == genannt["raum"])
 
 
 def _am_ort(ort: Mapping, genannt: Mapping) -> bool:
-    return _im_kasten(ort, genannt) and all(
+    return im_kasten(ort, genannt) and all(
         genannt.get(feld) is None or ort.get(feld) == genannt[feld]
         for feld in ("boden", "reihe", "position"))

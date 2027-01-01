@@ -1,0 +1,69 @@
+"""Die Kamera beim Scannen: an, aus, was sie sich merkt und was bei Störungen geschieht."""
+import cv2
+
+import bilder
+from nachgestellt import ISBN, TEXT, exemplar, warte
+
+
+def test_eine_abgezogene_kamera_laesst_sich_neu_oeffnen(aufbau):
+    aufbau.betrieb.an()
+    warte(aufbau.betrieb.jpeg)
+    aufbau.kamera.zu = True
+    warte(lambda: aufbau.betrieb.fehler)
+    aufbau.kamera.zu = False
+    aufbau.betrieb.an()
+    assert aufbau.betrieb.fehler is None and aufbau.betrieb.laeuft
+
+
+def test_ein_fehler_beim_lesen_wird_gezeigt(aufbau):
+    def kaputt(isbn):
+        raise OSError("voll")
+
+    aufbau.betrieb._gelesen = kaputt
+    aufbau.betrieb.an()
+    aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(ISBN)))
+    assert "OSError" in warte(lambda: aufbau.betrieb.fehler)
+
+
+def test_zweimal_einschalten_oeffnet_einmal(aufbau):
+    geoeffnet, oeffne = [], aufbau.betrieb._oeffne
+    aufbau.betrieb._oeffne = lambda: geoeffnet.append(1) or oeffne()
+    aufbau.betrieb.an()
+    aufbau.betrieb.an()
+    assert geoeffnet == [1]
+
+
+def test_beim_ausschalten_bekommt_die_kamera_den_autofokus_zurueck(aufbau):
+    aufbau.betrieb.an()
+    assert aufbau.kamera.fokus == 60  # gemerkt
+    aufbau.betrieb.aus()
+    assert aufbau.kamera.werte[cv2.CAP_PROP_AUTOFOCUS] == 1
+
+
+def test_die_schaerfe_wird_auf_der_platte_gemerkt(aufbau):
+    aufbau.betrieb.an()
+    aufbau.betrieb._leser.schaerfe._merke(77)
+    assert aufbau.schlange.gemerkt("schaerfe") == 77
+
+
+def test_scharfstellen_weiter_und_anderer_kasten_ueber_die_seite(aufbau):
+    seite = aufbau.seite()
+    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/schaerfe")
+    assert aufbau.betrieb._leser.schaerfe.sucht
+
+    seite.post("/api/fertig")
+    assert seite.post("/api/weiter").status_code == 200
+    assert aufbau.betrieb.laeuft and seite.get("/api/stand").json()["phase"] == "scannen"
+
+    aufbau.fern.exemplare.append(exemplar(3, position=3))
+    seite.post("/api/kaesten")
+    stand = seite.get("/api/stand").json()
+    assert not aufbau.betrieb.laeuft  # die Kamera ist frei
+    assert stand["phase"] == "wahl" and stand["kaesten"][0]["buecher"] == 3
+
+
+def test_der_aufdruck_kommt_ueber_den_eigenen_faden_an(aufbau):
+    aufbau.betrieb._ocr = lambda bild: [([[10, 10], [200, 10], [200, 40], [10, 40]], TEXT)]
+    aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None})
+    assert warte(lambda: aufbau.sitzung.ansicht()["meldungen"])[-1]["isbn"] == ISBN

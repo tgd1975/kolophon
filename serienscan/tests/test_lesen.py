@@ -1,0 +1,155 @@
+"""Strichcode und gedruckte ISBN in einem Bild. Was über mehrere Bilder gilt: test_leser.py."""
+import numpy as np
+import pytest
+
+import bilder
+from bilder import ANDERE, ISBN, ROT
+from nachgestellt import TEXT, TEXT_ANDERE, Texterkennung
+from kolophon_serienscan import strichcode
+from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
+from kolophon_serienscan.strichcode import Strichcodeleser
+
+
+def gelesen(bild):
+    return Strichcodeleser().lies(bilder.grau_rot(bild)).isbns
+
+
+@pytest.mark.parametrize("bild", [
+    bilder.mittig(bilder.strichcode()),
+    bilder.kamerabild((bilder.strichcode(), 10, 10)),
+    bilder.kamerabild((bilder.strichcode(), 1920 - 480 - 5, 1080 - 320 - 5)),
+    bilder.mittig(bilder.gedreht(bilder.strichcode(), 17)),
+    bilder.mittig(bilder.gedreht(bilder.strichcode(), 90)),
+    bilder.mittig(bilder.gedreht(bilder.strichcode(), 180)),
+    bilder.mittig(bilder.strichcode(grund=ROT)),
+], ids=["mitte", "ecke", "gegenueber", "schraeg", "quer", "kopfueber", "auf_rot"])
+def test_strichcode_wird_ueberall_gelesen(bild):
+    assert gelesen(bild) == {ISBN}
+
+
+def test_zwei_verschiedene_strichcodes_werden_beide_gemeldet():
+    zwei = bilder.kamerabild((bilder.strichcode(ISBN), 100, 100), (bilder.strichcode(ANDERE), 1000, 600))
+    assert gelesen(zwei) == {ISBN, ANDERE}
+
+
+def test_ein_anderer_strichcode_zaehlt_nicht():
+    assert gelesen(bilder.mittig(bilder.strichcode("4006381333931"))) == set()  # kein Buch
+
+
+def test_gemeldet_wird_nur_eine_isbn_mit_richtiger_pruefziffer(monkeypatch):
+    """Was ein Leser sonst noch liefert, Preiscode oder Verlesenes, zählt nicht."""
+
+    class Code:
+        def __init__(self, text):
+            self.text = text
+
+    falsch = [Code("9783000000004"), Code("4006381333931")]
+    monkeypatch.setattr(strichcode.zxingcpp, "read_barcodes", lambda *a, **k: [*falsch, Code(ISBN)])
+    assert gelesen(bilder.kamerabild()) == {ISBN}
+
+
+@pytest.mark.parametrize("zeilen,erwartet", [
+    (["ISBN 978-3-00-000000-3"], {ISBN}),
+    (["ISBN 3-00-000000-3"], {ISBN}),
+    (["ISBN 3-00-000000-0"], set()),
+    (["978 3 000 00000 3", "Preis 12,80"], {ISBN}),
+    (["ISBN 978-3-00-000000-4"], set()),
+    (["Auflage 12345678901234"], set()),
+    (["ISBN 978-3-00-000000-3", "ISBN 978-3-00-000001-0"], {ISBN, ANDERE}),
+])
+def test_isbn_im_text(zeilen, erwartet):
+    assert isbns_im_text(zeilen) == erwartet
+
+
+def test_zehnstellig_nur_mit_isbn_davor():
+    assert isbns_im_text(["Tel. 3-00-000000-3"]) == set()
+
+
+@pytest.mark.parametrize("zeile", ["19783000000003", "97830000000031"])
+def test_dreizehn_ziffern_in_einer_laengeren_zahl_sind_keine_isbn(zeile):
+    assert isbns_im_text([zeile]) == set()
+
+
+LEER = np.zeros((1080, 1920), np.uint8)
+
+
+def lese(*lesungen, gleiche=2, leere=2):
+    leser = Textleser(Texterkennung(*lesungen), gleiche, leere)
+    for _ in lesungen:
+        leser.lese(LEER)
+    return leser
+
+
+def test_gedruckt_zaehlt_erst_nach_zwei_gleichen_lesungen():
+    assert lese([TEXT]).isbn is None
+    assert lese([TEXT], [TEXT]).isbn == ISBN
+    assert lese([TEXT], [TEXT_ANDERE]).isbn is None
+    assert lese([TEXT], [TEXT], [TEXT_ANDERE]).isbn is None
+
+
+def test_zwei_verschiedene_im_text_bleiben_offen():
+    leser = lese([TEXT], [TEXT, TEXT_ANDERE], [TEXT])
+    assert (leser.isbn, leser.zwei) == (None, False)
+    assert lese([TEXT, TEXT_ANDERE]).zwei
+
+
+def test_nach_zwei_leeren_lesungen_ist_das_buch_weg():
+    assert lese([TEXT], [TEXT], []).isbn == ISBN
+    assert lese([TEXT], [TEXT], [], []).isbn is None
+
+
+def test_zur_bestaetigung_wird_nur_die_zeile_von_vorhin_gelesen():
+    """Der Ausschnitt liegt um die Zeile, und seine Koordinaten gelten wieder im ganzen Bild."""
+    ausschnitte = []
+
+    def ocr(bild):
+        ausschnitte.append(bild.shape)
+        links, oben = (300, 500) if len(ausschnitte) == 1 else (100, 100)
+        ecken = [[links, oben], [links + 400, oben], [links + 400, oben + 40], [links, oben + 40]]
+        return [(ecken, TEXT)]
+
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser.lese(LEER)
+    ort = leser._ort
+    leser.lese(LEER)
+    assert ausschnitte[1][0] < 400 and leser._ort == ort
+
+
+def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
+    ocr = Texterkennung([TEXT, TEXT_ANDERE])
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser.lese(LEER)
+    leser.lese(LEER)
+    assert [b.shape for b in ocr.bilder] == [(1080, 1920)] * 2
+
+
+@pytest.fixture(scope="module")
+def ocr():
+    return rapidocr({"faeden_ocr": 2, "ocr_seite": 960})
+
+
+@pytest.mark.parametrize("bild", [
+    bilder.mittig(bilder.aufdruck("ISBN 978-3-00-000000-3", grund=ROT)),
+    bilder.kamerabild((bilder.gedreht(bilder.aufdruck("ISBN 978-3-00-000000-3"), 8), 40, 830)),
+], ids=["schwarz_auf_rot", "schraeg_am_rand"])
+def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    for _ in range(2):
+        leser.lese(bilder.grau_rot(bild))
+    assert leser.isbn == ISBN
+
+
+def test_wie_oft_gelesen_werden_muss_steht_in_der_konfiguration():
+    assert lese([TEXT], [TEXT], gleiche=3).isbn is None
+    assert lese([TEXT], [TEXT], [TEXT], gleiche=3).isbn == ISBN
+    assert lese([TEXT], [TEXT], [], [], leere=3).isbn == ISBN
+
+
+def test_mit_dem_scan_karton_passen_fenster_und_strichcodebreite(konfig):
+    """gestell/: 160 × 80 mm im Fenster, bei 1920 Bildpunkten Breite 12 je Millimeter, fester Abstand."""
+    je_mm = konfig["kamera"]["breite"] / 160
+    for breite_, hoehe_ in (konfig["fenster"]["kern"], konfig["fenster"]["rahmen"]):
+        assert breite_ <= 160 * je_mm and hoehe_ <= 80 * je_mm
+    schmal, weit = konfig["lesen"]["code_breite"]
+    # EAN-13 ist bei 100 % 31,35 mm breit und darf 80 bis 200 % groß gedruckt sein
+    assert schmal <= 0.8 * 31.35 * je_mm and 2.0 * 31.35 * je_mm <= weit

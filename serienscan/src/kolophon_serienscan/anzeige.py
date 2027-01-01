@@ -1,0 +1,45 @@
+"""Was die Seite zeigt, als reine Daten."""
+from collections.abc import Mapping, Sequence
+
+from kolophon_core.serienscan import Zuordnung
+
+from . import abgleich
+from .bestand import Boxbuch
+
+_AUSGABEFELDER = ("ausgabe", "titel", "autoren", "verlag", "auflage", "erscheinungsjahr", "isbn")
+
+
+def buch(b: Boxbuch) -> dict:
+    ort = b.buch.standort
+    return {
+        "exemplar": b.buch.exemplar, "titel": b.titel, "autor": b.autor, "bild": b.bild,
+        "boden": ort.get("boden"), "reihe": ort.get("reihe"), "position": ort.get("position"),
+        "gewaehlt": b.gewaehlt, "bestaetigt": b.buch.bestaetigt,
+        "vorschlaege": [{n: v.get(n) for n in _AUSGABEFELDER} for v in b.vorschlaege],
+    }
+
+
+def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int) -> dict:
+    return {
+        "kasten": k[0], "raum": k[1],
+        "buecher": sum(not b.neu for b in buecher.values()),
+        "ohne_scan": sum(b.buch.gescannt is None for b in buecher.values()),
+        "zweifel": zweifel,
+    }
+
+
+def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
+          ohne: Sequence[Boxbuch], neu_moeglich: bool) -> dict:
+    """Ein Zweifel mit den Büchern, die in Frage kommen, und allen übrigen ohne Scan."""
+    titel, autor = abgleich.laut_katalog(eintrag)
+    return {
+        "kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "grund": eintrag["grund"],
+        "titel": titel, "autor": autor, "neu": neu_moeglich,
+        "kandidaten": [buch(buecher[x]) for x in z.kandidaten],
+        "weitere": [buch(b) for b in ohne if b.buch.exemplar not in z.kandidaten and not b.neu],
+    }
+
+
+def wartend(eintrag: Mapping) -> dict:
+    titel, autor = abgleich.laut_katalog(eintrag)
+    return {"kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "titel": titel, "autor": autor}

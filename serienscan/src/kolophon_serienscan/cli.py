@@ -1,0 +1,146 @@
+"""Befehlszeile: Server und Kamera verbinden, die Seite ausliefern und im Browser öffnen."""
+import argparse
+import os
+import secrets
+import signal
+import socket
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+import cv2
+import uvicorn
+
+from . import einstellungen, kamera
+from .betrieb import Kamerabetrieb
+from .katalog import Nachschlagen
+from .server import Server, ServerFehler, transport
+from .sitzung import Sitzung
+from .warteschlange import Belegt, Warteschlange, sperre
+from .web import create_app
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="kolophon-serienscan", description="Bücher mit der Webcam nacheinander scannen")
+    p.add_argument("--server", default="http://127.0.0.1:8000",
+                   help="Adresse des Servers; http nur für den eigenen Rechner")
+    p.add_argument("--schluesseldatei", type=Path, default=einstellungen.SCHLUESSELDATEI,
+                   help=f"Geräteschlüssel, nur für dich lesbar (oder {einstellungen.SCHLUESSEL_VARIABLE})")
+    p.add_argument("--daten", type=Path, default=einstellungen.WURZEL / "data" / "serienscan",
+                   help="Warteschlange und Gemerktes")
+    p.add_argument("--port", type=int, default=8765, help="der Seite, immer nur auf 127.0.0.1")
+    p.add_argument("--kamera", type=int, help="Nummer aus --liste")
+    p.add_argument("--liste", action="store_true", help="Kameras zeigen und aufhören")
+    p.add_argument("--kein-browser", action="store_true", help="die Seite nicht selbst öffnen")
+    return p
+
+
+def _nebenher(sitzung: Sitzung, pause: float, ende: threading.Event) -> None:
+    """Liegengebliebenes senden, gleich nach jedem Scan und sonst in Abständen."""
+    while not ende.is_set():
+        sitzung.neues.wait(pause)
+        sitzung.neues.clear()
+        try:
+            sitzung.auffrischen()
+        except Exception as fehler:  # der Faden darf nicht enden, nichts geht verloren
+            print(f"Senden: {type(fehler).__name__}", flush=True)
+
+
+def _geordnet_beenden(nummer, rahmen) -> None:
+    raise SystemExit(0)
+
+
+def schlussmeldung(rest: dict) -> list[str]:
+    """Was beim Beenden noch liegt."""
+    saetze = (
+        ("wartend", "Scan wartet noch und geht beim nächsten Start hinaus.",
+         "Scans warten noch und gehen beim nächsten Start hinaus."),
+        ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
+         "Zweifel sind offen und stehen beim nächsten Start wieder da."),
+        ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
+                  "Datenordner und wird nicht gesendet.",
+         "Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im "
+         "Datenordner und werden nicht gesendet."),
+    )
+    return [f"{rest[art]} {eins if rest[art] == 1 else viele}" for art, eins, viele in saetze if rest[art]]
+
+
+def main(argumente: list[str] | None = None) -> int:
+    args = parser().parse_args(argumente)
+    if args.liste:
+        for nummer, name in kamera.kameras():
+            print(nummer, name)
+        return 0
+    if not einstellungen.daten_erlaubt(args.daten):
+        print("Fehler: Im Repository darf --daten nur unter data/ liegen.", file=sys.stderr)
+        return 1
+    try:
+        konfig = einstellungen.konfiguration()
+        schluessel = einstellungen.schluessel(args.schluesseldatei, os.environ)
+        server = Server(args.server, schluessel, transport(konfig["server"]["zeitlimit_sekunden"]))
+    except (einstellungen.Fehlt, ValueError) as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
+    try:
+        server.info()
+    except ServerFehler as fehler:
+        if fehler.status == 401:
+            print("Fehler: Der Geräteschlüssel gilt nicht.", file=sys.stderr)
+            return 1
+    except Exception:
+        print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
+
+    try:
+        halter = sperre(args.daten)  # bis zum Ende offen halten
+    except Belegt as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
+    stecker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    stecker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        stecker.bind(("127.0.0.1", args.port))
+    except OSError:
+        print(f"Fehler: Port {args.port} ist belegt. Läuft der Serien-Scan schon? Sonst --port.",
+              file=sys.stderr)
+        return 1
+
+    cv2.setNumThreads(konfig["lesen"]["faeden_opencv"])
+    schlange = Warteschlange(args.daten)
+    sitzung = Sitzung(server, schlange, nachschlagen=Nachschlagen(
+        konfig["kataloge"], konfig["katalog"]["zeitlimit_sekunden"]))
+    sitzung.verbinde()
+    betrieb = Kamerabetrieb(
+        konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies)
+    ende = threading.Event()
+    threading.Thread(target=_nebenher, daemon=True,
+                     args=(sitzung, konfig["server"]["erneut_senden_sekunden"], ende)).start()
+
+    zufall = secrets.token_urlsafe(32)
+    url = f"http://127.0.0.1:{args.port}/start?zufall={zufall}"
+    print(f"Serien-Scan: {url}\nBeenden mit Strg+C.", flush=True)
+    if not args.kein_browser:
+        threading.Timer(1.0, webbrowser.open, [url]).start()
+    app = create_app(sitzung, betrieb, konfig, port=args.port, zufall=zufall)
+    # uvicorn gibt SIGTERM nach seinem Ende weiter; ohne eigene Antwort entfiele das Aufräumen
+    signal.signal(signal.SIGTERM, _geordnet_beenden)
+    try:
+        # Kein Zugriffsprotokoll: Es enthielte den Zufallswert
+        uvicorn.Server(uvicorn.Config(
+            app, access_log=False, server_header=False, proxy_headers=False, log_level="warning",
+            timeout_graceful_shutdown=2)).run(sockets=[stecker])
+    except KeyboardInterrupt:
+        pass
+    finally:
+        betrieb.aus()
+        ende.set()
+        sitzung.sende()
+        for satz in schlussmeldung(sitzung.rest()):
+            print(satz)
+        halter.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

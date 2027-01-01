@@ -4,7 +4,7 @@ Kolophon macht aus Fotos von Bücherregalen eine durchsuchbare Bibliothek: Buchr
 
 Der Kolophon ist der Schlussvermerk alter Bücher mit Drucker, Ort und Jahr.
 
-> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md), die [Pipeline](pipeline/README.md) bis Gold Verkauf, das [Werkzeug für den Pilot](pilot/README.md), [Export und Import](sicherung/README.md) und eine erste Version der [Erfassungs-App](apps/README.md), jeweils mit Tests; die Bibliotheks-App gibt es noch nicht.
+> **Stand:** Umsetzung der ersten Phase. Lauffähig sind bisher die [lokale Umgebung](lokal/README.md), die Fachlogik in `core/`, die [API](server/README.md), die [Pipeline](pipeline/README.md) bis Gold Verkauf, das [Werkzeug für den Pilot](pilot/README.md), [Export und Import](sicherung/README.md), der [Serien-Scan mit der Webcam](serienscan/README.md) und eine erste Version der [Erfassungs-App](apps/README.md), jeweils mit Tests; die Bibliotheks-App gibt es noch nicht.
 
 ## Bestandteile
 
@@ -30,6 +30,7 @@ synology/     DSM-Paket (Go, SQLite)
 lokal/        lokale Umgebung für Phase 1
 pilot/        Werkzeug für den Pilot
 sicherung/    Export und Import einer Sammlung
+serienscan/   Bücher mit der Webcam nacheinander scannen
 gestell/      Scan-Karton für die Webcam: Druckteile, Licht, Anleitung
 apps/         Android: erfassung, bibliothek, gemeinsam
 prompts/      je Aufgabe eine Datei mit Version

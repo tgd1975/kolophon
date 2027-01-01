@@ -22,6 +22,9 @@ flowchart TB
   pipeline --> core
   server --> core
   synology --> contracts
+  serienscan --> contracts
+  serienscan --> core
+  serienscan -- "Kataloganschlüsse" --> pipeline
   core --> contracts
 ```
 
@@ -33,6 +36,9 @@ flowchart TB
 | `server` | API der Databricks App für Erfassung und Verkauf | FastAPI, PostgreSQL |
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
+| `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
+
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
 
 ### Austauschbare Anschlüsse
 
@@ -63,6 +69,7 @@ kolophon/
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
   sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
+  serienscan/   Serien-Scan am Rechner: Bücher mit der Webcam nacheinander
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
@@ -247,6 +254,8 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatisches Einstufen durch Regeln oder KI |
 | 14 | MVP zuerst lokal, dann Übertragung in die Cloud | schnell und ohne Kontingente entwickeln, derselbe Code im Ziel | gleich in der Cloud, Databricks Connect, lokal nur SQLite oder DuckDB |
 | 15 | Server übergibt an die Pipeline über Dateien, zurück über Tabellen; vorerst kein schneller Weg | gleich in beiden Umgebungen, nur eine Stelle rechnet | schneller Weg im Server, Zugriff auf die Server-Datenbank, Server schreibt Bronze |
+| 16 | Sicherung je Sammlung als eine verschlüsselte `tar`-Datei mit GnuPG | als Ganzes sicher und übertragbar, Veränderungen fallen vor dem Einspielen auf | `age`, ZIP mit Passwort, eigene Kryptografie |
+| 17 | Serien-Scan als eigenes Programm am Rechner mit Webcam | sofort mit der vorhandenen Webcam, ohne App-Entwicklung | zuerst in der Erfassungs-App, ein Teil des Servers |
 
 ## Risiken
 
