@@ -57,7 +57,8 @@ def heft(eintrag: Mapping, buecher: Mapping[str, Boxbuch]) -> dict:
     return {
         "kennung": eintrag["kennung"], "nummer": nummer(eintrag["art"], eintrag["nummer"]),
         "name": eintrag["name"],
-        "vorschlag": v and {"titel": v["titel"], "autor": "; ".join(v["autoren"]) or None},
+        "vorschlag": v and {
+            "titel": v["titel"], "autor": "; ".join(v["autoren"]) or None, "reihe": v["reihe"]},
         "passend": [buch(b) for b in passend],
         "weitere": [buch(b) for b in zur_wahl if b not in passend],
     }

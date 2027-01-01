@@ -2,6 +2,8 @@
 
 Alle Nummern und Titel sind erfunden.
 """
+import itertools
+
 import pytest
 from kolophon_core.hefte import Kennzeichen
 
@@ -26,6 +28,7 @@ SATZ = {"titel": TITEL, "autoren": ["Muster, Vera"], "sprache": "de",
         "reihe": "Reclams Universal-Bibliothek", "band": "Nr. 99991"}
 
 LEER = bilder.kamerabild()
+ANDERE_FREMDE = "9783000000041"  # erfunden, bei keinem Buch im Kasten
 
 
 def grau(hell):
@@ -335,7 +338,8 @@ def test_reclam_heft_mit_vorschlag_laut_katalog(welt):
     h = reclam(welt)
     assert welt.gefragt == [RECLAM_ISBN]
     assert h["nummer"] == "Reclam Nr. 99991"
-    assert h["vorschlag"] == {"titel": TITEL, "autor": "Muster, Vera"}
+    assert h["vorschlag"] == {
+        "titel": TITEL, "autor": "Muster, Vera", "reihe": "Reclams Universal-Bibliothek"}
     assert [b["exemplar"] for b in h["passend"]] == [kennung(3)]
     assert [b["exemplar"] for b in h["weitere"]] == [kennung(1), kennung(2)]
     assert welt.sende() == []  # ohne Mensch geht nichts hinaus
@@ -368,6 +372,56 @@ def test_ohne_autor_und_reihe_laut_katalog_bleibt_das_feld_unberuehrt(welt):
     h = reclam(welt, [{**SATZ, "autoren": []}])
     welt.sitzung.ordne_zu(h["kennung"], kennung(3))
     assert [e["daten"]["feld"] for e in welt.sende()] == ["titel", "reihe", "band"]
+
+
+def scheitert_beim(monkeypatch, schlange, mal):
+    """Das `mal`-te Ablegen scheitert, etwa weil die Platte voll ist."""
+    echt, n = schlange.lege, itertools.count(1)
+
+    def lege(*argumente):
+        if next(n) == mal:
+            raise OSError("voll")
+        echt(*argumente)
+
+    monkeypatch.setattr(schlange, "lege", lege)
+
+
+@pytest.mark.parametrize("neustart", [True, False], ids=["nach_neustart", "im_selben_lauf"])
+@pytest.mark.parametrize("mal", [2, 3, 5])
+def test_eine_abgebrochene_zuordnung_wird_nachgeholt(welt, monkeypatch, mal, neustart):
+    h = reclam(welt)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, mal)
+        with pytest.raises(OSError):
+            welt.sitzung.ordne_zu(h["kennung"], kennung(3))
+    w = Welt(welt.ordner, welt.fern).start() if neustart else welt
+    assert {e["daten"]["feld"] for e in w.sende()} == {"titel", "autoren", "reihe", "band"}
+    assert len(w.sende()) == 4 and liste(w) == []
+
+
+def test_scheitert_schon_das_erste_ablegen_bleibt_alles_wie_es_war(welt, monkeypatch):
+    h = reclam(welt)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, 1)
+        with pytest.raises(OSError):
+            welt.sitzung.ordne_zu(h["kennung"], kennung(3))
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert neu.sende() == [] and [x["kennung"] for x in liste(neu)] == [h["kennung"]]
+    neu.sitzung.ordne_zu(h["kennung"], kennung(3))
+    assert len(neu.sende()) == 4
+
+
+# B7: nach dem Zuordnen werden die Zweifel neu verglichen
+def test_nach_dem_zuordnen_kennt_ein_zweifel_den_neuen_titel(welt):
+    neuer = "Die Uhr am Fluss"
+    welt.katalog[ANDERE_FREMDE] = [{"titel": neuer, "autoren": ["Muster, Vera"], "sprache": "de"}]
+    welt.lies(ANDERE_FREMDE)
+    welt.nachschlagen_fertig()
+    (z,) = welt.zweifel
+    assert z["kandidaten"] == []
+    welt.sitzung.ordne_zu(reclam(welt, [{**SATZ, "titel": neuer}])["kennung"], kennung(1))
+    (z,) = welt.zweifel
+    assert [b["exemplar"] for b in z["kandidaten"]] == [kennung(1)]
 
 
 def test_ein_zugeordnetes_buch_steht_nicht_mehr_zur_wahl(welt):
@@ -412,6 +466,23 @@ def test_ohne_erfasstes_heft_legt_das_programm_nichts_an(tmp_path):
     assert welt.sende() == [] and len(liste(welt)) == 1
 
 
+def test_die_gescannte_isbn_nimmt_ihr_reclam_heft_aus_der_liste(welt):
+    """Erst die Seite mit der Nummer gezeigt, dann umgedreht: Es hat doch eine ISBN."""
+    welt.sitzung.waehle("K02", None)
+    welt.sitzung.heft(RECLAM)
+    welt.sitzung.waehle("K01", None)
+    welt.sitzung.heft(RECLAM)
+    welt.sitzung.heft(ISSN)
+    welt.lies(ISBN)
+    assert len(liste(welt)) == 2  # eine andere ISBN ändert nichts
+    welt.lies(RECLAM_ISBN)
+    assert [h["nummer"] for h in liste(welt)] == ["ISSN 1234-5679"]
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert [h["nummer"] for h in liste(neu)] == ["ISSN 1234-5679"]
+    neu.sitzung.waehle("K02", None)
+    assert len(liste(neu)) == 1  # der andere Kasten behält seinen Eintrag
+
+
 def test_doch_eine_isbn_und_der_eintrag_ist_wieder_weg(welt):
     welt.sitzung.heft(ISSN)
     welt.sitzung.heft_mit_isbn(ISSN)
@@ -453,7 +524,7 @@ def test_ueber_die_seite(aufbau):
     seite = aufbau.seite()
     seite.post("/api/start", json={"kasten": "K01", "raum": None})
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(EAN)))
-    m = warte(lambda: seite.get("/api/stand").json()["meldungen"])[-1]
+    m = warte(lambda: seite.get("/api/stand").json()["meldungen"], 60)[-1]
     assert (m["ton"], m["heft"]) == ("ohne", "ISSN 1234-5679")
     seite.post("/api/fertig")
     stand = seite.get("/api/stand").json()

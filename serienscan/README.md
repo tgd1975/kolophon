@@ -60,6 +60,10 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
 
    Steht eine ISBN am Heft, zählt nur sie; zeigt sie sich erst danach am selben liegenden Heft, verschwindet der
    Eintrag wieder. Ein Strichcode, der mit 4 beginnt, sagt nichts.
+
+   Bei einem Buch mit Reclam-Nummer zuerst die Seite mit der ISBN zeigen. Wird nach dem Umdrehen die ISBN gescannt,
+   die zur Nummer gehört, verschwindet der Eintrag im selben Kasten von selbst; bleibt einer übrig, am Schluss
+   abhaken.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
    - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,
