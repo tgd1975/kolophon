@@ -38,7 +38,7 @@ flowchart TB
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
 
-`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
 
 ### Austauschbare Anschlüsse
 
