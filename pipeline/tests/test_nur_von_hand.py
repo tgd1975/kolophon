@@ -121,6 +121,40 @@ def test_gruende_von_menschen_bleiben_auch_zu_unbekannten_exemplaren(welt):
         assert sorted(welt.zeilen("besondere"), key=lambda z: z["exemplar"]) == [von_hand, uebernommen]
 
 
+def test_ein_alter_grund_der_ki_geht_die_vormerkung_am_selben_buch_bleibt(welt):
+    buecher = _regal(welt)
+    x = buecher[sorted(buecher)[0]]
+    _scannen(welt, buecher)
+    _ereignis(welt, "vorgemerkt", {"exemplar": x, "art_des_werts": "persoenlich", "grund": None}, 1)
+    welt.lauf()
+    (von_hand,) = _besondere(welt, x)
+    _alt(welt, _alte_zeile(welt, x, "ki", "persoenlich", "persoenlich/ki"),
+         _alte_zeile(welt, x, "ki", "bibliophil", "bibliophil/ki"))
+
+    welt.lauf()
+    assert _besondere(welt, x) == [von_hand]
+    assert _verkauf(welt)[x]["zurueckgehalten"] and x not in _gelistet(welt)
+    # Die alten Arten sind fort: Die Freigabe nennt nur noch die von Hand
+    _doch(welt, x, 2, "persoenlich")
+    welt.lauf()
+    assert x in _gelistet(welt)
+
+
+def test_das_zweite_bleibt_gesperrt_wenn_das_ohne_angabe_vorgemerkte_freigegeben_ist(welt):
+    titel = _titel(welt)
+    a = _regal(welt)[titel]
+    _ereignis(welt, "vorgemerkt", {"exemplar": a, "art_des_werts": "unbestimmt", "grund": None}, 0)
+    b = _scan_am_regal(welt, titel, 1)
+    (grund,) = _besondere(welt, b)
+    assert (grund["quelle"], grund["art_des_werts"]) == ("regel", "unbestimmt")
+
+    _doch(welt, a, 2, "unbestimmt")
+    welt.lauf()
+    welt.lauf()
+    assert not _verkauf(welt)[a]["zurueckgehalten"]
+    assert _besondere(welt, b) == [grund] and _verkauf(welt)[b]["zurueckgehalten"]
+
+
 def test_ausnahme_ein_freigegebenes_zweites_exemplar_wird_wieder_gesperrt(welt):
     """Am Gegenstück hält nur noch die Entscheidung zu einem alten Grund der KI: Dessen Art ist nicht
     mehr bekannt, und die alte Freigabe am zweiten deckt „unbestimmt“ nicht (contracts/)."""
