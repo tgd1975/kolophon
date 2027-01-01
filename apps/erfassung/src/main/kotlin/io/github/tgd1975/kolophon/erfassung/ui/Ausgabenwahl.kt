@@ -23,7 +23,7 @@ fun Ausgabenwahl(modell: AppModell, buch: Buch) {
     val u = unterschiede(kandidaten)
     val mehrere = kandidaten.size > 1
     Ueberschrift("Ausgaben zur Wahl")
-    if (buch.mehrAusgaben) Hinweis("Der Katalog kennt noch mehr Ausgaben. Deine ist vielleicht nicht dabei.")
+    if (buch.mehrAusgaben) Hinweis("Der Katalog hat noch mehr Treffer. Deine Ausgabe ist vielleicht nicht dabei.")
     // Kommen alle aus derselben Quelle, steht sie nur einmal da.
     if (mehrere && !u.quelle) Hinweis("Quelle: ${quelleText(kandidaten.first().quelle)}")
     for (k in kandidaten) {
@@ -40,12 +40,9 @@ fun Ausgabenwahl(modell: AppModell, buch: Buch) {
 private fun Allein(k: Kandidat) {
     Text(k.titel ?: "Ohne Titel", style = MaterialTheme.typography.titleMedium)
     if (k.autoren.isNotEmpty()) Text(k.autoren.joinToString(", "))
-    Hinweis(
-        listOfNotNull(
-            k.verlag, k.auflage, k.erscheinungsjahr?.toString(), k.isbn,
-            k.sprache?.let(::spracheText), quelleText(k.quelle),
-        ).joinToString(" · "),
-    )
+    val angaben = listOfNotNull(k.verlag, k.auflage, k.erscheinungsjahr?.toString()) + ausstattung(k) +
+        listOfNotNull(k.isbn, k.sprache?.let(::spracheText), quelleText(k.quelle))
+    Hinweis(angaben.joinToString(" · "))
 }
 
 /** Jahr, Verlag und ISBN, dazu nur, worin sich die Ausgaben unterscheiden. */

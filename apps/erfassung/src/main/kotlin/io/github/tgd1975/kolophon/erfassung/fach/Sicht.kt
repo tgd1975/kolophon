@@ -49,7 +49,7 @@ data class Buch(
     val isbn: String? = null,
     val ausgabe: Kandidat? = null,
     val vorschlaege: List<Kandidat> = emptyList(),
-    /** Der Katalog kennt mehr Ausgaben, als unter den Vorschlägen sind. */
+    /** Der Katalog hat mehr Treffer, als abgerufen wurden. */
     val mehrAusgaben: Boolean = false,
     val vorgemerkt: Boolean = false,
     val entscheidung: String? = null,

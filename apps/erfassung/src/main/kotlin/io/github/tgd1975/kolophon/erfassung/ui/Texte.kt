@@ -143,12 +143,22 @@ fun quelleText(quelle: String) = mapOf(
     "hand" to "von Hand",
 )[quelle] ?: quelle
 
+private fun einbandText(k: Kandidat) = k.einband?.takeIf { it in EINBAENDE }
+
+private fun seitenText(k: Kandidat) = k.seiten?.let { anzahl(it, "Seite", "Seiten") }
+
+private fun hoeheText(k: Kandidat) =
+    k.hoehe_cm?.let { "${NumberFormat.getNumberInstance(OESTERREICH).format(it)} cm" }
+
+/** Einband, Seitenzahl und Höhe, soweit bekannt. */
+fun ausstattung(k: Kandidat): List<String> = listOfNotNull(einbandText(k), seitenText(k), hoeheText(k))
+
 /** Die Zeile einer möglichen Ausgabe: Jahr und Verlag immer, alles Weitere nur, wenn es unterscheidet. */
 fun merkmale(k: Kandidat, u: Unterschiede): List<String> = listOfNotNull(
     k.erscheinungsjahr?.toString(),
     k.verlag,
-    k.einband?.takeIf { u.einband && it in EINBAENDE },
-    k.seiten?.takeIf { u.seiten }?.let { anzahl(it, "Seite", "Seiten") },
-    k.hoehe_cm?.takeIf { u.hoehe }?.let { "${NumberFormat.getNumberInstance(OESTERREICH).format(it)} cm" },
+    einbandText(k).takeIf { u.einband },
+    seitenText(k).takeIf { u.seiten },
+    hoeheText(k).takeIf { u.hoehe },
     k.auflage?.takeIf { u.auflage },
 )
