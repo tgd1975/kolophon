@@ -30,3 +30,4 @@ zuerst, Handy später.
 - `serienscan/` hängt an `pipeline/`: Änderungen an den Kataloganschlüssen betreffen beide.
 - Soll das Handy dieselbe Zuordnung bekommen, kommt die Regel vorher in den Vertrag: Die Apps sind in Kotlin und
   verwenden `core/` nicht.
+- Den Namen zur ISSN holt `serienscan/` selbst aus der Zeitschriftendatenbank; die Pipeline braucht diesen Anschluss nicht.
