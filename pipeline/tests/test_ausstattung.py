@@ -385,6 +385,15 @@ def test_auch_ein_sicheres_unbestaetigtes_buch_nennt_weitere_treffer(welt: Welt)
     assert nachher["bestaetigt"] and "mehr_ausgaben" not in nachher
 
 
+def test_nach_einem_scan_steht_die_ausgabe_fest(welt: Welt):
+    titel = _welt_mit_ausgaben(welt, EineVonVielen)
+    daten = next(d for d in _buchmeldungen(welt, titel)[0] if d.get("mehr_ausgaben"))
+    welt.ereignis("isbn_gescannt", {"exemplar": daten["exemplar"], "isbn": daten["ausgabe"]["isbn"]})
+    welt.lauf()
+    (nachher,) = [d for d in _buchmeldungen(welt, titel)[0] if d["exemplar"] == daten["exemplar"]]
+    assert nachher["ausgabe"] and "mehr_ausgaben" not in nachher
+
+
 def test_ein_zweiter_lauf_fragt_nichts_und_aendert_nichts(welt: Welt):
     _welt_mit_ausgaben(welt)
     abrufe, aufrufe, abzug = len(welt.kataloge.abrufe), len(welt.modell.aufrufe), welt.abzug()

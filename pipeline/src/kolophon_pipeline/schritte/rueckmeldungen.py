@@ -130,8 +130,10 @@ def _buch(b: Bestand, e: Exemplar, ausstattung: dict) -> tuple:
         "vorschlaege": vorschlaege, "vorgemerkt": e.vorgemerkt, "ruecken_bild": e.ruecken_sha256,
     }
     # Nur wenn es zutrifft: Sonst bekäme jede gespeicherte Rückmeldung eine neue Nummer
-    # Auch bei „sicher“: Solange niemand bestätigt hat, steht die eine Ausgabe zur Wahl
-    if w.weitere and not e.bestaetigt and (vorschlaege or daten["ausgabe"]):
+    # Auch bei „sicher“: Solange niemand bestätigt hat, steht die eine Ausgabe zur Wahl. Nach einem
+    # Scan steht die ISBN fest
+    if (w.weitere and not e.bestaetigt and e.isbn_gescannt is None
+            and (vorschlaege or daten["ausgabe"])):
         daten["mehr_ausgaben"] = True
     return "buch", e.kennung, e.zeit, daten
 

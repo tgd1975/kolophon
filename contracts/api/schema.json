@@ -338,7 +338,7 @@
         "vorgemerkt": { "description": "gesperrt wegen eines Grunds in besondere", "type": "boolean" },
         "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
         "mehr_ausgaben": {
-          "description": "Der Katalog nennt mehr Treffer, als abgerufen wurden: Die eigene Ausgabe kann fehlen. Nur bei unbestätigten Büchern mit vorschlaegen oder ausgabe. Weggelassen heißt nein",
+          "description": "Der Katalog nennt mehr Treffer, als abgerufen wurden: Die eigene Ausgabe kann fehlen. Nur bei unbestätigten Büchern ohne ISBN-Scan, mit vorschlaegen oder ausgabe. Weggelassen heißt nein",
           "type": "boolean"
         }
       }
