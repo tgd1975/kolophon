@@ -9,7 +9,7 @@ import bilder
 import nachgestellt
 from bilder import ISBN
 from nachgestellt import TEXT, Fest, Strichcodes, Texterkennung, Welt, daten, kasten, kennung, warte
-from kolophon_serienscan.aufdruck import Textleser, rapidocr
+from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.sitzung import SitzungsFehler
 from kolophon_serienscan.strichcode import Fund, Strichcodeleser
@@ -202,6 +202,43 @@ def test_nach_gezaehlter_isbn_meldet_das_liegende_buch_nichts_mehr(konfig):
     ocr = Texterkennung([TEXT], [TEXT], *[[TEXT_ISSN]] * 40)
     isbns, hefte, _, _ = laeuft(konfig, ocr, [LEER] * 200)
     assert (isbns, hefte) == ([ISBN], [])
+
+
+def mit_aussetzern(konfig, zeile):
+    """Gelesen, dann Aussetzer bis zum Ende der Versuche, danach wäre es wieder lesbar."""
+    lesen = konfig["lesen"]
+    return Texterkennung(
+        *[[zeile]] * (lesen["ohne_isbn_lesungen"] + 2), *[[]] * (lesen["versuche_je_bild"] + 1),
+        *[[zeile]] * 60)
+
+
+@pytest.mark.parametrize("zeile,erwartet", [(TEXT_ISSN, ISSN), (TEXT_RECLAM, RECLAM)])
+def test_neue_versuche_am_liegenden_heft_zaehlen_es_nicht_noch_einmal(konfig, zeile, erwartet):
+    ocr = mit_aussetzern(konfig, zeile)
+    assert laeuft(konfig, ocr, [LEER] * 300)[1] == [erwartet]
+
+
+def test_die_isbn_kommt_auch_bei_den_spaeten_versuchen_noch_an(konfig):
+    """Nach den ersten Versuchen wird nur noch ab und zu gelesen."""
+    ocr = Texterkennung(*[[TEXT_RECLAM]] * 5, *[[]] * 3, *[[TEXT]] * 40)
+    isbns, hefte, zurueck, _ = laeuft(konfig, ocr, [LEER] * 300)
+    assert (hefte, zurueck, isbns) == ([RECLAM], [RECLAM], [ISBN])
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["ISSN1234-5679"], ["1SSN 1234-5679"], ["ISSN 1234-5679 12", "ISSN 0000-006X"],
+    ["lssn", "1234-5679"], ["ISSN0000-006X"],
+])
+def test_eine_issn_geht_nie_als_isbn_durch(zeilen):
+    assert isbns_im_text(zeilen) == set()
+
+
+@pytest.mark.parametrize("zeile,erwartet", [
+    ("ISSN1234-S679", ISSN), ("ReclamBestell-Nr.999I1", Kennzeichen("reclam", "99911"))])
+def test_ziffern_in_alter_schrift_wie_bei_der_isbn(zeile, erwartet):
+    text = Textleser(Texterkennung([zeile]), gleiche=2, leere=2)
+    text.lese(LEER[:, :, 0])
+    assert text.befund.kennzeichen == erwartet
 
 
 @pytest.fixture(scope="module")

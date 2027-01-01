@@ -26,7 +26,7 @@ def test_issn_aus_dem_strichcode(code, erwartet):
 
 @pytest.mark.parametrize("zeile", [
     "ISSN 1234-5679", "ISSN1234-5679", "ISSN: 1234–5679", "1SSN1234-5679", "lSSN 1234 5679",
-    "ISSN-L 1234-5679", "ISSN (Print) 1234-5679", "issn 12345679",
+    "ISSN-L 1234-5679", "ISSN (Print) 1234-5679", "issn 12345679", "Issn1234-5679",
 ])
 def test_issn_im_text(zeile):
     assert kennzeichen_im_text(["Jahrbuch", zeile]) == ISSN
@@ -61,6 +61,10 @@ def test_keine_issn(zeilen):
     ["Universal-Bibliothek Nr. 99991/92"],  # Doppelnummer: die erste
     ["Universal-Bibliothek Nr. 99991 [2]"],
     ["Universal-Bibliothek Nr. 99991", "Reclam Bestell-Nr. 99991"],
+    # Ohne Abstände und in gemischter Schreibung
+    ["RECLAMBESTELL-NR99991"],
+    ["reclambestell-nr.99991"],
+    ["UNIVERSALBIBLIOTHEKNR99991"],
 ])
 def test_reclam_nummer_im_text(zeilen):
     assert kennzeichen_im_text(zeilen) == RECLAM
@@ -72,6 +76,8 @@ def test_reclam_nummer_im_text(zeilen):
     ["Reclam", "Inventar Nr. 99991"],
     ["Reclam", "99991"],
     ["Reclam Bestell-Nr. 9999912"],  # zu lang
+    ["Reclam Bestell-Nr. 999l"],  # eine Ziffer nicht gelesen: keine halbe Nummer
+    ["Reclam Bestell-Nr. 99O91"],
     ["Reclam Bestell-Nr. 0"],
     ["Reclam Bestell-Nr. 99991", "Bestell-Nr. 99992"],  # zwei verschiedene: offen
 ])

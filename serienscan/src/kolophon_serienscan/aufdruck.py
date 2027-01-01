@@ -27,10 +27,14 @@ _ZEHN = re.compile(rf"{_WORT}\W{{0,5}}{_ZEHNSTELLIG}")
 _ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
 
 
+def _alte_ziffern(zeilen: Sequence[str]) -> list[str]:
+    return [_ALTE.sub(lambda t: t[0].translate(_ZIFFERN), zeile) for zeile in zeilen]
+
+
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor oder allein in
     einer Zeile, sonst ginge auch eine Telefonnummer durch."""
-    zeilen = [_ALTE.sub(lambda t: t[0].translate(_ZIFFERN), zeile) for zeile in zeilen]
+    zeilen = _alte_ziffern(zeilen)
     text = "  ".join(zeilen)
     roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
     roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]
@@ -119,7 +123,7 @@ class Textleser:
         texte = [text for _, text in zeilen]
         isbns = isbns_im_text(texte)
         self.befund = Befund(self.befund.nummer + 1, bool(isbns),
-                             None if isbns else kennzeichen_im_text(texte))
+                             None if isbns else kennzeichen_im_text(_alte_ziffern(texte)))
         self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
         if len(isbns) > 1:
             self.vergiss()
