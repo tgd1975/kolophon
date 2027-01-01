@@ -9,19 +9,25 @@ import cv2
 import numpy as np
 
 
-def feinheit(grau: np.ndarray) -> np.ndarray:
-    """Schärfe je Feld (3 × 4) in der Bildmitte; Felder mit Lichtfleck zählen nicht."""
+def feinheit(grau: np.ndarray, bereich: tuple[float, float], konfig) -> np.ndarray:
+    """Schärfe je Feld (3 × 4) in der Bildmitte; Felder mit Lichtfleck zählen nicht.
+
+    `bereich`: Anteil von Breite und Höhe, der zählt.
+    """
     h, b = grau.shape
-    mitte = grau[h // 8:h - h // 8, b // 8:b - b // 8]
+    oben, links = round(h * (1 - bereich[1]) / 2), round(b * (1 - bereich[0]) / 2)
+    mitte = grau[oben:h - oben, links:b - links]
     kanten = cv2.Laplacian(cv2.GaussianBlur(mitte, (0, 0), 2), cv2.CV_64F) ** 2
     felder = cv2.resize(kanten, (4, 3), interpolation=cv2.INTER_AREA)
-    hell = cv2.resize((mitte > 250).astype(np.float64), (4, 3), interpolation=cv2.INTER_AREA)
-    return np.where(hell > 0.01, np.nan, felder)
+    hell = cv2.resize((mitte > konfig["fleck_helligkeit"]).astype(np.float64), (4, 3),
+                      interpolation=cv2.INTER_AREA)
+    return np.where(hell > konfig["fleck_anteil"], np.nan, felder)
 
 
 class Schaerfe:
-    def __init__(self, quelle, konfig, gemerkt: int | None, merke: Callable[[int], None]):
-        self._quelle, self._konfig, self._merke = quelle, konfig, merke
+    def __init__(self, quelle, konfig, bereich: tuple[float, float], gemerkt: int | None,
+                 merke: Callable[[int], None]):
+        self._quelle, self._konfig, self._bereich, self._merke = quelle, konfig, bereich, merke
         self._grob = list(range(konfig["stufen_von"], konfig["stufen_bis"] - 1, -konfig["stufen_schritt"]))
         quelle.set(cv2.CAP_PROP_AUTOFOCUS, 0)
         self.sucht = self.vorlaeufig = gemerkt is None
@@ -60,7 +66,7 @@ class Schaerfe:
             return
         je_stufe = self._konfig["je_stufe_sekunden"]
         if vergangen > je_stufe / 2:
-            self._werte[self._stufe].append(feinheit(grau))
+            self._werte[self._stufe].append(feinheit(grau, self._bereich, self._konfig))
         if vergangen < je_stufe or not self._werte[self._stufe]:
             return
         self._stufe, self._seit = self._stufe + 1, jetzt
@@ -87,13 +93,14 @@ class Schaerfe:
         nah = {}  # Feld: Stufe, bei der es am schärfsten ist
         for n, kurve in enumerate(kurven):
             # Steigt es bis zum fernen Ende an, ist es Hintergrund
-            if not np.isnan(kurve).any() and kurve.argmax() < len(kurve) - 1 and kurve.max() > 1.4 * np.median(kurve):
+            if not np.isnan(kurve).any() and kurve.argmax() < len(kurve) - 1 \
+                    and kurve.max() > self._konfig["nah_faktor"] * np.median(kurve):
                 nah[n] = int(kurve.argmax())
         if not nah:
             self.neu()
             return
         vorn = min(nah.values())  # das Nächste im Bild ist das Buch
-        felder = [n for n, stufe in nah.items() if stufe <= vorn + 1]
+        felder = [n for n, stufe in nah.items() if stufe <= vorn + self._konfig["nah_stufen"]]
         stufe = max({nah[n] for n in felder}, key=lambda x: sum(kurven[n][x] for n in felder))
         self._runde([max(0, self._stufen[stufe] + d) for d in self._konfig["fein"]], felder)
 

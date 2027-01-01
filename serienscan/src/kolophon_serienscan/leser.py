@@ -31,9 +31,9 @@ class Leser:
         """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None."""
         self._nummer += 1
         # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
-        mitteln = self._nummer % 3 != 0
+        mitteln = self._nummer % self._konfig["grau_jedes"] != 0
         grau = bild[:, :, 2].copy() if mitteln else cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
-        fund = self._strichcode.lies(grau, self._nummer % 6 == 0)
+        fund = self._strichcode.lies(grau, self._nummer % self._konfig["gruendlich_jedes"] == 0)
         self._beobachte(bild, grau, jetzt, mitteln)
 
         isbn = None
@@ -58,7 +58,8 @@ class Leser:
             self._zaehler.verwirf()
         neu = not self.schaerfe.sucht and self._zaehler.nimm(isbn, jetzt)
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
-        self.hinweis = self._sage(zwei, fund.kasten if self._kasten_bilder > 4 else None)
+        lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
+        self.hinweis = self._sage(zwei, fund.kasten if lange else None)
         return isbn if neu else None
 
     def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
@@ -77,7 +78,7 @@ class Leser:
 
     def _sage(self, zwei: bool, kasten) -> str:
         if self.schaerfe.sucht:
-            return "Einmal einstellen: Buch 15 cm davor, still halten"
+            return "Einmal einstellen: Buch vor die Kamera, still halten"
         if zwei:
             return "Zwei verschiedene ISBN im Bild"
         if self.liegt:
@@ -88,7 +89,7 @@ class Leser:
             kurz, lang = self._konfig["code_breite"]
             if breite(kasten) < kurz:
                 return "Näher heran"
-            return "Etwas weiter weg" if breite(kasten) > lang else "Still halten, etwas vor oder zurück"
+            return "Etwas weiter weg" if breite(kasten) > lang else "Still halten oder etwas verschieben"
         if self._hell < self._konfig["dunkel"]:
             return "Zu dunkel, Licht aufs Buch"
         return "Strichcode oder ISBN ins Kernfenster"

@@ -37,13 +37,14 @@ def rapidocr(konfig) -> Callable[[np.ndarray], list]:
 
 
 class Textleser:
-    """`gib` reicht ein Bild an den eigenen Faden; `isbn` steht erst nach zwei gleichen Lesungen.
+    """`gib` reicht ein Bild an den eigenen Faden; `isbn` steht erst nach `gleiche` gleichen Lesungen
+    und fällt nach `leere` Lesungen ohne eine.
 
     `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
     """
 
-    def __init__(self, ocr: Callable[[np.ndarray], list]):
-        self._ocr = ocr
+    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int):
+        self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
         self._auftrag: np.ndarray | None = None
         self.isbn: str | None = None
         self.zwei = False  # zwei verschiedene im letzten Bild
@@ -71,7 +72,7 @@ class Textleser:
 
     def vergiss(self) -> None:
         self.isbn = self._vorher = None
-        self.zwei = False
+        self.zwei, self._male = False, 0
 
     def abarbeiten(self) -> None:
         if (bild := self._auftrag) is not None:
@@ -100,16 +101,17 @@ class Textleser:
         if not isbns:
             self._leer += 1
             self.leerlauf += 1
-            if self._leer >= 2:
+            if self._leer >= self._leere:
                 self.vergiss()
             return
         self._leer = self.leerlauf = 0
         isbn = isbns.pop()
-        if isbn == self._vorher:
+        self._male = self._male + 1 if isbn == self._vorher else 1
+        self._vorher = isbn
+        if self._male >= self._gleiche:
             self.isbn = isbn
         elif self.isbn != isbn:
             self.isbn = None
-        self._vorher = isbn
 
     @staticmethod
     def _zeile(zeilen: list, isbns: set[str], versatz: tuple, maße: tuple):

@@ -65,8 +65,8 @@ TEXT = "ISBN 978-3-00-000000-3"
 TEXT_ANDERE = "ISBN 978-3-00-000001-0"
 
 
-def lese(*lesungen):
-    leser = Textleser(Nachgestellt(*lesungen))
+def lese(*lesungen, gleiche=2, leere=2):
+    leser = Textleser(Nachgestellt(*lesungen), gleiche, leere)
     for _ in lesungen:
         leser.lese(LEER)
     return leser
@@ -111,7 +111,7 @@ class Fest:
 
 def laeuft(konfig, ocr, folge):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: die gezählten ISBNs."""
-    text = Textleser(ocr)
+    text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"])
     leser = Leser(konfig["lesen"], Strichcodeleser(), text, Fest())
     gezaehlt = []
     for n, bild in enumerate(folge):
@@ -156,7 +156,7 @@ def ocr():
     bilder.kamerabild((bilder.gedreht(bilder.aufdruck("ISBN 978-3-00-000000-3"), 8), 40, 830)),
 ], ids=["schwarz_auf_rot", "schraeg_am_rand"])
 def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
-    leser = Textleser(ocr)
+    leser = Textleser(ocr, gleiche=2, leere=2)
     for _ in range(2):
         leser.lese(bilder.grau_rot(bild))
     assert leser.isbn == ISBN
@@ -168,3 +168,19 @@ def test_zwei_im_bild_setzen_die_zaehlung_zurueck():
     z.verwirf()
     assert not z.nimm(ISBN, 0.1)
     assert z.nimm(ISBN, 0.2)
+
+
+def test_wie_oft_gelesen_werden_muss_steht_in_der_konfiguration():
+    assert lese([TEXT], [TEXT], gleiche=3).isbn is None
+    assert lese([TEXT], [TEXT], [TEXT], gleiche=3).isbn == ISBN
+    assert lese([TEXT], [TEXT], [], [], leere=3).isbn == ISBN
+
+
+def test_mit_dem_scan_karton_passen_fenster_und_strichcodebreite(konfig):
+    """gestell/: 160 × 80 mm im Fenster, bei 1920 Bildpunkten Breite 12 je Millimeter, fester Abstand."""
+    je_mm = konfig["kamera"]["breite"] / 160
+    for breite_, hoehe_ in (konfig["fenster"]["kern"], konfig["fenster"]["rahmen"]):
+        assert breite_ <= 160 * je_mm and hoehe_ <= 80 * je_mm
+    schmal, weit = konfig["lesen"]["code_breite"]
+    # EAN-13 ist bei 100 % 31,35 mm breit und darf 80 bis 200 % groß gedruckt sein
+    assert schmal <= 0.8 * 31.35 * je_mm and 2.0 * 31.35 * je_mm <= weit

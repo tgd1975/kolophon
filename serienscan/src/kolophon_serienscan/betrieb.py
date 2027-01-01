@@ -62,9 +62,14 @@ class Kamerabetrieb:
                 return
             self.fehler = None
             self._halt = threading.Event()
-            schaerfe = Schaerfe(quelle, self._konfig["schaerfe"], self._merkzettel.gemerkt("schaerfe"),
-                                lambda wert: self._merkzettel.merke("schaerfe", wert))
-            text = Textleser(self._texterkennung)
+            rahmen, kamera = self._konfig["fenster"]["rahmen"], self._konfig["kamera"]
+            schaerfe = Schaerfe(
+                quelle, self._konfig["schaerfe"],
+                (rahmen[0] / kamera["breite"], rahmen[1] / kamera["hoehe"]),
+                self._merkzettel.gemerkt("schaerfe"),
+                lambda wert: self._merkzettel.merke("schaerfe", wert))
+            lesen = self._konfig["lesen"]
+            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
             text.starte()
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
