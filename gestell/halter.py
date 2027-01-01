@@ -17,7 +17,7 @@ WAND, UK, FUSS, OK = 250.0, 10.0, 0.0, 74.0  # Innenseite Vorderwand; Platine ab
 NEIGUNG = 50.0  # LED-Achse gegen die Senkrechte
 PB, PH = 90.0, 70.0  # Lochbrett 7 × 9 cm, quer eingebaut, unbeschnitten
 REIHEN, R = 24, 2.54  # Lochreihen A bis X von der Wand weg, LEDs zwischen L und M
-# Am Foto des Bretts gemessen, ab der Mitte: Reihe X; die vier Ecklöcher, oben 2,3 mm über Reihe A, unten auf Höhe von X
+# Gemessen ab der Mitte des Bretts: Reihe X; die vier Ecklöcher, oben 2,3 mm über Reihe A, unten auf Höhe von X
 REIHE_X, ECKE_Y, ECKE_S = -30.7, 41.0, (-30.7, 30.0)
 SCHRAUBE, TIEF = 2.1, 9.0  # Kernloch: Schrauben mit 2,5 mm schneiden sich das Gewinde selbst
 STEG = 5.0  # so viel bleibt von der Rückenplatte zwischen den Rippen oben und unten stehen

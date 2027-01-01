@@ -1,6 +1,6 @@
 # Die Druckteile
 
-Neun Teile, sieben verschiedene. Nr. 6 und 7 braucht es nur, wenn sich die Helligkeit von außen stellen lassen soll. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
+Neun Teile, sechs verschiedene. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
 der [Anleitung](README.md#bauen).
 
 | Nr. | Teil | Stück | Platte | Größe in mm |
@@ -10,8 +10,7 @@ der [Anleitung](README.md#bauen).
 | 3 | Abstandshalter | 1 | Kamera | 101,5 × 26 × 1 |
 | 4 | Lichthalter | 1 | Licht | 118 × 74 × 52 |
 | 5 | Gegenstreifen für das Licht | 2 | Licht | 118 × 16 × 5 |
-| 6 | Scheibe fürs Drehpoti, außen | 1 | Licht | Ø 50 × 2 |
-| 7 | Ring fürs Drehpoti, innen | 1 | Licht | Ø 50 × 2 |
+| 6 | Scheibe für ein Drehpoti | 2 | Licht | Ø 30 × 2 |
 
 ## Kamerawand
 
@@ -76,18 +75,9 @@ Von außen:
 
 Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) zeigen vom Karton weg.
 
-## Drehpoti in der Wand, wenn gewünscht
+## 6 – Scheiben für ein Drehpoti
 
-### 6 und 7 – Scheiben zum Ankleben
+![Scheibe](teile/scheibe-poti.svg)
 
-![Zwei Scheiben mit Drehpoti, auseinandergezogen](teile/potischeiben.svg)
-
-Zwei gedruckte Scheiben, zwischen ihnen liegt die Kartonwand. Das Bild zeigt sie von außen. Die Stelle ist frei wählbar, sie
-muss nur neben den anderen Teilen Platz haben.
-
-1. Den Ring (7) als Schablone anhalten und ein Loch mit 30 mm durch die Pappe schneiden.
-2. Den Ring innen und die Scheibe (6) außen mittig über das Loch kleben.
-3. Das Poti (R) von innen durch die Scheibe stecken, die Mutter (M) kommt außen drauf. Die Scheibe ist nur 2 mm dick, dafür
-   reicht das kurze Gewinde M7. Die zwei kleinen Löcher sind für die Nase, die manche Potis gegen Verdrehen haben.
-
-Wie es angeschlossen wird, steht beim [Löten](licht/LOETEN.md#drehpoti-außen-statt-trimmpoti).
+Zwei gleiche Scheiben zum Ankleben, außen 30 mm, innen 7 mm, 2 mm dick. Nur nötig, wenn ein Drehpoti in die Kartonwand
+kommt, siehe [Löten](licht/LOETEN.md#drehpoti-außen-statt-trimmpoti).

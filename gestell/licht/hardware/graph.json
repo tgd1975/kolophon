@@ -384,7 +384,7 @@
      "3": "3"
     },
     "bom": false,
-    "notes": "In der Kartonwand, drei Drähte zur Platine."
+    "notes": "Trimmpoti auf dem Brett; wahlweise ein Drehpoti in der Kartonwand über drei Drähte"
    }
   ],
   "nets": [

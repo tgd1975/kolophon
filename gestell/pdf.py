@@ -57,7 +57,8 @@ def seite(datei, kennung):
     return f'<section id="{kennung}" class="{kennung}">{h}</section>'
 
 
-with tempfile.TemporaryDirectory(dir=d) as t:  # im Ordner selbst, damit Chrome es auch aus einer Sandbox lesen darf
+(d / "build").mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(dir=d / "build") as t:  # steht in .gitignore, falls einmal etwas liegen bleibt
     quelle = Path(t) / "scan-karton.html"
     inhalt = "".join(seite(*s) for s in TEILE.items())
     fehlt = set(re.findall(r'href="#([^"]+)"', inhalt)) - set(re.findall(r'id="([^"]+)"', inhalt))

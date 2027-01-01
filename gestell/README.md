@@ -17,7 +17,7 @@ gerechnet.
 - Druckteile aus [scan-karton.3mf](scan-karton.3mf), siehe unten
 - 8 Schrauben M4 × 20 mit Muttern für die Wände, 8 Beilagscheiben M4 für die Langlöcher
 - 4 Schrauben mit 2,5 mm für die Platine, 8 bis 10 mm lang, zum Beispiel M2,5 oder kleine Holzschrauben. Die Ecklöcher im
-  Brett haben nach dem Foto rund 2,6 mm
+  Brett haben rund 2,6 mm
 - Leuchtleiste mit 10 LEDs und Trimmpoti für die Helligkeit, selbst gelötet: [licht/LOETEN.md](licht/LOETEN.md)
 - USB-C-Kabel für die Leuchtleiste
 
@@ -29,7 +29,7 @@ gerechnet.
 | Platte | Teile | Zeit | Filament |
 |---|---|---:|---:|
 | Kamera | Köcher, 2 Gegenstreifen, Abstandshalter | 1 h 10 min | 42 g |
-| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für ein Drehpoti | 1 h 10 min | 40 g |
+| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für ein Drehpoti | 1 h 10 min | 36 g |
 
 Ansichten und Erklärung aller Teile: [TEILE.md](TEILE.md). Die einzelnen STL-Dateien liegen in [stl/](stl/), schon so
 gedreht, wie sie gedruckt werden.

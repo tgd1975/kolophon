@@ -85,7 +85,7 @@ in der Anleitung für den Karton unter [Bauen](../README.md#bauen) weiter, Schri
 
 ## Drehpoti außen statt Trimmpoti
 
-Das Poti sitzt dann mit zwei gedruckten, [angeklebten Scheiben](../TEILE.md#6-und-7--scheiben-zum-ankleben) in der Kartonwand und das
+Das Poti sitzt dann mit zwei gedruckten, [angeklebten Scheiben](../TEILE.md#6--scheiben-für-ein-drehpoti) in der Kartonwand und das
 Trimmpoti entfällt. Drei isolierte Litzen führen aus seinen Löchern dorthin. Auf die Achse gesehen, Anschlüsse nach unten:
 D15 zum rechten, E15 zum mittleren, F15 zum linken Anschluss. Dann wird es nach rechts heller.
 
