@@ -39,6 +39,12 @@ def _issn(sieben: str, pruef: str | None = None) -> str | None:
     return f"{sieben[:4]}-{sieben[4:]}{richtig}"
 
 
+def issn_gueltig(issn: str) -> bool:
+    """`1234-567X` mit richtiger Prüfziffer, genau in dieser Form."""
+    t = re.fullmatch(r"([0-9]{4})-([0-9]{3})([0-9X])", issn)
+    return bool(t) and _issn(t[1] + t[2], t[3]) == issn
+
+
 def issn_aus_strichcode(code: str) -> str | None:
     """Der EAN-13 einer Zeitschrift beginnt mit 977; danach die ISSN ohne ihre Prüfziffer.
 

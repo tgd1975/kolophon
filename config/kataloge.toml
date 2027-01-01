@@ -59,6 +59,11 @@ broschiert = [
   "taschenbuch", "paperback", "pb", "softback", "softcover", "pbk",
 ]
 
+# Zeitschriftendatenbank: nur der Serien-Scan fragt sie, nach dem Namen der Reihe zu einer ISSN.
+# SRU ohne Anmeldung, Metadaten zum allergrößten Teil unter CC0 (dnb.de/zdb).
+[zdb]
+abstand_sekunden = 1.0
+
 # BnF: SRU ohne Anmeldung, Metadaten unter der Licence ouverte (bnf.fr, Service SRU).
 [bnf]
 abstand_sekunden = 1.0
