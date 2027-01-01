@@ -49,6 +49,8 @@ data class Buch(
     val isbn: String? = null,
     val ausgabe: Kandidat? = null,
     val vorschlaege: List<Kandidat> = emptyList(),
+    /** Der Katalog kennt mehr Ausgaben, als unter den Vorschlägen sind. */
+    val mehrAusgaben: Boolean = false,
     val vorgemerkt: Boolean = false,
     val entscheidung: String? = null,
     val status: String? = null,
@@ -182,7 +184,7 @@ object Sicht {
             verlag = waehle(k?.verlag, m.verlag),
             sprache = waehle(k?.sprache, m.sprache),
             isbn = k?.isbn,
-            ausgabe = k, vorschlaege = m.vorschlaege, vorgemerkt = m.vorgemerkt, rueckenBild = m.ruecken_bild,
+            ausgabe = k, vorschlaege = m.vorschlaege, mehrAusgaben = m.mehr_ausgaben, vorgemerkt = m.vorgemerkt, rueckenBild = m.ruecken_bild,
             korrigiert = vonHand,
             vorgaben = when {
                 k == null -> gelesen

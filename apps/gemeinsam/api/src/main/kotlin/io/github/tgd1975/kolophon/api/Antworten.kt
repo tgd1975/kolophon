@@ -90,6 +90,10 @@ data class Kandidat(
     val isbn: String?,
     val sprache: String?,
     val begruendung: String?,
+    // Fehlen bei einem älteren Server und wo der Katalog nichts Eindeutiges sagt
+    val einband: String? = null,
+    val seiten: Int? = null,
+    val hoehe_cm: Double? = null,
 )
 
 @Serializable
@@ -108,6 +112,7 @@ data class BuchMeldung(
     val vorschlaege: List<Kandidat>,
     val vorgemerkt: Boolean,
     val ruecken_bild: String?,
+    val mehr_ausgaben: Boolean = false,
 )
 
 @Serializable

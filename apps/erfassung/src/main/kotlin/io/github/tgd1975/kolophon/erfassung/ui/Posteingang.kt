@@ -318,21 +318,7 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             }
 
             if (!buch.bestaetigt && (buch.ausgabe != null || buch.vorschlaege.isNotEmpty())) {
-                Ueberschrift("Ausgaben zur Wahl")
-                for (k in (listOfNotNull(buch.ausgabe) + buch.vorschlaege).distinctBy { it.ausgabe }) {
-                    Karte {
-                        Text(k.titel ?: "Ohne Titel", style = MaterialTheme.typography.titleMedium)
-                        if (k.autoren.isNotEmpty()) Text(k.autoren.joinToString(", "))
-                        Hinweis(
-                            listOfNotNull(
-                                k.verlag, k.auflage, k.erscheinungsjahr?.toString(), k.isbn,
-                                k.sprache?.let(::spracheText), quelleText(k.quelle),
-                            ).joinToString(" · "),
-                        )
-                        k.begruendung?.let { Hinweis(it) }
-                        Button({ modell.gib(Eingabe.AusgabeBestaetigt(exemplar, k.ausgabe)) }) { Text("Bestätigen") }
-                    }
-                }
+                Ausgabenwahl(modell, buch)
             }
 
             Ueberschrift("Bearbeiten")
