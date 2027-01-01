@@ -8,8 +8,7 @@ Alles zusammen zum Ausdrucken: [scan-karton.pdf](scan-karton.pdf)
 
 ![Schnitte und Maße zum Anzeichnen](karton.svg)
 
-**Stand:** entworfen und am Modell geprüft, noch nicht gebaut. Die Kamera ist gemessen, die Helligkeit aus Datenblattwerten
-gerechnet.
+**Stand:** gebaut. Die Kamera ist gemessen, die Helligkeit aus Datenblattwerten gerechnet.
 
 ## Teile
 

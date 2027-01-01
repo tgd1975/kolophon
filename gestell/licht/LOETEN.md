@@ -1,6 +1,6 @@
 # Leuchtleiste löten
 
-Noch nicht gebaut. Schaltung und Lötplan kommen aus [edakit](https://github.com/tgd1975/edakit) und sind dort geprüft:
+Gebaut. Schaltung und Lötplan kommen aus [edakit](https://github.com/tgd1975/edakit) und sind dort geprüft:
 Schaltplan, Simulation von 4,75 bis 5,5 V und Lochraster ohne Fehler. Die Bilder zeichnet `loetbilder.py` direkt
 aus diesem Lötplan.
 
