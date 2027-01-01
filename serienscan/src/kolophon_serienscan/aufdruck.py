@@ -1,7 +1,8 @@
 """Die gedruckte ISBN: Texterkennung am eigenen Rechner, nebenher, solange kein Strichcode da ist.
 
 Es gilt nur, was zweimal gleich gelesen wurde und eine richtige Prüfziffer hat. Stehen zwei
-verschiedene im Bild, bleibt es offen.
+verschiedene im Bild, oder eine und eine halb gelesene, bleibt es offen. Bestätigt wird am ganzen
+Bild: Auf derselben Seite stehen oft die ISBN der Originalausgabe und die des Taschenbuchs.
 """
 import re
 import threading
@@ -27,7 +28,15 @@ _ZEHN = re.compile(rf"{_WORT}\W{{0,5}}{_ZEHNSTELLIG}")
 # Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät. Nur in
 # derselben Zeile: Darunter kann eine Telefonnummer stehen
 _ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
+# „ISBN-10:“ und „ISBN-13:“: Die Zahl gehört zum Wort, nicht zur Nummer
+_ETIKETT = re.compile(rf"({_WORT})(?: ?[-‐-―] ?1[0Oo3](?![\d‐-―-])| ?1[0Oo3] ?:)")
+_AEHNLICH = re.compile(r"[\dIl|SsOoXx]")
+_HALB = 8  # so viele Ziffern oder Ähnliches hinter „ISBN“ sollten eine Nummer sein
+# In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer
+_PRAEFIX = re.compile(rf"9{_TRENNER}7{_TRENNER}[89]")
+_ES_GEHT_WEITER = re.compile(rf"{_TRENNER}\d")
 
+_BUCHSTABEN = re.compile(rf"([Ii1]?{_WORT}|[Ii1]?[Ss][Ss][Nn])|[^\W\d_]{{2,}}")
 # Sieht nach einer ISBN aus, auch wenn sie nicht stimmt
 _NACH_ISBN = re.compile(rf"{_WORT}\W{{0,5}}\d|97[89][-‐-―\s]?\d{{1,5}}[-‐-―\s]?\d{{3}}|"
                         r"(?<!\d)\d{1,5}[-‐-―]\d{2,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
@@ -37,15 +46,41 @@ def _alte_ziffern(zeilen: Sequence[str]) -> list[str]:
     return [_ALTE.sub(lambda t: t[0].translate(_ZIFFERN), zeile) for zeile in zeilen]
 
 
+def _bereinigt(zeilen: Sequence[str]) -> list[str]:
+    return [_ETIKETT.sub(r"\1", zeile) for zeile in _alte_ziffern(zeilen)]
+
+
+def _zehnstellige(muster: re.Pattern, text: str) -> list[str]:
+    """Ohne den Anfang einer 13-stelligen, auch wenn die selbst falsch gelesen ist."""
+    return [t[1] for t in muster.finditer(text)
+            if not (_PRAEFIX.match(t[1]) and _ES_GEHT_WEITER.match(text, t.end()))]
+
+
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor oder allein in
     einer Zeile, sonst ginge auch eine Telefonnummer durch."""
-    zeilen = _alte_ziffern(zeilen)
+    zeilen = _bereinigt(zeilen)
     text = "  ".join(zeilen)
-    roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
-    roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]
+    roh = [t[0] for t in _DREIZEHN.finditer(text)] + _zehnstellige(_ZEHN, text)
+    roh += [z for zeile in zeilen for z in _zehnstellige(_ZEHN_GESTOERT, zeile)]
     roh += [z for zeile in zeilen if _ALLEIN.fullmatch(z := zeile.strip())]
     return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
+
+
+def halbe_isbn(zeilen: Sequence[str]) -> bool:
+    """Eine Zeile nennt „ISBN“ und viele Ziffern, ergibt aber keine Nummer: Da steht eine, die sich
+    nicht lesen ließ."""
+    zeilen = _bereinigt(zeilen)
+    for n, zeile in enumerate(zeilen):
+        if not (wort := re.search(_WORT, zeile)) or isbns_im_text([zeile]):
+            continue
+        ziffern = sum(len(_AEHNLICH.findall(teil))
+                      for teil in zeile[wort.end():].split() if re.search(r"\d", teil))
+        # Geht die Nummer in der nächsten Zeile weiter, ist sie nicht halb
+        weiter = isbns_im_text(zeilen[n:n + 2]) - isbns_im_text(zeilen[n + 1:n + 2])
+        if ziffern >= _HALB and not weiter:
+            return True
+    return False
 
 
 class Befund(NamedTuple):
@@ -78,8 +113,13 @@ def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeich
 
 
 def nur_nummern(texte: Sequence[str]) -> str:
-    """Zeilen mit vielen Ziffern, ohne die übrigen Wörter: In einem Buch kann auch ein Name stehen."""
-    zeilen = [" ".join(w if re.search(rf"\d|{_WORT}|[Ss][Ss][Nn]", w) else "…" for w in t.split())
+    """Zeilen mit vielen Ziffern, ohne die übrigen Wörter: In einem Buch kann auch ein Name stehen, und
+    die Texterkennung klebt ihn manchmal an eine Zahl."""
+    def ohne_wort(t: re.Match) -> str:
+        return t[0] if t[1] or not _AEHNLICH.sub("", t[0]) else "…"
+
+    zeilen = [" ".join(_BUCHSTABEN.sub(ohne_wort, w) if re.search(rf"\d|{_WORT}|[Ss][Ss][Nn]", w) else "…"
+                       for w in t.split())
               for t in texte if sum(map(str.isdigit, t)) > 5]
     return " | ".join(zeilen)[:80]
 
@@ -102,6 +142,9 @@ class Textleser:
     """`gib` reicht ein Bild an den eigenen Faden; `isbn` steht erst nach `gleiche` gleichen Lesungen
     und fällt nach `leere` Lesungen ohne eine.
 
+    Zu jedem Bild darf derselbe Ausschnitt im Grünkanal kommen. Er ist dran, wenn die Lesung davor im
+    anderen Kanal nichts brachte (`gruen`): Zarte rote Schrift hat im Rotkanal kaum Kontrast.
+
     `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
     """
 
@@ -109,7 +152,8 @@ class Textleser:
                  uhr: Callable[[], float] = time.monotonic):
         self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
         self._uhr = uhr
-        self._auftrag: tuple[np.ndarray, float] | None = None
+        self._auftrag: tuple | None = None
+        self.gruen = False  # die nächste Lesung nimmt den Grünkanal
         self.lesungen: deque[Lesung] = deque(maxlen=50)  # für die Messung, sie holt sie ab
         self.isbn: str | None = None
         self.befund = Befund()
@@ -132,12 +176,12 @@ class Textleser:
         if self._faden:
             self._faden.join(5)
 
-    def gib(self, bild: np.ndarray) -> None:
-        self._auftrag = bild, self._uhr()
+    def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None) -> None:
+        self._auftrag = (bild, gruen, self._uhr())
         self._neu.set()
 
     def vergiss(self) -> None:
-        self.isbn = self._vorher = None
+        self.isbn = self._vorher = self._ort = None
         self.zwei, self._male = False, 0
 
     def abarbeiten(self) -> None:
@@ -152,30 +196,34 @@ class Textleser:
             if not self._aus:
                 self.abarbeiten()
 
-    def lese(self, bild: np.ndarray, gegeben: float | None = None) -> None:
+    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None) -> None:
         beginn = self._uhr()
+        war_gruen = self.gruen and gruen is not None
+        if war_gruen:
+            bild = gruen
         h, b = bild.shape
-        # Zur Bestätigung genügt die Zeile von vorhin
+        # Nach der Bestätigung genügt die Zeile von vorhin
         l, o, r, u = self._ort or (0, 0, b, h)
         zeilen = self._ocr(bild[o:u, l:r])
         texte = [text for _, text in zeilen]
-        isbns = isbns_im_text(texte)
-        self.befund = Befund(self.befund.nummer + 1, bool(isbns),
-                             None if isbns else kennzeichen_im_text(_alte_ziffern(texte)))
-        try:
-            self.lesungen.append(Lesung(
-                beginn if gegeben is None else gegeben, beginn, self._uhr(),
-                befund_im_text(texte, isbns, self.befund.kennzeichen),
-                next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte)))
-        except Exception as fehler:  # nur die Messung: Das Lesen geht weiter
-            print(f"Zeitmessung: eine Lesung fehlt ({type(fehler).__name__}).", flush=True)
-        self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
-        if len(isbns) > 1:
+        isbns, halb = isbns_im_text(texte), halbe_isbn(texte)
+        da = bool(isbns) or halb  # Auch eine unlesbare ISBN heißt: kein Heft ohne ISBN
+        kennzeichen = None if da else kennzeichen_im_text(_alte_ziffern(texte))
+        self.befund = Befund(self.befund.nummer + 1, da, kennzeichen)
+        self._halte_fest(beginn if gegeben is None else gegeben, beginn, texte, isbns, halb)
+        zwei = len(isbns) > 1
+        if zwei:
             self.vergiss()
-            self.zwei = True
+        elif halb and (self.isbn is None or isbns - {self.isbn}):
+            self.vergiss()  # Da steht noch eine: Nichts gilt, bis alles lesbar ist
+            isbns = set()
+        if gruen is not None:
+            self.gruen = war_gruen != (not isbns and not kennzeichen)
+        self.zwei = zwei
+        if zwei:
             return
-        self.zwei = False
         if not isbns:
+            self._ort = None
             self._leer += 1
             self.leerlauf += 1
             if self._leer >= self._leere:
@@ -189,11 +237,19 @@ class Textleser:
             self.isbn = isbn
         elif self.isbn != isbn:
             self.isbn = None
+        self._ort = self._zeile(zeilen, {isbn}, (l, o), (b, h)) if self.isbn == isbn else None
+
+    def _halte_fest(self, gegeben: float, beginn: float, texte: list[str], isbns: set[str], halb: bool) -> None:
+        try:
+            befund = "nummer_ungueltig" if halb and len(isbns) < 2 else befund_im_text(
+                texte, isbns, self.befund.kennzeichen)
+            self.lesungen.append(Lesung(gegeben, beginn, self._uhr(), befund,
+                                        next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte)))
+        except Exception as fehler:  # nur die Messung: Das Lesen geht weiter
+            print(f"Zeitmessung: eine Lesung fehlt ({type(fehler).__name__}).", flush=True)
 
     @staticmethod
     def _zeile(zeilen: list, isbns: set[str], versatz: tuple, maße: tuple):
-        if len(isbns) != 1:
-            return None
         treffer = [ecken for ecken, text in zeilen if isbns_im_text([text]) == isbns]
         if not treffer:
             return None

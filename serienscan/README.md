@@ -36,7 +36,10 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
    scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
-   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten.
+   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten. Lässt sich
+   neben einer ISBN eine zweite nur halb lesen, zählt nichts, bis beide lesbar sind oder eine zugehalten ist; ein
+   lesbarer Strichcode zählt trotzdem. Bringt der Rotkanal nichts, etwa bei zarter roter Schrift, versucht es das
+   Programm auch mit dem Grünkanal.
    Die Töne:
 
    | Ton | Bedeutet |
@@ -110,7 +113,7 @@ längsten gebraucht haben und woran es lag. Gründe nennt das Programm ab 3 Seku
 - **am Bild:** unscharf, zu dunkel, Lichtfleck, nicht ruhig, Strichcode zu klein, zu groß oder unlesbar
 - **am Lesen:** Nummer falsch oder unvollständig gelesen, Texterkennung zu langsam, Rechner ausgelastet, Schärfe gesucht
 
-Die Ausgabe nennt ISBN aus dem Bestand: nicht veröffentlichen, auch nicht in einem Issue.
+Die Ausgabe und die Dateien in `messung/` nennen ISBN aus dem Bestand: nicht veröffentlichen, auch nicht in einem Issue.
 
 Dass ein Buch daliegt, erkennt das Programm am Unterschied zum leeren Karton, ohne Strichcode. Das leere Bild lernt es
 selbst. Liegt beim Start schon ein Buch da, fehlt dieses in der Messung. Bücher dürfen ohne Pause aufeinander folgen.
@@ -127,7 +130,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
-| `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und was zuletzt nach einer Nummer aussah, ohne die übrigen Wörter; gesendet wird sie nie |
+| `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und was zuletzt nach einer Nummer aussah, ohne die übrigen Wörter – das kann auch eine Telefonnummer oder ein Datum sein; gesendet wird sie nie, löschen darf man sie jederzeit |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |

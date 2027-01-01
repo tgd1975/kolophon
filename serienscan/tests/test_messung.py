@@ -275,6 +275,9 @@ def test_ein_fehler_beim_festhalten_einer_lesung_haelt_das_lesen_nicht_auf(monke
 def test_von_anderen_woertern_bleibt_nichts_stehen():
     assert nur_nummern(["Vera Muster, Tel. 01 000 00 00", "ISBN 978-3-00-0", "Vera Muster"]) == (
         "… … … 01 000 00 00 | ISBN 978-3-00-0")
+    # Die Texterkennung verschluckt oft Leerzeichen
+    assert nur_nummern(["VeraMuster,Tel.010000000", "ISBNzur3000000001", "ISBN 3-OO-l00000-X"]) == (
+        "…,….010000000 | ISBN…3000000001 | ISBN 3-OO-l00000-X")
 
 
 def test_beim_scannen_laeuft_die_messung_von_selbst_mit(aufbau):
@@ -371,3 +374,10 @@ def test_protokoll_ueberlebt_einen_unbeschreibbaren_ordner(tmp_path, capsys):
 def test_eintrag_ist_json(konfig):
     (e,) = spiele(konfig, [PAUSE, (BUCH, 4, ISBN, 1), PAUSE])
     assert json.loads(json.dumps(e)) == e
+
+
+@pytest.mark.parametrize("zeilen", [["ISBN 3-00-000000"], [TEXT, "ISBN 3-00-000000"]], ids=["allein", "neben_einer_ganzen"])
+def test_eine_halb_gelesene_isbn_steht_als_ungueltige_nummer_im_befund(zeilen):
+    text = Textleser(Texterkennung(zeilen), 2, 2)
+    text.lese(GRAU)
+    assert text.lesungen[-1].befund == "nummer_ungueltig"
