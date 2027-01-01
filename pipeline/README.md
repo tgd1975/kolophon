@@ -23,12 +23,7 @@ Der Server ruft das auf, mit dem Befehl aus `config/server.toml`, `[pipeline]`, 
 braucht dafür nichts weiter als seine eigene Umgebung.
 
 Aus der Umgebung kommen `SPARK_REMOTE`, `KOLOPHON_KATALOG`, `MISTRAL_API_KEY` (Name in `config/ki.toml`) und, wenn
-nötig, `KOLOPHON_REGELN`, `KOLOPHON_PROMPTS` und `KOLOPHON_BESONDERE` (Vorgabe `data/besondere.toml`: eigene Themen,
-Orte und Namen für besondere Bücher, Aufbau wie `[listen]` in `config/besondere.toml`). Erlaubt ist nur
-`[listen]` mit den Listen von dort, jede aus nicht leeren Texten; sonst bricht der Lauf mit Exit 2 ab und nennt nur den
-Abschnitt. Fehlt die Vorgabedatei oder ergibt die Datei keinen Eintrag, warnt der Lauf; fehlt eine in
-`KOLOPHON_BESONDERE` genannte, bricht er mit Exit 2 ab. Das Protokoll nennt nur die Anzahl der Einträge. Die lokale Umgebung nennt die Datei des Haupt-Ordners, auch aus einem Worktree. Ohne Schlüssel wartet, was
-das Modell bräuchte.
+nötig, `KOLOPHON_REGELN` und `KOLOPHON_PROMPTS`. Ohne Schlüssel wartet, was das Modell bräuchte.
 
 Exit 0: durchgelaufen, auch wenn Fotos noch warten (dann steht der Grund in `auftraege` und im Posteingang; warum ein
 Buch noch nicht eingeordnet ist, steht nur im Protokoll). Exit 1:
@@ -76,9 +71,9 @@ bleibt ein Scan offen, der zu keinem Buch dort passt.
 
 ## Besondere Bücher und Verkauf
 
-Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status und Freigabe
+Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`), Weg, Status und Freigabe
 (`bewertung.bewerte_exemplar`), die Listen (`isbn_listen`). `bewerten.py` ruft sie mit dem Gespeicherten auf,
-`config/verkaufsregeln.toml` und `config/besondere.toml` geben die Werte.
+`config/verkaufsregeln.toml` gibt die Werte. Als besonders merkt nur ein Mensch ein Buch vor.
 
 - **Geprüft** ist ein Buch erst, wenn die Kataloge geantwortet haben, keine Wahl der Ausgabe aussteht, keine
   hochgeladenen Fotos zu ihm noch warten, sein Titel bekannt ist und die Antwort von `buch_einordnen` zu den jetzigen
@@ -99,19 +94,20 @@ Alle Regeln stehen in `core/`: Gründe (`hinweise.alle_gruende`), Weg, Status un
   (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
-  dann die der Angaben. So finden sich auch die früheren Antworten, deren Gründe bleiben.
-- **Gründe** verschwinden nie: `besondere` wird nur ergänzt und aktualisiert. Nennt die KI beim erneuten Fragen
-  denselben Grund (Art und Text), kommt keine Zeile dazu.
-- **Katalogtreffer** zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder befragte Katalog geantwortet
-  hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe und macht ein Buch nicht „selten“. Fand erst eine
+  dann die der Angaben. So finden sich auch die früheren Antworten, deren Merkmale bleiben.
+- **Gründe** kommen nur aus Vormerkungen und vom zweiten Exemplar und verschwinden nie. Zeilen, die Regeln und KI
+  früher in `besondere` geschrieben haben, entfernt der nächste Lauf; Entscheidungen dazu gelten weiter
+  (contracts/). Was frühere Prompt-Versionen mehr nannten, wird in gespeicherten Antworten überlesen.
+- **Katalogtreffer** (`exemplare.katalogtreffer`) zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder
+  befragte Katalog geantwortet hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe. Fand erst eine
   lockerere Suche etwas, zählen nur die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (`core`,
-  `suchtreffer`): gleicher Titel samt Teiltitel und Untertitel, gleiche Autoren, derselbe Band (nennt ein anderer Treffer keinen Autor, widerspricht das nicht). Wählt das
-  Modell keine (auch endgültig unbrauchbar), sind es 0. Solange die Wahl aussteht, bleibt die Zahl leer.
+  `suchtreffer`): gleicher Titel samt Teiltitel und Untertitel, gleiche Autoren, derselbe Band (nennt ein anderer
+  Treffer keinen Autor, widerspricht das nicht). Wählt das Modell keine (auch endgültig unbrauchbar), sind es 0.
+  Solange die Wahl aussteht, bleibt die Zahl leer.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
-  als ungeprüft, ohne Zeile in `besondere`. Der erste Lauf nach einem Update trägt die Gründe auch für den vorhandenen
-  Bestand nach.
+  als ungeprüft, ohne Zeile in `besondere`.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in
   `verkauf` steht, was neu gesperrt ist. Dann `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`. So steht
   auch nach einem Abbruch kein gesperrtes Buch in einer Liste.

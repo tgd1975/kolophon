@@ -98,10 +98,7 @@ class Welt:
     """Eine Sammlung mit Ablage, Tabellen, nachgestelltem Modell und Katalogen."""
 
     def __init__(self, wurzel: Path, kasten: list[dict], *, speicher=None, sammlung=SAMMLUNG):
-        konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
-        # Der nachgestellte Katalog kennt je Titel genau eine Ausgabe: Mit dem Wert aus config/
-        # wäre jedes Buch „selten“ und gesperrt (test_gold_verkauf prüft das)
-        self.konfig = replace(konfig, schwellen=replace(konfig.schwellen, selten_hoechstens_treffer=0))
+        self.konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
         self.kasten = kasten
         self.sammlung = sammlung
         self.ablage = OrdnerAblage(wurzel)
@@ -180,5 +177,5 @@ def lege_buch_ab(welt, seiten: list[tuple[str, bytes, dict | None]], *, barcode=
 
 def seite(**werte) -> dict:
     leer = {"titel": None, "autoren": [], "verlag": None, "auflage": None, "erscheinungsjahr": None,
-            "druckjahr": None, "isbn_text": None, "widmung_handschriftlich": False, "sprache": None}
+            "druckjahr": None, "isbn_text": None, "sprache": None}
     return leer | werte

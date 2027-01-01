@@ -15,7 +15,7 @@ class Wahl:
     gewaehlt: int | None = None
     begruendung: str | None = None
     katalogantwort: str | None = None
-    # Ausgaben zu Titel und Autor, ein Maß für die Seltenheit. None: nicht oder nicht vollständig
+    # Ausgaben zu Titel und Autor. None: nicht oder nicht vollständig
     # gefragt, auch nach einem Treffer zur ISBN: Er nennt immer nur diese eine Ausgabe
     treffer: int | None = None
     # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
@@ -131,7 +131,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         grenzen, zusaetze if fassung else None)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
     if antwort is None:
-        # Solange die Wahl aussteht, sagt eine lockere Suche nichts: Ein Grund „selten“ verschwände nie mehr
+        # Solange die Wahl aussteht, sagt eine lockere Suche nichts
         return Wahl(**wahl | ({"treffer": None} if fassung else {}))
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
     if fassung:

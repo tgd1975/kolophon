@@ -49,6 +49,5 @@ def test_die_befehlszeile_sagt_warum(welt, monkeypatch, caplog):
     for name, wert in {"SPARK_REMOTE": "sc://localhost:1", "KOLOPHON_KATALOG": "k",
                        "KOLOPHON_BILDER": str(welt.ablage.wurzel)}.items():
         monkeypatch.setenv(name, wert)
-    monkeypatch.delenv("KOLOPHON_BESONDERE", raising=False)
     assert cli.main(["anpassen", "--sammlung", welt.sammlung]) == 1
     assert f"Die Sammlung {welt.sammlung} trägt noch die Marke einer Wiederherstellung" in caplog.text

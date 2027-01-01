@@ -21,6 +21,8 @@ protokoll = logging.getLogger("kolophon_pipeline")
 KOSTENLIMIT = "kostenlimit"
 NICHT_ERREICHBAR = "ki_nicht_erreichbar"
 UNGUELTIG = "ki_antwort_ungueltig"
+# Was frühere Prompt-Versionen noch nannten. Ihre Antworten bleiben gespeichert und gelten weiter
+_ENTFALLEN = {"buch_einordnen": ("hinweise",), "seite_lesen": ("widmung_handschriftlich",)}
 
 
 @dataclass(frozen=True)
@@ -63,15 +65,20 @@ def _gestutzt(daten: dict) -> dict:
     return daten
 
 
-def auslesen(aufgabe: str, inhalt: str | None,
-             pruefung: Callable[[dict], bool] | None = None) -> dict | None:
-    """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None."""
+def auslesen(aufgabe: str, inhalt: str | None, pruefung: Callable[[dict], bool] | None = None,
+             entfallen: tuple[str, ...] = ()) -> dict | None:
+    """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None.
+
+    `entfallen`: Felder, die das Schema nicht mehr kennt und die überlesen werden.
+    """
     try:
         daten = json.loads(inhalt or "", parse_constant=_keine_konstante, parse_float=_ganz)
         # Einzelne Surrogate lassen sich nicht speichern
         json.dumps(daten, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         return None
+    if entfallen and isinstance(daten, dict):
+        daten = {n: w for n, w in daten.items() if n not in entfallen}
     if not vertrag.ist_gueltig(f"ki/{aufgabe}", daten):
         return None
     if pruefung is not None and not pruefung(daten):
@@ -96,7 +103,8 @@ class KiDienst:
     def _lies(self, aufgabe: str, inhalt: str | None) -> dict | None:
         schluessel = (aufgabe, inhalt or "")
         if schluessel not in self._ausgelesen:
-            self._ausgelesen[schluessel] = auslesen(aufgabe, inhalt)
+            # Nur Gespeichertes darf mehr nennen; eine neue Antwort prüft `frage` streng
+            self._ausgelesen[schluessel] = auslesen(aufgabe, inhalt, entfallen=_ENTFALLEN.get(aufgabe, ()))
         return self._ausgelesen[schluessel]
 
     # --- Gespeichertes ---

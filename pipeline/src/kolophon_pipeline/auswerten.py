@@ -55,8 +55,7 @@ def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
     gewaehlt = None if e.wahl.gewaehlt is None or bestaetigt else e.wahl.kandidaten[e.wahl.gewaehlt]
     return ki_angaben(
         e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
-        treffer=e.wahl.treffer, widmung_gesehen=e.widmung_gesehen, einordnung=einordnung,
-        fruehere=fruehere)
+        einordnung=einordnung, fruehere=fruehere)
 
 
 def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -> None:
@@ -99,7 +98,7 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.verlauf = status_verlauf(e.ereignisse, start)
     e.angaben = sperrangaben(
         e.stand, e.verlauf.status, gruende_von_hand(e.ereignisse),
-        geprueft=False,  # Die Prüfung auf besondere Bücher macht `bewerten`
+        geprueft=False,  # Ob es eingeordnet ist, sagt `bewerten`
     )
     e.buch = buch_aus_angaben(e.kennung, ki, e.ereignisse)
 

@@ -247,7 +247,6 @@ def test_die_adressen_der_genauen_suche_bleiben(suche, dnb, bnf, ol):
 
 
 def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
-    """Sonst entstünde ein Grund „selten“, der nie mehr verschwindet."""
     ergebnis = _bestimmen(_dienst(Katalog()), autor="Aurelia Fantasius (Hg.)",
                           wahl=Wahl(antwortet=False))
     assert ergebnis.kandidaten and ergebnis.treffer is None
@@ -472,12 +471,7 @@ def test_scheitert_die_wahl_endgueltig_gilt_das_buch_als_nicht_gefunden(welt: We
     assert not e["ausgabe"] and e["katalogtreffer"] == 0
 
 
-def _selten(welt, exemplar):
-    return [z for z in welt.zeilen("besondere")
-            if z["exemplar"] == exemplar and z["art_des_werts"] == "selten"]
-
-
-def test_solange_das_modell_ausfaellt_gibt_es_kein_selten(welt: Welt):
+def test_solange_das_modell_ausfaellt_bleiben_die_treffer_leer(welt: Welt):
     lesung = _mit_band(welt)
     echtes = welt.modell.frage
 
@@ -491,14 +485,12 @@ def test_solange_das_modell_ausfaellt_gibt_es_kein_selten(welt: Welt):
     welt.lauf()
     e = _buch(welt, lesung)
     assert (e["ausgabe"], e["katalogtreffer"]) == (None, None)
-    assert not _selten(welt, e["exemplar"])
 
     welt.modell.frage = echtes
     welt.uhr.weiter(days=1)
     welt.lauf()
     e = _buch(welt, lesung)
     assert e["ausgabe"] and e["katalogtreffer"] == 1
-    assert not _selten(welt, e["exemplar"])
 
 
 def _unbrauchbar_bei(welt, titel):

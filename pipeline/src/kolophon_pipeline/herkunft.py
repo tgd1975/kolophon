@@ -83,10 +83,6 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
             if barcode := barcode_ereignis(seite["bild"], aufnahme["geraet"],
                                            aufnahme["abgeschlossen"], seite["barcode"]):
                 e.barcodes.append(barcode)
-            # Eine Widmung bleibt, auch wenn eine spätere Antwort sie nicht mehr sieht
-            e.widmung_gesehen = e.widmung_gesehen or any(
-                a.daten["widmung_handschriftlich"] is True
-                for a in k.ki.alle("seite_lesen", seite["sha256"]))
             antwort = k.ki.gespeichert("seite_lesen", seite["sha256"])
             if antwort is not None:
                 antworten.append((seite["seite"], antwort.daten))

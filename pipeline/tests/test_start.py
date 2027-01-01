@@ -72,67 +72,6 @@ def test_ohne_umgebung_startet_nichts(monkeypatch, capsys):
     assert "SPARK_REMOTE" in capsys.readouterr().err
 
 
-def test_genannte_eigene_listen_muessen_vorhanden_sein(start, monkeypatch, capsys, tmp_path):
-    """S2: Sonst liefe die Pipeline still ohne sie und gäbe vorgemerkte Themen frei."""
-    monkeypatch.setenv("KOLOPHON_BESONDERE", str(tmp_path / "geheimer-ordner" / "besondere.toml"))
-    assert start() == 2
-    fehler = capsys.readouterr().err
-    assert "KOLOPHON_BESONDERE" in fehler and "geheimer" not in fehler
-    assert not start.speicher.daten
-
-
-def test_ohne_eigene_listen_warnt_der_lauf(start, monkeypatch, tmp_path, caplog):
-    """Nur die Vorgabedatei fehlt: eine Warnung ohne Pfad und Werte."""
-    monkeypatch.delenv("KOLOPHON_BESONDERE")
-    monkeypatch.setattr(einstellungen, "_REPOSITORY", tmp_path / "geheimer-ordner")
-    monkeypatch.setenv("KOLOPHON_REGELN", str(WURZEL / "config"))
-    monkeypatch.setenv("KOLOPHON_PROMPTS", str(WURZEL / "prompts"))
-    assert start() == 0
-    warnung, = (r.getMessage() for r in caplog.records
-                if r.levelname == "WARNING" and "eigenen Listen" in r.getMessage())
-    assert "geheimer" not in warnung and "/" not in warnung
-
-
-def test_das_protokoll_nennt_nur_die_anzahl_der_eigenen_eintraege(start, monkeypatch, tmp_path, caplog):
-    datei = tmp_path / "besondere.toml"
-    datei.write_text('[listen]\nthemen = ["Geheimes Thema", "Noch eines"]\norte = ["Geheimort"]\n',
-                     encoding="utf-8")
-    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
-    with caplog.at_level("INFO", logger="kolophon_pipeline"):
-        assert start() == 0
-    assert "Eigene Listen: 3 Einträge" in caplog.text
-    assert "Geheim" not in caplog.text and "eines" not in caplog.text
-
-
-@pytest.mark.parametrize("inhalt, abschnitt", [
-    ('themen = ["Geheimes Thema"]\n', "listen"),
-    ('[Geheimort]\nnamen = ["x"]\n', "listen"),
-    ('[listen]\nverlage = "Geheimverlag"\n', "verlage"),
-])
-def test_unbrauchbare_eigene_listen_nennen_nur_den_abschnitt(
-        start, monkeypatch, capsys, caplog, tmp_path, inhalt, abschnitt):
-    """G2"""
-    datei = tmp_path / "besondere.toml"
-    datei.write_text(inhalt, encoding="utf-8")
-    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
-    assert start() == 2
-    meldung = capsys.readouterr().err + caplog.text
-    assert abschnitt in meldung and "Geheim" not in meldung
-    assert not start.speicher.daten
-
-
-@pytest.mark.parametrize("inhalt", ["", "[listen]\nthemen = []\n"])
-def test_eigene_listen_ohne_eintraege_warnen(start, monkeypatch, caplog, tmp_path, inhalt):
-    """G2: Die Datei ist da, wirkt aber nicht."""
-    datei = tmp_path / "besondere.toml"
-    datei.write_text(inhalt, encoding="utf-8")
-    monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
-    assert start() == 0
-    warnung, = (r.getMessage() for r in caplog.records
-                if r.levelname == "WARNING" and "Eigene Listen" in r.getMessage())
-    assert "0 Einträge" in warnung
-
-
 class _Anpassbar:
     """Merkt sich den Aufruf und ob dabei die Laufsperre gehalten wurde."""
 
@@ -163,19 +102,21 @@ def test_anpassen_aendert_nur_mit_ausfuehren_und_unter_der_laufsperre(
     assert ("--ausfuehren" in caplog.text) is not bool(schalter)
 
 
-def test_eigene_listen_ergeben_gruende(start, monkeypatch, tmp_path, kleiner_kasten):
-    """T2: von der Datei bis zur Zeile in `besondere`."""
+@pytest.mark.parametrize("vorhanden", [True, False])
+def test_eine_alte_eigene_liste_wirkt_nicht_mehr(
+        start, monkeypatch, tmp_path, kleiner_kasten, vorhanden):
+    """Wer KOLOPHON_BESONDERE noch gesetzt hat, bekommt weder Gründe noch einen Fehler (#36)."""
     welt = Welt(start.wurzel, kleiner_kasten, sammlung="probe-a")
     welt.lege_ab()
     titel = sorted({r["titel"] for b in kleiner_kasten for r in b["ruecken"] if r["titel"]})[0]
     datei = tmp_path / "besondere.toml"
-    datei.write_text(f"[listen]\nthemen = [{json.dumps(titel)}]\n", encoding="utf-8")
+    if vorhanden:
+        datei.write_text(f"[listen]\nthemen = [{json.dumps(titel)}]\n", encoding="utf-8")
     monkeypatch.setenv("KOLOPHON_BESONDERE", str(datei))
     monkeypatch.setattr(cli, "_anschluesse", lambda konfig: (welt.modell, welt.kataloge))
     assert start() == 0
-    gruende = [z for z in start.speicher.lesen("probe_a", "besondere")
-               if z["art_des_werts"] == "regional_thematisch"]
-    assert gruende and {(z["quelle"], z["titel"]) for z in gruende} == {("regel", titel)}
+    assert start.speicher.lesen("probe_a", "verkauf")
+    assert not start.speicher.lesen("probe_a", "besondere")
 
 
 def test_einstellungen_nehmen_regeln_und_prompts_aus_dem_repository():

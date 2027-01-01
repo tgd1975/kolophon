@@ -9,6 +9,9 @@ auch nicht nach einem Abbruch:
    `besondere`, während `verkauf` das Buch noch frei nennt.
 3. `besondere`, `verkauf`, danach `isbn_listen`, `pakete`, `kennzahlen` (contracts/).
 
+`besondere` hält nur noch Gründe von Menschen. Was Regeln und KI früher geschrieben haben, geht
+beim Abgleich; die Vormerkungen von Hand bleiben auch bei Exemplaren, die der Lauf nicht kennt.
+
 `verarbeitet` und `stand.json` schreiben die folgenden Schritte.
 """
 from kolophon_core.isbn import isbn13
@@ -127,8 +130,8 @@ def lauf(k: Kontext) -> set[str]:
     pakete = _pakete(list(je.values()))
 
     _zuerst_sperren(k, verkauf, listen, pakete)
-    k.tabellen.abgleichen(
-        "besondere", [z for e in je.values() for z in _besondere(b, e)], loeschen=False)
+    k.tabellen.abgleichen("besondere", [z for e in je.values() for z in _besondere(b, e)] + [
+        z for z in k.tabellen.lesen("besondere") if z["exemplar"] not in je and z["quelle"] == "hand"])
     k.tabellen.abgleichen("verkauf", verkauf.values())
     k.tabellen.abgleichen("isbn_listen", listen)
     k.tabellen.abgleichen("pakete", pakete)

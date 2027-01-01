@@ -19,7 +19,6 @@ import threading
 import traceback
 from pathlib import Path
 
-from kolophon_core.besondere import EigeneListenFehler
 
 from . import einstellungen, konfiguration
 from .ablage import OrdnerAblage, Unvollstaendig, schema_name
@@ -105,17 +104,7 @@ def _ausfuehren(args) -> int:
         elif not args.ausfuehren:
             protokoll.info("Nichts geändert. --ausfuehren ergänzt die Spalten")
         return 0
-    try:
-        konfig = konfiguration.laden(umgebung.config, umgebung.prompts, umgebung.eigene_listen)
-    except EigeneListenFehler as fehler:
-        print(f"Eigene Listen unbrauchbar, {fehler}. Siehe pipeline/README.md.", file=sys.stderr)
-        return 2
-    if umgebung.eigene_listen.is_file():
-        # Eine Datei ohne Einträge ist da und wirkt doch nicht
-        stufe = logging.INFO if konfig.eigene_eintraege else logging.WARNING
-        protokoll.log(stufe, "Eigene Listen: %d Einträge", konfig.eigene_eintraege)
-    else:
-        protokoll.warning("Keine Datei mit eigenen Listen für besondere Bücher gefunden")
+    konfig = konfiguration.laden(umgebung.config, umgebung.prompts)
     modell, abruf = _anschluesse(konfig)
     lauf(kontext(args.sammlung, zweck=args.zweck, speicher=_speicher(umgebung.katalog),
                  ablage=ablage, konfig=konfig, modell=modell, abruf=abruf, neu=args.neu_lesen))

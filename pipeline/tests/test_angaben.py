@@ -122,20 +122,6 @@ def _buch(welt, *seiten, **angaben):
     ], **angaben)
 
 
-def test_widmung_bleibt_auch_wenn_eine_neue_antwort_sie_nicht_sieht(welt):
-    from dataclasses import replace
-
-    _buch(welt, ("vorderseite", {"titel": "Gewidmet", "widmung_handschriftlich": True}))
-    welt.lauf()
-    welt.modell.seiten = {
-        k: v | {"widmung_handschriftlich": False} for k, v in welt.modell.seiten.items()}
-    prompts = dict(welt.konfig.prompts)
-    prompts["seite_lesen"] = replace(prompts["seite_lesen"], version="neu")
-    welt.konfig = replace(welt.konfig, prompts=prompts)
-    welt.lauf(neu=True)
-    assert welt.zeilen("exemplare")[0]["merkmale"] == ["widmung"]
-
-
 def test_isbn_aus_dem_impressum_sucht_im_katalog_und_ist_kein_scan(welt):
     isbn = _kennt(welt, TITEL)
     _buch(welt, ("impressum", {"titel": "Falsch gelesen", "isbn_text": f"ISBN {isbn}"}))

@@ -1,19 +1,19 @@
 """Je Exemplar die Gründe, der Verkaufsweg und die Freigabe. Die Regeln stehen in core/.
 
-Gefragt wird hier nichts; das macht der Schritt `einordnen`. Gerechnet wird aus den
-gespeicherten Antworten und den bisherigen Zeilen in `besondere`: Ein Grund geht nie verloren.
+Gefragt wird hier nichts; das macht der Schritt `einordnen`. Gründe kommen nur von Menschen: aus
+den Vormerkungen und aus den bisherigen Zeilen in `besondere`. Keiner davon geht verloren.
 """
 from collections.abc import Mapping
 from dataclasses import replace
 
 from kolophon_core.besondere import Grund
 from kolophon_core.bewertung import bewerte_exemplar
-from kolophon_core.hinweise import Einordnung, alle_gruende, vereinigt
+from kolophon_core.hinweise import alle_gruende, vereinigt
 from kolophon_core.isbn import isbn13
 from kolophon_core.korrekturen import aktueller_stand
 from kolophon_core.vertragsfelder import buch_aus_angaben
 from kolophon_core.zweitexemplar import (
-    Regalbuch, wartende_zweitexemplare, zweitexemplar_gruende,
+    Regalbuch, nur_von_menschen, wartende_zweitexemplare, zweitexemplar_gruende,
 )
 
 from . import ids
@@ -59,7 +59,7 @@ def _kopf(exemplar: str) -> str:
 
 def anfrage(e: Exemplar, grenzen: Mapping) -> tuple[str, str]:
     """`(eingabe, text)`. Die Eingabe beginnt mit dem Exemplar, damit sich auch die Antworten
-    zu früheren Angaben finden: Ihre Gründe bleiben, auch wenn der Lauf danach abbrach."""
+    zu früheren Angaben finden: Ihre Merkmale bleiben."""
     text = _angaben(e, grenzen)
     inhalt = ids.sha256(ids.kanonisch([text, e.ruecken_sha256]))[:64 - _KOPF]
     return _kopf(e.kennung) + inhalt, text
@@ -75,30 +75,26 @@ def bewerten(k: Kontext, b) -> None:
     if k.zweck == "bibliothek":
         return
     eingaben = k.ki.eingaben(AUFGABE, _KOPF)
-    angaben, einordnungen, ungueltig = {}, {}, set()
+    angaben, eingeordnet, ungueltig = {}, set(), set()
     for n, e in b.exemplare.items():
         eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
         aktuell = k.ki.gespeichert(AUFGABE, eingabe)
         if aktuell is None and (nichts_zu_fragen(text, e) or e.ruecken_sha256 in k.ruecken_unlesbar
                                 or k.ki.aufgegeben(AUFGABE, eingabe)):
             ungueltig.add(n)
+        if aktuell:
+            eingeordnet.add(n)
         gilt = aktuell.zeile["ki_antwort"] if aktuell else None
-        antworten = [a for eingabe in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, eingabe)]
-        einordnungen[n] = [
-            Einordnung(a.zeile["ki_antwort"], e.zeit, a.daten["hinweise"],
-                       gilt=a.zeile["ki_antwort"] == gilt)
-            for a in antworten]
-        angaben[n] = angaben_der_ki(
-            e, aktuell.daten if aktuell else None,
-            [a.daten for a in antworten if a.zeile["ki_antwort"] != gilt])
+        fruehere = [a.daten for x in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, x)
+                    if a.zeile["ki_antwort"] != gilt]
+        angaben[n] = angaben_der_ki(e, aktuell.daten if aktuell else None, fruehere)
         e.buch = buch_aus_angaben(n, angaben[n], e.ereignisse)
 
     pruefungen = alle_gruende(
-        [e.buch for e in b.exemplare.values()], einordnungen,
-        {n: e.ereignisse for n, e in b.exemplare.items()}, k.konfig.besondere, k.konfig.schwellen,
-        zeitpunkte={n: e.zeit for n, e in b.exemplare.items()}, bisher=_bisher(k),
+        [e.buch for e in b.exemplare.values()],
+        {n: e.ereignisse for n, e in b.exemplare.items()}, bisher=_bisher(k),
         katalog_offen=b.katalog_offen(), nachfotos_offen=b.nachfotos_offen,
-        foto_gescheitert=b.fotos_gescheitert, ungueltig=ungueltig)
+        foto_gescheitert=b.fotos_gescheitert, eingeordnet=eingeordnet, ungueltig=ungueltig)
 
     aufnahmen = {a["aufnahme"]: a["abgeschlossen"] for a in b.aufnahmen}
 
@@ -138,10 +134,10 @@ def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
     return buecher
 
 
-def _bisher(k: Kontext) -> dict[str, list[Grund]]:
+def _bisher(k: Kontext) -> dict[str, tuple[Grund, ...]]:
     bisher: dict[str, list[Grund]] = {}
     for z in k.tabellen.lesen("besondere"):
         bisher.setdefault(z["exemplar"], []).append(Grund(
             z["art_des_werts"], z["zeitpunkt"], z["quelle"], z["ausloeser"], z["grund"],
             z["beleg"], z["sicherheit"]))
-    return bisher
+    return nur_von_menschen(bisher)

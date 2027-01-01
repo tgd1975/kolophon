@@ -147,7 +147,7 @@ def test_abruf_nur_ueber_https_und_mit_neutraler_kennung(monkeypatch):
     ({"dnb": (503, "")}, None, "T", None),
 ], ids=["ohne-titel", "keine", "einer", "ausfall-mit-treffer", "ausfall-ohne-treffer"])
 def test_treffer_zaehlen_nur_nach_einer_vollstaendigen_suche_nach_titel(antworten, isbn, titel, treffer):
-    """B1, P1: Sonst hieße ein Buch „selten“, nach dem gar nicht oder nur halb gesucht wurde."""
+    """B1, P1: Sonst stünde eine Zahl da, obwohl gar nicht oder nur halb gesucht wurde."""
     dienst = _dienst(Abruf(**antworten))
     wahl = ausgaben.bestimmen(dienst, dienst.frage, lambda *a: None, titel=titel, autor=None, verlag=None,
                               sprache="de", isbn=isbn, grenzen=_grenzen())

@@ -45,7 +45,7 @@ class Bestand:
     abgelegt_um: dict[str, datetime] = field(default_factory=dict)  # je Exemplar das jüngste abgelegte
 
     def katalog_offen(self) -> set[str]:
-        """Für die Prüfung auf besondere Bücher: Exemplare, deren Abfrage noch aussteht."""
+        """Exemplare, deren Abfrage noch aussteht: Sie sind noch nicht geprüft."""
         # Auch solange die Wahl der Ausgabe aussteht: Danach ist über das Buch mehr bekannt
         return {n for n, e in self.exemplare.items() if e.wahl.abfrage == "offen" or e.wahl_offen}
 

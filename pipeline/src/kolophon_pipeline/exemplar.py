@@ -28,7 +28,6 @@ class Exemplar:
     ruecken_sha256: str | None = None
     breite_relativ: float | None = None
     hoehe_relativ: float | None = None
-    widmung_gesehen: bool = False
     barcodes: list[Ereignis] = field(default_factory=list)
     zeit: datetime | None = None
     wahl: ausgaben.Wahl = field(default_factory=ausgaben.Wahl)
@@ -62,7 +61,7 @@ class Exemplar:
 
     @property
     def paket(self) -> str | None:
-        """Ein Paket wirkt erst nach der Prüfung auf besondere Bücher; die Bibliothek verkauft nichts."""
+        """Ein Paket wirkt erst bei freiem Buch; die Bibliothek verkauft nichts."""
         frei = self.bewertung is not None and self.bewertung.freigabe.darf
         return self.menschlich("paket") if frei else None
 
