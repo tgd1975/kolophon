@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import kolophon_contracts as vertrag
-from kolophon_core.serienscan import Art, Kastenbuch, zuordnen
+from kolophon_core.serienscan import Art, Kastenbuch, Zuordnung, zuordnen
 
 from .bestand import Bestand, Boxbuch
 from .server import NichtErreichbar, Server, ServerFehler
@@ -56,6 +56,8 @@ class Sitzung:
         self._meldungen: deque[dict] = deque(maxlen=20)
         self._nummern = itertools.count(1)
         self._server_hinweis: str | None = None
+        # Die Seite fragt mehrmals je Sekunde; Titelvergleiche werden nur bei Änderungen neu gerechnet
+        self._vorschlaege: dict[tuple, Zuordnung] = {}
 
     # Server
 
@@ -70,6 +72,7 @@ class Sitzung:
             return False
         with self._sperre:
             self._info, self._bestand, self._server_hinweis = info, bestand, None
+            self._vorschlaege.clear()
             self._vergiss_angekommenes()
         return True
 
@@ -367,7 +370,13 @@ class Sitzung:
 
     def _frage(self, eintrag: dict, buecher: dict[str, Boxbuch], ohne: list[Boxbuch]) -> dict:
         """Ein Zweifel mit den Büchern, die in Frage kommen, und allen übrigen ohne Scan."""
-        z = zuordnen(eintrag["isbn"], [b.buch for b in buecher.values()], eintrag["angaben"])
+        stand = (eintrag["kennung"], bool(eintrag["angaben"]),
+                 tuple((b.buch.exemplar, b.buch.gescannt, b.buch.isbn) for b in buecher.values()))
+        if (z := self._vorschlaege.get(stand)) is None:
+            if len(self._vorschlaege) > 200:
+                self._vorschlaege.clear()
+            z = self._vorschlaege[stand] = zuordnen(
+                eintrag["isbn"], [b.buch for b in buecher.values()], eintrag["angaben"])
         titel, autor = self._laut_katalog(eintrag)
         return {
             "kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "grund": eintrag["grund"],

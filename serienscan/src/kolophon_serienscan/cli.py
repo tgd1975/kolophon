@@ -2,6 +2,7 @@
 import argparse
 import os
 import secrets
+import signal
 import socket
 import sys
 import threading
@@ -45,6 +46,10 @@ def _nebenher(sitzung: Sitzung, pause: float, ende: threading.Event) -> None:
             sitzung.auffrischen()
         except Exception as fehler:  # der Faden darf nicht enden, nichts geht verloren
             print(f"Senden: {type(fehler).__name__}", flush=True)
+
+
+def _geordnet_beenden(nummer, rahmen) -> None:
+    raise SystemExit(0)
 
 
 def main(argumente: list[str] | None = None) -> int:
@@ -95,6 +100,8 @@ def main(argumente: list[str] | None = None) -> int:
     if not args.kein_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
     app = create_app(sitzung, betrieb, konfig, port=args.port, zufall=zufall)
+    # uvicorn gibt SIGTERM nach seinem Ende weiter; ohne eigene Antwort entfiele das Aufräumen
+    signal.signal(signal.SIGTERM, _geordnet_beenden)
     try:
         # Kein Zugriffsprotokoll: Es enthielte den Zufallswert
         uvicorn.Server(uvicorn.Config(

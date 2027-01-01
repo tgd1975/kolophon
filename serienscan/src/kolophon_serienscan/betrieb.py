@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable, Iterator
 
 import cv2
+import numpy as np
 
 from .aufdruck import Textleser, rapidocr
 from .kamera import KeineKamera, Neuestes
@@ -63,6 +64,8 @@ class Kamerabetrieb:
                                 lambda wert: self._merkzettel.merke("schaerfe", wert))
             text = Textleser(self._texterkennung)
             text.starte()
+            # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
+            text.gib(np.zeros((64, 64), np.uint8))
             self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe)
             self._strom = Neuestes(quelle)
             self._faden = threading.Thread(
