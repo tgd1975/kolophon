@@ -53,6 +53,12 @@ def regalfolge(standort: Mapping, exemplar: str) -> tuple:
     return boden, standort.get("reihe") or 0, standort.get("position") or 0, exemplar
 
 
+def waehlbar_fuer_heft(b: Kastenbuch) -> bool:
+    """Ein Heft ohne ISBN gehört nur zu einem Buch, zu dem noch nichts Sicheres bekannt ist: weder
+    ein Scan noch eine Ausgabe oder Angabe von Hand."""
+    return b.gescannt is None and not b.bestaetigt
+
+
 def zuordnen(
     isbn: str, buecher: Iterable[Kastenbuch], angaben: Iterable[Mapping] = ()
 ) -> Zuordnung:
@@ -63,7 +69,7 @@ def zuordnen(
     stufen = (
         ("isbn", [b for b in buecher if b.isbn == isbn]),
         ("ausgabe", [b for b in buecher if isbn in b.ausgaben]),
-        ("titel", [b for b in buecher if any(_gleiches_werk(b, a) for a in angaben)]),
+        ("titel", [b for b in buecher if any(gleiches_werk(b, a) for a in angaben)]),
     )
     if schon := [b for b in buecher if b.gescannt == isbn]:
         weitere = dict.fromkeys(
@@ -93,14 +99,14 @@ def _als_gelesen(b: Kastenbuch) -> Buch:
         b.exemplar, titel=b.titel, autoren=b.autoren, sprache=b.sprache, reihe=b.reihe, band=b.band)
 
 
-def _gleiches_werk(b: Kastenbuch, angabe: Mapping) -> bool:
+def gleiches_werk(b: Kastenbuch, angabe: Mapping) -> bool:
     return dasselbe_werk(_als_gelesen(b), _als_buch(angabe)) and not anderer_band(b.titel, angabe)
 
 
 def _autor_belegt(b: Kastenbuch, angaben: list[Mapping]) -> bool:
     """Ein fehlender Autor widerspricht zwar nicht, belegt aber auch nichts."""
     return autor_bekannt(_als_gelesen(b)) and any(
-        autor_bekannt(_als_buch(a)) for a in angaben if _gleiches_werk(b, a))
+        autor_bekannt(_als_buch(a)) for a in angaben if gleiches_werk(b, a))
 
 
 def _titel_genuegt(b: Kastenbuch, isbn: str, angaben: list[Mapping]) -> bool:

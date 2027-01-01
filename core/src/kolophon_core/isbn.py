@@ -27,13 +27,13 @@ def isbn13(text: str | None) -> str | None:
         if sum((10 - i) * wert for i, wert in enumerate(werte)) % 11:
             return None
         rumpf = "978" + zeichen[:9]
-        return rumpf + _pruefziffer(rumpf)
+        return rumpf + pruefziffer(rumpf)
     # 978 und 979 sind Bücher; 9790 sind Noten (ISMN)
     if re.fullmatch(r"97[89][0-9]{10}", zeichen) and not zeichen.startswith("9790"):
-        return zeichen if zeichen[12] == _pruefziffer(zeichen[:12]) else None
+        return zeichen if zeichen[12] == pruefziffer(zeichen[:12]) else None
     return None
 
 
-def _pruefziffer(rumpf: str) -> str:
+def pruefziffer(rumpf: str) -> str:
     summe = sum(int(z) * (3 if i % 2 else 1) for i, z in enumerate(rumpf))
     return str(-summe % 10)
