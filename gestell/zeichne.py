@@ -20,7 +20,7 @@ UK, KH, KB, KY = (
 KX0, KX1 = KO["koerper_x"]
 HL = json.loads(Path(__file__).with_name("halter.json").read_text())
 YH = [0]  # Mitte des Lichthalters
-SZ, SYS = round(KO["loch_z"]), KO["loch_y"]  # Schrauben des Köchers
+SZ, SYS = [round(v) for v in KO["loch_z"]], KO["loch_y"]  # Schrauben des Köchers
 PAPPE, DRUCK, KAM, BUCH, INK, MASS, ROT = "#d9b483", "#f08a4b", "#4a5560", "#9cc3e6", "#222", "#1f5fa8", "#c00"
 o = []
 
@@ -156,8 +156,9 @@ rect(X(T - 3), Z(HL["ok"]), 3 * k, HL["ok"] * k, DRUCK)
 for z in HL["loch_z"]:
     rect(X(T + P), Z(z + 8), 5 * k, 16 * k, DRUCK)
     line(X(T - 7), Z(z), X(T + P + 7), Z(z), "#555", 3)
-rect(X(-P - 5), Z(SZ + 8), 5 * k, 16 * k, DRUCK)
-line(X(-P - 7), Z(SZ), X(7), Z(SZ), "#555", 3)
+for z in SZ:
+    rect(X(-P - 5), Z(z + 8), 5 * k, 16 * k, DRUCK)
+    line(X(-P - 7), Z(z), X(7), Z(z), "#555", 3)
 o.append(
     f'<path d="M{X(HL["led"][0])} {Z(HL["led"][1])} C{X(172)} {Z(HL["led"][1])} {X(190)} {Z(4)} {X(150)} {Z(4)} H{X(-34)}" fill="none" stroke="#8a2be2" stroke-width="3.5"/>'
 )
@@ -187,18 +188,20 @@ text(U(0), V(45) + 16, f"160 × {FX1 - FX0}", "middle", ROT, 15)
 mh(U(-B / 2), U(-FY), V(FX1) + 22, "95")
 mh(U(FY), U(B / 2), V(FX1) + 22, "95")
 mv(U(FY) + 14, V(FX1), V(0), f"{FX1}")
-h = H - SZ
+h = [H - v for v in SZ]  # die untere Reihe zuerst
 g = H - UK
 rect(U(-KB / 2), V(-g), KB * m, KH * m, DRUCK, 0.4, DASH)
-text(U(0), V(-h) + 5, "Köcher", "middle", "#6b2f0c", 13)
+text(U(0), V(-sum(h) / 2) + 5, "Köcher", "middle", "#6b2f0c", 13)
 kk = [-B / 2, *SYS, B / 2]
 for y in SYS:
-    kreuz(U(y), V(-h), 6)
-    line(U(y), V(-h), U(y), V(-h) + 44, MASS, 1, 'stroke-dasharray="3 3"')
+    for v in h:
+        kreuz(U(y), V(-v), 6)
+    line(U(y), V(-h[0]), U(y), V(-h[1]) + 44, MASS, 1, 'stroke-dasharray="3 3"')
 for a, b in zip(kk, kk[1:]):
-    mh(U(a), U(b), V(-h) + 46, f"{b - a:.0f}")
-mv(U(-B / 2) - 16, V(-h), V(0), f"{h:.0f}", True)
-line(U(-B / 2) - 22, V(-h), U(SYS[0]), V(-h), MASS, 1, 'stroke-dasharray="3 3"')
+    mh(U(a), U(b), V(-h[1]) + 46, f"{b - a:.0f}")
+for q, v in ((16, h[1]), (56, h[0])):
+    mv(U(-B / 2) - q, V(-v), V(0), f"{v:.0f}", True)
+    line(U(-B / 2) - q - 6, V(-v), U(SYS[0]), V(-v), MASS, 1, 'stroke-dasharray="3 3"')
 rect(U(-15), V(-H + 5), 30 * m, 18 * m, "#fff")
 text(U(20), V(-H + 5) + 13, "Kabelloch 30 × 18", g=12)
 ly = [-HL["loch_y"], HL["loch_y"]]
@@ -220,8 +223,11 @@ for q, v in ((16, hz[0]), (56, hz[1])):
 for i, (f, t) in enumerate(
     [
         (PAPPE, "1 Karton 350 × 250 × 205, umgedreht: der verklebte Boden ist oben, unten zuklappen"),
-        (DRUCK, "Köcher und Lichthalter, je 4 Schrauben M4 × 20, außen Gegenstreifen mit Muttern"),
-        ("#2f9e5b", "1 Leuchtleiste mit 10 LEDs auf einem Lochbrett 90 × 70, 2 × M4 × 12 klemmen sie"),
+        (DRUCK, "Köcher und Lichthalter, je 4 Schrauben M3 × 20, außen Gegenstreifen mit Muttern"),
+        (
+            "#2f9e5b",
+            "1 Leuchtleiste mit 10 LEDs auf einem Lochbrett 90 × 70, 4 Schrauben M3 × 8 in den Ecklöchern",
+        ),
         (KAM, "StreamCam ohne Halterung, Linse nach oben"),
     ]
 ):
@@ -230,14 +236,14 @@ for i, (f, t) in enumerate(
 text(
     60,
     655,
-    f"Rote Kreuze: 8 Löcher für M4. Abstandshalter: {UK} hoch, vom Falz bis zum Köcher; sein Ausschnitt ist die Schablone fürs Kabelloch.",
+    f"Rote Kreuze: 8 Löcher für M3. Abstandshalter: {UK} hoch, vom Falz bis zum Köcher; sein Ausschnitt ist die Schablone fürs Kabelloch.",
     c=ROT,
     g=15,
 )
 text(
     60,
     679,
-    f"Ist der Karton innen nicht genau {H} hoch, ab Falz messen: Köcher {SZ}, Lichthalter {min(HL['loch_z']):.0f} und {max(HL['loch_z']):.0f}. Pappe mit {P} angenommen.",
+    f"Ist der Karton innen nicht genau {H} hoch, ab Falz messen: Köcher {SZ[0]} und {SZ[1]}, Lichthalter {min(HL['loch_z']):.0f} und {max(HL['loch_z']):.0f}. Pappe mit {P} angenommen.",
     c=ROT,
     g=15,
 )
