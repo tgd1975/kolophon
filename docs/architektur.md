@@ -69,6 +69,7 @@ kolophon/
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
   sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
+  serienscan/   Serien-Scan am Rechner: Bücher mit der Webcam nacheinander
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
@@ -253,6 +254,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatisches Einstufen durch Regeln oder KI |
 | 14 | MVP zuerst lokal, dann Übertragung in die Cloud | schnell und ohne Kontingente entwickeln, derselbe Code im Ziel | gleich in der Cloud, Databricks Connect, lokal nur SQLite oder DuckDB |
 | 15 | Server übergibt an die Pipeline über Dateien, zurück über Tabellen; vorerst kein schneller Weg | gleich in beiden Umgebungen, nur eine Stelle rechnet | schneller Weg im Server, Zugriff auf die Server-Datenbank, Server schreibt Bronze |
+| 17 | Serien-Scan als eigenes Programm am Rechner mit Webcam | sofort mit der vorhandenen Webcam, ohne App-Entwicklung | zuerst in der Erfassungs-App, ein Teil des Servers |
 
 ## Risiken
 

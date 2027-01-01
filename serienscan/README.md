@@ -24,13 +24,17 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    uv run --project serienscan kolophon-serienscan
    ```
 
-   Die Seite öffnet sich im Browser. Beenden mit Strg+C.
+   Die Seite öffnet sich im Browser. Beenden mit Strg+C. Die ausgegebene Adresse gilt nur einmal; im selben
+   Browser geht es danach ohne sie unter `http://127.0.0.1:8765`, sonst das Programm neu starten. Ein zweiter Lauf
+   mit demselben Datenordner wird abgewiesen.
 
 ## Scannen
 
 1. **Kasten antippen.** Ab hier ist nichts mehr zu tun als Bücher hinzuhalten.
-2. **Buch vor die Kamera:** am besten ins Kernfenster („am besten hier“), der größere Rahmen geht auch. Rund 15 cm
-   Abstand, still halten. Die Töne:
+2. **Buch vor die Kamera:** am besten ins Kernfenster („am besten hier“), der größere Rahmen geht auch. Aus der
+   Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
+   nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
+   scharfstellen“ antippen. Die Töne:
 
    | Ton | Bedeutet |
    | --- | --- |
@@ -41,9 +45,18 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    Passt keine ISBN im Kasten, fragt das Programm die Kataloge nach Titel und Autor. Der Ton kommt dann ein paar
    Sekunden später, das nächste Buch kann sofort davor.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
-   - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“,
+   - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
+     Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,
    - die Bücher **noch ohne Scan** mit Rückenbild, Boden und Platz. Hat ein Buch keine lesbare ISBN, lässt sich hier
-     die Ausgabe wählen. Als gescannt gilt es damit nicht und kommt in keine ISBN-Liste.
+     die Ausgabe wählen und mit „Übernehmen“ senden. Als gescannt gilt es damit nicht und kommt in keine ISBN-Liste,
+   - unter **Wartet am Server** die neuen Bücher, die der Server angenommen, aber noch nicht angelegt hat. „Nicht mehr
+     merken“ nimmt eines aus dieser Liste; gesendet bleibt es.
+
+Ein neues Buch legt der Server erst an, wenn am Kasten keine Aufnahme mehr wartet und bei keinem Buch dort ohne Scan
+eine Katalogabfrage oder die Wahl der Ausgabe aussteht. Bis dahin bleibt der Scan offen.
+
+Stehen zwei gleiche Bücher ohne Scan im Kasten, fragt das Programm am Schluss, welches es war. Das andere danach mit
+„Weiter scannen“ noch einmal hinhalten und am Schluss ebenso antippen.
 
 „Spiegeln“ dreht nur die Anzeige. Die Schärfe wird beim ersten Buch einmal eingestellt und gemerkt; „Neu
 scharfstellen“ sucht noch einmal. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton einschalten“.
@@ -52,11 +65,12 @@ Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten
 
 ## Wie zugeordnet wird
 
-Die Regel steht in [`core/serienscan.py`](../core/src/kolophon_core/serienscan.py), damit das Handy dieselbe
-verwenden kann. Der Reihe nach: die geltende ISBN, die möglichen Ausgaben, Titel und Autor laut Katalog. Von selbst
-zugeordnet wird nur, wenn genau ein Buch ohne Scan passt; über den Titel nur, wenn auf beiden Seiten ein Autor
-bekannt ist. Dieselbe ISBN noch einmal ändert nichts. Passt dann noch ein zweites Buch ohne Scan, wird am Schluss
-gefragt.
+Die Regel steht in [`core/serienscan.py`](../core/src/kolophon_core/serienscan.py): Fachlogik, ohne Kamera und
+Server testbar; soll das Handy sie bekommen, kommt die Regel vorher in den [Vertrag](../contracts/README.md). Der
+Reihe nach: die geltende ISBN, die möglichen Ausgaben, Titel und Autor laut Katalog. Von selbst zugeordnet wird nur,
+wenn genau ein Buch ohne Scan passt; über den Titel nur, wenn auf beiden Seiten ein Autor bekannt ist und kein Mensch
+dem Buch eine Ausgabe mit anderer ISBN bestätigt hat. Dieselbe ISBN noch einmal ändert nichts. Passt dann noch ein
+zweites Buch ohne Scan, wird am Schluss gefragt. Bücher ohne Raumangabe gehören zu jedem Raum ihres Kastens.
 
 ## Was gespeichert wird
 
@@ -65,10 +79,11 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | Ort | Inhalt |
 | --- | --- |
 | `offen/` | je Scan oder Zweifel eine Datei, sofort beim Lesen geschrieben |
-| `gesendet/` | vom Server angenommen, aber in seinem Bestand noch nicht zu sehen |
+| `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
+| `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |
 
 Nach einem Abbruch macht ein neuer Start dort weiter. Ist der Server nicht erreichbar, wartet alles und geht später
 hinaus. Wer den Ordner löscht, verliert Wartendes und braucht einen neuen Geräteschlüssel.
@@ -82,7 +97,7 @@ Das Lesen läuft am eigenen Rechner. Ins Netz geht nur die ISBN an die Kataloge 
 | --- | --- |
 | `--server` | Vorgabe `http://127.0.0.1:8000`; ein anderer Rechner nur mit `https` |
 | `--schluesseldatei` | Vorgabe `~/.config/kolophon/serienscan.token`; statt der Datei geht `KOLOPHON_GERAETESCHLUESSEL` |
-| `--daten` | Vorgabe `data/serienscan` im Repository |
+| `--daten` | Vorgabe `data/serienscan`; im Repository nur unter `data/` erlaubt |
 | `--port` | der Seite, Vorgabe 8765, immer nur auf 127.0.0.1 |
 | `--kamera`, `--liste` | andere Kamera als die angesteckte Webcam; die eingebaute wird nie von selbst genommen |
 | `--kein-browser` | die Seite nicht selbst öffnen, die Adresse steht in der Ausgabe |
@@ -90,6 +105,7 @@ Das Lesen läuft am eigenen Rechner. Ins Netz geht nur die ISBN an die Kataloge 
 Fenstergrößen, Schwellen und Zeitgrenzen stehen in [`config/serienscan.toml`](../config/serienscan.toml).
 
 Die Seite ist nur vom eigenen Rechner erreichbar und nur mit der Adresse, die das Programm bei diesem Start nennt.
+Aufrufe anderer Webseiten weist sie ab.
 
 ## Abhängigkeiten und Lizenzen
 
