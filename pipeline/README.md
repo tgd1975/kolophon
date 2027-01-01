@@ -184,8 +184,8 @@ Seitenzahlen oder zwei Höhen, bleibt das Feld leer, ebenso bei mehreren Zahlen 
 einer fremden, unlesbaren oder gestrichenen ISBN zählt nicht. Nennt ein Satz zwei verschiedene ISBN (10 und 13 Stellen
 desselben Buchs sind eine), zählen Produktform, Seitenzahl und Höhe für keine. Die Wahl der Ausgabe sieht nichts davon.
 Nennt der Katalog mehr Treffer, als abgerufen wurden (`numberOfRecords`, bei Open Library auch weitere passende Ausgaben
-eines Werks), steht bei unbestätigten Büchern `mehr_ausgaben` in der Rückmeldung. Die Felder der BnF sind nur an
-künstlichen Antworten geprüft.
+eines Werks), steht bei unbestätigten Büchern `mehr_ausgaben` in der Rückmeldung, außer eine der Ausgaben hat die
+gescannte ISBN. Die Felder der BnF sind nur an künstlichen Antworten geprüft.
 
 ## Tests
 

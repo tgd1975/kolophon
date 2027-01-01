@@ -385,13 +385,16 @@ def test_auch_ein_sicheres_unbestaetigtes_buch_nennt_weitere_treffer(welt: Welt)
     assert nachher["bestaetigt"] and "mehr_ausgaben" not in nachher
 
 
-def test_nach_einem_scan_steht_die_ausgabe_fest(welt: Welt):
+@pytest.mark.parametrize("im_katalog", [True, False])
+def test_nach_einem_scan_fehlt_die_ausgabe_nur_wenn_der_katalog_sie_nicht_kennt(welt: Welt, im_katalog):
     titel = _welt_mit_ausgaben(welt, EineVonVielen)
     daten = next(d for d in _buchmeldungen(welt, titel)[0] if d.get("mehr_ausgaben"))
-    welt.ereignis("isbn_gescannt", {"exemplar": daten["exemplar"], "isbn": daten["ausgabe"]["isbn"]})
+    isbn = daten["ausgabe"]["isbn"] if im_katalog else "9783000000973"
+    welt.ereignis("isbn_gescannt", {"exemplar": daten["exemplar"], "isbn": isbn})
     welt.lauf()
     (nachher,) = [d for d in _buchmeldungen(welt, titel)[0] if d["exemplar"] == daten["exemplar"]]
-    assert nachher["ausgabe"] and "mehr_ausgaben" not in nachher
+    assert nachher["vorschlaege"] or nachher["ausgabe"]
+    assert nachher.get("mehr_ausgaben", False) is not im_katalog
 
 
 def test_ein_zweiter_lauf_fragt_nichts_und_aendert_nichts(welt: Welt):

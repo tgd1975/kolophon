@@ -51,7 +51,7 @@ Steht bei einem Verkaufsvorschlag „Titel eintragen“ oder „Von Hand prüfen
 
 ## Mögliche Ausgaben
 
-Stehen bei einem Buch mehrere Ausgaben zur Wahl, zeigt die Buchseite je Ausgabe Jahr, Verlag und ISBN und dazu nur, worin sie sich unterscheiden: Einband, Seitenzahl, Höhe, Auflage, notfalls Titel, Autor, Sprache und Quelle. Fehlt eine Angabe, steht dort nichts. Nennt der Katalog mehr Treffer, als abgerufen wurden, sagt die App, dass die eigene Ausgabe fehlen kann. Bei nur einer Ausgabe zeigt die Karte alles, was der Katalog nennt.
+Stehen bei einem Buch mehrere Ausgaben zur Wahl, zeigt die Buchseite je Ausgabe Jahr, Verlag und ISBN und dazu nur, worin sie sich unterscheiden: Einband, Seitenzahl, Höhe, Auflage, notfalls Titel, Autor, Sprache und Quelle. Fehlt eine Angabe, steht dort nichts. Nennt der Katalog mehr Treffer, als abgerufen wurden, sagt die App, dass die eigene Ausgabe fehlen kann, außer eine davon hat die gescannte ISBN. Bei nur einer Ausgabe zeigt die Karte alles, was der Katalog nennt.
 
 ## Was am Handy bleibt
 
