@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 482 260" width="482" height="260" font-family="DejaVu Sans, sans-serif">
-<rect width="482" height="260" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 479 260" width="479" height="260" font-family="DejaVu Sans, sans-serif">
+<rect width="479" height="260" fill="#fff"/>
 <path d="M164.7 106.1L454.7 168.1" stroke="#222" stroke-width="1" stroke-dasharray="9 3 2 3"/>
 <path d="M107.0 151.3L101.9 150.2L101.8 150.1L101.8 146.6L101.9 146.5L105.5 144.5L105.5 144.5L105.5 144.5L106.9 143.7L107.1 143.8L107.1 151.2L107.0 151.3L107.0 151.3Z" fill="#272727" fill-rule="evenodd"/>
 <path d="M111.3 149.0L107.1 151.3L106.9 151.2L106.9 143.8L106.9 143.7L109.8 142.1L111.2 141.4L111.4 141.5L111.4 148.9L111.3 148.9Z" fill="#2b2b2b" fill-rule="evenodd"/>
@@ -62,10 +62,10 @@
 <circle cx="91.3" cy="104.9" r="3.2" fill="#1f5fa8"/>
 <circle cx="71.3" cy="194.9" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
 <text x="71.3" y="200.9" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">N</text>
-<path d="M166.8 94.2L156.8 34.2" stroke="#1f5fa8" stroke-width="1.6"/>
-<circle cx="166.8" cy="94.2" r="3.2" fill="#1f5fa8"/>
-<circle cx="156.8" cy="34.2" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
-<text x="156.8" y="40.2" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">6</text>
+<path d="M163.4 93.5L153.4 33.5" stroke="#1f5fa8" stroke-width="1.6"/>
+<circle cx="163.4" cy="93.5" r="3.2" fill="#1f5fa8"/>
+<circle cx="153.4" cy="33.5" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="153.4" y="39.5" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">6</text>
 <path d="M244.8 113.0L234.8 28.0" stroke="#1f5fa8" stroke-width="1.6"/>
 <circle cx="244.8" cy="113.0" r="3.2" fill="#1f5fa8"/>
 <circle cx="234.8" cy="28.0" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
@@ -74,8 +74,8 @@
 <circle cx="314.4" cy="105.9" r="3.2" fill="#1f5fa8"/>
 <circle cx="304.4" cy="35.9" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
 <text x="304.4" y="41.9" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">K</text>
-<path d="M414.0 118.0L454.0 58.0" stroke="#1f5fa8" stroke-width="1.6"/>
-<circle cx="414.0" cy="118.0" r="3.2" fill="#1f5fa8"/>
-<circle cx="454.0" cy="58.0" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
-<text x="454.0" y="64.0" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">7</text>
+<path d="M410.6 117.3L450.6 57.3" stroke="#1f5fa8" stroke-width="1.6"/>
+<circle cx="410.6" cy="117.3" r="3.2" fill="#1f5fa8"/>
+<circle cx="450.6" cy="57.3" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="450.6" y="63.3" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">7</text>
 </svg>
