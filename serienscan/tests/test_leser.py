@@ -132,6 +132,22 @@ def test_ein_liegendes_buch_wird_auch_spaet_noch_gelesen(konfig):
     assert laeuft(konfig, ocr, [LEER] * 120, Strichcodes())[0] == [ISBN]
 
 
+def _mit_aussetzern(konfig):
+    """Gelesen, dann Aussetzer bis zum Ende der Versuche, danach wäre es wieder lesbar."""
+    gleiche, versuche = konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["versuche_je_bild"]
+    return Texterkennung(*[[TEXT]] * (gleiche + 2), *[[]] * versuche, *[[TEXT]] * 40)
+
+
+def test_ein_gezaehltes_buch_das_liegen_bleibt_zaehlt_nicht_noch_einmal(konfig):
+    assert laeuft(konfig, _mit_aussetzern(konfig), [LEER] * 200, Strichcodes())[0] == [ISBN]
+
+
+def test_nach_einer_bewegung_zaehlt_dieselbe_isbn_wieder(konfig):
+    """Das zweite Exemplar desselben Buchs."""
+    folge = [grau(60)] * 60 + [grau(180)] * 60
+    assert laeuft(konfig, _mit_aussetzern(konfig), folge, Strichcodes())[0] == [ISBN, ISBN]
+
+
 def test_nach_dem_scharfstellen_gibt_es_sofort_neue_versuche(konfig):
     """Auch ohne Bewegung: Das Bild ist ein anderes."""
     konfig = {**konfig, "lesen": {**konfig["lesen"], "erneut_sekunden": 1e9}}
