@@ -159,10 +159,12 @@ def _zusammen(titel, autor="Aurelia Fantasius", sprache="de"):
     ("PAPIER STADT", "PAPIERSTADT"),
     ("papier  stadt", "papierstadt"),
     ("Der Papier Garten", "PapierGarten"),
-    ("DAS Papier Haus", "PapierHaus"),
+    ("DAS Papier Ufer", "PapierUfer"),
     ("Papier-Stadt", "PapierStadt"),
     ("Papier- Stadt", "PapierStadt"),
     ("Die Papier-Stadt", "PapierStadt"),
+    ("Papier\u2010Stadt", "PapierStadt"),
+    ("Papier\u2011Stadt", "PapierStadt"),
     ("Papier Stadt!", "PapierStadt"),
     ("Papier Stadt 2. Band", "PapierStadt"),
     ("Papier Stadt: Eine Reise", "PapierStadt"),
@@ -171,6 +173,10 @@ def _zusammen(titel, autor="Aurelia Fantasius", sprache="de"):
 ])
 def test_zwei_woerter_werden_eines(gelesen, ein_wort):
     assert _zusammen(gelesen) == Fassung(ein_wort, "Fantasius")
+
+
+def test_platzhalter_fallen_auch_beim_zusammenschreiben_weg():
+    assert _zusammen("Papier* Stadt^?", "Fanta?sius^*") == Fassung("PapierStadt", "Fantasius")
 
 
 @pytest.mark.parametrize("titel", [
@@ -225,6 +231,15 @@ def test_umlaute_zerlegt_wie_bei_der_dnb():
 ])
 def test_mit_gelesenem_autor_muss_auch_der_passen(autoren, passt):
     assert derselbe_titel("Papier Stadt", "Aurelia Fantasius", "Papier Stadt", autoren) == passt
+
+
+@pytest.mark.parametrize("katalogautor, passt", [
+    ("Fantasius-Erfunden, Aurelia", True), ("Aurelia Fantasius Erfunden", True),
+    ("Fantasius, Aurelia", False), ("Erfunden, Bert", False),
+])
+def test_von_einem_doppelnamen_genuegt_ein_teil_nicht(katalogautor, passt):
+    autor = "Aurelia Fantasius-Erfunden"
+    assert derselbe_titel("Papier Stadt", autor, "Papier Stadt", [katalogautor]) == passt
 
 
 @pytest.mark.parametrize("autor", [None, "", "(Hg.)"])
