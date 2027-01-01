@@ -1,0 +1,89 @@
+{
+ "lcsc": "C173033",
+ "mpn": "MFR-25FTE52-5K1",
+ "manufacturer": "YAGEO(国巨)",
+ "footprint": "RES-TH_BD2.4-L6.3-P10.30-D0.6",
+ "jlc_class": "Extended Part",
+ "kind": "resistor",
+ "pins": {
+  "1": {
+   "name": "1",
+   "type": "passive",
+   "role": "1"
+  },
+  "2": {
+   "name": "2",
+   "type": "passive",
+   "role": "2"
+  }
+ },
+ "sources": [
+  "mpn, manufacturer, footprint, jlc_class, pin numbers and names: EasyEDA library data of C173033, https://easyeda.com/api/products/C173033/components?version=6.4.19.5, read 2026-10-31 (edakit part import)",
+  "YAGEO Product specification Through Hole Resistors MFR V.4 (2024-04-03), über LCSC: S. 2 Bestellschlüssel MFR-25 = 1/4 W, F = ±1 %; S. 3 Maße MFR-25 L 6,3 ± 0,5, D 2,4 ± 0,2, d 0,55 ± 0,05 mm; Kennwerte 1/4 W bei 70 °C, 250 V Arbeitsspannung, −55…+155 °C"
+ ],
+ "verified": {
+  "by": "Claude Opus 5.5 (Datenblattprüfung, automatisiert)",
+  "date": "2026-10-31",
+  "datasheet": "YAGEO MFR V.4 (2024-04-03)",
+  "checked": [
+   "Bestellschlüssel MFR-25FTE52-5K1: 1/4 W, ±1 %, 5,1 kΩ",
+   "Belastbarkeit 1/4 W, 250 V",
+   "Maße und Drahtdurchmesser"
+  ],
+  "open": []
+ },
+ "package": "THT axial Ø 2,4 × 6,3 mm, ¼ W",
+ "datasheet": {
+  "url": "https://datasheet.lcsc.com/datasheet/pdf/78d4ba5bf7705bcd93e9318716385ddc.pdf?productCode=C173033",
+  "pinout_page": null
+ },
+ "values": {
+  "value_ohm": 5100,
+  "tolerance": 0.01
+ },
+ "limits": {
+  "p_max_w": 0.25,
+  "v_max_v": 250
+ },
+ "notes": "Rd 5,1 kΩ von CC1 und CC2 nach GND.",
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.55,
+   "b_mm": 0.55,
+   "tol_mm": 0.05,
+   "hole_rec_mm": null,
+   "source": "YAGEO MFR V.4 (2024-04-03) S. 3, Maße MFR-25: d 0,55 ± 0,05 mm"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": -5.15,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 5.15,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "mpn": "333011",
+ "manufacturer": "Soldered",
+ "kind": "connector",
+ "package": "Platine 22 × 22 mm, zwei Löcher M3, Lötaugen im Raster 2,54 mm",
+ "footprint": "SOLDERED-333011",
+ "datasheet": {
+  "url": "https://soldered.com/product/usb-c-connector-breakout/",
+  "pinout_page": null
+ },
+ "pins": {
+  "1": {
+   "name": "GND",
+   "type": "ground"
+  },
+  "2": {
+   "name": "CC2",
+   "type": "passive",
+   "role": "cc2"
+  },
+  "3": {
+   "name": "SBU2",
+   "type": "passive"
+  },
+  "4": {
+   "name": "D-",
+   "type": "passive"
+  },
+  "5": {
+   "name": "D+",
+   "type": "passive"
+  },
+  "6": {
+   "name": "SBU1",
+   "type": "passive"
+  },
+  "7": {
+   "name": "CC1",
+   "type": "passive",
+   "role": "cc1"
+  },
+  "8": {
+   "name": "VUSB",
+   "type": "power_output",
+   "role": "vbus"
+  }
+ },
+ "order": {
+  "berrybase": "SOL-333011"
+ },
+ "sources": [
+  "Soldered 333011 (KiCad-Daten V1.2.0, Produktseite 2026-10-25): Lötaugen GND, CC2, SBU2, D−, D+, SBU1, CC1, VUSB; 22 × 22 mm, zwei Löcher M3; keine CC-Widerstände",
+  "footprint_data: KiCad-Daten von Soldered (github.com/SolderedElectronics/USB-C-female-connector-breakout-hardware-design, gelesen 2027-01-01): acht Lötaugen Raster 2,54; von oben, Buchse nach oben: links VUSB, rechts GND"
+ ],
+ "notes": "Mit der beigelegten Stiftleiste auf die Lochrasterplatine gelötet, Buchse zum rechten Rand.",
+ "verified": {
+  "by": "Claude Opus 5.5",
+  "date": "2026-10-31",
+  "datasheet": "Soldered 333011, KiCad-Daten V1.2.0 (gelesen 2026-10-25)",
+  "checked": [
+   "Lötaugen GND, CC2, SBU2, D−, D+, SBU1, CC1, VUSB",
+   "keine CC-Widerstände auf der Platine"
+  ],
+  "open": [
+   "Beschriftung der Lötaugen an der gelieferten Platine ansehen, bevor die Stiftleiste angelötet wird"
+  ]
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": 8.89,
+    "y": 0,
+    "shape": "RECT",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 6.35,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "3": {
+    "x": 3.81,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "4": {
+    "x": 1.27,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "5": {
+    "x": -1.27,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "6": {
+    "x": -3.81,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "7": {
+    "x": -6.35,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "8": {
+    "x": -8.89,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "outline": [
+   [
+    -11,
+    -1.5
+   ],
+   [
+    11,
+    -1.5
+   ],
+   [
+    11,
+    20.5
+   ],
+   [
+    -11,
+    20.5
+   ]
+  ]
+ },
+ "body": {
+  "box": [
+   -11,
+   -1.5,
+   11,
+   20.5
+  ]
+ },
+ "lead": {
+  "*": {
+   "shape": "square",
+   "a_mm": 0.64,
+   "b_mm": 0.64,
+   "tol_mm": null,
+   "hole_rec_mm": null,
+   "source": "Annahme: übliche Stiftleiste 2,54 mm, Stift 0,64 mm"
+  }
+ }
+}
