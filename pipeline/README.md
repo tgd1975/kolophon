@@ -164,6 +164,16 @@ Autor. Wie viele Wörter des Titels dafür etwas sagen müssen, steht unter `[au
 sehr kurze Titel werden deshalb nur genau gesucht. Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so gefunden wird, gilt nie ohne Wahl und ersetzt
 keine zweite Lesung.
 
+**Zwei Wörter als eines:** Steht ein zusammengesetztes Wort am Rücken auf zwei Zeilen, liest das Modell zwei. Ist die
+erkannte Sprache Deutsch (die Ländergruppe der ISBN genügt nicht), hat der bereinigte Titel ohne Artikel am Anfang genau
+zwei Wörter aus Buchstaben (ein Bindestrich trennt wie ein Leerzeichen) und nennt kein Treffer diesen Titel, folgt eine
+weitere Fassung mit beiden Wörtern zusammengeschrieben, mit dem Nachnamen, wenn einer gelesen ist. „Nennt“ ist streng
+(`core`, `derselbe_titel`): derselbe Titel ohne Untertitel, Zusätze, Artikel, Leerzeichen und Akzente, und bei
+gelesenem Autor derselbe Nachname. Anders als die übrigen Fassungen folgt sie auch, wenn nur ein anderes Buch gefunden
+wurde. Findet sie etwas, stehen beide Trefferlisten zur Wahl, höchstens `treffer_hoechstens`: zuerst, was den gelesenen
+Titel nennt, dann die bisherigen, dann der Rest. Findet sie nichts, bleiben Vorschläge und Wahltext, wie sie waren. Sie
+zählt zu `fassungen_hoechstens`: Sind die erlaubten schon verbraucht, entfällt sie.
+
 **Bände:** Nur nach einer lockeren Suche sieht das Modell Untertitel und Bandzählung der Ausgaben (DNB, MARC 245 $b, $n
 und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte Ausgabe Bandnummern ohne gemeinsame, gilt
 keine Ausgabe (`core`, `bandvergleich`). Als Nummer zählt jede, die das Bereinigen wegwirft, eine nachgestellte und
