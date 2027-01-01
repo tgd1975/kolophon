@@ -37,4 +37,5 @@ class ModellLehntAb(Exception):
 
 
 class Bildmodell(Protocol):
-    def frage(self, anfrage: Anfrage) -> Antwort: ...
+    def frage(self, anfrage: Anfrage) -> Antwort:
+        """Wird aus mehreren Threads zugleich gerufen."""

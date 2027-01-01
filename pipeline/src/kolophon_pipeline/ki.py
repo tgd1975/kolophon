@@ -352,9 +352,10 @@ class KiDienst:
             except BaseException as fehler:  # `_abholen` wirft ihn im Thread des Laufs
                 antwort.set_exception(fehler)
 
-        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort)
         # daemon: Nach Strg+C wartet das Programm nicht auf offene Aufrufe
         threading.Thread(target=aufrufen, name=f"ki-{aufgabe}", daemon=True).start()
+        # Erst jetzt: Auf einen Thread, der nicht startet, wartete der Lauf sonst für immer
+        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort)
 
     def _abholen(self, schluessel: tuple[str, str]) -> Ergebnis | Offen | None:
         """Wartet auf den Aufruf und hält ihn fest. None: unbrauchbar, vielleicht noch einmal fragen."""

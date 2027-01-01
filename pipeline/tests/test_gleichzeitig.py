@@ -1,5 +1,6 @@
 """Mehrere Aufrufe zugleich: dasselbe Ergebnis wie nacheinander, und nichts wird zweimal bezahlt."""
 import json
+import shutil
 import threading
 import time
 from collections import Counter
@@ -7,8 +8,8 @@ from dataclasses import replace
 
 import pytest
 
-from hilfen import Speicher, Welt, lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import ids
+from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
+from kolophon_pipeline import cli, ids, konfiguration
 from kolophon_pipeline.kataloge.netz import KatalogNichtErreichbar
 from kolophon_pipeline.modell import ModellNichtErreichbar
 
@@ -62,12 +63,32 @@ def _staende(welt):
 
 
 class Zaehlend:
-    """Zählt, wie viele Aufrufe zugleich laufen; `warte(nummer)` hält einzelne auf."""
+    """Zählt, wie viele Aufrufe zugleich laufen; `warte(nummer, anfrage)` hält einzelne auf.
+
+    Die Nummern folgen der Reihe, in der die Aufrufe beginnen, auch wenn der Rechner ausgelastet ist.
+    """
 
     def __init__(self, welt, warte=lambda nummer, anfrage: None):
-        self.echtes, self.warte, self.sperre = welt.modell.frage, warte, threading.Lock()
+        self.echtes, self.warte, self.sperre = welt.modell.frage, warte, threading.Condition()
         self.laufend = self.hoechstens = self.begonnen = 0
         welt.modell.frage = self.frage
+        kontext = welt.kontext
+
+        def geordnet(**anders):
+            k = kontext(**anders)
+            k.ki._beginne = self._erst_wenn_gezaehlt(k.ki._beginne)
+            return k
+
+        welt.kontext = geordnet
+
+    def _erst_wenn_gezaehlt(self, beginne):
+        def beginne_und_warte(frage):
+            soll = self.begonnen + 1
+            beginne(frage)
+            with self.sperre:
+                assert self.sperre.wait_for(lambda: self.begonnen >= soll, WARTEN)
+
+        return beginne_und_warte
 
     def frage(self, anfrage):
         with self.sperre:
@@ -75,6 +96,7 @@ class Zaehlend:
             nummer = self.begonnen
             self.laufend += 1
             self.hoechstens = max(self.hoechstens, self.laufend)
+            self.sperre.notify_all()
         try:
             self.warte(nummer, anfrage)
             return self.echtes(anfrage)
@@ -104,6 +126,13 @@ def test_dasselbe_wie_nacheinander(tmp_path, kasten_vorlage):
     assert zugleich.kataloge.abrufe == einzeln.kataloge.abrufe
     for aufgabe in ("buchruecken_finden", "seite_lesen", "ausgabe_waehlen", "buch_einordnen"):
         assert _reihenfolge(zugleich, aufgabe) == _reihenfolge(einzeln, aufgabe) != []
+    # Gedreht gefragt wird erst, wenn die aufrechte Lesung da ist: nach denen, die schon laufen.
+    # Die Reihenfolge ist deshalb eine andere, aber immer dieselbe, egal wie schnell das Modell ist
+    sofort = _welt(tmp_path / "sofort", kasten_vorlage, 5)
+    _seiten(sofort)
+    sofort.lauf()
+    assert _reihenfolge(zugleich, "ruecken_lesen") == _reihenfolge(sofort, "ruecken_lesen")
+    assert sorted(_reihenfolge(sofort, "ruecken_lesen")) == sorted(_reihenfolge(einzeln, "ruecken_lesen"))
 
     vorher, aufrufe = zugleich.abzug(), zaehler.begonnen
     zugleich.lauf()
@@ -129,20 +158,18 @@ def test_neu_lesen_ergibt_dasselbe_wie_nacheinander(tmp_path, kleiner_kasten):
 def test_so_viele_zugleich_wie_eingestellt_und_nie_mehr(tmp_path, kasten_vorlage, gleichzeitig):
     welt = _welt(tmp_path, kasten_vorlage, gleichzeitig)
     alle_da = threading.Barrier(gleichzeitig)
+    erster = len(kasten_vorlage) + 1  # Aufruf von `lesen`, er läuft allein
     treffen = []
 
     def warte(nummer, anfrage):
-        # Der erste einer Aufgabe läuft allein. Danach müssen sich so viele begegnen wie erlaubt
-        if anfrage.aufgabe == "ruecken_lesen" and len(treffen) < gleichzeitig and nummer > erster():
-            treffen.append(alle_da.wait(WARTEN))
-
-    def erster():
-        return next((i for i, a in enumerate(welt.modell.aufrufe, 1) if a.aufgabe == "ruecken_lesen"),
-                    10**9)
+        # Danach müssen sich so viele begegnen wie erlaubt
+        if erster < nummer <= erster + gleichzeitig:
+            treffen.append((anfrage.aufgabe, alle_da.wait(WARTEN)))
 
     zaehler = Zaehlend(welt, warte)
     welt.lauf()
-    assert treffen and zaehler.hoechstens == gleichzeitig
+    assert sorted(treffen) == [("ruecken_lesen", i) for i in range(gleichzeitig)]
+    assert zaehler.hoechstens == gleichzeitig
     assert _staende(welt) == {"verarbeitet"}
 
 
@@ -220,34 +247,33 @@ def test_am_limit_zaehlt_was_die_laufenden_wirklich_kosten(tmp_path, kasten_vorl
 def test_ausfall_beendet_das_fragen_und_was_unterwegs_war_zaehlt(tmp_path, kasten_vorlage, ausfall, caplog):
     gleichzeitig = 4
     welt = _welt(tmp_path, kasten_vorlage, gleichzeitig)
-    gescheitert, beantwortet, echtes = threading.Event(), [], welt.modell.frage
-    zaehler = Zaehlend(welt)
+    gescheitert, beantwortet = threading.Event(), []
     funde = len(kasten_vorlage)
     scheitert = funde + 7  # mitten in `lesen`
 
-    def frage(anfrage):
-        nummer = zaehler.begonnen
+    gescheiterter = []
+
+    def warte(nummer, anfrage):
         if nummer == scheitert:
+            gescheiterter.append(threading.current_thread())
             gescheitert.set()
             raise ausfall
-        if nummer > scheitert - gleichzeitig and nummer > funde + 1:
-            # Die gerade laufenden antworten erst nach dem Ausfall
-            gescheitert.wait(0.5)
-        antwort = echtes(anfrage)
+        if scheitert - gleichzeitig < nummer < scheitert:
+            # Die gerade laufenden antworten erst, wenn der Ausfall feststeht
+            assert gescheitert.wait(WARTEN)
+            gescheiterter[0].join(WARTEN)
         beantwortet.append(anfrage)
-        return antwort
 
-    zaehler.echtes = frage
+    zaehler = Zaehlend(welt, warte)
     welt.lauf()
-    assert gescheitert.is_set()
-    assert zaehler.begonnen < scheitert + gleichzeitig, "Danach beginnt kein Aufruf mehr"
+    assert zaehler.begonnen == scheitert, "Danach beginnt kein Aufruf mehr"
     assert sum(_gueltige(welt).values()) == len(beantwortet), "Jede bezahlte Antwort steht da"
     (offen,) = [z for z in welt.zeilen("ki_antworten") if not z["gueltig"]]
     assert offen["rohantwort"] is None and bool(offen["kosten_usd"]) is ausfall.abgerechnet
     assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == [
         f"KI nicht erreichbar, der Rest wartet: {ausfall}"]
 
-    zaehler.echtes = echtes
+    zaehler.warte = lambda nummer, anfrage: None
     welt.lauf()
     assert _staende(welt) == {"verarbeitet"}
     assert set(_gueltige(welt).values()) == {1}, "Nichts wird zweimal bezahlt"
@@ -317,7 +343,7 @@ def test_nach_einem_fehler_bleibt_was_unterwegs_war(tmp_path, kasten_vorlage):
 
 
 def test_strg_c_wartet_nicht_auf_offene_aufrufe(tmp_path, kasten_vorlage):
-    nie, zweite_da = threading.Event(), threading.Event()
+    nie, zweite_da, abbruch = threading.Event(), threading.Event(), []
 
     def warte(nummer, anfrage):
         if nummer == 3:
@@ -327,13 +353,16 @@ def test_strg_c_wartet_nicht_auf_offene_aufrufe(tmp_path, kasten_vorlage):
 
     def vorher():
         zweite_da.wait(WARTEN)
-        time.sleep(0.2)  # bis auch ihre Antwort da ist
+        ende = time.monotonic() + WARTEN
+        # Endet ihr Thread, ist auch ihre Antwort da; der dritte hängt noch
+        while sum(t.name.startswith("ki-") for t in threading.enumerate()) > 1 and time.monotonic() < ende:
+            time.sleep(0.01)
+        abbruch.append(time.monotonic())
 
-    beginn = time.monotonic()
     try:
         welt, zaehler, bisher = _abgebrochen(
             tmp_path, kasten_vorlage, KeyboardInterrupt(), warte, vorher)
-        assert time.monotonic() - beginn < WARTEN
+        assert time.monotonic() - abbruch[0] < WARTEN / 2
         assert zaehler.begonnen == 3
         assert sum(_gueltige(welt).values()) == bisher + 2, "Was schon da war, bleibt"
     finally:
@@ -382,3 +411,101 @@ def test_ein_gestoerter_katalog_wird_nicht_oefter_gefragt(tmp_path, kleiner_kast
         abrufe.append((gesehen, _abzug(welt)))
     assert abrufe[0] == abrufe[1]
     assert json.dumps(abrufe[0][0]).count("dnb.de") > 1
+
+
+@pytest.mark.parametrize("wert, gilt", [
+    ("1", True), ("32", True), ("0", False), ("-1", False), ("33", False), ("inf", False),
+    ("2.0", False), ("true", False)])
+def test_die_anzahl_ist_eine_ganze_zahl_ab_eins(tmp_path, wert, gilt):
+    """Bei 0 fragte der Lauf nichts und ließe auch Gespeichertes weg, ohne es zu sagen."""
+    config = tmp_path / "config"
+    shutil.copytree(CONFIG, config)
+    datei = config / "ki.toml"
+    zeilen = datei.read_text().splitlines()
+    (platz,) = [i for i, z in enumerate(zeilen) if z.startswith("gleichzeitige_aufrufe = ")]
+    zeilen[platz] = f"gleichzeitige_aufrufe = {wert}"
+    datei.write_text("\n".join(zeilen))
+    if gilt:
+        assert konfiguration.laden(config, WURZEL / "prompts").ki["gleichzeitige_aufrufe"] == int(wert)
+    else:
+        with pytest.raises(ValueError, match="gleichzeitige_aufrufe"):
+            konfiguration.laden(config, WURZEL / "prompts")
+
+
+def test_startet_kein_thread_endet_der_lauf_mit_dem_fehler(tmp_path, kleiner_kasten, monkeypatch):
+    welt = _welt(tmp_path, kleiner_kasten, 4)
+
+    def kein_thread(self):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(threading.Thread, "start", kein_thread)
+    with pytest.raises(RuntimeError, match="new thread"):
+        welt.lauf()
+    monkeypatch.undo()
+    welt.lauf()
+    assert _staende(welt) == {"verarbeitet"}
+
+
+def test_ein_fremder_fehler_im_thread_verraet_nichts(tmp_path, kasten_vorlage, monkeypatch, capfd, caplog):
+    """Die Meldung eines Fehlers kann Werte enthalten, etwa den Schlüssel im Kopf der Anfrage."""
+    welt = _welt(tmp_path, kasten_vorlage, 4)
+    funde, geheim = len(kasten_vorlage), "geheimer-testwert"
+
+    def scheitert(nummer, anfrage):
+        if nummer > funde + 1:  # der erste beendet den Lauf, die übrigen holt `beenden` ab
+            raise ValueError(geheim)
+
+    Zaehlend(welt, scheitert)
+    monkeypatch.setattr(cli, "_ausfuehren", lambda args: welt.lauf() and 0)
+    assert cli.main(["lauf", "--sammlung", "probe", "--zweck", "aufloesen"]) == 1
+    ausgabe = "".join(capfd.readouterr()) + caplog.text
+    assert "Lauf abgebrochen: ValueError" in ausgabe and "ohne Ergebnis: ValueError" in ausgabe
+    assert geheim not in ausgabe
+
+
+def test_dasselbe_bild_zweimal_wird_einmal_gefragt(tmp_path, kasten_vorlage):
+    """Das zweite ist an der Reihe, während das erste noch gefragt wird."""
+    welten = []
+    for n in (1, 4):
+        w = Welt(tmp_path / str(n), kasten_vorlage)
+        _stelle(w, gleichzeitige_aufrufe=n)
+        for platz, foto in enumerate((0, 1, 1, 1)):
+            w.lege_ab(kasten_vorlage[foto:foto + 1], zeit=f"2026-11-01T10:0{platz}:00Z",
+                      standort={"raum": None, "kasten": f"K0{platz}", "boden": None})
+        _verschieden_schnell(w)
+        w.lauf()
+        welten.append(w)
+    assert set(_gueltige(welten[1]).values()) == {1}
+    assert _fragen(welten[1]) == _fragen(welten[0])
+    assert _abzug(welten[1]) == _abzug(welten[0])
+
+
+@pytest.mark.parametrize("aufgabe", ["seite_lesen", "ausgabe_waehlen", "buch_einordnen"])
+def test_nach_einem_ausfall_in_jeder_aufgabe_holt_der_naechste_lauf_nach(tmp_path, kasten_vorlage, aufgabe):
+    ungestoert, welt = (_welt(tmp_path / n, kasten_vorlage, 4) for n in ("ungestoert", "gestoert"))
+    for w in (ungestoert, welt):
+        _seiten(w, 6)
+    ungestoert.lauf()
+    echtes, gesehen, sperre = welt.modell.frage, Counter(), threading.Lock()
+
+    def frage(anfrage):
+        with sperre:
+            gesehen[anfrage.aufgabe] += 1
+            scheitert = anfrage.aufgabe == aufgabe and gesehen[aufgabe] == 3
+        if scheitert:
+            raise ModellNichtErreichbar("HTTP 429")
+        time.sleep(0.01)
+        return echtes(anfrage)
+
+    welt.modell.frage = frage
+    welt.lauf()
+    assert 3 <= gesehen[aufgabe] <= 3 + 3
+    beantwortet = len(welt.modell.aufrufe)
+    assert sum(_gueltige(welt).values()) == beantwortet
+    welt.modell.frage = echtes
+    welt.lauf()
+    assert set(_gueltige(welt).values()) == {1} and _gueltige(welt) == _gueltige(ungestoert)
+    assert _staende(welt) == _staende(ungestoert) == {"verarbeitet"}
+    ausgaben = [{e["exemplar"]: (e["ausgabe"], e["status"]) for e in w.zeilen("exemplare")}
+                for w in (welt, ungestoert)]
+    assert ausgaben[0] == ausgaben[1]

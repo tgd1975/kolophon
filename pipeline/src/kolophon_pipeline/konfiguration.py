@@ -9,6 +9,8 @@ from kolophon_core.verkaufsregeln import Verkaufsregeln, verkaufsregeln_lesen
 
 AUFGABEN = ("buchruecken_finden", "ruecken_lesen", "seite_lesen", "ausgabe_waehlen",
             "buch_einordnen")
+# Je Aufruf ein Thread und ein Bild im Speicher
+GLEICHZEITIG_HOECHSTENS = 32
 
 
 @dataclass(frozen=True)
@@ -36,11 +38,19 @@ def _toml(datei: Path) -> dict:
         return tomllib.load(offen)
 
 
+def _ki_lesen(werte: dict) -> dict:
+    zahl = werte["gleichzeitige_aufrufe"]
+    if type(zahl) is not int or not 1 <= zahl <= GLEICHZEITIG_HOECHSTENS:
+        # Bei 0 fragte der Lauf nichts und nähme auch Gespeichertes nicht
+        raise ValueError(f"ki.toml: gleichzeitige_aufrufe muss von 1 bis {GLEICHZEITIG_HOECHSTENS} gehen")
+    return werte
+
+
 def laden(config: Path, prompts: Path) -> Konfiguration:
     return Konfiguration(
         schwellen=schwellen_lesen(_toml(config / "schwellen.toml")),
         grenzen=grenzen_lesen(_toml(config / "grenzen.toml")),
-        ki=_toml(config / "ki.toml"),
+        ki=_ki_lesen(_toml(config / "ki.toml")),
         kataloge=_toml(config / "kataloge.toml"),
         pipeline=_toml(config / "pipeline.toml"),
         prompts={name: Prompt(**_toml(prompts / f"{name}.toml")) for name in AUFGABEN},
