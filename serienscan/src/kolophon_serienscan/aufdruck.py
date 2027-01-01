@@ -12,21 +12,23 @@ from kolophon_core.isbn import isbn13
 
 _TRENNER = r"[-‐-―·.: ]{0,3}"
 _DREIZEHN = re.compile(rf"(?<!\d)9{_TRENNER}7{_TRENNER}[89](?:{_TRENNER}\d){{10}}(?!\d)")
-# Eine 1 in alter Schrift sieht aus wie ein großes I
-_EINS = re.compile(r"(?<=[\d‐-―-])[Il|](?=[\d‐-―-])")
+# Ziffern in alter Schrift sehen aus wie Buchstaben: 1 wie I, 5 wie S, 0 wie o
+_ALTE = re.compile(r"(?<=[\d‐-―-])[Il|SsOo]+(?=[\d‐-―-])")
+_ZIFFERN = str.maketrans("Il|SsOo", "1115500")
+_WORT = "[Ss][Bb][Nn]"  # Kapitälchen kommen als „1sBN“ an
 # Auf älteren Umschlägen steht die Nummer allein, ohne „ISBN“: vier Teile, drei Striche, sonst nichts
 _ALLEIN = re.compile(r"\d{1,5}[-‐-―]\d{1,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
 _ZEHNSTELLIG = rf"(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)"
-_ZEHN = re.compile(rf"SBN\W{{0,5}}{_ZEHNSTELLIG}")
+_ZEHN = re.compile(rf"{_WORT}\W{{0,5}}{_ZEHNSTELLIG}")
 # Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät. Nur in
 # derselben Zeile: Darunter kann eine Telefonnummer stehen
-_ZEHN_GESTOERT = re.compile(rf"SBN\D{{0,8}}{_ZEHNSTELLIG}")
+_ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
 
 
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor oder allein in
     einer Zeile, sonst ginge auch eine Telefonnummer durch."""
-    zeilen = [_EINS.sub("1", zeile) for zeile in zeilen]
+    zeilen = [_ALTE.sub(lambda t: t[0].translate(_ZIFFERN), zeile) for zeile in zeilen]
     text = "  ".join(zeilen)
     roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
     roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]

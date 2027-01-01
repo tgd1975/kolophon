@@ -67,6 +67,11 @@ def test_eine_alte_eins_sieht_aus_wie_ein_i(zeile):
     assert isbns_im_text([zeile]) == {"9783001000002"}
 
 
+@pytest.mark.parametrize("zeile", ["1sBN 3-00-0000S0-X", "ISBN 3-oo-0ooo50-X", "3-00-0000So-X"])
+def test_alte_ziffern_sehen_aus_wie_buchstaben(zeile):
+    assert isbns_im_text([zeile]) == {"9783000000508"}
+
+
 @pytest.mark.parametrize("zeile,erwartet", [
     ("ISBNzur3000000003", {ISBN}), ("ISBN  ab  3-00-000000-3", {ISBN}),
     ("ISBN siehe Seite 3000000003", set()), ("ISBNzur3000000004", set()),

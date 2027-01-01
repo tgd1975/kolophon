@@ -92,7 +92,7 @@ class Leser:
         if self.schaerfe.sucht:
             return "Einmal einstellen: Buch vor die Kamera, still halten"
         if zwei:
-            return "Zwei verschiedene ISBN im Bild"
+            return "Zwei verschiedene ISBN im Bild: die falsche zuhalten"
         if self.liegt:
             return "Gelesen – nächstes Buch"
         if self.schaerfe.vorlaeufig:
