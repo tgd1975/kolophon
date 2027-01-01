@@ -13,7 +13,7 @@ aus diesem Lötplan.
 | 2 | 5,1 kΩ, 1/4 W (R9, R10) | ohne sie gibt ein USB-C-Netzteil keine 5 V aus |
 | 1 | 220 kΩ, 1/8 W (R13) | damit es ganz unten nicht finster wird |
 | 1 | 100 Ω, 1/8 W (R14) | vor der Basis des Transistors |
-| 1 | Drehpoti B50K mit Drähten in Schwarz, Weiß und Grau (RV1) | stellt die Helligkeit ein |
+| 1 | Drehpoti B50K mit angelöteten Drähten in Schwarz, Weiß und Grau, am Ende je eine Steckbuchse (RV1) | stellt die Helligkeit ein |
 | 1 | Stiftleiste 3-polig, 2,54 mm | zum Anstecken des Potis |
 | 1 | NPN-Transistor BC546B (Q1) | – |
 | 1 | Elko 47 µF, mindestens 16 V (C1) | glättet das Licht |

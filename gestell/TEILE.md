@@ -80,7 +80,7 @@ Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) z
 
 ![Drehpoti, innere Scheibe, Mutter, Kartonwand und äußere Scheibe, auseinandergezogen](teile/poti-eingebaut.svg)
 
-Von außen gesehen, links ist das Innere des Kartons. Das Poti (R) wird mit seiner Mutter (M) an der inneren Scheibe (6)
+Auseinandergezogen und schräg von der Seite gesehen: links ist das Innere des Kartons, rechts außen. Das Poti (R) wird mit seiner Mutter (M) an der inneren Scheibe (6)
 festgeschraubt und mit ihr von innen an die Pappe (K) geklebt. Die Mutter verschwindet dabei im Loch der Pappe. Die äußere
 Scheibe (7) deckt das Loch ab.
 

@@ -53,9 +53,9 @@ assert k.is_watertight and len(k.split()) == 1
 k.export(d / "stl/abstandshalter.stl")
 print("abstandshalter.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")
 # Zwei Scheiben für das Drehpoti zum Ankleben. Die innere hat eine Aussparung für den Nippel, der das Poti gegen Verdrehen
-# sichert: nach Fotos 8,3 mm neben der Achse, 1,5 mm dick, 2,9 mm breit und bis zu 3 mm lang, rundum rund 1 mm Spiel nach
-# innen und außen
-NIPPEL, AUS = (6.5, 10.1), 3.4
+# sichert: nach Fotos 8,3 mm neben der Achse, 1,5 mm dick, 2,9 mm breit und bis zu 3 mm lang, Spiel radial je rund
+# 1 mm, in der Breite je 0,35 mm
+NIPPEL, AUS = (6.5, 10.1), 3.6
 k = trimesh.creation.annulus(r_min=3.5, r_max=15, height=2, sections=96)
 k.apply_translation([0, 0, 1])
 innen = trimesh.boolean.difference([k, kiste(NIPPEL[1] - NIPPEL[0], AUS, 6, (-sum(NIPPEL) / 2, 0, 1))])
