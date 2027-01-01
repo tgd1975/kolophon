@@ -2,7 +2,8 @@
 
 `offen/` wartet auf den Menschen oder den Server. Was der Server angenommen hat oder kennt, liegt
 in `gesendet/`, bis die Pipeline danach gelaufen ist (abgleich.py): Ein neuer Start wüsste sonst
-nichts davon. Endgültig Abgelehntes liegt in `abgelehnt/`.
+nichts davon. Endgültig Abgelehntes liegt in `abgelehnt/`. Hefte ohne ISBN liegen in `hefte/`,
+bis ein Mensch sie abhakt; sie werden nie gesendet.
 """
 import fcntl
 import json
@@ -12,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import IO
 
-_ORDNER = ("offen", "gesendet", "abgelehnt")
+_ORDNER = ("offen", "gesendet", "abgelehnt", "hefte")
 
 
 class Belegt(Exception):
@@ -93,11 +94,14 @@ class Warteschlange:
     def abgelehnt(self) -> list[dict]:
         return self._liste("abgelehnt")
 
-    def lege(self, eintrag: dict) -> None:
+    def hefte(self) -> list[dict]:
+        return self._liste("hefte")
+
+    def lege(self, eintrag: dict, ordner: str = "offen") -> None:
         with self._sperre:
             kennung = eintrag["kennung"]
-            _schreibe(self._datei("offen", kennung), json.dumps(eintrag, ensure_ascii=False, indent=1))
-            self._inhalt["offen"][kennung] = dict(eintrag)
+            _schreibe(self._datei(ordner, kennung), json.dumps(eintrag, ensure_ascii=False, indent=1))
+            self._inhalt[ordner][kennung] = dict(eintrag)
 
     def erledigt(self, kennung: str, abgelehnt: bool = False) -> None:
         ziel = "abgelehnt" if abgelehnt else "gesendet"
@@ -106,11 +110,11 @@ class Warteschlange:
             _sichere_ordner(self._ordner / ziel)
             self._inhalt[ziel][kennung] = self._inhalt["offen"].pop(kennung)
 
-    def entferne(self, kennung: str) -> None:
-        """Nur, was der Mensch verwirft."""
+    def entferne(self, kennung: str, ordner: str = "offen") -> None:
+        """Nur, was der Mensch verwirft oder abhakt; ein Heft auch, wenn es doch eine ISBN hat."""
         with self._sperre:
-            self._datei("offen", kennung).unlink(missing_ok=True)
-            self._inhalt["offen"].pop(kennung, None)
+            self._datei(ordner, kennung).unlink(missing_ok=True)
+            self._inhalt[ordner].pop(kennung, None)
 
     def vergiss(self, kennung: str) -> None:
         """Gesendetes, das im Bestand des Servers angekommen ist."""

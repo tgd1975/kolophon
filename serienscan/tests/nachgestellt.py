@@ -238,7 +238,8 @@ class Aufbau:
         self.sitzung.verbinde()
         self.kamera = kamera or Kunstkamera([LEER])
         self.betrieb = Kamerabetrieb(
-            konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [])
+            konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [],
+            hefte=self.sitzung)
         self.app = create_app(self.sitzung, self.betrieb, konfig, port=8765, zufall=ZUFALL)
 
     def seite(self, angemeldet=True):
@@ -266,11 +267,13 @@ class Welt:
         self.gefragt = []
         self.katalog = katalog or {}
         self.katalog_fragt = lambda isbn: self.katalog.get(isbn, [])  # ersetzbar: Ausfall, Eingriff
+        self.reihen, self.reihen_gefragt = {}, []  # ISSN: Name laut ZDB
         takt, nummern = itertools.count(), itertools.count(1)
         self.sitzung = Sitzung(
             Anschluss("http://127.0.0.1:8000", SCHLUESSEL, fern.sende),
             Warteschlange(ordner),
             nachschlagen=self._frage,
+            reihenname=self._reihe,
             hintergrund=self.spaeter.append,
             uhr=lambda: datetime(2027, 1, 1, 10, tzinfo=UTC) + timedelta(seconds=next(takt)),
             neue_kennung=lambda: kennung(7000 + next(nummern) + 100 * len(list(ordner.rglob("*.json")))),
@@ -279,6 +282,10 @@ class Welt:
     def _frage(self, isbn):
         self.gefragt.append(isbn)
         return self.katalog_fragt(isbn)
+
+    def _reihe(self, issn):
+        self.reihen_gefragt.append(issn)
+        return self.reihen.get(issn)
 
     def start(self, code="K01"):
         self.sitzung.verbinde()
