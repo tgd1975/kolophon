@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["trimesh", "manifold3d", "numpy", "scipy"]
 # ///
-"""Gegenstreifen für außen (mit Taschen für M4-Muttern) und Abstandshalter für den Köcher. Maße in mm, alles flach gedruckt."""
+"""Gegenstreifen für außen (mit Taschen für M4-Muttern), Abstandshalter für den Köcher und zwei Scheiben für ein Drehpoti.
+Maße in mm, alles flach gedruckt."""
 
 import json
 from pathlib import Path
@@ -51,3 +52,22 @@ k = trimesh.boolean.difference(
 assert k.is_watertight and len(k.split()) == 1
 k.export(d / "stl/abstandshalter.stl")
 print("abstandshalter.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")
+
+
+def scheibe(name, *loecher, aussen=50.0, dick=2.0):  # Löcher: (x, Durchmesser)
+    weg = []
+    for x, durchmesser in loecher:
+        c = trimesh.creation.cylinder(radius=durchmesser / 2, height=20, sections=72)
+        c.apply_translation([x, 0, 0])
+        weg.append(c)
+    k = trimesh.creation.cylinder(radius=aussen / 2, height=dick, sections=96)
+    k.apply_translation([0, 0, dick / 2])
+    k = trimesh.boolean.difference([k, *weg])
+    assert k.is_watertight and len(k.split()) == 1
+    k.export(d / "stl" / name)
+    print(name, np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")
+
+
+# zum Ankleben: außen hält die Scheibe das Poti (Gewinde M7, beidseitig Platz für die Nase gegen Verdrehen), innen ein Ring
+scheibe("potischeibe-aussen.stl", (0, 7.5), (-7.8, 3.5), (7.8, 3.5))
+scheibe("potischeibe-innen.stl", (0, 30.0))

@@ -29,7 +29,7 @@ gerechnet.
 | Platte | Teile | Zeit | Filament |
 |---|---|---:|---:|
 | Kamera | Köcher, 2 Gegenstreifen, Abstandshalter | 1 h 10 min | 42 g |
-| Licht | Halter, 2 Gegenstreifen | 1 h 05 min | 33 g |
+| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für ein Drehpoti | 1 h 10 min | 40 g |
 
 Ansichten und Erklärung aller Teile: [TEILE.md](TEILE.md). Die einzelnen STL-Dateien liegen in [stl/](stl/), schon so
 gedreht, wie sie gedruckt werden.

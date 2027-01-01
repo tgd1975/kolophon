@@ -30,7 +30,13 @@ pre { background: #f4f4f4; padding: 2mm; font-size: 7.5pt; white-space: pre-wrap
 
 def seite(datei, kennung):
     ort = (d / datei).parent
-    h = markdown.markdown((d / datei).read_text(), extensions=["tables", "sane_lists", "toc", "fenced_code"], tab_length=3)
+    anker = lambda s, _: re.sub(r"[^\w\- ]", "", s.lower()).replace(" ", "-")  # wie auf GitHub
+    h = markdown.markdown(
+        (d / datei).read_text(),
+        extensions=["tables", "sane_lists", "toc", "fenced_code"],
+        extension_configs={"toc": {"slugify": anker}},
+        tab_length=3,
+    )
 
     def verweis(m):
         ziel, _, anker = m[1].partition("#")
@@ -54,6 +60,8 @@ def seite(datei, kennung):
 with tempfile.TemporaryDirectory(dir=d) as t:  # im Ordner selbst, damit Chrome es auch aus einer Sandbox lesen darf
     quelle = Path(t) / "scan-karton.html"
     inhalt = "".join(seite(*s) for s in TEILE.items())
+    fehlt = set(re.findall(r'href="#([^"]+)"', inhalt)) - set(re.findall(r'id="([^"]+)"', inhalt))
+    assert not fehlt, f"Verweise ohne Ziel: {fehlt}"
     quelle.write_text(
         f'<!doctype html><html lang="de-AT"><meta charset="utf-8"><title>Scan-Karton</title><style>{STIL}</style>{inhalt}</html>'
     )

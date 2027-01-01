@@ -68,10 +68,6 @@ Löcher heißen wie auf dem Brett: B26 ist Reihe B, Nummer 026.
    verbunden, also nimm das, in das das mittlere Bein passt. Die Enden sind die zwei Beine, zwischen denen das Messgerät
    in jeder Stellung rund 10 kΩ zeigt. In welche Richtung es heller wird, hängt vom Poti ab.
 
-Soll sich die Helligkeit später von außen stellen lassen, führen drei Litzen aus denselben Löchern zu einem Drehpoti an
-einer beliebigen Stelle im Karton. Das geht mit 10 kΩ oder mit 50 kΩ (Aufdruck B50K), bei 50 kΩ bekommt R13 dann 220 kΩ.
-1 MΩ (B1M) geht nicht.
-
 ## Messen, bevor Strom drankommt
 
 | Zwischen | Soll |
@@ -86,3 +82,15 @@ einer beliebigen Stelle im Karton. Das geht mit 10 kΩ oder mit 50 kΩ (Aufdruck
 Danach USB-C anstecken: Alle zehn LEDs leuchten und lassen sich von rund 10 % bis voll
 verstellen. Voll aufgedreht brauchen sie zusammen rund 0,05 A. Danach geht es
 in der Anleitung für den Karton unter [Bauen](../README.md#bauen) weiter, Schritt 3.
+
+## Drehpoti außen statt Trimmpoti
+
+Das Poti sitzt dann mit zwei gedruckten, [angeklebten Scheiben](../TEILE.md#6-und-7--scheiben-zum-ankleben) in der Kartonwand und das
+Trimmpoti entfällt. Drei isolierte Litzen führen aus seinen Löchern dorthin. Auf die Achse gesehen, Anschlüsse nach unten:
+D15 zum rechten, E15 zum mittleren, F15 zum linken Anschluss. Dann wird es nach rechts heller.
+
+| Aufdruck | Geht es? |
+|---|---|
+| B10K | ja, R13 bleibt bei 47 kΩ |
+| B50K | ja, aber R13 mit 220 kΩ einlöten, sonst regelt nur die halbe Drehung. Beim Messen zeigt F15 dann 220 kΩ |
+| B1M | nein, viel zu hochohmig für den Transistor |

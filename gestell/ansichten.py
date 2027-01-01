@@ -283,3 +283,24 @@ bild(
 )
 g = trimesh.load(d / "stl/gegenstreifen-licht.stl")
 bild("gegenstreifen-licht", [(g, DRUCK)], [("A", (H["LOCH_Y"], 0, 2), (60, -50))], az=-65, el=40, px=2.8)
+
+# Drehpoti von außen gesehen, auseinandergezogen: Ring innen, dann die Pappe (weggelassen), Scheibe außen, Poti
+ring, scheibe = (trimesh.load(d / f"stl/potischeibe-{n}.stl") for n in ("innen", "aussen"))
+for m, x in ((ring, 0), (scheibe, 40)):
+    m.apply_transform(np.array([[0, 0, 1, x], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]))
+drehpoti = [
+    quer(x0, x1, 0, 0, r, n) for x0, x1, r, n in ((12, 21, 8.3, 40), (21, 28, 3.5, 40), (28, 43, 3, 40), (62, 64, 5.5, 6))
+]
+bild(
+    "potischeiben",
+    [(ring, DRUCK), (scheibe, DRUCK), *[(m, METALL) for m in drehpoti]],
+    [
+        ("6", (42, 14, 14), (60, -50)),
+        ("7", (2, -19, -8), (-60, 40)),
+        ("R", (17, 0, 8.3), (-30, -110)),
+        ("M", (64, 0, -3), (40, 80)),
+    ],
+    az=-35,
+    el=25,
+    achsen=[((-10, 0, 0), (75, 0, 0))],
+)
