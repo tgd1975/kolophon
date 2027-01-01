@@ -282,5 +282,50 @@ bild(
 )
 g = trimesh.load(d / "stl/gegenstreifen-licht.stl")
 bild("gegenstreifen-licht", [(g, DRUCK)], [("A", (H["LOCH_Y"], 0, 2), (60, -50))], az=-65, el=40, px=2.8)
-g = trimesh.load(d / "stl/scheibe-poti.stl")
-bild("scheibe-poti", [(g, DRUCK)], [], az=-65, el=40)
+g, h = trimesh.load(d / "stl/scheibe-poti-innen.stl"), trimesh.load(d / "stl/scheibe-poti-aussen.stl")
+bild("scheibe-poti-innen", [(g, DRUCK)], [("A", (-8.3, 0, 2), (-50, -40))], az=-65, el=40)
+bild("scheibe-poti-aussen", [(h, DRUCK)], [], az=-65, el=40)
+
+
+# Drehpoti, auseinandergezogen: x zeigt aus dem Karton hinaus, Anschlüsse nach unten, der Nippel von außen gesehen links
+def quader(x0, x1, y0, y1, z0, z1):
+    b = trimesh.creation.box([x1 - x0, y1 - y0, z1 - z0])
+    b.apply_translation([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])
+    return b
+
+
+def scheibe(m, x):  # aufstellen: die Aussparung bleibt bei -y
+    m = m.copy()
+    m.apply_transform(np.array([[0, 0, 1, x], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]]))
+    return m
+
+
+PAPPE, LEITER, SCHWARZ, WEISS, GRAU = (222, 184, 135), (150, 80, 45), (50, 50, 50), (250, 250, 250), (150, 150, 150)
+pappe = trimesh.boolean.difference([quader(64, 71, -21, 21, -21, 21), quer(60, 75, 0, 0, 10)])
+bild(
+    "poti-eingebaut",
+    [
+        (quer(-10, -2, 0, 0, 8.4), METALL),
+        (quader(-2, -0.5, -8.2, 8.2, -14, 0), LEITER),
+        *[(quader(-3.5, -2, y - 1, y + 1, -17, -11), f) for y, f in ((-5, GRAU), (0, WEISS), (5, SCHWARZ))],
+        (quer(-0.5, 7.5, 0, 0, 3.5), METALL),
+        (quer(7.5, 17.5, 0, 0, 3.1), METALL),
+        (quader(-0.5, 2.8, -9, -7.5, -1.45, 1.45), METALL),
+        (scheibe(g, 23), DRUCK),
+        (trimesh.boolean.difference([quer(41, 43, 0, 0, 5.8, 6), quer(38, 46, 0, 0, 3.5)]), METALL),
+        (pappe, PAPPE),
+        (scheibe(h, 89), DRUCK),
+    ],
+    [
+        ("R", (-6, -8, 2), (-40, -50)),
+        ("N", (1.5, -9, 0), (-20, 90)),
+        ("6", (25, -11, 8), (-10, -60)),
+        ("M", (43, -3, 4), (-10, -85)),
+        ("K", (71, -15, 15), (-10, -70)),
+        ("7", (91, 0, 11), (40, -60)),
+    ],
+    az=-58,
+    el=20,
+    px=4,
+    achsen=[((17.5, 0, 0), (103, 0, 0))],
+)

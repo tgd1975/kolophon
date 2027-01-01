@@ -24,7 +24,7 @@ BETT, SCHRITT, RAND, GESPERRT = 256.0, 256.0 * 1.2, 6.0, (18.0, 28.0)  # gesperr
 # je Platte: (STL, x, y) der linken vorderen Ecke auf dem Bett
 PLATTEN = [
     ("Kamera", [("koecher", 30, 55), ("gegenstreifen-kamera", 110, 55, 90), ("gegenstreifen-kamera", 135, 55, 90), ("abstandshalter", 160, 55, 90)]),
-    ("Licht", [("halter", 30, 30), ("gegenstreifen-licht", 120, 30, 90), ("gegenstreifen-licht", 145, 30, 90), ("scheibe-poti", 175, 30), ("scheibe-poti", 175, 70)]),
+    ("Licht", [("halter", 30, 30), ("gegenstreifen-licht", 120, 30, 90), ("gegenstreifen-licht", 145, 30, 90), ("scheibe-poti-innen", 175, 30), ("scheibe-poti-aussen", 175, 70)]),
 ]
 NS = uuid.UUID("5c0e9a52-3a0c-4b6f-9d0e-6b617274206e")
 uid = lambda *k: str(uuid.uuid5(NS, "/".join(map(str, k))))

@@ -9,18 +9,18 @@ aus diesem Lötplan.
 | Menge | Teil | Hinweis |
 |---:|---|---|
 | 10 | LED weiß 3 mm, XL-304UWC | klar, 30°, LCSC C2895459 |
-| 10 | 270 Ω, 1/8 W (R1–R8, R11, R12) | nicht kleiner, sonst wird es dem Transistor zu viel |
+| 10 | 330 Ω, 1/8 W (R1–R8, R11, R12) | nicht 220 Ω, das belastet den Transistor zu stark |
 | 2 | 5,1 kΩ, 1/4 W (R9, R10) | ohne sie gibt ein USB-C-Netzteil keine 5 V aus |
 | 1 | 220 kΩ, 1/8 W (R13) | damit es ganz unten nicht finster wird |
 | 1 | 100 Ω, 1/8 W (R14) | vor der Basis des Transistors |
-| 1 | Drehpoti B50K, Gewinde M7 (RV1) | stellt die Helligkeit ein |
+| 1 | Drehpoti B50K mit angelöteten Drähten in Schwarz, Weiß und Grau, am Ende je eine Steckbuchse (RV1) | stellt die Helligkeit ein |
+| 1 | Stiftleiste 3-polig, 2,54 mm | zum Anstecken des Potis |
 | 1 | NPN-Transistor BC546B (Q1) | – |
 | 1 | Elko 47 µF, mindestens 16 V (C1) | glättet das Licht |
 | 1 | USB-C-Platine Soldered 333011 mit Stiftleiste 8-polig (J1) | – |
 | 1 | Lochbrett 7 × 9 cm, 24 × 30 Löcher (A–X, 001–030), ein Lötauge je Loch | nicht zuschneiden |
 | 35 cm | blanker Draht, etwa 0,6 mm | für unten |
 | 5 cm | isolierter Draht | für oben |
-| 3 × 20 cm | dünne Litze, drei Farben | zum Drehpoti |
 
 ## Schritt für Schritt
 
@@ -36,7 +36,7 @@ Brett quer legen: **Reihe A oben, 030 rechts.** Zum Löten über die lange Kante
 Ab jetzt jedes Bein gleich nach dem Einsetzen unten anlöten und knapp abzwicken, nur das lange LED-Bein bleibt vorerst lang.
 Abgezwickte Widerstandsbeine aufheben.
 
-### Schritt 2: Zehn Widerstände 270 Ω
+### Schritt 2: Zehn Widerstände 330 Ω
 
 ![Zehn Widerstände](schritte/2-vorwiderstaende.svg)
 
@@ -82,12 +82,20 @@ Platine umgekehrt, nicht löten.
 
 **Der helle Streifen mit dem Minus schaut zu Reihe X.** Verkehrt herum geht der Elko kaputt.
 
-### Schritt 9: Drehpoti
+### Schritt 9: Stiftleiste für das Drehpoti
 
-![Drehpoti](schritte/9-drehpoti.svg)
+![Stiftleiste und Farben der Drähte](schritte/9-drehpoti.svg)
 
-Die Farben der Litzen sind egal, nur die Löcher müssen stimmen. Das Poti mit den Anschlüssen nach unten halten. Sind P15 und R15
-vertauscht, wird es nur nach links statt nach rechts heller.
+Die Stiftleiste in P15, Q15 und R15 einlöten, die langen Stifte nach oben. Die Drähte des Potis werden nur angesteckt:
+
+| Draht | Stift |
+|---|---|
+| Schwarz | P15, den LEDs am nächsten |
+| Weiß | Q15 |
+| Grau | R15 |
+
+**Schwarz ist hier Plus, nicht Minus.** Sind Schwarz und Grau vertauscht, geht nichts kaputt, es wird nur nach links statt nach
+rechts heller.
 
 ### Schritt 10: Minus verbinden
 
@@ -108,7 +116,7 @@ einen anderen; berühren sich Rot und Schwarz, ist das ein Kurzschluss.
 
 ![Messpunkte auf der Lötseite](schritte/12-messen.svg)
 
-Poti angelötet, USB nicht angesteckt:
+Poti angesteckt, USB nicht:
 
 | Zwischen | Soll |
 |---|---|
@@ -121,8 +129,8 @@ Poti angelötet, USB nicht angesteckt:
 | R15 und T26 | rund 220 kΩ; fängt niedrig an und steigt rund eine halbe Minute lang |
 
 Danach USB-C anstecken: Alle zehn LEDs leuchten. Nach rechts gedreht wird es heller, voll aufgedreht brauchen sie zusammen rund
-0,05 A. Der Kondensator lädt sich erst auf, daher geht das Licht bei kleiner Helligkeit erst nach rund 5 Sekunden an. In der
-Mittelstellung ist es nur mehr rund ein Fünftel so hell, geregelt wird vor allem in der rechten Hälfte.
+0,04 A. Der Kondensator lädt sich erst auf, daher geht das Licht bei kleiner Helligkeit erst nach rund 5 Sekunden an. In der
+Mittelstellung ist es nur mehr rund ein Viertel so hell, geregelt wird vor allem in der rechten Hälfte.
 
 Weiter geht es in der Anleitung für den Karton unter [Bauen](../README.md#bauen), Schritt 3.
 

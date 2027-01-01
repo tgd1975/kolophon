@@ -63,7 +63,7 @@ def plan():
     wire("CC1", f"N{USB}", "N22")
     wire("CC2", f"S{USB}", "S24")
     wire("GND", "T24", "W24")
-    # Dimmer: Transistor mit Beinen in O19 (Kollektor), P20 (Basis), O21 (Emitter), Litzen zum Drehpoti in P15 bis R15
+    # Dimmer: Transistor mit Beinen in O19 (Kollektor), P20 (Basis), O21 (Emitter), Stiftleiste fürs Drehpoti in P15 bis R15
     b.append(f'Q1 = {{ at = "{h("O19")}", rot = 0 }}')
     b.append(f'RV1 = {{ at = "{h("P15")}", rot = 0 }}')
     b.append(f'R14 = {{ at = "{h("Q16")}", rot = 0, span = 4 }}')
