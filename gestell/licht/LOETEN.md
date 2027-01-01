@@ -33,6 +33,9 @@ Löcher heißen wie auf dem Brett: M26 ist Reihe M, Nummer 026. Im Bild ist das 
 Die vier Ecklöcher auf 3 mm aufbohren, sie haben rund 2,6 mm. Die Bauteile kommen auf die Seite mit dem weißen Aufdruck. Das
 Brett quer legen: **Reihe A oben, 030 rechts.** Zum Löten über die lange Kante umdrehen, dann bleibt 030 rechts.
 
+Ab jetzt jedes Bein gleich nach dem Einsetzen unten anlöten und knapp abzwicken, nur das lange LED-Bein bleibt vorerst lang.
+Abgezwickte Widerstandsbeine aufheben.
+
 ### Schritt 2: Zehn Widerstände 270 Ω
 
 ![Zehn Widerstände](schritte/2-vorwiderstaende.svg)
@@ -90,7 +93,8 @@ vertauscht, wird es nur nach links statt nach rechts heller.
 
 ![Minus auf der Lötseite](schritte/10-minus.svg)
 
-Ab hier wird auf der Lötseite gearbeitet. Blanken Draht gerade über die Lötaugen legen und an jedem Bein anlöten.
+Ab hier kommen die Drähte auf die Lötseite. Blanken Draht gerade über die Lötaugen legen und anlöten: **an jedem Bein, an jedem
+Drahtende und überall, wo sich zwei Drähte treffen.** Das gilt auch für Schritt 11.
 
 ### Schritt 11: Plus und die kurzen Stücke
 
@@ -114,7 +118,7 @@ Poti angelötet, USB nicht angesteckt:
 | M26 und N26 | kein Piepsen |
 | M26 und D2 (Plus für die LEDs) | kein Piepsen |
 | P15 und R15 (Enden des Potis) | rund 50 kΩ |
-| R15 und T26 | rund 220 kΩ, der Wert braucht ein paar Sekunden |
+| R15 und T26 | rund 220 kΩ; fängt niedrig an und steigt rund eine halbe Minute lang |
 
 Danach USB-C anstecken: Alle zehn LEDs leuchten. Nach rechts gedreht wird es heller, voll aufgedreht brauchen sie zusammen rund
 0,05 A. Der Kondensator lädt sich erst auf, daher geht das Licht bei kleiner Helligkeit erst nach rund 5 Sekunden an. In der

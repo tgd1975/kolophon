@@ -81,8 +81,8 @@
 <circle cx="232.2" cy="315.2" r="3.2" fill="#1f5fa8"/>
 <circle cx="272.2" cy="425.2" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
 <text x="272.2" y="431.2" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">S</text>
-<path d="M232.0 261.7L252.0 111.7" stroke="#1f5fa8" stroke-width="1.6"/>
+<path d="M232.0 261.7L382.0 301.7" stroke="#1f5fa8" stroke-width="1.6"/>
 <circle cx="232.0" cy="261.7" r="3.2" fill="#1f5fa8"/>
-<circle cx="252.0" cy="111.7" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
-<text x="252.0" y="117.7" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">U</text>
+<circle cx="382.0" cy="301.7" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="382.0" y="307.7" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">U</text>
 </svg>

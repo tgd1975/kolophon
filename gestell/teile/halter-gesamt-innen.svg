@@ -86,10 +86,10 @@
 <circle cx="259.0" cy="361.2" r="3.2" fill="#1f5fa8"/>
 <circle cx="289.0" cy="481.2" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
 <text x="289.0" y="487.2" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">S</text>
-<path d="M258.7 299.5L348.7 189.5" stroke="#1f5fa8" stroke-width="1.6"/>
+<path d="M258.7 299.5L353.7 394.5" stroke="#1f5fa8" stroke-width="1.6"/>
 <circle cx="258.7" cy="299.5" r="3.2" fill="#1f5fa8"/>
-<circle cx="348.7" cy="189.5" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
-<text x="348.7" y="195.5" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">U</text>
+<circle cx="353.7" cy="394.5" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="353.7" y="400.5" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f5fa8">U</text>
 <path d="M188.4 298.2L198.4 448.2" stroke="#1f5fa8" stroke-width="1.6"/>
 <circle cx="188.4" cy="298.2" r="3.2" fill="#1f5fa8"/>
 <circle cx="198.4" cy="448.2" r="14" fill="#fff" stroke="#1f5fa8" stroke-width="1.6"/>

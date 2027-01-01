@@ -51,7 +51,7 @@ Kante am offenen Rand, an der die Laschen umklappen.
    sonst steht der Stecker dem Schraubendreher im Weg.
 5. Drehpoti in die Vorderwand setzen, neben den Lichthalter auf die Seite ohne USB-Buchse. Die Zeichnung zeigt einen
    Vorschlag, die Stelle ist frei. Ein Loch mit 7 mm machen, innen und außen je eine Scheibe aufkleben, das Poti von innen durchstecken und
-   außen festschrauben. Das Gewinde muss durch 11 mm reichen; ist es kürzer, das Loch 20 mm groß machen und beide
+   außen festschrauben. Steht neben dem Gewinde eine kleine Nase vor, sie vorher abzwicken. Das Gewinde muss durch 11 mm reichen; ist es kürzer, das Loch 20 mm groß machen und beide
    Scheiben außen übereinander daraufkleben, dann sind es nur 4 mm.
 6. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit
    Muttern. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Der Abstandshalter zwischen Falz und Köcher
@@ -82,8 +82,8 @@ for s in halter koecher kleinteile platine loetbilder zeichne druckprojekt ansic
 
 `druckprojekt.py` braucht die Profile von Bambu Studio (Flatpak); mit `--slicen` slict es beide Platten zur Probe.
 Das prüft nur die Kommandozeile. Die Oberfläche von Bambu Studio ist strenger: die neue Datei dort einmal öffnen.
-`scan-karton.3mf` nur so erzeugen und nicht aus Bambu Studio gespeichert einchecken: Dabei können persönliche Angaben
-hineinkommen, die kein Hook erkennt.
+`scan-karton.3mf` nur so erzeugen und nicht aus Bambu Studio gespeichert einchecken, sonst können persönliche Angaben
+hineinkommen.
 
 `platine.py` schreibt den Lötplan als Daten, `loetbilder.py` zeichnet daraus die Bilder je Lötschritt. Nach einer Änderung in
 `gestell/licht/` `edakit check`, `edakit sim` und `edakit perfboard` zum Prüfen ausführen, dann `edakit schematic draw` und

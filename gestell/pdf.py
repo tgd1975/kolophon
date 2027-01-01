@@ -22,6 +22,7 @@ img { display: block; max-width: 100%; max-height: 105mm; margin: auto }
 .teile img { max-height: 56mm } .loeten li { margin: 0.3mm 0; line-height: 1.35 } .loeten h2 { margin-top: 5mm } .loeten img { width: 100%; max-height: 215mm }
 #loeten-schaltplan, #loeten-schritt-für-schritt { break-before: page }
 .loeten h3 + p, .loeten h3 + p + p { break-inside: avoid } .loeten p:has(img) { break-after: avoid }
+.loeten img[src*="12-messen"] { max-height: 90mm } .karton { line-height: 1.38 }
  .quer { page: quer; text-align: center } .quer img { max-height: 180mm; width: 100% }
 table { border-collapse: collapse; margin: 3mm 0 } th, td { border: 1px solid #bbb; padding: 1mm 2.5mm; text-align: left }
 tr { break-inside: avoid } th { background: #f0f0f0 } a { color: #1f5fa8; text-decoration: none }

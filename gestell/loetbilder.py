@@ -209,9 +209,7 @@ unter_brett = lambda y=KOPF + TIEF + 4.5: text(3, y, "Oberseite: Reihe A oben, 0
 
 
 def schnitt(x, y, breite):  # Brett von der Seite, Oberkante bei y
-    return kasten(x, y, breite, 1.6, "#f3d3a8", "#7d4a22", 0.3) + "".join(
-        linie(x + 3 + i * 7, y + 1.6, x + 3 + i * 7, y + 1.6, "#000", 0) for i in range(2)
-    )
+    return kasten(x, y, breite, 1.6, "#f3d3a8", "#7d4a22", 0.3)
 
 
 def ringbild(x, y, wert, s=1.0):  # Widerstand groß, liegend
@@ -380,7 +378,7 @@ s = Seite(aktiv=[p for p, _, _ in POTI])
 s.fertig("vor", "rest", "isoliert", "led", "transistor", "usb", "elko")
 for i, (p, _, f) in enumerate(POTI):
     x, y = s(p)
-    s.z.append(zug([(x, y), (x - 9 - i * 2.5, y + 0), (x - 9 - i * 2.5, TIEF + 2)], f, 0.9) + kreis(x, y, 0.8, f, "none", 0))
+    s.z.append(zug([(x, y), (x - 9 - i * 2.5, y + 0), (x - 9 - i * 2.5, TIEF - 1)], f, 0.9) + kreis(x, y, 0.8, f, "none", 0))
     s.marke(p, 3.6, 0, f)
 
 
@@ -439,7 +437,7 @@ s, sel = loetseite(lambda n: n == "GND")
 enden(s, sel, {"T19": (-3.6, 0), "T28": (3.6, 0), "J27": (3.4, -2), "T27": (3, 2.6), "J2": (-3.6, 0), "J29": (3.6, 0), "T24": (-2, 2.8), "W24": (-3.8, 0)})
 bild("10-minus", 175, 84, KOPFZEILE("Lötseite: Minus, vier blanke Drähte"), gruppe(4, KOPF, s), FUSS,
      *[strich(20 + i * 8, SCHWARZ, f"{name(w[1])} bis {name(w[2])}") for i, w in enumerate(sorted(sel, key=lambda w: -abs(w[1][0] - w[2][0])))],
-     kreis(115.5, 56, 0.95 * 1.4, "#d9dde2", "#555", 0.3), text(122, 57, "Bein eines Bauteils", 2.9), zeilen(112, 65, "Jeden Draht an allen Beinen\nanlöten, über die er läuft.", 2.9))
+     kreis(115.5, 56, 0.95 * 1.4, "#d9dde2", "#555", 0.3), text(122, 57, "Bein eines Bauteils", 2.9), zeilen(112, 65, "Anlöten: an jedem Bein, an\njedem Drahtende und wo sich\nzwei Drähte treffen.", 2.9))
 
 s, sel = loetseite(lambda n: n != "GND", lambda n: n == "GND")
 enden(s, sel, {"M26": (3, 0), "M14": (-2.9, 0), "M15": (0, 2.2), "P15": (-2.9, 0), "M19": (0, 2.2), "O19": (-2.9, 0), "N21": (-2.8, 0), "O21": (0, -2.2), "N26": (3, 0), "N22": (1.9, -2), "S26": (3, 0), "S24": (-2.9, 0),
