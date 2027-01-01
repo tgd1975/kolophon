@@ -45,9 +45,26 @@ standard = ["openlibrary"]
 [dnb]
 abstand_sekunden = 1.0
 
+# Woran der Einband in den Angaben eines Katalogs zu erkennen ist: ganze Wörter, ohne Unterschied von
+# Groß und Klein. Nennt eine Ausgabe Wörter beider Listen, bleibt der Einband leer. Je Katalog, weil
+# „kart.“ deutsch weich und „cart.“ französisch fest ist. Open Library liefert keine solche Angabe.
+[dnb.einband]
+gebunden = [
+  "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
+  "gewebe", "ldr", "leder", "hardcover", "hardback", "hbk",
+]
+broschiert = [
+  "broschiert", "brosch", "br", "broschur", "kart", "kartoniert", "taschenbuch", "paperback", "softback", "softcover",
+  "pbk",
+]
+
 # BnF: SRU ohne Anmeldung, Metadaten unter der Licence ouverte (bnf.fr, Service SRU).
 [bnf]
 abstand_sekunden = 1.0
+
+[bnf.einband]
+gebunden = ["rel", "relié", "cart", "cartonné"]
+broschiert = ["br", "broché"]
 
 # Open Library: ohne Kennung mit Kontaktadresse höchstens 1 Abfrage je Sekunde, Zwischenspeichern
 # erwünscht, keine Massenabfragen (openlibrary.org/developers/api).

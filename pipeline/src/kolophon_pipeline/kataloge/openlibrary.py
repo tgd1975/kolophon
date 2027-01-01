@@ -40,3 +40,15 @@ class OpenLibrary:
             return saetze
         except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
             raise ValueError("keine Antwort von Open Library") from None
+
+    def weitere(self, antwort: str, hoechstens: int) -> bool:
+        """`numFound` zählt Werke, dasjenige unter `editions` die passenden Ausgaben eines Werks, von
+        denen nur eine genommen wird."""
+        try:
+            daten = json.loads(antwort)
+            werke = daten["docs"]
+            if daten.get("numFound", 0) > min(len(werke), hoechstens):
+                return True
+            return any(werk.get("editions", {}).get("numFound", 0) > 1 for werk in werke[:hoechstens])
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            return False

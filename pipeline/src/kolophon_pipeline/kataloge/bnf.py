@@ -2,12 +2,15 @@
 import re
 from urllib.parse import urlencode
 
-from .basis import Suche, satz, suchtext, xml
+from kolophon_core.isbn import isbn13
+
+from .basis import Suche, ausstattung, satz, suchtext, weitere_sru, xml
 
 _SRW = "{http://www.loc.gov/zing/srw/}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
 # Nur am Anfang einer Folge von Leerzeichen ansetzen, sonst wächst die Zeit mit ihrem Quadrat
 _KLAMMER = re.compile(r"(?<!\s)\s*+\([^()]*\)")
+_ZUSATZ = re.compile(r"\(([^()]*)\)")  # hinter einer ISBN etwa der Einband
 _ROLLEN = {"auteur du texte": "autoren", "traducteur": "uebersetzer", "illustrateur": "illustratoren"}
 
 
@@ -31,6 +34,9 @@ class Bnf:
             raise ValueError("keine SRU-Antwort")
         return [self._satz(d) for d in wurzel.iter(f"{_SRW}recordData")]
 
+    def weitere(self, antwort: str, hoechstens: int) -> bool:
+        return weitere_sru(antwort, f"{_SRW}recordData", hoechstens)
+
     def _satz(self, daten) -> dict:
         def werte(name):
             return [e.text.strip() for e in daten.iter(f"{_DC}{name}") if e.text and e.text.strip()]
@@ -49,7 +55,7 @@ class Bnf:
         nummer = next((k.partition("ark:/")[2] for k in kennungen if "ark:/" in k), None)
         titel = next(iter(werte("title")), "")
         verlag = next(iter(werte("publisher")), "")
-        return satz(
+        ergebnis = satz(
             "bnf", nummer, **personen,
             titel=titel.split(" / ")[0],
             verlag=_KLAMMER.sub("", verlag),
@@ -58,3 +64,13 @@ class Bnf:
             sprache=next(iter(werte("language")), None),
             themen=werte("subject"),
         )
+        einband = []
+        for kennung in kennungen:
+            if kennung.startswith("ISBN"):
+                eigene = isbn13(_ZUSATZ.sub("", kennung.removeprefix("ISBN")).strip(" :"))
+                if eigene is None or ergebnis["isbn"] in (None, eigene):
+                    einband += _ZUSATZ.findall(kennung)
+        # Etwa „1 vol. (320 p.) : ill. ; 21 cm“: vorne der Umfang, hinter dem letzten Strichpunkt die Höhe
+        formate = werte("format")
+        masse = [f.rpartition(";")[2] for f in formate if ";" in f]
+        return ergebnis | ausstattung(einband=einband, umfang=formate, masse=masse)

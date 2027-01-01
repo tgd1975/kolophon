@@ -1,5 +1,5 @@
 """Einträge für den Posteingang: Fotos, Böden, Kästen, Bücher und offene Vormerkungen."""
-from .. import bestand, ids, zeit
+from .. import ausgaben, bestand, ids, zeit
 from ..bestand import Bestand
 from ..exemplar import Exemplar, standorte
 from ..kontext import Kontext
@@ -85,7 +85,8 @@ def _boeden_und_kaesten(k: Kontext, b: Bestand) -> list[tuple]:
     return boeden + kaesten
 
 
-def _kandidat(zeile: dict, begruendung: str | None) -> dict:
+def _kandidat(zeile: dict, begruendung: str | None, ausstattung: dict) -> dict:
+    """`ausstattung`: je Ausgabe, woran man sie erkennt; Unbekanntes fehlt."""
     return {
         "ausgabe": zeile["ausgabe"], "quelle": zeile["quelle"],
         "katalognummer": angaben.text(zeile["katalognummer"]),
@@ -93,6 +94,7 @@ def _kandidat(zeile: dict, begruendung: str | None) -> dict:
         "verlag": angaben.text(zeile["verlag"]), "auflage": angaben.text(zeile["auflage"]),
         "erscheinungsjahr": zeile["erscheinungsjahr"], "isbn": zeile["isbn"],
         "sprache": angaben.sprache(zeile["sprache"]), "begruendung": angaben.text(begruendung),
+        **ausstattung.get(zeile["ausgabe"], {}),
     }
 
 
@@ -106,17 +108,17 @@ def _wert(e: Exemplar, feld: str, gelesen: str):
     return "; ".join(wert) if isinstance(wert, (tuple, list)) else wert
 
 
-def _buch(b: Bestand, e: Exemplar) -> tuple:
+def _buch(b: Bestand, e: Exemplar, ausstattung: dict) -> tuple:
     w = e.wahl
     begruendung = {w.kandidaten[w.gewaehlt]["ausgabe"]: w.begruendung} if w.gewaehlt is not None else {}
     vorschlaege = []
     if e.erkennung != "sicher" and not e.bestaetigt:
         reihenfolge = sorted(range(len(w.kandidaten)), key=lambda i: (i != w.gewaehlt, i))
-        vorschlaege = [_kandidat(w.kandidaten[i], begruendung.get(w.kandidaten[i]["ausgabe"]))
+        vorschlaege = [_kandidat(w.kandidaten[i], begruendung.get(w.kandidaten[i]["ausgabe"]), ausstattung)
                        for i in reihenfolge]
     ausgabe = b.ausgaben.get(e.ausgabe)
     ort = standorte(e)[-1]
-    return ("buch", e.kennung, e.zeit, {
+    daten = {
         "exemplar": e.kennung, "aufnahme": e.aufnahme, "standort": angaben.standort(ort),
         "erkennung": e.erkennung, "bestaetigt": e.bestaetigt,
         "autor": angaben.text(_wert(e, "autoren", "autor")),
@@ -124,9 +126,13 @@ def _buch(b: Bestand, e: Exemplar) -> tuple:
         "verlag": angaben.text(_wert(e, "verlag", "verlag")),
         "sprache": angaben.sprache(e.wert("sprache")),
         "schrift": angaben.schrift(e.wert("schrift")),
-        "ausgabe": ausgabe and _kandidat(ausgabe, begruendung.get(e.ausgabe)),
+        "ausgabe": ausgabe and _kandidat(ausgabe, begruendung.get(e.ausgabe), ausstattung),
         "vorschlaege": vorschlaege, "vorgemerkt": e.vorgemerkt, "ruecken_bild": e.ruecken_sha256,
-    })
+    }
+    # Nur wenn es zutrifft: Sonst bekäme jede gespeicherte Rückmeldung eine neue Nummer
+    if vorschlaege and w.weitere:
+        daten["mehr_ausgaben"] = True
+    return "buch", e.kennung, e.zeit, daten
 
 
 def _vormerkungen(b: Bestand) -> list[tuple]:
@@ -148,5 +154,6 @@ def _vormerkungen(b: Bestand) -> list[tuple]:
 def lauf(k: Kontext) -> None:
     b = bestand.holen(k)
     soll = _fotos(k, b) + _boeden_und_kaesten(k, b)
-    soll += [_buch(b, b.exemplare[n]) for n in sorted(b.exemplare)]
+    ausstattung = ausgaben.ausstattungen(k.kataloge.gespeicherte_saetze(), k.konfig.kataloge)
+    soll += [_buch(b, b.exemplare[n], ausstattung) for n in sorted(b.exemplare)]
     nummern.fortschreiben(k, "rueckmeldungen", soll + _vormerkungen(b))

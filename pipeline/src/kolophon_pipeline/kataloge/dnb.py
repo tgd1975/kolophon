@@ -1,10 +1,14 @@
 """Deutsche Nationalbibliothek über SRU, Antworten in MARC21-XML."""
 from urllib.parse import urlencode
 
-from .basis import Suche, satz, suchtext, text, xml
+from kolophon_core.isbn import isbn13
+
+from .basis import Suche, ausstattung, satz, suchtext, text, weitere_sru, xml
 
 _SRW = "{http://www.loc.gov/zing/srw/}"
 _MARC = "{http://www.loc.gov/MARC21/slim}"
+# In 653: nur diese Einträge beschreiben die Form des Buchs, andere die Warengruppe oder den Inhalt
+_PRODUKTFORM = ("(Produktform)", "(VLB-PF)")
 
 
 class Dnb:
@@ -27,6 +31,9 @@ class Dnb:
         if wurzel.tag != f"{_SRW}searchRetrieveResponse":
             raise ValueError("keine SRU-Antwort")
         return [self._satz(r) for r in wurzel.iter(f"{_MARC}record")]
+
+    def weitere(self, antwort: str, hoechstens: int) -> bool:
+        return weitere_sru(antwort, f"{_MARC}record", hoechstens)
 
     def _satz(self, marc) -> dict:
         felder: dict[str, list] = {}
@@ -68,4 +75,12 @@ class Dnb:
         for name, code in (("bandzaehlung", "n"), ("teiltitel", "p"), ("untertitel", "b")):
             if da := [t for w in werte("245", code)[:5] if (t := text(w))]:
                 ergebnis[name] = da
-        return ergebnis
+        # Ein Satz kann mehrere ISBN nennen, je mit ihrem Einband: Es zählt das Feld zu unserer
+        einband = []
+        for _, u in felder.get("020", []):
+            nummern = {n for w in u.get("a", []) if (n := isbn13(w))}
+            if not nummern or ergebnis["isbn"] in nummern:
+                # Vor dem Doppelpunkt der Einband, dahinter der Preis
+                einband += [w.split(":")[0] for w in u.get("c", [])] + u.get("q", [])
+        einband += [w.partition(")")[2] for w in werte("653", "a") if w.startswith(_PRODUKTFORM)]
+        return ergebnis | ausstattung(einband=einband, umfang=werte("300", "a"), masse=werte("300", "c"))

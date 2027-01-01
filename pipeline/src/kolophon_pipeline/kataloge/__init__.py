@@ -2,7 +2,7 @@
 hinaus, außer die frühere ist gescheitert.
 """
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from kolophon_core.isbn import sprache_der_gruppe
@@ -24,6 +24,7 @@ def vorhandene() -> dict[str, Katalog]:
 class Treffer:
     saetze: tuple[dict, ...]
     katalogantwort: str
+    weitere: bool = False  # der Katalog nennt mehr Treffer, als `saetze` hat
 
 
 class KatalogDienst:
@@ -72,9 +73,23 @@ class KatalogDienst:
                 except ValueError:
                     continue
                 saetze = saetze[:self.konfig["treffer_hoechstens"]]  # Manche liefern mehr
-                self._treffer[schluessel] = Treffer(tuple(saetze), z["katalogantwort"])
+                self._treffer[schluessel] = Treffer(
+                    tuple(saetze), z["katalogantwort"],
+                    self.kataloge[quelle].weitere(z["rohantwort"] or "", self.konfig["treffer_hoechstens"]))
                 return self._treffer[schluessel]
         return None
+
+    def gespeicherte_saetze(self) -> Iterator[dict]:
+        """Alle Sätze aller gespeicherten Antworten, ohne Abfrage."""
+        for (quelle, _), zeilen in self._je_abfrage().items():
+            if quelle not in self.kataloge:
+                continue
+            for z in zeilen:
+                if z["status"] == 200:
+                    try:
+                        yield from self.kataloge[quelle].lies(z["rohantwort"] or "")
+                    except ValueError:
+                        continue
 
     def frage(self, quelle: str, suche: Suche) -> Treffer | None:
         """Gespeichertes, sonst eine Abfrage mit einer Wiederholung. None: unbekannt."""
