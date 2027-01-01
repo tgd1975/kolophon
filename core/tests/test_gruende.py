@@ -1,28 +1,19 @@
-"""Gründe für besondere Bücher: aus Regel, Reihe, KI und Hand, und keiner verschwindet."""
-from dataclasses import replace
+"""Gründe für besondere Bücher nennt nur ein Mensch; und wann ein Buch als geprüft gilt."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from conftest import lade
-from kolophon_core.besondere import Art, besondere_regeln_lesen
+from kolophon_core.besondere import Art, Grund
 from kolophon_core.buch import Buch
-from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Einordnung, alle_gruende, pruefstand
+from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, alle_gruende, pruefstand, vereinigt
 from kolophon_core.korrekturen import Ereignis
+from kolophon_core.zweitexemplar import nur_von_menschen
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
 
 
 def um(minuten):
     return T + timedelta(minutes=minuten)
-
-
-def hinweis(art="selten", grund="g", beleg="b", sicherheit=0.5):
-    return dict(art=art, grund=grund, beleg=beleg, sicherheit=sicherheit)
-
-
-def antwort(*hinweise, kennung="k1", minuten=0):
-    return Einordnung(kennung, um(minuten), list(hinweise))
 
 
 def buch(**werte):
@@ -34,175 +25,87 @@ def vormerkung(kennung="v1", minuten=1, art="geld", grund="Zettel"):
     return Ereignis(kennung, "g", um(minuten), "vorgemerkt", (art, grund))
 
 
-@pytest.fixture
-def pruefe(besondere_regeln, schwellen):
-    def pruefe(buch=buch(), ki=(), ereignisse=(), bisher=(), minuten=0, regeln=None, ungueltig=(),
-               gescheitert=()):
-        ergebnis = alle_gruende(
-            [buch], {"e1": ki}, {"e1": ereignisse}, regeln or besondere_regeln, schwellen,
-            zeitpunkte={"e1": um(minuten)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), foto_gescheitert=gescheitert, ungueltig=ungueltig,
-        )
-        return ergebnis["e1"]
-
-    return pruefe
+def zeile(art, quelle, ausloeser, minuten=0):
+    return Grund(art, um(minuten), quelle, ausloeser, "g", "b", 0.5)
 
 
-def test_jede_quelle_fuellt_die_zeile(pruefe):
-    ergebnis = pruefe(buch(katalogtreffer=0), [antwort(hinweis("persoenlich"), minuten=2)],
-                      [vormerkung()], minuten=5)
-    je = {g.quelle: g for g in ergebnis.gruende}
-    assert (je["regel"].art, je["regel"].zeitpunkt, je["regel"].beleg) == (
-        Art.SELTEN, um(5), "Katalogtreffer: 0")
-    assert (je["ki"].art, je["ki"].ausloeser, je["ki"].zeitpunkt, je["ki"].sicherheit) == (
-        Art.PERSOENLICH, "k1/0", um(2), 0.5)
-    assert (je["hand"].art, je["hand"].ausloeser, je["hand"].zeitpunkt, je["hand"].grund,
-            je["hand"].beleg, je["hand"].sicherheit) == (Art.GELD, "v1", um(1), "Zettel", None, None)
-    assert ergebnis.geprueft
+def pruefe(buch=buch(), ereignisse=(), bisher=(), eingeordnet=True, ungueltig=(), **anders):
+    stand = dict(katalog_offen=(), nachfotos_offen=(), foto_gescheitert=()) | anders
+    return alle_gruende(
+        [buch], {"e1": ereignisse}, bisher={"e1": bisher},
+        eingeordnet={"e1"} if eingeordnet else (), ungueltig=ungueltig, **stand)["e1"]
 
 
-def test_ein_grund_verschwindet_nie(pruefe):
-    erster = pruefe(buch(katalogtreffer=0), [antwort(hinweis("bibliophil"))])
-    assert [g.quelle for g in erster.gruende] == ["ki", "regel"]
-    zweiter = pruefe(buch(katalogtreffer=5), [antwort(kennung="k2", minuten=9)],
-                     bisher=erster.gruende, minuten=10)
-    assert zweiter.gruende == erster.gruende
-    dritter = pruefe(buch(katalogtreffer=5), [antwort(kennung="k2", minuten=9)],
-                     bisher=zweiter.gruende, minuten=20)
-    assert dritter == zweiter
+def test_von_selbst_entsteht_kein_grund():
+    """Weder Alter noch Reihe noch Merkmale merken ein Buch vor."""
+    alt = buch(jahr=1700, reihe="Lampen", band="1", merkmale=frozenset({"sammlung", "erstausgabe_moeglich"}))
+    ergebnis = pruefe(alt)
+    assert (ergebnis.gruende, ergebnis.geprueft) == ((), True)
 
 
-def test_der_aelteste_zeitpunkt_bleibt_und_der_beleg_ist_aktuell(pruefe):
-    alt = buch(jahr=1900)
-    erster = pruefe(alt, minuten=1)
-    (grund,) = pruefe(buch(jahr=1901), bisher=erster.gruende, minuten=30).gruende
-    assert (grund.zeitpunkt, grund.beleg) == (um(1), "Jahr: 1901")
+def test_jede_vormerkung_ist_ein_grund_und_verschwindet_nie():
+    erster = pruefe(ereignisse=[vormerkung(), vormerkung("v2", 4, "selten", " ")])
+    assert [(g.quelle, g.art, g.ausloeser, g.zeitpunkt, g.grund) for g in erster.gruende] == [
+        ("hand", Art.GELD, "v1", um(1), "Zettel"), ("hand", Art.SELTEN, "v2", um(4), None)]
+    # Auch ohne das Ereignis und ohne das Buch bleibt die Zeile
+    assert pruefe(bisher=erster.gruende).gruende == erster.gruende
+    spaeter = alle_gruende([], {}, bisher={"e1": erster.gruende}, katalog_offen=(),
+                           nachfotos_offen=(), foto_gescheitert=(), eingeordnet=(), ungueltig=())
+    assert spaeter["e1"].gruende == erster.gruende and not spaeter["e1"].geprueft
 
 
-def test_eine_andere_art_derselben_regel_ist_eine_neue_zeile(pruefe, schwellen):
-    """Sonst deckte eine Entscheidung plötzlich einen Grund, den sie nie gesehen hat."""
-    daten = lade("besondere.toml")
-    regel = daten["merkmalregel"][0]
-    mit = buch(merkmale=frozenset({regel["merkmale"][0]}))
-    erster = pruefe(mit)
-    regel["art"] = "historisch" if regel["art"] != "historisch" else "selten"
-    zweiter = pruefe(mit, bisher=erster.gruende, regeln=besondere_regeln_lesen(daten))
-    assert len({g.art for g in zweiter.gruende}) == 2
+def test_reihenfolge_und_wiederholung_sind_egal():
+    marken = [vormerkung(), vormerkung("v2", 4, "selten")]
+    erster = pruefe(ereignisse=marken)
+    assert pruefe(ereignisse=marken[::-1] * 2, bisher=erster.gruende) == erster
 
 
-def test_ohne_ki_antwort_nicht_geprueft(pruefe):
-    ergebnis = pruefe(buch())
-    assert ergebnis.gruende == () and not ergebnis.geprueft
-    assert pruefe(buch(), [antwort()]).geprueft  # leere Liste: nichts gefunden
+def test_der_aelteste_zeitpunkt_bleibt_und_der_inhalt_ist_aktuell():
+    alt = zeile("geld", "regel", "geld/zweitexemplar/x", 1)
+    neu = Grund("geld", um(9), "regel", "geld/zweitexemplar/x", "neu", "b", 1.0)
+    (grund,) = vereinigt([alt], [neu])
+    assert (grund.zeitpunkt, grund.grund) == (um(1), "neu")
 
 
-UNBRAUCHBAR = [
-    None, "Widmung", [None], [{}], [hinweis("teuer")], [hinweis("geld")], [hinweis("unbestimmt")],
-    [hinweis(grund=" ")], [hinweis(beleg=7)], [hinweis(sicherheit=3)],
-    [hinweis(sicherheit=True)], [hinweis(sicherheit=float("nan"))], [hinweis(sicherheit=10**400)],
-    [hinweis(art=["selten"])],
+def test_die_bisherigen_zeilen_duerfen_nicht_vergessen_werden():
+    with pytest.raises(TypeError):
+        alle_gruende([], {}, katalog_offen=(), nachfotos_offen=(), foto_gescheitert=(),
+                     eingeordnet=(), ungueltig=())
+
+
+# --- Was Regeln und KI früher geschrieben haben ---
+
+VON_REGEL_UND_KI = [
+    zeile("selten", "regel", "selten/selten"),
+    zeile("historisch", "regel", "historisch/alter"),
+    zeile("regional_thematisch", "regel", "regional_thematisch/themen/zweitexemplar"),
+    zeile("zusammenhang", "regel", "zusammenhang/reihe"),
+    zeile("persoenlich", "ki", "0f/0"),
 ]
 
 
-@pytest.mark.parametrize("rohe", UNBRAUCHBAR)
-def test_unbrauchbare_antwort_gilt_als_nicht_geprueft(pruefe, rohe):
-    ergebnis = pruefe(ki=[Einordnung("k1", T, rohe)])
-    assert ergebnis.gruende == () and not ergebnis.geprueft
+def test_zeilen_aus_regel_und_ki_zaehlen_nicht_mehr():
+    hand = zeile("geld", "hand", "v1")
+    assert nur_von_menschen({"e1": [*VON_REGEL_UND_KI, hand]}) == {"e1": (hand,)}
 
 
-def test_brauchbares_aus_einer_unbrauchbaren_antwort_sperrt_trotzdem(pruefe):
-    ergebnis = pruefe(ki=[antwort(hinweis(), hinweis("teuer"))])
-    assert [g.art for g in ergebnis.gruende] == [Art.SELTEN] and not ergebnis.geprueft
+@pytest.mark.parametrize("von_hand, art, bleibt", [
+    ((), "selten", False),  # beim Gegenstück nur aus Regel oder KI
+    (("selten",), "selten", True),
+    (("geld",), "selten", False),  # eine andere Art von Hand trägt diese Zeile nicht
+    # Regeln und KI nannten nie `unbestimmt`: von Hand ohne Angabe oder nur eine Entscheidung
+    ((), "unbestimmt", True),
+])
+def test_vom_zweiten_exemplar_bleibt_nur_was_ein_mensch_nannte(von_hand, art, bleibt):
+    kopie = zeile(art, "regel", f"{art}/zweitexemplar/e2")
+    gegenstueck = [*VON_REGEL_UND_KI, *(zeile(a, "hand", f"v-{a}") for a in von_hand)]
+    assert nur_von_menschen({"e1": [kopie], "e2": gegenstueck})["e1"] == ((kopie,) if bleibt else ())
+    # ohne jede Zeile beim Gegenstück ebenso
+    if not von_hand:
+        assert nur_von_menschen({"e1": [kopie]})["e1"] == ((kopie,) if bleibt else ())
 
 
-def test_die_juengste_antwort_entscheidet_ueber_die_pruefung(pruefe):
-    gut, schlecht = antwort(hinweis()), Einordnung("k2", um(5), None)
-    for ki in ([gut, schlecht], [schlecht, gut]):
-        ergebnis = pruefe(ki=ki)
-        assert not ergebnis.geprueft and [g.ausloeser for g in ergebnis.gruende] == ["k1/0"]
-    assert pruefe(ki=[Einordnung("k0", um(-5), None), gut]).geprueft
-
-
-def test_reihenfolge_und_wiederholung_sind_egal(pruefe):
-    ki = [antwort(hinweis()), antwort(hinweis("persoenlich"), kennung="k2", minuten=3)]
-    marken = [vormerkung(), vormerkung("v2", 4, "selten")]
-    erster = pruefe(ki=ki, ereignisse=marken)
-    assert pruefe(ki=ki[::-1] * 2, ereignisse=marken[::-1] * 2, bisher=erster.gruende) == erster
-
-
-def test_alle_gruende_eines_bestands(schwellen):
-    regeln = besondere_regeln_lesen(lade("besondere.toml"), {"listen": {"orte": ["Musterdorf"]}})
-    buecher = [
-        Buch("e1", jahr=1900),
-        Buch("e2", titel="Musterdorf"),
-        Buch("e3", reihe="Lampen", band="1", reihe_baende=2),
-        Buch("e4", reihe="Lampen", band="2", reihe_baende=2),
-    ]
-    frueher = pruefe_bestand = alle_gruende(
-        buecher, {"e1": [antwort(hinweis("persoenlich"))]}, {}, regeln, schwellen,
-        zeitpunkte={b.exemplar: T for b in buecher}, bisher={}, katalog_offen=(), nachfotos_offen=(),
-        foto_gescheitert=(), ungueltig=(),
-    )
-    assert {e: sorted(g.art for g in p.gruende) for e, p in pruefe_bestand.items()} == {
-        "e1": ["historisch", "persoenlich"], "e2": ["regional_thematisch"],
-        "e3": ["zusammenhang"], "e4": ["zusammenhang"],
-    }
-    # Auch ein Buch, das im Lauf fehlt, behält seine Zeilen
-    spaeter = alle_gruende(
-        [], {}, {}, regeln, schwellen, zeitpunkte={},
-        bisher={e: p.gruende for e, p in frueher.items()}, katalog_offen=(), nachfotos_offen=(),
-        foto_gescheitert=(), ungueltig=(),
-    )
-    assert {e: p.gruende for e, p in spaeter.items()} == {e: p.gruende for e, p in frueher.items()}
-    assert not any(p.geprueft for p in spaeter.values())
-
-
-def test_die_bisherigen_zeilen_duerfen_nicht_vergessen_werden(besondere_regeln, schwellen):
-    with pytest.raises(TypeError):
-        alle_gruende([], {}, {}, besondere_regeln, schwellen, zeitpunkte={}, katalog_offen=(),
-                     nachfotos_offen=(), foto_gescheitert=(), ungueltig=())
-
-
-def test_ein_neuer_text_derselben_regel_ergibt_keinen_zweiten_grund(pruefe):
-    daten = lade("besondere.toml")
-    regel = daten["merkmalregel"][0]
-    mit = buch(merkmale=frozenset({regel["merkmale"][0]}))
-    erster = pruefe(mit)
-    regel["grund"] = "Neuer Wortlaut"
-    (grund,) = pruefe(mit, bisher=erster.gruende, regeln=besondere_regeln_lesen(daten)).gruende
-    assert grund.grund == "Neuer Wortlaut"
-
-
-@pytest.mark.parametrize("kennung", ["", "bibliophiles_merkmal"])
-def test_kennungen_der_regeln_sind_eindeutig(kennung):
-    daten = lade("besondere.toml")
-    daten["merkmalregel"][0]["kennung"] = kennung
-    with pytest.raises(ValueError, match="Kennungen"):
-        besondere_regeln_lesen(daten)
-
-
-def test_geprueft_erst_nach_regeln_und_katalog(besondere_regeln, schwellen):
-    def geprueft(buecher, offen=(), nachfotos=()):
-        return alle_gruende(buecher, {"e1": [antwort()]}, {}, besondere_regeln, schwellen,
-                            zeitpunkte={"e1": T}, bisher={}, katalog_offen=offen,
-                            nachfotos_offen=nachfotos, foto_gescheitert=(),
-                            ungueltig=())["e1"].geprueft
-
-    assert geprueft([buch()])
-    assert not geprueft([])
-    assert not geprueft([buch()], {"e1"})
-    assert not geprueft([buch()], nachfotos={"e1"})
-
-
-def test_eine_antwort_die_nicht_mehr_gilt_behaelt_ihre_gruende_und_prueft_nichts(pruefe):
-    alt = Einordnung("k9", um(0), [hinweis("bibliophil")], gilt=False)
-    ergebnis = pruefe(ki=[alt])
-    assert [g.quelle for g in ergebnis.gruende] == ["ki"] and not ergebnis.geprueft
-    # die geltende Antwort entscheidet, auch wenn eine alte im Schlüssel nach ihr kommt
-    neu = antwort(kennung="k1")
-    assert pruefe(ki=[alt, neu]).geprueft
-    assert not pruefe(ki=[Einordnung("k1", um(0), None), Einordnung("k9", um(0), [], gilt=False)]
-                      ).geprueft
+# --- Wann ein Buch als geprüft gilt ---
 
 
 @pytest.mark.parametrize("anders, erwartet", [
@@ -228,45 +131,25 @@ def test_was_als_noch_nicht_geprueft_gilt(anders, erwartet):
     assert (stand.geprueft, stand.hindernis) == erwartet
 
 
-def test_ein_gescheitertes_nachfoto_laesst_nichts_als_geprueft_gelten(pruefe):
+def test_geprueft_erst_mit_antwort_und_katalog():
+    assert pruefe().geprueft
+    assert not pruefe(eingeordnet=False).geprueft
+    assert not pruefe(katalog_offen={"e1"}).geprueft
+    assert not pruefe(nachfotos_offen={"e1"}).geprueft
+
+
+def test_ein_gescheitertes_nachfoto_laesst_nichts_als_geprueft_gelten():
     """G4: Was auf ihm zu sehen war, hat niemand gesehen."""
-    ergebnis = pruefe(ki=[antwort()], gescheitert={"e1"})
+    ergebnis = pruefe(foto_gescheitert={"e1"})
     assert (ergebnis.geprueft, ergebnis.hindernis) == (False, VON_HAND)
 
 
-def test_eine_ausstehende_antwort_ist_kein_fall_fuer_einen_menschen(pruefe):
-    """G1: Auch ohne Titel; die Antwort kann noch Gründe bringen."""
-    assert pruefe(Buch("e1")).hindernis is None
-    assert pruefe(Buch("e1"), ungueltig={"e1"}).hindernis == TITEL_FEHLT
-
-
-def test_ohne_titel_oder_nach_ungueltigen_antworten_ist_nichts_geprueft(pruefe):
-    ohne = pruefe(Buch("e1"), [antwort(hinweis())])
-    assert (ohne.geprueft, ohne.hindernis) == (False, TITEL_FEHLT)
-    assert [g.quelle for g in ohne.gruende] == ["ki"]  # Gefundenes sperrt trotzdem
-    aufgegeben = pruefe(ungueltig={"e1"})
-    assert (aufgegeben.geprueft, aufgegeben.hindernis) == (False, VON_HAND)
-    unbrauchbar = pruefe(ki=[antwort(hinweis(), hinweis("teuer"))])
-    assert unbrauchbar.hindernis == VON_HAND
-    assert pruefe().hindernis is None
+def test_ohne_antwort_oder_ohne_titel():
+    """G1: Eine ausstehende Antwort ist kein Fall für einen Menschen."""
+    assert pruefe(Buch("e1"), eingeordnet=False).hindernis is None
+    assert pruefe(Buch("e1"), eingeordnet=False, ungueltig={"e1"}).hindernis == TITEL_FEHLT
+    assert pruefe(Buch("e1")).hindernis == TITEL_FEHLT
+    assert pruefe(eingeordnet=False, ungueltig={"e1"}).hindernis == VON_HAND
+    assert pruefe(eingeordnet=False).hindernis is None
     # Eine brauchbare Antwort geht vor, auch wenn das Nachfragen aufgegeben wurde
-    assert pruefe(ki=[antwort()], ungueltig={"e1"}).geprueft
-
-
-def test_derselbe_grund_der_ki_steht_je_buch_nur_einmal(pruefe):
-    """P7: Jedes erneute Fragen brächte sonst dieselbe Aussage als neue Zeile."""
-    zettel = hinweis("persoenlich", grund="Zettel")
-    erster = pruefe(ki=[antwort(zettel, dict(zettel, beleg="anders"))])
-    assert [(g.ausloeser, g.beleg) for g in erster.gruende] == [("k1/0", "b")]
-    neu = antwort(dict(zettel, beleg="wieder gesehen"), kennung="k2", minuten=9)
-    zweiter = pruefe(ki=[neu], bisher=erster.gruende, minuten=10)
-    assert zweiter.gruende == erster.gruende
-    # Eine andere Art oder ein anderer Text ist ein neuer Grund
-    mehr = pruefe(ki=[antwort(hinweis("bibliophil", grund="Zettel"), hinweis("persoenlich", grund="Brief"),
-                              kennung="k3")], bisher=erster.gruende)
-    assert len(mehr.gruende) == 3
-    # Vorhandene Zeilen bleiben, auch doppelte; Vormerkungen von Hand zählen jede
-    doppelt = (erster.gruende[0], replace(erster.gruende[0], ausloeser="alt/0"))
-    assert len(pruefe(ki=[neu], bisher=doppelt).gruende) == 2
-    von_hand = pruefe(ereignisse=[vormerkung(), vormerkung("v2", 4)])
-    assert len(von_hand.gruende) == 2
+    assert pruefe(ungueltig={"e1"}).geprueft

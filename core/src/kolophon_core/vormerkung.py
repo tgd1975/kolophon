@@ -52,7 +52,7 @@ def unentschieden(
     vorgemerkt_art: str,
     entscheidung: Entscheidung | None,
 ) -> bool:
-    """`arten`: die der Hinweise. `vorgemerkt_um`: die jüngste Vormerkung von Hand."""
+    """`arten`: die der Gründe. `vorgemerkt_um`: die jüngste Vormerkung von Hand."""
     if vorgemerkt_um is not None:
         arten = {*arten, vorgemerkt_art}
         # Wer danach noch einmal vormerkt, hat noch etwas gesehen

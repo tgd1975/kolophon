@@ -6,7 +6,7 @@ from .korrekturen import Angabe, Ereignis, KiAngabe, aktueller_stand
 from .vergleich import lesbar, sprachkuerzel
 from .verkaufsregeln import GATTUNGEN
 
-# Diese Funde der KI vergisst keine spätere Antwort: Sie halten ein Buch zurück
+# Diese Funde der KI vergisst keine spätere Antwort: Sie schicken ein Buch ins Antiquariat
 _BLEIBENDE_MERKMALE = frozenset({"sammlung", "erstausgabe_moeglich"})
 _JAHRE = range(1000, 2101)  # contracts/: andere Jahre aus Katalog oder KI gelten als leer
 
@@ -14,10 +14,7 @@ _JAHRE = range(1000, 2101)  # contracts/: andere Jahre aus Katalog oder KI gelte
 def buch_aus_angaben(
     exemplar: str, ki_angaben: Iterable[KiAngabe], ereignisse: Iterable[Ereignis]
 ) -> Buch:
-    """Leeres und Unbrauchbares bleibt leer. Widmung und Signatur gehen nie verloren.
-
-    Eine Widmung oder Signatur, die die KI einmal gesehen hat, streicht nur ein Mensch.
-    """
+    """Leeres und Unbrauchbares bleibt leer."""
     ki_angaben = list(ki_angaben)
     ereignisse = list(ereignisse)
     stand = aktueller_stand(ki_angaben, ereignisse)
@@ -48,11 +45,6 @@ def buch_aus_angaben(
         if angabe.feld == "merkmale" and isinstance(angabe.wert, (tuple, list)):
             merkmale |= _BLEIBENDE_MERKMALE.intersection(
                 m for m in angabe.wert if isinstance(m, str))
-    for feld, gefunden in (("widmung", _hat_widmung), ("signiert", lambda w: w is True)):
-        menschlich = feld in stand and stand[feld].bestaetigt
-        werte = [wert(feld)] if menschlich else [a.wert for a in ki_angaben if a.feld == feld]
-        if any(map(gefunden, werte)):
-            merkmale.add(feld)
     if wert("zustand") == "beschaedigt":
         merkmale.add("beschaedigt")
 
@@ -62,8 +54,6 @@ def buch_aus_angaben(
         exemplar,
         titel=text("titel"),
         autoren=texte("autoren"),
-        illustratoren=texte("illustratoren"),
-        verlag=text("verlag"),
         sprache=sprachkuerzel(text("sprache")) or None,
         jahr=jahr("druckjahr") or jahr("erscheinungsjahr"),
         isbn=gescannt or text("isbn"),
@@ -72,12 +62,8 @@ def buch_aus_angaben(
         and wert("isbn") is None,
         gattung=gattung if gattung in GATTUNGEN else None,
         merkmale=frozenset(merkmale),
-        themen=texte("themen"),
-        orte=texte("orte"),
         reihe=text("reihe"),
         band=text("band"),
-        reihe_baende=zahl("reihe_baende"),
-        katalogtreffer=zahl("katalogtreffer"),
     )
 
 
@@ -101,8 +87,3 @@ def gescannte_isbn(ereignisse: Iterable[Ereignis]) -> str | None:
             and (korrektur.zeitpunkt, korrektur.kennung) > (scan.zeitpunkt, scan.kennung):
         return None
     return scan.wert
-
-
-def _hat_widmung(wert) -> bool:
-    """Die KI meldet ja oder nein, ein Mensch oder die Seite den Text."""
-    return wert is True or (isinstance(wert, str) and lesbar(wert) is not None)

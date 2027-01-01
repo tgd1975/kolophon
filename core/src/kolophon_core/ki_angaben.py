@@ -46,8 +46,6 @@ def ki_angaben(
     ruecken: Mapping,
     ausgabe: Mapping | None,
     seiten: Mapping,
-    treffer: int | None,
-    widmung_gesehen: bool = False,
     einordnung: Mapping | None = None,
     fruehere: Iterable[Mapping] = (),
 ) -> list[KiAngabe]:
@@ -74,10 +72,6 @@ def ki_angaben(
             if ausgabe.get(feld) not in (None, []):
                 werte[feld] = ausgabe[feld]
     werte.update(seiten)  # Die Seiten stammen vom Buch selbst
-    if treffer is not None:
-        werte["katalogtreffer"] = treffer
-    if widmung_gesehen:
-        werte["widmung"] = True
     if einordnung is not None:
         if einordnung.get("gattung"):
             werte["gattung"] = einordnung["gattung"]

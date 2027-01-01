@@ -11,11 +11,11 @@ T = datetime(2030, 1, 1, tzinfo=timezone.utc)
 def seite(**werte):
     return {"titel": None, "autoren": [], "verlag": None, "auflage": None,
             "erscheinungsjahr": None, "druckjahr": None, "isbn_text": None,
-            "widmung_handschriftlich": None, "sprache": None, **werte}
+            "sprache": None, **werte}
 
 
 def stand(**angaben):
-    werte = {"ruecken": {}, "ausgabe": None, "seiten": {}, "treffer": None, **angaben}
+    werte = {"ruecken": {}, "ausgabe": None, "seiten": {}, **angaben}
     return {n: a.wert for n, a in aktueller_stand(ki_angaben("e1", T, **werte), ()).items()}
 
 
@@ -48,37 +48,37 @@ def test_ausgabe_vor_ruecken_und_seiten_vor_ausgabe():
                "schrift": "latein"}
     ausgabe = {"ausgabe": "a1", "titel": "Katalog", "verlag": "K", "autoren": [], "reihe": None,
                "erscheinungsjahr": 1998}
-    werte = stand(ruecken=ruecken, ausgabe=ausgabe, seiten={"verlag": "S"}, treffer=1)
+    werte = stand(ruecken=ruecken, ausgabe=ausgabe, seiten={"verlag": "S"})
     assert werte["titel"] == "Katalog" and werte["verlag"] == "S"
     assert werte["autoren"] == ("A B", "C D")  # die leere Liste des Katalogs ersetzt nichts
-    assert (werte["sprache"], werte["schrift"], werte["ausgabe"], werte["katalogtreffer"],
-            werte["erscheinungsjahr"]) == ("de", "latein", "a1", 1, 1998)
+    assert (werte["sprache"], werte["schrift"], werte["ausgabe"],
+            werte["erscheinungsjahr"]) == ("de", "latein", "a1", 1998)
     assert "reihe" not in werte and "widmung" not in werte and "gattung" not in werte
 
 
-def test_die_einordnung_nennt_gattung_und_merkmale_die_widmung_kommt_von_den_seiten():
-    werte = stand(widmung_gesehen=True,
-                  einordnung={"gattung": "sachbuch", "merkmale": ["buchclub"], "hinweise": []})
-    assert (werte["gattung"], werte["merkmale"], werte["widmung"]) == (
-        "sachbuch", ("buchclub",), True)
+def test_die_einordnung_nennt_gattung_und_merkmale_auch_eine_der_alten_form():
+    werte = stand(einordnung={"gattung": "sachbuch", "merkmale": ["buchclub"],
+                              "hinweise": [{"art": "persoenlich"}]})
+    assert (werte["gattung"], werte["merkmale"]) == ("sachbuch", ("buchclub",))
+    assert set(werte) == {"gattung", "merkmale"}
 
 
 def test_fruehere_einordnungen_lassen_nur_bleibende_merkmale_zurueck():
     fruehere = [{"gattung": "lexikon", "merkmale": ["sammlung", "buchclub"]},
                 {"gattung": "kunstband", "merkmale": "kein Feld"}, {}]
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={}, treffer=None,
+    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
                          einordnung={"gattung": None, "merkmale": []}, fruehere=fruehere)
     buch = buch_aus_angaben("e1", angaben, ())
     assert (buch.gattung, buch.merkmale) == (None, frozenset({"sammlung"}))
     # ohne brauchbare neue Antwort bleibt nur das Bleibende, nie die alte Gattung
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={}, treffer=None,
+    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
                          fruehere=fruehere)
     stand_ = aktueller_stand(angaben, ())
     assert "gattung" not in stand_ and stand_["merkmale"].wert == ("sammlung",)
 
 
 def test_ein_mensch_schlaegt_die_einordnung():
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={}, treffer=None,
+    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
                          einordnung={"gattung": "sachbuch", "merkmale": []})
     ereignis = Ereignis("v1", "g", T.replace(year=2029), "gattung", "fachbuch")
     assert aktueller_stand(angaben, [ereignis])["gattung"].wert == "fachbuch"
@@ -86,7 +86,7 @@ def test_ein_mensch_schlaegt_die_einordnung():
 
 def test_eine_fruehere_einordnung_ersetzt_die_geltende_nicht():
     """Die frühere ordnet sich davor ein: Es gilt die neue, das Bleibende kommt dazu."""
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={}, treffer=None,
+    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
                          einordnung={"gattung": None, "merkmale": ["buchclub"]},
                          fruehere=[{"merkmale": ["sammlung"]}])
     assert aktueller_stand(angaben, ())["merkmale"].wert == ("buchclub",)

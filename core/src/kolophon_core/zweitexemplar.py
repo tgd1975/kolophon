@@ -47,6 +47,21 @@ def zweitexemplar_gruende(buecher: Mapping[str, Regalbuch]) -> dict[str, tuple[G
     return {n: tuple(gruende) for n, gruende in ergebnis.items()}
 
 
+def nur_von_menschen(bisher: Mapping[str, Collection[Grund]]) -> dict[str, tuple[Grund, ...]]:
+    """Ohne die Zeilen, die Regeln und KI früher in `besondere` geschrieben haben.
+
+    Es bleiben die von Hand und die eines zweiten Exemplars, deren Art ein Mensch genannt hat:
+    `unbestimmt` nannten Regeln und KI nie, jede andere zählt, wenn sie beim Gegenstück von Hand steht.
+    """
+    von_hand = {(n, g.art) for n, gruende in bisher.items() for g in gruende if g.quelle == "hand"}
+
+    def bleibt(g: Grund) -> bool:
+        return g.quelle == "hand" or _von_hier(g) and (
+            g.art == Art.UNBESTIMMT or (g.ausloeser.split("/", 2)[2], g.art) in von_hand)
+
+    return {n: tuple(filter(bleibt, gruende)) for n, gruende in bisher.items()}
+
+
 def wartende_zweitexemplare(buecher: Mapping[str, Regalbuch]) -> set[str]:
     """Die noch nicht als geprüft gelten, weil zu einem gleichen Buch die Prüfung aussteht.
 

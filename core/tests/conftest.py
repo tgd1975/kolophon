@@ -30,13 +30,6 @@ def verkaufsregeln():
 
 
 @pytest.fixture(scope="session")
-def besondere_regeln():
-    from kolophon_core.besondere import besondere_regeln_lesen
-
-    return besondere_regeln_lesen(lade("besondere.toml"), None)
-
-
-@pytest.fixture(scope="session")
 def grenzen():
     from kolophon_core.schwellen import grenzen_lesen
 

@@ -6,7 +6,7 @@ import pytest
 from kolophon_core.besondere import Art, Grund
 from kolophon_core.bewertung import bewerte_exemplar
 from kolophon_core.ereignisse import barcode_ereignis
-from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Einordnung, Pruefung, alle_gruende
+from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND, Pruefung
 from kolophon_core.isbn_listen import Listenposten, isbn_listen
 from kolophon_core.korrekturen import Ereignis, KiAngabe
 from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
@@ -32,13 +32,13 @@ def test_vertragsfelder_werden_zum_buch():
         ki("erscheinungsjahr", 1950), ki("druckjahr", 1980), ki("gattung", "lexikon"),
         ki("merkmale", ("buchclub",)), ki("zustand", "beschaedigt"), ki("signiert", True),
         ki("widmung", "Für M."), ki("themen", ("Imkerei",)), ki("band", "2"),
-        ki("reihe", "Lampen"), ki("reihe_baende", 3), ki("katalogtreffer", 0),
+        ki("reihe", "Lampen"),
     ], [])
     assert (buch.exemplar, buch.titel, buch.autoren, buch.sprache) == ("e1", "Nebelsee", ("Erika Beispiel",), "de")
     assert (buch.jahr, buch.gattung) == (1980, "lexikon")
-    assert buch.merkmale == {"buchclub", "beschaedigt", "signiert", "widmung"}
-    assert (buch.themen, buch.reihe, buch.band, buch.reihe_baende, buch.katalogtreffer) == (
-        ("Imkerei",), "Lampen", "2", 3, 0)
+    # Widmung und Signatur sind keine Merkmale mehr: Nichts merkt ein Buch von selbst vor
+    assert buch.merkmale == {"buchclub", "beschaedigt"}
+    assert (buch.reihe, buch.band) == ("Lampen", "2")
 
 
 def test_leeres_bleibt_leer():
@@ -48,16 +48,10 @@ def test_leeres_bleibt_leer():
         None, (), None, frozenset(), False)
 
 
-@pytest.mark.parametrize("feld, wert", [("widmung", True), ("widmung", "Für M."), ("signiert", True),
-                                        ("merkmale", ("sammlung",))])
-def test_eine_widmung_wird_nie_vergessen(feld, wert):
-    spaeter_leer = [ki(feld, wert, 0), ki(feld, None, 5)]
-    assert buch_aus_angaben("e1", spaeter_leer, []).merkmale
-
-
-def test_nur_ein_mensch_streicht_die_widmung():
-    buch = buch_aus_angaben("e1", [ki("widmung", "Für M.")], [von_hand("widmung", None)])
-    assert buch.merkmale == frozenset()
+@pytest.mark.parametrize("merkmal", ["sammlung", "erstausgabe_moeglich"])
+def test_ein_bleibendes_merkmal_wird_nie_vergessen(merkmal):
+    spaeter_leer = [ki("merkmale", (merkmal,), 0), ki("merkmale", None, 5)]
+    assert buch_aus_angaben("e1", spaeter_leer, []).merkmale == {merkmal}
 
 
 def test_listen_aus_der_ki_gehen_nicht_verloren():
@@ -155,7 +149,7 @@ def test_ankaufsergebnis(bewerte):
 def test_bis_zur_pruefung_gibt_es_einen_hinweis_statt_eines_verkaufswegs(bewerte):
     spenden = [ki("merkmale", ("buchclub",))]
     ergebnis = bewerte(spenden, geprueft=False)
-    assert (ergebnis.weg, ergebnis.hinweis) == (None, "Prüfung auf besondere Bücher steht aus")
+    assert (ergebnis.weg, ergebnis.hinweis) == (None, "Einordnung steht aus")
     assert ergebnis.status == Status.OFFEN and not ergebnis.freigabe.darf
     assert not ergebnis.angaben.geprueft
     # Ein von Hand gesetzter Status bleibt, die Sperre auch
@@ -199,24 +193,6 @@ def test_das_paket_eines_gesperrten_buchs_ist_leer(bewerte):
     # Die Zuordnung bleibt, solange nur die Prüfung aussteht
     assert bewerte(ereignisse=[paket], geprueft=False).stand["paket"].wert == "P1"
     assert "paket" not in bewerte(ereignisse=[paket], gruende=(HINWEIS,)).stand
-
-
-def test_ein_grund_faellt_weg_und_das_buch_bleibt_gesperrt(besondere_regeln, verkaufsregeln, schwellen):
-    """Vom Katalogtreffer bis zur Freigabe, über drei Läufe."""
-    bisher, ergebnisse = (), []
-    for lauf, treffer in enumerate((0, 5, 5)):
-        angaben = [ki("katalogtreffer", treffer, lauf), ki("gattung", "sachbuch", lauf)]
-        buch = buch_aus_angaben("e1", angaben, [])
-        pruefung = alle_gruende(
-            [buch], {"e1": [Einordnung(f"k{lauf}", T, [])]}, {}, besondere_regeln, schwellen,
-            zeitpunkte={"e1": T + timedelta(minutes=lauf)}, bisher={"e1": bisher}, katalog_offen=(),
-            nachfotos_offen=(), foto_gescheitert=(), ungueltig=(),
-        )["e1"]
-        ergebnis = bewerte_exemplar(buch, angaben, [], pruefung, verkaufsregeln, schwellen)
-        assert not ergebnis.freigabe.darf and ergebnis.status == Status.ZURUECKGEHALTEN
-        bisher = ergebnis.gruende
-        ergebnisse.append(bisher)
-    assert ergebnisse[0] == ergebnisse[1] == ergebnisse[2] != ()
 
 
 @pytest.mark.parametrize("hindernis", [TITEL_FEHLT, VON_HAND])
