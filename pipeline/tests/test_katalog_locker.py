@@ -113,7 +113,7 @@ def test_die_zahl_der_abfragen_steht_in_config(hoechstens, je_katalog):
                           f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
     assert len(abruf.anfragen) == 2 * je_katalog
     assert (ergebnis.abfrage, ergebnis.kandidaten) == ("beantwortet", ())
-    assert _konfig().kataloge["fassungen_hoechstens"] == 2
+    assert _konfig().kataloge["fassungen_hoechstens"] == 3
 
 
 def test_vom_genauen_zum_lockeren_jede_durch_alle_kataloge():

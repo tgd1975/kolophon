@@ -73,8 +73,8 @@ def _vorschlaege(e: Exemplar) -> list[dict]:
     return [
         {"exemplar": e.kennung, "ausgabe": z["ausgabe"], "rang": rang, "gewaehlt": rang - 1 == w.gewaehlt,
          "begruendung": w.begruendung if rang - 1 == w.gewaehlt else None,
-         "katalogantwort": w.katalogantwort}
-        for rang, z in enumerate(w.kandidaten, start=1)
+         "katalogantwort": antwort}
+        for rang, (z, antwort) in enumerate(zip(w.kandidaten, w.katalogantworten, strict=True), start=1)
     ]
 
 

@@ -10,8 +10,9 @@ zeitlimit_sekunden = 30
 kennung = "catalog-client/1.0"
 # Findet die genaue Suche nach Titel und Autor nichts, folgen höchstens so viele lockerere: (1) ohne
 # Bandangabe, Untertitel und Zusätze, nur mit dem Nachnamen des ersten Autors, (2) ohne Autor.
-# 0 schaltet das ab.
-fassungen_hoechstens = 2
+# (3) Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, beide als eines.
+# 3 lässt alle zu, 0 schaltet alle ab.
+fassungen_hoechstens = 3
 
 # Gesucht wird nur, wenn genug Wörter des bereinigten Titels etwas sagen: mindestens so viele Zeichen,
 # keine Zahl und nicht in der Liste. Sonst kämen beliebige Bücher. Annahmen bis zum Pilot.

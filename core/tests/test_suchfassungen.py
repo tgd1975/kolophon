@@ -5,7 +5,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from kolophon_core.suchfassungen import Fassung, fassungen, nachname, titel_bereinigt
+from kolophon_core.suchfassungen import (
+    Fassung, derselbe_titel, fassungen, nachname, titel_bereinigt, zusammengeschrieben,
+)
 
 NICHTSSAGEND = ("der", "die", "das", "und", "gesammelte", "werke", "gedichte", "roman")
 
@@ -142,3 +144,104 @@ def test_es_wird_nur_weggelassen(text):
         assert all(wort in rest for wort in _woerter(ergebnis)), (text, ergebnis)
     einmal = titel_bereinigt(text)
     assert titel_bereinigt(einmal) == einmal
+
+
+# --- zwei Wörter, die eines sein können (Issue 42) ---
+
+
+def _zusammen(titel, autor="Aurelia Fantasius", sprache="de"):
+    return zusammengeschrieben(titel, autor, sprache, nichtssagend=NICHTSSAGEND, zeichen_mindestens=3,
+                               woerter_mit_autor=1, woerter_ohne_autor=2)
+
+
+@pytest.mark.parametrize("gelesen, ein_wort", [
+    ("Papier Stadt", "PapierStadt"),
+    ("PAPIER STADT", "PAPIERSTADT"),
+    ("papier  stadt", "papierstadt"),
+    ("Der Papier Garten", "PapierGarten"),
+    ("DAS Papier Ufer", "PapierUfer"),
+    ("Papier-Stadt", "PapierStadt"),
+    ("Papier- Stadt", "PapierStadt"),
+    ("Die Papier-Stadt", "PapierStadt"),
+    ("Papier\u2010Stadt", "PapierStadt"),
+    ("Papier\u2011Stadt", "PapierStadt"),
+    ("Papier Stadt!", "PapierStadt"),
+    ("Papier Stadt 2. Band", "PapierStadt"),
+    ("Papier Stadt: Eine Reise", "PapierStadt"),
+    ("Papier Stadt (Roman)", "PapierStadt"),
+    ("Flut Mu\u0308hle", "FlutM\u00fchle"),
+])
+def test_zwei_woerter_werden_eines(gelesen, ein_wort):
+    assert _zusammen(gelesen) == Fassung(ein_wort, "Fantasius")
+
+
+def test_platzhalter_fallen_auch_beim_zusammenschreiben_weg():
+    assert _zusammen("Papier* Stadt^?", "Fanta?sius^*") == Fassung("PapierStadt", "Fantasius")
+
+
+@pytest.mark.parametrize("titel", [
+    None, "", "Papierstadt", "Die Papierstadt", "Die Gezeiten der Papierstadt", "Alte Papier Stadt",
+    "Papier und Stadt", "Papier - Stadt", "Papier Stadt Fluss", "Die Nord-Süd Bahn", "Area 51",
+    "Papierstadt 1984", "Gesammelte Werke", "Band 2",
+])
+def test_sonst_wird_nichts_zusammengeschrieben(titel):
+    assert _zusammen(titel) is None
+
+
+@pytest.mark.parametrize("sprache", [None, "", "en", "fr", "ru"])
+def test_nur_wenn_die_sprache_bekannt_deutsch_ist(sprache):
+    assert _zusammen("Papier Stadt", sprache=sprache) is None
+
+
+@pytest.mark.parametrize("sprache", ["de", "de-AT", "ger", "deu"])
+def test_jede_schreibweise_von_deutsch_zaehlt(sprache):
+    assert _zusammen("Papier Stadt", sprache=sprache) is not None
+
+
+def test_ohne_autor_nur_wenn_beide_woerter_etwas_sagen():
+    assert _zusammen("Papier Stadt", None) == Fassung("PapierStadt", None)
+    assert _zusammen("Neue Gedichte", None) is None
+    assert _zusammen("Am Fluss", None) is None
+    assert _zusammen("Am Fluss") == Fassung("AmFluss", "Fantasius")
+
+
+@pytest.mark.parametrize("katalog", [
+    "Papier Stadt", "Papierstadt", "PAPIER-STADT", "Die Papierstadt", "Papier Stadt : Roman",
+    "Papierstadt (Roman)",
+])
+def test_derselbe_titel_trotz_schreibweise(katalog):
+    assert derselbe_titel("Papier Stadt", "Aurelia Fantasius", katalog, ["Fantasius, Aurelia"])
+
+
+@pytest.mark.parametrize("katalog", [
+    None, "", "Stadt aus Papier", "Die Papierstädte", "Papier Stadt Fluss", "Papier",
+])
+def test_ein_aehnlicher_titel_ist_nicht_derselbe(katalog):
+    assert not derselbe_titel("Papier Stadt", "Aurelia Fantasius", katalog, ["Fantasius, Aurelia"])
+
+
+def test_umlaute_zerlegt_wie_bei_der_dnb():
+    assert derselbe_titel("Flut M\u00fchle", None, "Flutmu\u0308hle", [])
+
+
+@pytest.mark.parametrize("autoren, passt", [
+    (["Fantasius, Aurelia"], True), (["Aurelia Fantasius"], True),
+    (["Erfunden, Bert", "Fantasius, Aurelia"], True),
+    (["Erfunden, Bert"], False), ([], False),
+])
+def test_mit_gelesenem_autor_muss_auch_der_passen(autoren, passt):
+    assert derselbe_titel("Papier Stadt", "Aurelia Fantasius", "Papier Stadt", autoren) == passt
+
+
+@pytest.mark.parametrize("katalogautor, passt", [
+    ("Fantasius-Erfunden, Aurelia", True), ("Aurelia Fantasius Erfunden", True),
+    ("Fantasius, Aurelia", False), ("Erfunden, Bert", False),
+])
+def test_von_einem_doppelnamen_genuegt_ein_teil_nicht(katalogautor, passt):
+    autor = "Aurelia Fantasius-Erfunden"
+    assert derselbe_titel("Papier Stadt", autor, "Papier Stadt", [katalogautor]) == passt
+
+
+@pytest.mark.parametrize("autor", [None, "", "(Hg.)"])
+def test_ohne_gelesenen_autor_zaehlt_der_titel(autor):
+    assert derselbe_titel("Papier Stadt", autor, "Papier Stadt", [])

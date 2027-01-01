@@ -164,6 +164,19 @@ Autor. Wie viele Wörter des Titels dafür etwas sagen müssen, steht unter `[au
 sehr kurze Titel werden deshalb nur genau gesucht. Fällt dabei ein Katalog aus, endet die Reihe, und der nächste Lauf macht dort weiter. Was so gefunden wird, gilt nie ohne Wahl und ersetzt
 keine zweite Lesung.
 
+**Zwei Wörter als eines:** Steht ein zusammengesetztes Wort am Rücken auf zwei Zeilen, liest das Modell zwei. Ist die
+erkannte Sprache Deutsch (die Ländergruppe der ISBN genügt nicht), hat der bereinigte Titel ohne Artikel am Anfang genau
+zwei Wörter aus Buchstaben (ein Bindestrich trennt wie ein Leerzeichen) und nennt kein Treffer diesen Titel, folgt eine
+weitere Fassung mit beiden Wörtern zusammengeschrieben, mit dem Nachnamen, wenn einer gelesen ist. Wie viele der Wörter
+dafür etwas sagen müssen, steht auch hier unter `[aussagekraft]`, mit und ohne Autor verschieden. „Nennt“ ist streng
+(`core`, `derselbe_titel`): derselbe Titel ohne Untertitel, Zusätze, Artikel, Leerzeichen und Akzente, und bei
+gelesenem Autor derselbe Nachname. Anders als die übrigen Fassungen folgt sie auch, wenn nur ein anderes Buch gefunden
+wurde. Bringt sie neue Ausgaben, stehen sie mit den bisherigen zur Wahl, höchstens `treffer_hoechstens`: zuerst die
+neuen mit dem gelesenen Titel, dann die bisherigen, dann der Rest. Dem ersten neuen Treffer bleibt immer ein Platz.
+Bringt sie nichts Neues, bleiben Vorschläge und Wahltext, wie sie waren. Sie zählt zu `fassungen_hoechstens` und ist die
+dritte: Der ausgelieferte Wert 3 lässt alle zu; bei einem kleineren entfällt sie, wenn die erlaubten schon verbraucht
+sind.
+
 **Bände:** Nur nach einer lockeren Suche sieht das Modell Untertitel und Bandzählung der Ausgaben (DNB, MARC 245 $b, $n
 und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte Ausgabe Bandnummern ohne gemeinsame, gilt
 keine Ausgabe (`core`, `bandvergleich`). Als Nummer zählt jede, die das Bereinigen wegwirft, eine nachgestellte und
@@ -183,7 +196,7 @@ stehen je Katalog in `config/kataloge.toml`, die Regeln in `core` (`ausstattung`
 Seitenzahlen oder zwei Höhen, bleibt das Feld leer, ebenso bei mehreren Zahlen in einer Seitenangabe. Ein Einband neben
 einer fremden, unlesbaren oder gestrichenen ISBN zählt nicht. Nennt ein Satz zwei verschiedene ISBN (10 und 13 Stellen
 desselben Buchs sind eine), zählen Produktform, Seitenzahl und Höhe für keine. Die Wahl der Ausgabe sieht nichts davon.
-Nennt der Katalog mehr Treffer, als abgerufen wurden (`numberOfRecords`, bei Open Library auch weitere passende Ausgaben
+Nennt der Katalog mehr Treffer, als abgerufen oder gezeigt wurden (`numberOfRecords`, bei Open Library auch weitere passende Ausgaben
 eines Werks), steht bei unbestätigten Büchern `mehr_ausgaben` in der Rückmeldung, außer eine der Ausgaben hat die
 gescannte ISBN. Die Felder der BnF sind nur an künstlichen Antworten geprüft.
 
