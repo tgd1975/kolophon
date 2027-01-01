@@ -6,6 +6,7 @@ import pytest
 
 import nachgestellt
 from nachgestellt import ANDERE, DRITTE, ISBN, ausgabe, exemplar, kennung, meldung
+from kolophon_serienscan import abgleich
 from kolophon_serienscan.server import Server
 from kolophon_serienscan.sitzung import Sitzung, SitzungsFehler
 from kolophon_serienscan.warteschlange import Warteschlange
@@ -534,3 +535,11 @@ def test_ohne_server_sind_auch_die_zweifel_gezaehlt(tmp_path):
     welt = Welt(tmp_path, fern)
     welt.sitzung.verbinde()
     assert welt.sitzung.ansicht()["zweifel_offen"] == 1
+
+
+@pytest.mark.parametrize(("stand", "gilt"), [
+    ("2027-01-01T10:00:10.500Z", False), ("2027-01-01T10:00:11.000Z", True)])
+def test_in_der_sekunde_der_annahme_ist_offen_was_der_lauf_gelesen_hat(stand, gilt):
+    eintrag = {"angenommen": "2027-01-01T10:00:10+00:00",
+               "ereignis": {"art": "isbn_gescannt", "daten": {"exemplar": "x", "isbn": ISBN}}}
+    assert abgleich.angekommen(None, stand, eintrag) is gilt

@@ -7,7 +7,7 @@ ISBN nennt als beim Anlegen.
 """
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from kolophon_core.scans import im_kasten
 from kolophon_core.serienscan import Kastenbuch, regalfolge
@@ -88,7 +88,10 @@ def erwartet(bestand: Bestand, eintraege: Sequence[Mapping], isbn: str, standort
 
 
 def _juenger(stand: str | None, annahme: str | None) -> bool:
-    return bool(stand and annahme) and datetime.fromisoformat(stand) > datetime.fromisoformat(annahme)
+    """Der Kopf `Date` kennt nur ganze Sekunden: Erst ab der folgenden ist sicher, dass der Lauf
+    nach der Annahme begann."""
+    return bool(stand and annahme) and (
+        datetime.fromisoformat(stand) >= datetime.fromisoformat(annahme) + timedelta(seconds=1))
 
 
 def angekommen(bestand: Bestand, stand: str | None, eintrag: Mapping) -> bool:

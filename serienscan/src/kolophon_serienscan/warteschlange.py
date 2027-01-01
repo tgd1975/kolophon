@@ -1,8 +1,8 @@
 """Was gescannt ist, steht sofort auf der Platte: je Eintrag eine Datei unter data/serienscan/.
 
 `offen/` wartet auf den Menschen oder den Server. Was der Server angenommen hat oder kennt, liegt
-in `gesendet/`, bis es in seinem Bestand zu sehen ist: Bis die Pipeline gelaufen ist, wüsste sonst
-ein neuer Lauf nichts davon. Endgültig Abgelehntes liegt in `abgelehnt/`.
+in `gesendet/`, bis die Pipeline danach gelaufen ist (abgleich.py): Ein neuer Start wüsste sonst
+nichts davon. Endgültig Abgelehntes liegt in `abgelehnt/`.
 """
 import fcntl
 import json
