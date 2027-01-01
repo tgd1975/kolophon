@@ -5,6 +5,8 @@ from pathlib import Path
 import cv2
 import pytest
 
+import nachgestellt
+
 WURZEL = Path(__file__).resolve().parents[2]
 cv2.setNumThreads(2)
 
@@ -24,3 +26,9 @@ def kein_netz(monkeypatch):
 def konfig():
     with (WURZEL / "config" / "serienscan.toml").open("rb") as datei:
         return tomllib.load(datei)
+
+
+@pytest.fixture
+def welt(tmp_path):
+    """Verbunden, der Kasten K01 ist gewählt."""
+    return nachgestellt.Welt(tmp_path / "daten", nachgestellt.kasten()).start()

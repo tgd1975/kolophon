@@ -2,15 +2,19 @@
 
 Alle Titel, Namen, ISBNs und Kennungen sind erfunden.
 """
+import itertools
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
 
 from kolophon_serienscan.server import NichtErreichbar
+from kolophon_serienscan.server import Server as Anschluss
+from kolophon_serienscan.sitzung import Sitzung
+from kolophon_serienscan.warteschlange import Warteschlange
 
 SCHLUESSEL = "nur-fuer-tests-ohne-wert"
 BILD = "ab" * 32
@@ -148,3 +152,65 @@ class Server:
             ergebnisse.append({"stelle": stelle, "kennung": e["kennung"], "ergebnis": ergebnis,
                                "grund": grund, "meldung": grund and "Abgelehnt."})
         return self._json(200, "api/EreignisAntwort", {"ergebnisse": ergebnisse})
+
+
+GARTEN = {"titel": "Der Garten der Zahlen", "autoren": ["Vera Muster"], "sprache": "de"}
+
+
+def kasten():
+    """1: ISBN steht fest. 2: zwei mögliche Ausgaben. 3: nur gelesener Titel. 4: anderer Kasten."""
+    a = ausgabe(1, ISBN, "Das erste Buch")
+    b1, b2 = ausgabe(2, ANDERE, "Das zweite Buch"), ausgabe(3, None, "Das zweite Buch")
+    e1 = exemplar(1, ausgabe=a, titel="Das erste Buch", autor="Otto Beispiel", position=1)
+    e2 = exemplar(2, titel="Das zweite Buch", autor="Otto Beispiel", position=2)
+    e3 = exemplar(3, titel="Garten der Zahlen", autor="Muster, Vera", position=3)
+    e4 = exemplar(4, kasten="K02", titel="Fern", position=1)
+    return Server(
+        [e1, e2, e3, e4], [a], [meldung(e2, vorschlaege=[b1, b2])])
+
+
+class Welt:
+    """Eine Sitzung am nachgestellten Server; der Katalog antwortet erst bei `nachschlagen_fertig`."""
+
+    def __init__(self, ordner, fern, katalog=None):
+        self.ordner, self.fern, self.spaeter = ordner, fern, []
+        self.gefragt = []
+        self.katalog = katalog or {}
+        takt, nummern = itertools.count(), itertools.count(1)
+        self.sitzung = Sitzung(
+            Anschluss("http://127.0.0.1:8000", SCHLUESSEL, fern.sende),
+            Warteschlange(ordner),
+            nachschlagen=self._frage,
+            hintergrund=self.spaeter.append,
+            uhr=lambda: datetime(2027, 1, 1, 10, tzinfo=UTC) + timedelta(seconds=next(takt)),
+            neue_kennung=lambda: kennung(7000 + next(nummern) + 100 * len(list(ordner.rglob("*.json")))),
+        )
+
+    def _frage(self, isbn):
+        self.gefragt.append(isbn)
+        return self.katalog.get(isbn, [])
+
+    def start(self, code="K01"):
+        self.sitzung.verbinde()
+        self.sitzung.waehle(code, None)
+        return self
+
+    def lies(self, isbn):
+        self.sitzung.lies(isbn)
+        return self.sitzung.ansicht()["meldungen"][-1]
+
+    def nachschlagen_fertig(self):
+        while self.spaeter:
+            self.spaeter.pop(0)()
+
+    def sende(self):
+        self.sitzung.sende()
+        return list(self.fern.ereignisse.values())
+
+    @property
+    def zweifel(self):
+        return self.sitzung.ansicht()["zweifel"]
+
+
+def daten(ereignisse):
+    return [(e["art"], e["daten"]) for e in ereignisse]
