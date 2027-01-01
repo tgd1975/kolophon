@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-30
+Nächste Kennung: TD-31
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -18,6 +18,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-30 - **Serien-Scan erkennt Hefte ohne ISBN:** ISSN und Reclam-Nummer bekommen einen eigenen Ton und eine Liste am Schluss – [#55](https://github.com/tgd1975/kolophon/issues/55). [2027-01-01]
 - [x] TD-24 - **Scan-Karton bauen:** gebaut nach [gestell/README.md](gestell/README.md). [2027-01-01]
 - [x] TD-26 - **Katalogsuche schreibt getrennt gelesene Wörter zusammen:** passt zu einem deutschen Titel aus zwei Wörtern kein Treffer, folgt eine Suche nach dem einen Wort – [#42](https://github.com/tgd1975/kolophon/issues/42). [2027-01-01]
 - [x] TD-25 - **Mögliche Ausgaben zeigen, was sie unterscheidet:** die App nennt Einband, Seiten, Höhe und Auflage, soweit der Katalog sie kennt – [#41](https://github.com/tgd1975/kolophon/issues/41). [2027-01-01]
