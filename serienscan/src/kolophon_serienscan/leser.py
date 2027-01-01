@@ -57,7 +57,7 @@ class Leser:
             self._hefte.strichcode(fund.issns, jetzt)
 
         if self.schaerfe.sucht:  # danach ist es ein neues Bild, auch wenn sich nichts bewegt hat
-            self.text.leerlauf = 0
+            self.text.neues_bild()
         if self.schaerfe.sucht or self._bewegt == jetzt:
             self._erledigt = False
         isbn = None
@@ -73,7 +73,7 @@ class Leser:
             # Wird das Bild langsam heller oder rückt das Buch ein wenig, gilt das nicht als Bewegung.
             # Ein gezähltes Buch, das liegen bleibt, zählte dabei aber noch einmal
             if jetzt - self._bewegt <= self._konfig["still_sekunden"]:
-                self.text.leerlauf, self.text.gruen = 0, False  # neues Bild: wieder zuerst Rot
+                self.text.neues_bild()
             elif mitteln and (self.text.leerlauf < self._konfig["versuche_je_bild"]
                               or not self._erledigt
                               and jetzt - self._gegeben >= self._konfig["erneut_sekunden"]):

@@ -70,7 +70,8 @@ class Kamerabetrieb:
                 self._merkzettel.gemerkt("schaerfe"),
                 lambda wert: self._merkzettel.merke("schaerfe", wert))
             lesen = self._konfig["lesen"]
-            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"],
+                             lesen["versuche_je_bild"])
             text.starte()
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))

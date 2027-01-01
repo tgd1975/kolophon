@@ -1,8 +1,9 @@
 """Die gedruckte ISBN: Texterkennung am eigenen Rechner, nebenher, solange kein Strichcode da ist.
 
 Es gilt nur, was zweimal gleich gelesen wurde und eine richtige Prüfziffer hat. Stehen zwei
-verschiedene im Bild, oder eine und eine halb gelesene, bleibt es offen. Bestätigt wird am ganzen
-Bild: Auf derselben Seite stehen oft die ISBN der Originalausgabe und die des Taschenbuchs.
+verschiedene im Bild, bleibt es offen. Steht neben einer eine halb gelesene, wird erst noch einige
+Male gelesen. Bestätigt wird am ganzen Bild: Auf derselben Seite stehen oft die ISBN der
+Originalausgabe und die des Taschenbuchs.
 """
 import re
 import threading
@@ -105,11 +106,15 @@ class Textleser:
     Zu jedem Bild darf derselbe Ausschnitt im Grünkanal kommen. Er ist dran, wenn die Lesung davor im
     anderen Kanal nichts brachte (`gruen`): Zarte rote Schrift hat im Rotkanal kaum Kontrast.
 
+    Eine halb gelesene ISBN daneben schiebt nur auf, höchstens `versuche` Lesungen am selben Bild: Manche
+    ist falsch gedruckt und wird nie gültig.
+
     `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
     """
 
-    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int):
+    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int, versuche: int):
         self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
+        self._versuche, self._halbe = versuche, 0  # Lesungen dieses Bilds mit einer halben
         self._auftrag: tuple | None = None
         self.gruen = False  # die nächste Lesung nimmt den Grünkanal
         self.isbn: str | None = None
@@ -137,6 +142,10 @@ class Textleser:
         self._auftrag = (bild, gruen)
         self._neu.set()
 
+    def neues_bild(self) -> None:
+        """Es hat sich etwas bewegt: wieder zuerst Rot, und alle Versuche stehen offen."""
+        self.leerlauf, self.gruen, self._halbe = 0, False, 0
+
     def vergiss(self) -> None:
         self.isbn = self._vorher = self._ort = None
         self.zwei, self._male = False, 0
@@ -163,6 +172,8 @@ class Textleser:
         zeilen = self._ocr(bild[o:u, l:r])
         texte = [text for _, text in zeilen]
         isbns, halb = isbns_im_text(texte), halbe_isbn(texte)
+        self._halbe += halb
+        halb = halb and self._halbe <= self._versuche
         da = bool(isbns) or halb  # Auch eine unlesbare ISBN heißt: kein Heft ohne ISBN
         kennzeichen = None if da else kennzeichen_im_text(_alte_ziffern(texte))
         self.befund = Befund(self.befund.nummer + 1, da, kennzeichen)

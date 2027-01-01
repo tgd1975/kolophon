@@ -59,7 +59,7 @@ def immer(*zeilen):
 def laeuft(konfig, ocr, folge, strichcode=None):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: ISBNs, gemeldete und zurückgenommene Hefte."""
     lesen = konfig["lesen"]
-    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
     leser = Leser(lesen, strichcode or Strichcodes(), text, Fest())
     isbns, hefte, zurueck = [], [], []
     for n, bild in enumerate(folge):
@@ -102,7 +102,7 @@ def test_vor_der_meldung_bekommt_der_aufdruck_seine_chance(konfig):
     konfig = {**konfig, "lesen": {**konfig["lesen"], "ohne_isbn_sekunden": 1e9}}
     ocr = Texterkennung()
     lesen = konfig["lesen"]
-    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
     leser = Leser(lesen, Codes(issns=[NUMMER]), text, Fest())
     for n in range(60):
         leser.verarbeite(LEER, n * 0.1)
@@ -236,7 +236,7 @@ def test_eine_issn_geht_nie_als_isbn_durch(zeilen):
 @pytest.mark.parametrize("zeile,erwartet", [
     ("ISSN1234-S679", ISSN), ("ReclamBestell-Nr.999I1", Kennzeichen("reclam", "99911"))])
 def test_ziffern_in_alter_schrift_wie_bei_der_isbn(zeile, erwartet):
-    text = Textleser(Texterkennung([zeile]), gleiche=2, leere=2)
+    text = Textleser(Texterkennung([zeile]), gleiche=2, leere=2, versuche=3)
     text.lese(LEER[:, :, 0])
     assert text.befund.kennzeichen == erwartet
 
@@ -252,7 +252,7 @@ def ocr():
     ("Universal-Bibliothek Nr. 99991", RECLAM),
 ])
 def test_die_echte_texterkennung_findet_die_nummer(ocr, zeile, erwartet):
-    text = Textleser(ocr, gleiche=2, leere=2)
+    text = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     text.lese(bilder.grau_rot(bilder.mittig(bilder.aufdruck(zeile))))
     assert text.befund.kennzeichen == erwartet
 
