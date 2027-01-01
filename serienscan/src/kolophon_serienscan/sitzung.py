@@ -322,6 +322,12 @@ class Sitzung:
 
     # Anzeige
 
+    def gemerkt(self, name: str):
+        return self._schlange.gemerkt(name)
+
+    def merke(self, name: str, wert) -> None:
+        self._schlange.merke(name, wert)
+
     def ansicht(self) -> dict:
         with self._sperre:
             ergebnis = {
