@@ -21,7 +21,7 @@ from . import gpg, orte as wo
 from .archiv import Schreiber
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import EIGENE, anzeige, pruefe, unpassend, vertrag_sha
+from .sicherung import anzeige, pruefe, unpassend, vertrag_sha
 
 ENDUNG = ".sicherung.gpg"
 _REPOSITORY = Path(__file__).resolve().parents[3]
@@ -121,11 +121,6 @@ def _inhalt(schreiber: Schreiber, sammlung: str, orte: wo.Orte, tabellen, stand,
         schreiber.eintrag(f"sammlung/{name}", (ordner / name).read_bytes())
     for name in wo.dateien(orte.pilot(sammlung)):
         schreiber.eintrag(f"pilot/{name}", (orte.pilot(sammlung) / name).read_bytes())
-    if orte.besondere.is_file():
-        schreiber.eintrag(EIGENE, orte.besondere.read_bytes())
-        melde(f"Eigene Listen (besondere.toml) sind mit in der Sicherung: {orte.besondere}")
-    else:
-        melde(f"Keine eigenen Listen unter {orte.besondere}: Die Sicherung enthält keine.")
     melde(f"{len(namen)} Dateien der Sammlung")
 
     schema = schema_name(sammlung)

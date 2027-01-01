@@ -47,61 +47,13 @@ App vorher ab, sendet sie es noch einmal.
 | alle Tabellen aller Schichten als Parquet | `config/` und `prompts/` (liegen im Repository) |
 | die Datenbank des Servers zur Sammlung | andere Sammlungen |
 | die Vorlagen des Pilots (`data/<umgebung>/pilot/<sammlung>/`) | der Verlauf (ältere Versionen) der Delta-Tabellen |
-| eigene Listen (`besondere.toml`, unten) | deine Originalfotos in `data/pilot-fotos/`: selbst kopieren (gesichert ist die neu geschriebene Fassung ohne Ortsdaten) |
+|  | deine Originalfotos in `data/pilot-fotos/`: selbst kopieren (gesichert ist die neu geschriebene Fassung ohne Ortsdaten) |
 
 Ein Verzeichnis in der Datei nennt je Eintrag Größe und Prüfsumme, je Tabelle Zeilenzahl, Inhaltsprüfsumme und
 Spalten, dazu die Version des Vertrags und den Commit des Programms.
 
-### Eigene Listen (`besondere.toml`)
-
-Die eigenen Themen, Orte und Namen liegen nur bei dir (`data/besondere.toml` oder `KOLOPHON_BESONDERE`), nicht im
-Repository. Deshalb gilt:
-
-- **Sie sind in jeder Sicherung jeder Sammlung**, verschlüsselt wie alles andere. Wer die Datei und das Passwort hat,
-  kann sie lesen.
-- `sichern` sagt, ob sie dabei sind, `pruefen` ebenfalls.
-- Beim Wiederherstellen entsteht die Datei dort, wo keine liegt. Eine gleiche bleibt, wie sie ist. Eine **abweichende
-  wird nie überschrieben**: Dann bricht das Werkzeug ab, bevor es etwas schreibt; die Datei vorher beiseitelegen.
-  Bei mehreren Sicherungen gilt die Fassung der jüngsten.
-- Danach die Umgebungszeilen neu holen (`kolophon-lokal status --env`), damit die Pipeline die Datei liest.
-
-## Prüfen
-
-```sh
-uv run --project sicherung kolophon-sicherung pruefen <datei> ...
-```
-
-Entschlüsselt und prüft alles, schreibt nichts und braucht keine Dienste.
-
-## Wiederherstellen
-
-```sh
-uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...
-```
-
-- **Nur in eine leere Umgebung:** keine Dateien unter den Bildern und in `pilot/`, keine Tabelle im Katalog, keine
-  Zeile in der Datenbank. Bei mehreren Sammlungen alle Dateien im selben Aufruf angeben; sie brauchen dasselbe
-  Passwort.
-- Zuerst wird jede Datei vollständig geprüft. Falsches Passwort, beschädigte oder gekürzte Datei, Spalten, die
-  nicht zum Vertrag passen, und Zielorte, an denen nicht geschrieben werden kann, brechen ab, **bevor etwas
-  geschrieben ist**. Bei abweichenden Spalten nennt die Meldung den Commit, mit dem gesichert wurde; mit diesem
-  Stand geht es. Passten die Tabellen schon beim Sichern nicht, hilft auch dieser Stand nicht.
-- **Älteres Schema:** Fehlen der Sicherung nur freiwillige Spalten (gesichert vor `kolophon-pipeline anpassen`), passt
-  sie. Die Tabellen entstehen mit allen Spalten des Vertrags, die fehlenden bleiben leer, das Werkzeug nennt sie;
-  `anpassen` hat danach nichts mehr zu tun. Fehlt eine Pflichtspalte, ist eine Spalte unbekannt oder von anderem Typ,
-  oder kennt der Vertrag eine Tabelle nicht, bricht der Import ab.
-- Tabellen, die der Sicherung ganz fehlen, entstehen leer.
-- Die Datenbank kommt zuletzt, in einer Transaktion. Bricht es vorher ab, kennt der Server die Sammlung nicht, und
-  die Pipeline verweigert jeden Lauf (Marke `.wiederherstellung-laeuft` im Ordner der Sammlung). Dann eine neue,
-  leere Umgebung nehmen; das Werkzeug löscht nichts. Meldet es dagegen „Eingespielt und geprüft ist alles, nur die
-  Marke ließ sich nicht entfernen“, fehlt nichts: die genannte Datei von Hand löschen.
-- Eingespielte Dateien sind nur für dich lesbar.
-- **Verschiedene Stände der Datenbank:** Mehrere Dateien müssen aus demselben Stand stammen. Nach einer Migration
-  deshalb alle Sammlungen neu sichern. Liegen nur noch ältere und neuere Sicherungen vor: die ältere allein in eine
-  leere Umgebung wiederherstellen, dort `kolophon-sicherung migrieren` aufrufen, die Sammlung neu sichern und dann
-  alle zusammen in eine weitere leere Umgebung wiederherstellen.
-- Danach **neue Geräteschlüssel** anlegen (`kolophon-server schluessel-erzeugen`) und in die App eintragen. Sonst
-  merkt die App nichts: Kennungen, Änderungsnummern und `datenbestand` bleiben.
+Ältere Sicherungen enthalten noch `besondere.toml` (eigene Listen für besondere Bücher, gibt es nicht mehr). Sie
+lassen sich wie jede andere einspielen; die Datei wird dabei nicht zurückgeschrieben.
 
 ### Im Ernstfall: den echten Bestand wiederherstellen
 
@@ -114,12 +66,10 @@ mv data/echt "data/echt-alt-$(date +%F-%H%M)"
 uv run --project lokal kolophon-lokal start --umgebung echt
 eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
 uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...   # je Sammlung die jüngste
-eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"  # nochmals, wegen besondere.toml
 uv run --project server kolophon-server schluessel-erzeugen <sammlung> --name "<Gerät>"
 ```
 
 - Vorher nicht `kolophon-server migrieren` aufrufen und keine Sammlung anlegen: Die Umgebung muss leer sein.
-- Weicht `data/besondere.toml` von der Sicherung ab, bricht der Import ab; die Datei dann umbenennen.
 - Der umbenannte Ordner läuft nur unter seinem alten Namen wieder, weil Unity Catalog volle Pfade speichert.
 - `data/pilot-fotos/` bleibt liegen; ist auch das verloren, aus deiner Kopie zurücklegen.
 

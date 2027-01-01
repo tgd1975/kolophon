@@ -17,7 +17,7 @@ from . import archiv, orte as wo
 from .datenbank import TABELLEN, programm_migrationen
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
-from .sicherung import (Sicherung, anzeige, fehlende_spalten, pflichtspalten, pruefe, tabellenname,
+from .sicherung import (EIGENE, Sicherung, anzeige, fehlende_spalten, pflichtspalten, pruefe, tabellenname,
                         unpassend, vertrag_sha, zeilen_aus_parquet)
 
 HALB = ("Die Wiederherstellung ist unvollständig abgebrochen. Nichts davon verwenden: in einer "
@@ -30,7 +30,7 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
                      melde=lambda text: None) -> list[str]:
     melde("Prüfe die Sicherung vollständig, noch wird nichts geschrieben ...")
     gesichert = [pruefe(datei, passwort) for datei in dateien]
-    eigene = _pruefe_ziel(gesichert, orte, tabellen, datenbank, melde)
+    _pruefe_ziel(gesichert, orte, tabellen, datenbank, melde)
 
     ablage = OrdnerAblage(orte.bilder)
     with contextlib.ExitStack() as sperren:
@@ -46,7 +46,9 @@ def wiederherstellen(dateien: list[Path], orte: wo.Orte, tabellen, datenbank, pa
                 stand = _schreibe(s, passwort, orte, ablage, tabellen, melde)
                 if stand is not None:
                     staende[orte.sammlung(s.sammlung) / "stand.json"] = stand
-            _eigene_listen(eigene, orte.besondere, melde)
+            if any(EIGENE in s.verzeichnis["eintraege"] for s in gesichert):
+                melde("Die Sicherung enthält eine besondere.toml. Sie wird nicht mehr gebraucht und nicht "
+                      "zurückgeschrieben.")
 
             def abschluss():
                 for pfad, inhalt in staende.items():
@@ -96,8 +98,8 @@ def _pruefe_spalten(s: Sicherung, melde) -> None:
 
 
 def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
-                 melde) -> bytes | None:
-    """Alles, was die Wiederherstellung ausschließt. Liefert die eigenen Listen."""
+                 melde) -> None:
+    """Alles, was die Wiederherstellung ausschließt."""
     namen = [s.sammlung for s in gesichert]
     if not gesichert or len({schema_name(n) for n in namen}) != len(namen):
         raise Abgelehnt("Je Sammlung genau eine Sicherung angeben.")
@@ -107,8 +109,6 @@ def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
     _pruefe_schreibbar(orte.bilder)
     if any(n.startswith("pilot/") for s in gesichert for n in s.verzeichnis["eintraege"]):
         _pruefe_schreibbar(orte.pilot_wurzel)
-    if any(s.eigene is not None for s in gesichert) and not orte.besondere.exists():
-        _pruefe_schreibbar(orte.besondere.parent)
 
     belegt = [*wo.belegt(orte), *(f"Tabelle {t}" for t in tabellen.belegt()),
               *(f"Datenbank {t}" for t in datenbank.belegt())]
@@ -129,32 +129,12 @@ def _pruefe_ziel(gesichert: list[Sicherung], orte: wo.Orte, tabellen, datenbank,
             raise Abgelehnt("Die Datenbank hier ist neuer als die der Sicherung: eine frische "
                             "Umgebung nehmen und dort nicht vorher migrieren.")
 
-    listen = sorted((s for s in gesichert if s.eigene is not None),
-                    key=lambda s: s.verzeichnis["erstellt"])
-    eigene = listen[-1].eigene if listen else None
-    if eigene is not None and orte.besondere.exists() and orte.besondere.read_bytes() != eigene:
-        raise Abgelehnt(f"{orte.besondere} weicht von der Sicherung ab und wird nicht überschrieben. "
-                        "Die Datei vorher beiseitelegen.")
-    return eigene
-
 
 def _pruefe_schreibbar(ordner: Path) -> None:
     """Vor dem ersten Schreiben: Sonst bräche es mittendrin ab, und die Umgebung wäre verbraucht."""
     da = next(p for p in (ordner, *ordner.parents) if p.exists())
     if not da.is_dir() or not os.access(da, os.W_OK | os.X_OK):
         raise Abgelehnt(f"Nach {ordner} lässt sich nicht schreiben. Nichts geschrieben.")
-
-
-def _eigene_listen(eigene: bytes | None, ziel: Path, melde) -> None:
-    """Abweichendes hat `_pruefe_ziel` schon ausgeschlossen."""
-    if eigene is None:
-        melde("Die Sicherung enthält keine eigenen Listen (besondere.toml).")
-    elif ziel.exists():
-        melde(f"Eigene Listen: {ziel} hat schon denselben Inhalt.")
-    else:
-        _lege_ab(ziel, eigene)
-        melde(f"Eigene Listen nach {ziel} geschrieben. Damit die Pipeline sie liest, die Zeilen aus "
-              "`kolophon-lokal status --env` neu holen.")
 
 
 def _lege_ab(ziel: Path, inhalt: bytes) -> None:

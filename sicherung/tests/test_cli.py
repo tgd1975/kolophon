@@ -48,21 +48,6 @@ def test_ohne_umgebung(monkeypatch, capsys, tmp_path):
     assert "kolophon-lokal status" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("befehl, geht", [("wiederherstellen", True), ("sichern", False),
-                                          ("migrieren", False)])
-def test_genannte_listendatei_darf_nur_beim_einspielen_fehlen(tmp_path, monkeypatch, befehl, geht):
-    """Sie steckt in der Sicherung und entsteht erst dabei."""
-    for name, wert in {"SPARK_REMOTE": "sc://localhost:1", "KOLOPHON_KATALOG": "k",
-                       "KOLOPHON_BILDER": str(tmp_path / "bilder"),
-                       "KOLOPHON_BESONDERE": str(tmp_path / "fehlt.toml")}.items():
-        monkeypatch.setenv(name, wert)
-    if geht:
-        assert cli._einstellungen(befehl).katalog == "k"
-    else:
-        with pytest.raises(Abgelehnt, match="KOLOPHON_BESONDERE"):
-            cli._einstellungen(befehl)
-
-
 @pytest.mark.parametrize("fehler, meldung", [
     (RuntimeError("Titel: ein-geheimer-Wert"), "Abgebrochen: RuntimeError"),
     (psycopg.OperationalError("password=ein-geheimer-Wert"), "PostgreSQL ist nicht erreichbar"),
