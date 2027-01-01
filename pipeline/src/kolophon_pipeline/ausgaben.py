@@ -12,11 +12,12 @@ from .kataloge.basis import NICHT_IN_DER_TABELLE, NUR_FUER_DIE_WAHL, Suche, satz
 
 @dataclass(frozen=True)
 class Wahl:
-    kandidaten: tuple[dict, ...] = ()  # Zeilen aus `ausgaben`, wie der Katalog sie reiht
+    # Zeilen aus `ausgaben`, wie der Katalog sie reiht; bringen zwei Suchen welche, siehe `_gereiht`
+    kandidaten: tuple[dict, ...] = ()
     gewaehlt: int | None = None
     begruendung: str | None = None
     katalogantworten: tuple[str, ...] = ()  # je Kandidat die Antwort, aus der er stammt
-    # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
+    # Mindestens ein Kandidat kam erst aus einer weiteren Fassung der Suche: Dann bestätigt keiner die Lesung
     locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
@@ -103,15 +104,25 @@ def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping,
          "ausgaben": ausgaben})
 
 
-def _ausgaben(saetze: list[tuple[dict, str]]) -> tuple[tuple[dict, ...], list[dict], tuple[str, ...]]:
-    """`saetze`: Katalogsatz und seine Antwort. Zurück die Zeilen aus `ausgaben` ohne Doppelte und je
-    Zeile, was nur die Wahl braucht, und die Antwort."""
+def _ausgaben(treffer) -> dict[str, tuple[dict, dict, str]]:
+    """Je Ausgabe ohne Doppelte: die Zeile für `ausgaben`, was nur die Wahl braucht, und die Antwort."""
     je = {}
-    for roh, antwort in saetze:
+    for roh in treffer.saetze:
         z = zeile(_spalten(roh))
-        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}, antwort
-    return (tuple(z for z, _, _ in je.values()), [zusatz for _, zusatz, _ in je.values()],
-            tuple(antwort for _, _, antwort in je.values()))
+        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}, treffer.katalogantwort
+    return je
+
+
+def _gereiht(bisher: list, neu: list, passt: Callable, plaetze: int) -> list:
+    """Zuerst die neuen, die den gelesenen Titel nennen, dann die bisherigen, dann der Rest.
+
+    Nennt ihn keiner der neuen, bleibt dem ersten von ihnen unter den `plaetze`n trotzdem einer.
+    """
+    passende = [a for a in neu if passt(a[0])]
+    rest = [a for a in neu if not passt(a[0])]
+    if passende:
+        return passende + bisher + rest
+    return bisher[:plaetze - 1] + rest[:1] + bisher[plaetze - 1:] + rest[1:]
 
 
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
@@ -121,7 +132,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
 
     Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
     noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
-    gesucht, und beide Trefferlisten stehen zur Wahl. Das Modell sieht immer alles Gelesene.
+    gesucht, und was das Neues bringt, steht mit zur Wahl. Das Modell sieht immer alles Gelesene.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
     für das Modell.
@@ -155,27 +166,26 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         eines = kataloge.zusammengeschrieben(titel, autor, sprache, verbraucht)
         if eines and vollstaendig and not any(map(passt, treffer.saetze)):
             zweite, vollstaendig = kataloge.suchen(eines, ordnung, hole)
-            if zweite and zweite.saetze:
-                fassung = eines
     abfrage = "beantwortet" if vollstaendig else "offen"
     if treffer is None:
         return Wahl(abfrage=abfrage)
-    saetze = [(s, treffer.katalogantwort) for s in treffer.saetze]
-    weitere = treffer.weitere
-    if zweite and zweite.saetze:
-        neue = [(s, zweite.katalogantwort) for s in zweite.saetze]
-        # Zuerst, was das Gelesene nennt, dann die bisherigen, dann der Rest
-        saetze = ([p for p in neue if passt(p[0])] + saetze + [p for p in neue if not passt(p[0])])
-        weitere = weitere or zweite.weitere
-    if not (saetze or vollstaendig):
-        return Wahl(abfrage=abfrage)
-    kandidaten, zusaetze, antworten = _ausgaben(saetze)
+    je, weitere = _ausgaben(treffer), treffer.weitere
+    # Nur was neu ist: Wiederholt die zweite Suche bloß Bekanntes, bleibt alles wie ohne sie
+    neu = {a: v for a, v in _ausgaben(zweite).items() if a not in je} if zweite else {}
+    reihe = list(je.values())
     # Mehr als aus einer Suche sieht das Modell nie: Sonst reicht die Token-Grenze nicht
     hoechstens = kataloge.konfig["treffer_hoechstens"]
-    weitere = weitere or len(kandidaten) > hoechstens
-    kandidaten, zusaetze = kandidaten[:hoechstens], zusaetze[:hoechstens]
-    wahl = dict(kandidaten=kandidaten, katalogantworten=antworten[:hoechstens], abfrage=abfrage,
-                locker=fassung is not None, weitere=weitere)
+    if neu:
+        fassung = eines
+        reihe = _gereiht(reihe, list(neu.values()), passt, hoechstens)
+        weitere = weitere or zweite.weitere or len(reihe) > hoechstens
+        reihe = reihe[:hoechstens]
+    if not (reihe or vollstaendig):
+        return Wahl(abfrage=abfrage)
+    kandidaten = tuple(z for z, _, _ in reihe)
+    zusaetze = [zusatz for _, zusatz, _ in reihe]
+    wahl = dict(kandidaten=kandidaten, katalogantworten=tuple(antwort for _, _, antwort in reihe),
+                abfrage=abfrage, locker=fassung is not None, weitere=weitere)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:

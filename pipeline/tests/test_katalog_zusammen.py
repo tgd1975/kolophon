@@ -21,10 +21,14 @@ def _sru(saetze):
 
 
 class Dnb:
-    """`buecher`: je gesuchtem Titel die Sätze (245 $a, 100 $a). Mit `per=` zählt auch der Autor."""
+    """`buecher`: je gesuchtem Titel die Sätze (245 $a, 100 $a). Mit `per=` zählt auch der Autor.
 
-    def __init__(self, buecher=None):
-        self.buecher = buecher or {}
+    `gesamt`: je Titel, wie viele Treffer die DNB nennt, sonst so viele, wie sie liefert.
+    `offene`: je Titel, was Open Library kennt.
+    """
+
+    def __init__(self, buecher=None, gesamt=None, offene=None):
+        self.buecher, self.gesamt, self.offene = buecher or {}, gesamt or {}, offene or {}
         self.anfragen: list[tuple[str, str, str | None]] = []  # quelle, titel, autor
         self.gestoert = lambda quelle, titel: False
 
@@ -43,16 +47,20 @@ class Dnb:
         if self.gestoert(quelle, titel):
             return 503, ""
         if quelle == "openlibrary":
-            return 200, '{"docs": []}'
-        saetze = "".join(
+            return 200, json.dumps({"docs": [
+                {"title": name, "author_name": [verfasser],
+                 "editions": {"docs": [{"key": f"/books/{name}", "title": name}]}}
+                for name, verfasser in self.offene.get(titel, ())]})
+        saetze = [
             '<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{name}-{verfasser}</controlfield>'
             f'<datafield tag="100" ind1="1" ind2=" "><subfield code="a">{verfasser}</subfield></datafield>'
             f'<datafield tag="245" ind1="1" ind2="0"><subfield code="a">{name}</subfield></datafield>'
             "</record></recordData>"
             for name, verfasser in self.buecher.get(titel, ())
-            if autor is None or autor.split()[-1] in verfasser)
-        return 200, _sru(saetze)
+            if autor is None or autor.split()[-1] in verfasser]
+        anzahl = self.gesamt.get(titel, len(saetze))
+        return 200, _sru(f"<numberOfRecords>{anzahl}</numberOfRecords>" + "".join(saetze))
 
     def titel(self):
         """Die gesuchten Titel und Autoren der DNB, in der Reihenfolge der Anfragen."""
@@ -260,6 +268,111 @@ def test_es_bleiben_hoechstens_so_viele_vorschlaege_wie_treffer():
     assert ergebnis.weitere
 
 
+def test_wiederholt_das_eine_wort_nur_bekanntes_aendert_sich_nichts():
+    vorher, nachher = Wahl(0), Wahl(0)
+    buecher = {GELESEN: [AEHNLICH], EINES: [AEHNLICH]}
+    alt = _bestimmen(_dienst(Dnb(buecher), fassungen_hoechstens=0), wahl=vorher)
+    abruf = Dnb(buecher, gesamt={EINES: 12})
+    neu = _bestimmen(_dienst(abruf), wahl=nachher)
+    assert abruf.titel() == [(GELESEN, AUTOR), (EINES, AUTOR)]
+    # Auch `locker`, `weitere` und die Herkunft: Sonst würde ein sicheres Buch unsicher
+    assert (neu, nachher.eingaben, nachher.texte) == (alt, vorher.eingaben, vorher.texte)
+    assert (neu.locker, neu.weitere) == (False, False)
+
+
+def test_bei_doppelten_zaehlt_die_erste_suche():
+    alt = _bestimmen(_dienst(Dnb({GELESEN: [AEHNLICH]}), fassungen_hoechstens=0))
+    ergebnis = _bestimmen(_dienst(Dnb({GELESEN: [AEHNLICH], EINES: [AEHNLICH, RICHTIG]})))
+    assert _titel_der(ergebnis) == [RICHTIG[0], AEHNLICH[0]] and ergebnis.locker
+    assert ergebnis.katalogantworten[1:] == alt.katalogantworten
+    assert ergebnis.katalogantworten[0] != alt.katalogantworten[0]
+
+
+def _aehnliche(anzahl):
+    return [(f"Garten aus Papier {n}", RICHTIG[1]) for n in range(1, anzahl + 1)]
+
+
+def _beete(anzahl):
+    return [(f"Papiergarten und Beete {n}", RICHTIG[1]) for n in range(1, anzahl + 1)]
+
+
+def test_dem_ersten_neuen_treffer_bleibt_ein_platz():
+    """Auch wenn die bisherigen alle Plätze füllen und kein neuer den gelesenen Titel nennt."""
+    hoechstens = _konfig().kataloge["treffer_hoechstens"]
+    aehnliche, beete = _aehnliche(hoechstens), _beete(2)
+    ergebnis = _bestimmen(_dienst(Dnb({GELESEN: aehnliche, EINES: beete})))
+    assert _titel_der(ergebnis) == [*(t for t, _ in aehnliche[:-1]), beete[0][0]]
+    assert ergebnis.locker and ergebnis.weitere
+    assert len(ergebnis.katalogantworten) == hoechstens
+
+
+def test_passend_neu_dann_bisher_dann_der_rest():
+    neue = [*_beete(1), RICHTIG]
+    ergebnis = _bestimmen(_dienst(Dnb({GELESEN: [AEHNLICH], EINES: neue})))
+    assert _titel_der(ergebnis) == [RICHTIG[0], AEHNLICH[0], neue[0][0]]
+    erste, zweite, dritte = ergebnis.katalogantworten
+    assert erste == dritte != zweite
+
+
+def test_nennt_einer_der_ersten_treffer_den_titel_folgt_nichts():
+    abruf = Dnb({GELESEN: [AEHNLICH, RICHTIG], EINES: _beete(1)})
+    ergebnis = _bestimmen(_dienst(abruf))
+    assert abruf.titel() == [(GELESEN, AUTOR)]
+    assert _titel_der(ergebnis) == [AEHNLICH[0], RICHTIG[0]] and not ergebnis.locker
+
+
+@pytest.mark.parametrize("bisher, neu, gesamt, weitere", [
+    (1, 1, {GELESEN: 12}, True),
+    (1, 1, {EINES: 12}, True),
+    (3, 2, {}, False),  # genau so viele, wie gezeigt werden
+    (1, 1, {}, False),
+    (2, 1, {}, False),
+    (3, 3, {}, True),  # gefunden, aber nicht alle gezeigt
+], ids=["nur-bisher", "nur-neu", "genau-voll", "zwei", "drei", "eines-zu-viel"])
+def test_weitere_nach_zwei_suchen(bisher, neu, gesamt, weitere):
+    abruf = Dnb({GELESEN: _aehnliche(bisher), EINES: _beete(neu)}, gesamt=gesamt)
+    ergebnis = _bestimmen(_dienst(abruf))
+    assert len(ergebnis.kandidaten) == min(bisher + neu, _konfig().kataloge["treffer_hoechstens"])
+    assert ergebnis.weitere == weitere
+
+
+def test_ein_anderer_band_gilt_auch_beim_einen_wort_nicht():
+    titel = f"{GELESEN} 2. Band"
+    abruf = Dnb({titel: [AEHNLICH], EINES: [("Papiergarten Band 1", RICHTIG[1])]})
+    ergebnis = _bestimmen(_dienst(abruf), titel, wahl=Wahl(0))
+    assert abruf.titel() == [(titel, AUTOR), (EINES, AUTOR)]
+    assert _titel_der(ergebnis) == ["Papiergarten Band 1", AEHNLICH[0]]
+    assert (ergebnis.gewaehlt, ergebnis.begruendung) == (None, None)
+
+
+def test_faellt_die_dnb_beim_einen_wort_aus_kommt_ihr_treffer_spaeter():
+    abruf = Dnb({GELESEN: [AEHNLICH], EINES: [RICHTIG]}, offene={EINES: [(EINES, "Aurelia Fantasius")]})
+    abruf.gestoert = lambda quelle, titel: (quelle, titel) == ("dnb", EINES)
+    speicher = Speicher()
+    dienst = _dienst(abruf, speicher)
+    ergebnis = _bestimmen(dienst)
+    dienst.spuelen()
+    assert (ergebnis.abfrage, ergebnis.locker) == ("offen", True)
+    assert _titel_der(ergebnis) == [EINES, AEHNLICH[0]]
+
+    abruf.gestoert = lambda *a: False
+    ergebnis = _bestimmen(_dienst(abruf, speicher))
+    assert (ergebnis.abfrage, ergebnis.locker) == ("beantwortet", True)
+    assert _titel_der(ergebnis) == [RICHTIG[0], AEHNLICH[0]]
+
+
+def test_nur_gespeichertes_fragt_auch_beim_einen_wort_keinen_katalog():
+    abruf, speicher = Dnb({GELESEN: [AEHNLICH], EINES: [RICHTIG]}), Speicher()
+    dienst = _dienst(abruf, speicher, fassungen_hoechstens=0)
+    _bestimmen(dienst)
+    dienst.spuelen()
+    anfragen = len(abruf.anfragen)
+    dienst = _dienst(abruf, speicher)
+    ergebnis = _bestimmen(dienst, hole=dienst.gespeichert)
+    assert len(abruf.anfragen) == anfragen
+    assert (ergebnis.abfrage, _titel_der(ergebnis), ergebnis.locker) == ("offen", [AEHNLICH[0]], False)
+
+
 # --- im ganzen Lauf ---
 
 
@@ -290,3 +403,21 @@ def test_im_lauf_bleibt_der_gelesene_titel_und_der_zweite_lauf_fragt_nichts(welt
     welt.lauf()
     assert (len(welt.kataloge.abrufe), len(welt.modell.aufrufe)) == (abrufe, aufrufe)
     assert welt.abzug() == abzug
+
+
+def test_im_lauf_nennt_jeder_vorschlag_seine_antwort(welt: Welt):
+    lesungen = [x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de"]
+    je_titel = Counter(x["titel"] for x in lesungen)
+    lesung = next(x for x in lesungen if je_titel[x["titel"]] == 1)
+    lesung["titel"] = GELESEN
+    # Unter den zwei Wörtern liegt das Buch eines anderen, unter dem einen das gesuchte
+    welt.kataloge.buecher[GELESEN] = {"titel": GELESEN, "autor": "Bert Erfunden", "sprache": "de"}
+    welt.kataloge.buecher[EINES] = {"titel": EINES, "autor": lesung["autor"], "sprache": "de"}
+    welt.lege_ab()
+    welt.lauf()
+    (e,) = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == GELESEN]
+    vorschlaege = sorted((v for v in welt.zeilen("vorschlaege") if v["exemplar"] == e["exemplar"]),
+                         key=lambda v: v["rang"])
+    anfragen = {a["katalogantwort"]: a["anfrage"] for a in welt.zeilen("katalogantworten")}
+    gesucht = [parse_qs(urlsplit(anfragen[v["katalogantwort"]]).query)["title"] for v in vorschlaege]
+    assert gesucht == [[EINES], [GELESEN]]

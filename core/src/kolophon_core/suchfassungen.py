@@ -1,4 +1,5 @@
-"""Lockerere Fassungen einer Katalogsuche, für den Fall, dass die genaue nichts findet.
+"""Weitere Fassungen einer Katalogsuche: lockerere, wenn die genaue nichts findet, und zwei Wörter als
+eines, wenn kein Treffer den gelesenen Titel nennt.
 
 Aus dem Gelesenen wird nur weggelassen, nie etwas ergänzt oder geraten. Auch beim Zusammenschreiben
 zweier Wörter fällt nur der Zwischenraum weg.
