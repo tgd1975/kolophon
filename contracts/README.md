@@ -158,6 +158,9 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
   - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
 - **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
+- **Ausnahme nach dem Entfernen alter Gründe:** Hält am Gegenstück nur noch die Entscheidung zu einem früheren Grund
+  aus Regel oder KI, ist dessen Art nicht mehr bekannt: Das zweite Exemplar bekommt `unbestimmt` und ist wieder
+  gesperrt, auch wenn es zum alten Grund schon `doch_verkaufen` trug.
 - **Zeilen:** je Gegenstück und Art seiner Gründe (ohne Gründe `unbestimmt`) eine, `ausloeser` `<art>/zweitexemplar/<exemplar>`. Der Text nennt Kasten, Boden und Titel des Gegenstücks. Gesperrt, entschieden und freigegeben wird wie bei jedem Grund.
 - **Warten:** Solange zu einem gleichen Buch (dieselbe Regel) die Prüfung aussteht, gilt auch dieses Exemplar als noch nicht geprüft, ohne Zeile in `besondere`, auch wenn das andere schon `doch_verkaufen` trägt. Es zählt nur der eigene Prüfstand des anderen, nie sein Warten. Auf ein Buch mit Hindernis wird nicht gewartet.
 - **Bis zum Lauf:** Ein Ereignis oder Nachfoto zum ersten Buch hält der Server nur für dieses zurück. Das zweite fällt erst mit dem Lauf heraus, der es verarbeitet.

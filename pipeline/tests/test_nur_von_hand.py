@@ -5,8 +5,9 @@ import pytest
 
 from hilfen import lege_buch_ab, seite, seitenbild
 from test_gold_verkauf import (
-    _antwort, _besondere, _ereignis, _gelistet, _korrigieren, _regal, _scannen, _verkauf, _verpackt,
+    _antwort, _besondere, _doch, _ereignis, _gelistet, _korrigieren, _regal, _scannen, _verkauf, _verpackt,
 )
+from test_zweitexemplar import _scan_am_regal, _titel
 
 
 def test_weder_regel_noch_ki_noch_katalog_merkt_vor(welt):
@@ -118,6 +119,23 @@ def test_gruende_von_menschen_bleiben_auch_zu_unbekannten_exemplaren(welt):
     for _ in range(2):
         welt.lauf()
         assert sorted(welt.zeilen("besondere"), key=lambda z: z["exemplar"]) == [von_hand, uebernommen]
+
+
+def test_ausnahme_ein_freigegebenes_zweites_exemplar_wird_wieder_gesperrt(welt):
+    """Am Gegenstück hält nur noch die Entscheidung zu einem alten Grund der KI: Dessen Art ist nicht
+    mehr bekannt, und die alte Freigabe am zweiten deckt „unbestimmt“ nicht (contracts/)."""
+    titel = _titel(welt)
+    a = _regal(welt)[titel]
+    b = _scan_am_regal(welt, titel, 1)
+    _alt(welt, _alte_zeile(welt, a, "ki", "persoenlich", "persoenlich/ki"),
+         _alte_zeile(welt, b, "regel", "persoenlich", f"persoenlich/zweitexemplar/{a}"))
+    _ereignis(welt, "entscheidung_besonders", {"exemplar": a, "entscheidung": "behalten"}, 2)
+    _doch(welt, b, 3, "persoenlich")
+
+    welt.lauf()
+    (grund,) = _besondere(welt, b)
+    assert (grund["ausloeser"], grund["entscheidung"]) == (f"unbestimmt/zweitexemplar/{a}", None)
+    assert _verkauf(welt)[b]["zurueckgehalten"]
 
 
 def _wie_von_frueher(welt, frueher: dict) -> None:
