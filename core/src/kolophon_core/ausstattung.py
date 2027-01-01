@@ -8,16 +8,22 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 
 # Nur ganze Arabische Zahlen; römisch gezählte Vorseiten zählen nicht mit
-_SEITEN = re.compile(r"(\d{1,5})[\s,]*(?:seiten|seite|s\b|pages|page\b|p\b)", re.IGNORECASE)
-_UNGEFAEHR = re.compile(r"\b(?:ca|circa|etwa|env)\b", re.IGNORECASE)
+_SEITEN = re.compile(r"(?<!\d)(\d{1,5})[\s,]*(?:seiten|seite|s\b|pages|page\b|p\b)", re.IGNORECASE)
+_UNGEFAEHR = re.compile(r"\b(?:ca|circa|etwa|env|ungefähr|ungef)\b", re.IGNORECASE)
 _EIN_BAND = re.compile(r"\b1\s+(?:vol\b\.?|band\b|bd\b\.?)", re.IGNORECASE)
 _EINGEKLAMMERT = re.compile(r"\[[^\[\]]*\]")
 _ZAHL = r"\d{1,3}(?:[.,]\d+)?"
-_HOEHE = re.compile(rf"({_ZAHL})\s*(cm|mm)?(?:\s*[x×]\s*{_ZAHL})?\s*(cm|mm)?")
+# Höchstens ein Leerzeichen je Stelle (`_glatt`): Mehrere `\s*` hintereinander kosten quadratische Zeit
+_HOEHE = re.compile(rf"({_ZAHL}) ?(cm|mm)?(?: ?[x×] ?{_ZAHL})? ?(cm|mm)?")
 
 
 def _form(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
+
+
+def _glatt(angabe: str) -> str:
+    """Zusammengesetzte Zeichen und je Lücke ein Leerzeichen."""
+    return " ".join(unicodedata.normalize("NFC", angabe).split())
 
 
 def einband(stellen: Iterable[str], woerter: Mapping[str, Sequence[str]]) -> str | None:
@@ -37,7 +43,7 @@ def _eines(werte: Iterable):
 
 def _seitenzahl(angabe: str) -> int | None:
     # Nach dem Doppelpunkt stehen Abbildungen, nach dem Strichpunkt die Maße
-    text = _EIN_BAND.sub(" ", re.split(r"[:;]", angabe)[0])
+    text = _EIN_BAND.sub(" ", re.split(r"[:;]", _glatt(angabe))[0])
     if _UNGEFAEHR.search(text):
         return None
     # In eckigen Klammern: ungezählte Blätter neben der Zählung, sonst die ermittelte Zahl selbst
@@ -57,7 +63,7 @@ def seiten(angaben: Iterable[str]) -> int | None:
 
 def _hoehe(angabe: str) -> int | float | None:
     # Beilagen und Gewicht gehören nicht zur Höhe; „20,5“ bleibt ganz
-    text = re.split(r"\+|,\s", angabe)[0].strip(" .;").lower()
+    text = re.split(r"\+|, ", _glatt(angabe))[0].strip(" .;").lower()
     treffer = _HOEHE.fullmatch(text)
     einheit = treffer and (treffer[2] or treffer[3])
     if not einheit:

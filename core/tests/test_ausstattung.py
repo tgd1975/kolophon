@@ -1,4 +1,5 @@
 """Einband, Seitenzahl und Höhe aus den Angaben eines Katalogs. Geraten wird nichts."""
+import time
 import unicodedata
 
 import pytest
@@ -51,6 +52,10 @@ def test_einband_auch_mit_zerlegten_zeichen():
     (["2 Bände (320, 340 Seiten)"], None),
     (["3 Bände"], None),
     (["ca. 300 Seiten"], None),
+    (["ungefähr 300 Seiten"], None),
+    (["ungef. 300 S."], None),
+    # Mehr Ziffern, als ein Buch Seiten hat: nicht die letzten davon nehmen
+    (["123456 Seiten"], None),
     (["1 Online-Ressource"], None),
     (["0 Seiten"], None),
     (["Seiten"], None),
@@ -81,3 +86,20 @@ def test_seiten(angaben, erwartet):
 ])
 def test_hoehe(angaben, erwartet):
     assert hoehe_cm(angaben) == erwartet
+
+
+def test_ungefaehr_auch_mit_zerlegten_zeichen():
+    """Die DNB liefert Umlaute als Buchstabe mit eigenem Zeichen für die Punkte."""
+    assert seiten([unicodedata.normalize("NFD", "ungefähr 300 Seiten")]) is None
+
+
+@pytest.mark.parametrize("angabe", [
+    "21" + " " * 100_000 + "a", "21 cm" + " " * 100_000 + "a", "21 x" + " " * 100_000 + "a",
+    "1 " * 50_000, "1" + "," * 100_000 + "x", "[" * 100_000,
+], ids=["zahl", "einheit", "mal", "viele", "beistriche", "klammern"])
+def test_lange_angaben_kosten_kaum_zeit(angabe):
+    """Auch ohne dass der Aufrufer kürzt oder Leerraum zusammenfasst."""
+    beginn = time.perf_counter()
+    assert (hoehe_cm([angabe]), seiten([angabe])) == (None, None)
+    # Auch am ausgelasteten Rechner weit darunter; mit quadratischer Laufzeit Minuten
+    assert time.perf_counter() - beginn < 5

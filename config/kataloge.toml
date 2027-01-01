@@ -51,11 +51,11 @@ abstand_sekunden = 1.0
 [dnb.einband]
 gebunden = [
   "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
-  "gewebe", "ldr", "leder", "hardcover", "hardback", "hbk",
+  "gewebe", "ldr", "leder", "halbleder", "hldr", "hardcover", "hardback", "hbk",
 ]
 broschiert = [
-  "broschiert", "brosch", "br", "broschur", "kart", "kartoniert", "taschenbuch", "paperback", "softback", "softcover",
-  "pbk",
+  "broschiert", "brosch", "br", "broschur", "klappenbroschur", "klappenbr", "kart", "kartoniert", "kt",
+  "taschenbuch", "paperback", "pb", "softback", "softcover", "pbk",
 ]
 
 # BnF: SRU ohne Anmeldung, Metadaten unter der Licence ouverte (bnf.fr, Service SRU).
