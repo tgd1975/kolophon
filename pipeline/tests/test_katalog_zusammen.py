@@ -109,6 +109,31 @@ def test_findet_die_suche_nichts_folgt_das_eine_wort():
     assert _titel_der(ergebnis) == [RICHTIG[0]] and ergebnis.locker
 
 
+FREMD = (GELESEN, "Erfunden, Bert")
+
+
+@pytest.mark.parametrize("unter_getrennt, anderes, davor", [
+    ([], [], [(GELESEN, AUTOR), (GELESEN, None)]),
+    # „Mit Nachnamen“ findet nur ein anderes Buch: Dann folgt „ohne Autor“ nicht mehr
+    ([AEHNLICH], [AEHNLICH[0]], [(GELESEN, AUTOR)]),
+    ([FREMD], [FREMD[0]], [(GELESEN, AUTOR), (GELESEN, None)]),
+], ids=["nichts", "anderes-mit-nachnamen", "anderes-ohne-autor"])
+def test_mit_vornamen_am_ruecken_folgt_das_eine_wort(unter_getrennt, anderes, davor):
+    """Mit der ausgelieferten Konfiguration, auch wenn schon beide lockereren Suchen liefen."""
+    class NurNachname(Dnb):
+        """Den Vornamen kennt der Katalog nicht: Die genaue Suche findet nichts."""
+
+        def __call__(self, url):
+            antwort = super().__call__(url)
+            return (200, _sru("")) if "Aurelia" in url and "openlibrary" not in url else antwort
+
+    abruf, wahl = NurNachname({GELESEN: unter_getrennt, EINES: [RICHTIG]}), Wahl(0)
+    ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius", wahl=wahl)
+    assert abruf.titel() == [(GELESEN, "Aurelia Fantasius"), *davor, (EINES, AUTOR)]
+    assert _titel_der(ergebnis) == [RICHTIG[0], *anderes]
+    assert len(wahl.texte) == 1 and ergebnis.gewaehlt == 0 and ergebnis.abfrage == "beantwortet"
+
+
 @pytest.mark.parametrize("isbn", [None, "9783000000010"], ids=["ohne-isbn", "isbn-unbekannt"])
 def test_auch_der_einzige_treffer_gilt_nie_ohne_wahl(isbn):
     wahl = Wahl(None)
@@ -131,7 +156,7 @@ def test_mit_passendem_treffer_bleibt_alles_wie_bisher(passend):
 
 def test_ein_passender_lockerer_treffer_braucht_das_eine_wort_nicht():
     abruf = Dnb({GELESEN: [(GELESEN, "Fantasius, Aurelia")]})
-    ergebnis = _bestimmen(_dienst(abruf, fassungen_hoechstens=3), autor="Aurelia Fantasius (Hg.)")
+    ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius (Hg.)")
     assert (GELESEN, None) not in abruf.titel() and EINES not in {t for t, _ in abruf.titel()}
     assert ergebnis.locker and ergebnis.gewaehlt == 0
 
@@ -139,7 +164,7 @@ def test_ein_passender_lockerer_treffer_braucht_das_eine_wort_nicht():
 def test_derselbe_titel_von_einem_anderen_autor_genuegt_nicht():
     abruf = Dnb({GELESEN: [(GELESEN, "Erfunden, Bert")], EINES: [RICHTIG]})
     # Mit Autor findet die DNB nichts, ohne ihn nur das fremde Buch
-    ergebnis = _bestimmen(_dienst(abruf, fassungen_hoechstens=3))
+    ergebnis = _bestimmen(_dienst(abruf))
     assert abruf.titel() == [(GELESEN, AUTOR), (GELESEN, None), (EINES, AUTOR)]
     assert _titel_der(ergebnis) == [RICHTIG[0], GELESEN]
 
@@ -242,8 +267,7 @@ def test_im_lauf_bleibt_der_gelesene_titel_und_der_zweite_lauf_fragt_nichts(welt
     lesungen = [x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de"]
     je_titel = Counter(x["titel"] for x in lesungen)
     lesung = next(x for x in lesungen if je_titel[x["titel"]] == 1)
-    # Nur ein Nachname: Mit Vornamen wären beide erlaubten Fassungen schon verbraucht
-    lesung["titel"], lesung["autor"] = GELESEN, AUTOR
+    lesung["titel"] = GELESEN
     welt.kataloge.buecher[EINES] = {"titel": EINES, "autor": lesung["autor"], "sprache": "de"}
     antworte = welt.modell.antworte
 

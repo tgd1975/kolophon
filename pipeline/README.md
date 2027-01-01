@@ -172,7 +172,8 @@ weitere Fassung mit beiden Wörtern zusammengeschrieben, mit dem Nachnamen, wenn
 gelesenem Autor derselbe Nachname. Anders als die übrigen Fassungen folgt sie auch, wenn nur ein anderes Buch gefunden
 wurde. Findet sie etwas, stehen beide Trefferlisten zur Wahl, höchstens `treffer_hoechstens`: zuerst, was den gelesenen
 Titel nennt, dann die bisherigen, dann der Rest. Findet sie nichts, bleiben Vorschläge und Wahltext, wie sie waren. Sie
-zählt zu `fassungen_hoechstens`: Sind die erlaubten schon verbraucht, entfällt sie.
+zählt zu `fassungen_hoechstens` und ist die dritte: Der ausgelieferte Wert 3 lässt alle zu; bei einem kleineren entfällt
+sie, wenn die erlaubten schon verbraucht sind.
 
 **Bände:** Nur nach einer lockeren Suche sieht das Modell Untertitel und Bandzählung der Ausgaben (DNB, MARC 245 $b, $n
 und $p, nicht in den Tabellen) und ihre Reihe mit Nummer. Nennen Gelesenes und gewählte Ausgabe Bandnummern ohne gemeinsame, gilt
