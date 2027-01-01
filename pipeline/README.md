@@ -99,10 +99,11 @@ Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`),
   früher in `besondere` geschrieben haben, entfernt der nächste Lauf; Entscheidungen dazu gelten weiter
   (contracts/). Was frühere Prompt-Versionen mehr nannten, auch die
   Merkmale `sammlung` und `erstausgabe_moeglich`, wird in gespeicherten Antworten überlesen.
-- **Vor dem ersten Lauf im echten Bestand nach diesem Update** [sichern](../sicherung/README.md), dann in der App
-  unter „Besondere“ durchsehen, was gesperrt bleiben soll, und diese Bücher von Hand vormerken (Buch antippen,
-  „Vormerken“). Die Vormerkungen müssen vor dem Lauf beim Server sein: Er entfernt die alten Gründe aus Regeln und KI,
-  und ein Buch ohne Vormerkung und ohne Entscheidung ist danach frei.
+- **Vor dem Aktualisieren auf diesen Stand**, noch mit dem bisherigen: in der App unter „Besondere“ durchsehen, was
+  gesperrt bleiben soll, diese Bücher von Hand vormerken (Buch antippen, „Vormerken“), den Lauf abwarten, den Server
+  beenden und [sichern](../sicherung/README.md). Erst dann aktualisieren: Der Server startet beim Hochfahren und nach
+  jeder Eingabe selbst einen Lauf. Der erste mit dem neuen Stand entfernt die alten Gründe aus Regeln und KI, und ein
+  Buch ohne Vormerkung und ohne Entscheidung ist danach frei.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
