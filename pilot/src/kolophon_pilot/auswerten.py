@@ -82,7 +82,7 @@ def urteil(z: Zahlen, je_buecher: int, falsche: int, erfundene: int) -> str:
 
 
 def _tabelle(e: Ergebnis, s: Schwellen, hindernisse: list[str]) -> list[str]:
-    zeilen = ["| Sprache | Bücher | richtig | falsch | erfunden | übersehen | bestimmt | Urteil |",
+    zeilen = ["| Sprache | Bücher | richtig | falsch | erfunden | übersehen | im Katalog gefunden | Urteil |",
               "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     gesamt, urteile = Zahlen(), {}
     for sprache, z in sorted(e.je_sprache.items()):
