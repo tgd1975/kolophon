@@ -222,8 +222,9 @@ for q, v in ((16, hz[0]), (56, hz[1])):
     line(U(-B / 2) - q - 6, V(T + v), U(ly[0]), V(T + v), MASS, 1, 'stroke-dasharray="3 3"')
 # Vorschlag fürs Drehpoti: in der Vorderwand links neben dem Lichthalter, die USB-Buchse sitzt rechts
 py, pv = -105, H - 40
-o.append(f'<circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{15 * m:.1f}" fill="{DRUCK}" fill-opacity=".4" stroke="{INK}" {DASH}/><circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{3.5 * m:.1f}" fill="#fff" stroke="{ROT}" stroke-width="2"/>')
-text(U(py), V(T + pv) - 19, "Drehpoti Ø 7", "middle", "#6b2f0c", 12)
+o.append(f'<circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{15 * m:.1f}" fill="{DRUCK}" fill-opacity=".4" stroke="{INK}" {DASH}/><circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{10 * m:.1f}" fill="#fff" stroke="{ROT}" stroke-width="2"/>')
+for dy, t in ((-2, "Poti"), (12, "Ø 20")):
+    text(U(py) - 15 * m - 5, V(T + pv) + dy, t, "end", "#6b2f0c", 12)
 # --- Text
 for i, (f, t) in enumerate(
     [

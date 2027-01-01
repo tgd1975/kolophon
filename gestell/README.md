@@ -49,11 +49,14 @@ Kante am offenen Rand, an der die Laschen umklappen.
    Enden der Rippen zeigen zum Kartonboden. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Außen
    kommen oben und unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken,
    sonst steht der Stecker dem Schraubendreher im Weg.
-5. Drehpoti in die Vorderwand setzen, neben den Lichthalter auf die Seite ohne USB-Buchse. Die Zeichnung zeigt einen
-   Vorschlag, die Stelle ist frei. Ein Loch mit 7 mm machen, innen und außen je eine Scheibe aufkleben, das Poti von innen durchstecken und
-   außen festschrauben. Steht neben dem Gewinde eine kleine Nase vor, sie vorher abzwicken. Das Gewinde muss durch
-   11 mm reichen; ist es kürzer, das Loch 20 mm groß machen und beide Scheiben außen übereinander daraufkleben, dann sind es
-   nur 4 mm.
+5. Drehpoti neben dem Lichthalter in die Vorderwand setzen, auf der Seite ohne USB-Buchse. Die Zeichnung zeigt einen Vorschlag,
+   die Stelle ist frei, solange die Drähte bis zur Leuchtleiste reichen ([Bild](TEILE.md#drehpoti)).
+   - Ein Loch mit 20 mm in die Pappe schneiden.
+   - Die Achse des Potis am Tisch von hinten durch die innere Scheibe stecken, sodass der Nippel in der Aussparung sitzt. Die
+     Scheibe mit der Mutter des Potis festschrauben.
+   - Diese Scheibe innen über das Loch kleben, die Mutter liegt im Loch. Außen die zweite Scheibe daraufkleben.
+   - Die Drähte auf die Stiftleiste der Leuchtleiste stecken: **Schwarz auf P15, Weiß auf Q15, Grau auf R15.** P15 ist der
+     Stift, der den LEDs am nächsten ist. Schwarz ist hier Plus.
 6. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit
    Muttern. In jedem Langloch sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Der Abstandshalter zwischen Falz und Köcher
    gibt dabei die Höhe vor, danach kommt er heraus.
@@ -69,7 +72,7 @@ Kante am offenen Rand, an der die Laschen umklappen.
 - **Kein Anschlag:** Die ISBN steht an vielen verschiedenen Stellen, das Buch muss frei beweglich sein.
 - **Kamera an der langen Wand:** Die Klebenaht des Bodens bleibt ganz, und links und rechts vom Fenster bleibt genug Pappe.
 - **Licht unten an der Gegenwand:** Die LEDs sitzen tiefer als die Linse, leuchten also nicht hinein. Ihr Spiegelbild auf
-  glänzenden Umschlägen liegt rund 30 mm außerhalb des Fensters. Gerechnet sind voll aufgedreht rund 70 bis 210 Lux im
+  glänzenden Umschlägen liegt rund 30 mm außerhalb des Fensters. Gerechnet sind voll aufgedreht rund 60 bis 175 Lux im
   Fenster, an der Kante zu den LEDs wirft die Pappe einen schmalen Schatten.
 
 ## Ändern
