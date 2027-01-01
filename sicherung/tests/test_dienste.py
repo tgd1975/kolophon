@@ -23,7 +23,7 @@ from kolophon_lokal.pytest_fixtures import umgebung_fuer_tests
 
 import erfunden
 import nachgestellt
-from conftest import PASSWORT, keine_eigenen_listen  # noqa: F401
+from conftest import PASSWORT
 from hilfen import Welt, baue_kasten
 
 pytestmark = pytest.mark.dienste
@@ -31,7 +31,6 @@ pytestmark = pytest.mark.dienste
 WURZEL = Path(__file__).resolve().parents[2]
 ZEIT = "2026-11-01T10:00:00Z"
 GERAET = "00000000-0000-4000-8000-0000000000d1"
-EIGENE = "# erfundene eigene Liste\n"
 # Von Hand aufgezählt und an jedem Teil des Werkzeugs vorbei gelesen: Tabelle -> Spalte der Sammlung
 SERVER_TABELLEN = {"sammlungen": "kennung", "aufnahmen": "sammlung", "bilder": "sammlung",
                    "ereignisse": "sammlung"}
@@ -88,7 +87,7 @@ class Umgebung:
 
         self.e = e
         self.spark = SparkSession.builder.getOrCreate()
-        self.orte = orte.Orte(e.bilder, orte.besondere_datei(e.bilder))
+        self.orte = orte.Orte(e.bilder)
         self.tabellen = SparkTabellen(self.spark, e.katalog)
         self.datenbank = Datenbank()
 
@@ -146,7 +145,6 @@ def umgebung(basis: Path, name: str):
     def laeuft():
         with pytest.MonkeyPatch.context() as mp:
             mp.setenv("KOLOPHON_CONFIG", str(basis / "konfig"))
-            mp.delenv("KOLOPHON_BESONDERE", raising=False)
             with umgebung_fuer_tests(lokal.lade("test", wurzel=basis / name)) as e:
                 u = Umgebung(e)
                 try:
@@ -253,7 +251,6 @@ def test_sichern_und_in_eine_leere_umgebung_wiederherstellen(basis, tmp_path, mo
         assert _fehlende_spalten(b, voll.replace("-", "_")) == {}  # nichts mehr anzupassen
         assert datenbank_direkt() == vorher["datenbank"]
         assert b.dateien() == vorher["dateien"]
-        assert b.orte.besondere.read_text() == EIGENE
         assert b.datenbank.belegt() and "schluessel" not in b.datenbank.belegt()
 
         lauf = b.werkzeug("wiederherstellen", *dateien)
@@ -273,7 +270,6 @@ def _baue_bestand(a: Umgebung, probe: str, voll: str, kasten) -> dict:
     speicher.migriere()
     verwaltung.lege_sammlung_an(speicher, Ablage(a.e.bilder), probe, "Probe", "aufloesen")
     schluessel = neuer_schluessel(probe)
-    a.orte.besondere.write_text(EIGENE, encoding="utf-8")
 
     welt = a.welt(probe, kasten)
     welt.lauf()  # legt Tabellen und stand.json an

@@ -34,12 +34,6 @@ lexikon_alt_vor_jahr = 1970
 # Annahme bis zum Pilot.
 isbn_wahrscheinlich_ab_jahr = 1970
 
-# Besondere Bücher: Vor diesem Jahr erschienen gilt als „hohes Alter“. Annahme bis zum Pilot.
-historisch_vor_jahr = 1946
-
-# Besondere Bücher: Höchstens so viele Katalogtreffer gelten als selten. Annahme bis zum Pilot.
-selten_hoechstens_treffer = 1
-
 # Ab dieser Sicherheit gilt ein Rücken ohne Widerspruch als sicher erkannt und braucht keine
 # Bestätigung. Annahme bis zum Pilot.
 sicher_ab_sicherheit = 0.9

@@ -6,7 +6,7 @@ Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eine
 import json
 import logging
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import kolophon_contracts as vertrag
@@ -21,6 +21,12 @@ protokoll = logging.getLogger("kolophon_pipeline")
 KOSTENLIMIT = "kostenlimit"
 NICHT_ERREICHBAR = "ki_nicht_erreichbar"
 UNGUELTIG = "ki_antwort_ungueltig"
+# Was frühere Prompt-Versionen noch nannten: ganze Felder (None) oder einzelne Werte einer Liste.
+# Ihre Antworten bleiben gespeichert und gelten weiter, das Genannte wird überlesen
+_ENTFALLEN = {
+    "buch_einordnen": {"hinweise": None, "merkmale": ("sammlung", "erstausgabe_moeglich")},
+    "seite_lesen": {"widmung_handschriftlich": None},
+}
 
 
 @dataclass(frozen=True)
@@ -63,15 +69,24 @@ def _gestutzt(daten: dict) -> dict:
     return daten
 
 
-def auslesen(aufgabe: str, inhalt: str | None,
-             pruefung: Callable[[dict], bool] | None = None) -> dict | None:
-    """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None."""
+def auslesen(aufgabe: str, inhalt: str | None, pruefung: Callable[[dict], bool] | None = None,
+             entfallen: Mapping | None = None) -> dict | None:
+    """Die Antwort, wenn sie zum Schema und zu `pruefung` passt, sonst None.
+
+    `entfallen`: was das Schema nicht mehr kennt und überlesen wird, wie `_ENTFALLEN`.
+    """
     try:
         daten = json.loads(inhalt or "", parse_constant=_keine_konstante, parse_float=_ganz)
         # Einzelne Surrogate lassen sich nicht speichern
         json.dumps(daten, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         return None
+    if isinstance(daten, dict):
+        for feld, werte in (entfallen or {}).items():
+            if werte is None:
+                daten.pop(feld, None)
+            elif isinstance(daten.get(feld), list):
+                daten[feld] = [w for w in daten[feld] if w not in werte]
     if not vertrag.ist_gueltig(f"ki/{aufgabe}", daten):
         return None
     if pruefung is not None and not pruefung(daten):
@@ -96,7 +111,8 @@ class KiDienst:
     def _lies(self, aufgabe: str, inhalt: str | None) -> dict | None:
         schluessel = (aufgabe, inhalt or "")
         if schluessel not in self._ausgelesen:
-            self._ausgelesen[schluessel] = auslesen(aufgabe, inhalt)
+            # Nur Gespeichertes darf mehr nennen; eine neue Antwort prüft `frage` streng
+            self._ausgelesen[schluessel] = auslesen(aufgabe, inhalt, entfallen=_ENTFALLEN.get(aufgabe))
         return self._ausgelesen[schluessel]
 
     # --- Gespeichertes ---
@@ -121,14 +137,6 @@ class KiDienst:
             if z["gueltig"] and (daten := self._lies(aufgabe, z["rohantwort"])) is not None:
                 ergebnisse.append(Ergebnis(daten, z))
         return ergebnisse
-
-    def eingaben(self, aufgabe: str, laenge: int) -> dict[str, list[str]]:
-        """Die gefragten Eingaben einer Aufgabe, nach ihren ersten `laenge` Zeichen."""
-        je: dict[str, list[str]] = {}
-        for name, eingabe in sorted(self._je_eingabe()):
-            if name == aufgabe:
-                je.setdefault(eingabe[:laenge], []).append(eingabe)
-        return je
 
     def gespeichert(self, aufgabe: str, eingabe: str) -> Ergebnis | None:
         """Die jüngste Antwort mit aktuellem Modell und Prompt, sonst die jüngste überhaupt."""

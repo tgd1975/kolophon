@@ -19,12 +19,6 @@ MARKE = "Unverschlüsselt-darf-das-nirgends-stehen"
 
 
 @pytest.fixture(autouse=True)
-def keine_eigenen_listen(monkeypatch):
-    """Kein Test liest die eigenen Listen des Besitzers."""
-    monkeypatch.delenv("KOLOPHON_BESONDERE", raising=False)
-
-
-@pytest.fixture(autouse=True)
 def eigenes_gnupghome(monkeypatch):
     """GnuPG nie im Ordner des Benutzers; kurzer Pfad, weil Sockets darin liegen."""
     ordner = tempfile.mkdtemp(prefix="kg-")
@@ -65,7 +59,7 @@ class Umgebung:
 
 
 def leer(ordner: Path, **datenbank) -> Umgebung:
-    orte = Orte(ordner / "data" / "test" / "bilder", ordner / "data" / "besondere.toml")
+    orte = Orte(ordner / "data" / "test" / "bilder")
     orte.bilder.mkdir(parents=True)
     ziel = ordner / "datentraeger"
     ziel.mkdir()
@@ -103,9 +97,7 @@ def fuelle(u: Umgebung, sammlung="probe-a", tabellen=("fotos", "exemplare", "aen
 
 @pytest.fixture
 def quelle(tmp_path):
-    u = leer(tmp_path / "quelle")
-    schreibe(u.orte.besondere, f"# {MARKE}\n")
-    return fuelle(u)
+    return fuelle(leer(tmp_path / "quelle"))
 
 
 @pytest.fixture

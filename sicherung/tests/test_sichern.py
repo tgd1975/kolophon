@@ -61,7 +61,7 @@ def test_export_enthaelt_fotos_alle_schichten_und_datenbank_mit_pruefsummen(quel
         if pfad.is_file() and not pfad.name.startswith("."):
             assert inhalt[f"sammlung/{pfad.relative_to(ordner).as_posix()}"] == pfad.read_bytes()
     assert not [n for n in inhalt if "/." in n]
-    assert inhalt["eigene/besondere.toml"] == quelle.orte.besondere.read_bytes()
+    assert not [n for n in inhalt if n.startswith("eigene/")]
     assert inhalt["pilot/vorlage/K01.B1.csv"]
     # Alle Tabellen aller Schichten, mit Zeilenzahl
     schichten = {vertrag.tabelle(n)["schicht"] for n in verzeichnis["tabellen"]}
@@ -282,18 +282,6 @@ def test_gpg_fehlt(quelle, monkeypatch):
 def test_kein_eintrag_fuehrt_aus_seinem_bereich(name):
     with pytest.raises(Abgelehnt):
         archiv.pruefe_name(name)
-
-
-@pytest.mark.parametrize("vorhanden, meldung", [
-    (True, "Eigene Listen (besondere.toml) sind mit in der Sicherung"),
-    (False, "Keine eigenen Listen"),
-])
-def test_sagt_was_mit_den_eigenen_listen_geschieht(quelle, vorhanden, meldung):
-    if not vorhanden:
-        quelle.orte.besondere.unlink()
-    meldungen = []
-    quelle.sichere(melde=meldungen.append)
-    assert any(meldung in m for m in meldungen), meldungen
 
 
 class _Eintraege:

@@ -1,6 +1,5 @@
 """Welche Dateien zu einer Sammlung gehören und wo sie liegen."""
 import os
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,7 +14,6 @@ _ZUERST = ("eingang", "ereignisse", "abgelegt")
 @dataclass(frozen=True)
 class Orte:
     bilder: Path  # KOLOPHON_BILDER
-    besondere: Path  # eigene Listen für besondere Bücher
 
     def sammlung(self, sammlung: str) -> Path:
         return self.bilder / schema_name(sammlung)
@@ -27,14 +25,6 @@ class Orte:
 
     def pilot(self, sammlung: str) -> Path:
         return self.pilot_wurzel / schema_name(sammlung)
-
-
-def besondere_datei(bilder: Path, umgebung: Mapping[str, str] | None = None) -> Path:
-    """KOLOPHON_BESONDERE, sonst `besondere.toml` im Datenordner neben den Umgebungen."""
-    env = os.environ if umgebung is None else umgebung
-    if genannt := env.get("KOLOPHON_BESONDERE"):
-        return Path(genannt)
-    return Path(bilder).resolve().parents[1] / "besondere.toml"
 
 
 def _walk(ordner: Path):

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "buch_einordnen",
-  "description": "Gattung, Merkmale und Hinweise auf besonderen Wert. Alles darf leer sein, ein Geldwert kommt nicht vor",
+  "description": "Gattung und Merkmale für den Verkaufsweg. Alles darf leer sein",
   "type": "object",
   "additionalProperties": false,
-  "required": ["gattung", "merkmale", "hinweise"],
+  "required": ["gattung", "merkmale"],
   "properties": {
     "gattung": {
       "type": ["string", "null"], "maxLength": 500,
@@ -12,24 +12,7 @@
     },
     "merkmale": {
       "type": "array",
-      "items": { "type": "string", "enum": ["sammlung", "erstausgabe_moeglich", "buchclub", "beschaedigt"] }
-    },
-    "hinweise": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["art", "grund", "beleg", "sicherheit"],
-        "properties": {
-          "art": {
-            "type": "string",
-            "enum": ["persoenlich", "bibliophil", "historisch", "regional_thematisch", "selten", "zusammenhang"]
-          },
-          "grund": { "type": "string", "minLength": 1, "maxLength": 500 },
-          "beleg": { "description": "woran es zu sehen ist", "type": "string", "minLength": 1, "maxLength": 500 },
-          "sicherheit": { "description": "0 bis 1", "type": "number", "minimum": 0, "maximum": 1 }
-        }
-      }
+      "items": { "type": "string", "enum": ["buchclub", "beschaedigt"] }
     }
   }
 }

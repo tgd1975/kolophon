@@ -19,16 +19,17 @@ def buch(**angaben):
         (dict(jahr=2010, gattung="fachbuch"), Status.VERKAUFEN, "sachbuch_mit_isbn"),
         (dict(isbn=ISBN, gattung="belletristik"), Status.VERKAUFEN, "belletristik_mit_isbn"),
         (dict(jahr=1969, gattung="belletristik"), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(jahr=2001, gattung="kunstband"), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
-        (dict(isbn=ISBN, merkmale=frozenset({"erstausgabe_moeglich"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
-        (dict(isbn=ISBN, merkmale=frozenset({"sammlung"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
+        (dict(jahr=2001, gattung="kunstband"), Status.ANTIQUARIAT, "kunstband"),
+        # „Sammlung“ und „Erstausgabe möglich“ gibt es nicht mehr: Sie lenken kein Buch um
+        (dict(isbn=ISBN, merkmale=frozenset({"erstausgabe_moeglich"})), Status.VERKAUFEN, "isbn_sonst"),
+        (dict(isbn=ISBN, merkmale=frozenset({"sammlung"})), Status.VERKAUFEN, "isbn_sonst"),
         (dict(jahr=1969, gattung="lexikon"), Status.SPENDEN, "lexikon_buchclub"),
         (dict(isbn=ISBN, jahr=1970, gattung="lexikon"), Status.VERKAUFEN, "isbn_sonst"),
         (dict(isbn=ISBN, merkmale=frozenset({"buchclub"})), Status.SPENDEN, "lexikon_buchclub"),
         (dict(isbn=ISBN, merkmale=frozenset({"beschaedigt"})), Status.SPENDEN, "beschaedigt"),
         # Beschädigtes wird erst angesehen, wenn es alt oder ein Kunstband ist
         (dict(jahr=1950, merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "antiquariat"),
-        (dict(isbn=ISBN, gattung="kunstband", merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "kunstband_sammlung_erstausgabe"),
+        (dict(isbn=ISBN, gattung="kunstband", merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "kunstband"),
         (dict(sprache="ru", jahr=1965, merkmale=frozenset({"beschaedigt"})), Status.ANTIQUARIAT, "fremdsprachig_ohne_isbn"),
         (dict(jahr=1950, merkmale=frozenset({"beschaedigt", "buchclub"})), Status.SPENDEN, "lexikon_buchclub"),
         # Beschädigt, neu und ohne ISBN geht zum Spenden

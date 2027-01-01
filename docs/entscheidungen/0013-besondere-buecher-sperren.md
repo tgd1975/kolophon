@@ -4,22 +4,21 @@
 
 ## Ausgangslage
 
-Beim Auflösen einer Sammlung sollen Bücher auffallen, die persönlich, bibliophil, historisch, regional oder finanziell besonders sind. Ein verkauftes Buch kommt nicht zurück.
+Beim Auflösen einer Sammlung soll kein Buch verkauft werden, das persönlich, bibliophil, historisch, regional oder finanziell besonders ist. Ein verkauftes Buch kommt nicht zurück.
 
 ## Entscheidung
 
-- Eine eigene Liste im Gold-Layer Verkauf nennt je Buch die Art des Werts, den Grund und den Beleg.
-- Vorgemerkte Bücher kommen in keine ISBN-Liste und kein Paket, bis ein Mensch entschieden hat.
-- Von Hand vorgemerkte Bücher haben Vorrang vor jeder Regel.
-- Die KI schätzt keinen Geldwert.
+- Als besonders merkt nur ein Mensch ein Buch vor. Regeln, KI, Katalogtreffer und eigene Listen tun es nicht.
+- Vorgemerkte Bücher kommen in keine ISBN-Liste und kein Paket, bis ein Mensch entschieden hat. Das gilt auch für ein zweites Exemplar davon.
+- Eine eigene Liste im Gold-Layer Verkauf nennt je Buch die Art des Werts und den Grund.
 
 ## Verworfen
 
 - Hinweis ohne Sperre: Er wird unter Zeitdruck übersehen.
-- Automatische Entscheidung nach Punktzahl: Persönlicher Wert lässt sich so nicht erfassen.
+- Automatisches Einstufen durch Regeln, KI, Katalogtreffer und eigene Listen: Im Pilot gab es viel zu viele Vormerkungen, und die Regeln dafür zu verbessern, ist zu komplex.
 
 ## Folgen
 
 - Unentschiedene Bücher halten nur sich selbst auf, nicht den restlichen Verkauf.
+- Was niemand vormerkt, kann verkauft werden, auch wenn es wertvoll ist. Nur der Verkaufsweg schickt noch manches zum Ansehen ins Antiquariat, etwa Kunstbände und ältere Bücher.
 - Widmungen und Beilagen sind am Buchrücken nicht zu sehen. Jedes Buch wird vor dem Einpacken durchgeblättert.
-- Eine Zufallsstichprobe nicht vorgemerkter Bücher zeigt, ob die Regeln zu eng sind.

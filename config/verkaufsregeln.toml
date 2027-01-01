@@ -14,8 +14,6 @@ blockgroesse = 100
 [merkmale]
 buchclub = "Buchclub-Ausgabe"
 beschaedigt = "sichtbar beschädigt"
-sammlung = "Sammlung"
-erstausgabe_moeglich = "Erstausgabe möglich"
 
 # Steht vor dem Antiquariat, sonst käme ein altes Lexikon nie hier an.
 [[regel]]
@@ -30,11 +28,11 @@ wenn = [
 
 # Vor den beschädigten Büchern: Ein beschädigter Kunstband wird angesehen, bevor er weg ist.
 [[regel]]
-name = "kunstband_sammlung_erstausgabe"
+name = "kunstband"
 weg = "antiquariat"
 hinweis = "Antiquariat ansehen lassen"
-begruendung = "Kunstband, Sammlung oder Erstausgabe möglich"
-wenn = [{ gattung = ["kunstband"] }, { merkmal = ["sammlung", "erstausgabe_moeglich"] }]
+begruendung = "Kunstband"
+wenn = [{ gattung = ["kunstband"] }]
 
 # Ein neueres Buch ohne ISBN nimmt kein Ankäufer, beschädigt auch kein Antiquariat.
 [[regel]]

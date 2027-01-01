@@ -18,7 +18,6 @@ def sichern(t: Test) -> None:
     t.umgebung.uv("sicherung", "kolophon-sicherung", "sichern", daten.SAMMLUNG, "--ziel", str(ziel),
                   eingabe=t.gemerkt["passwort"] + "\n")
     (t.gemerkt["datei"],) = ziel.glob("*.gpg")
-    t.gemerkt["eigene_listen"] = (t.umgebung.e.wurzel / "besondere.toml").read_bytes()
 
 
 def ohne_spark(t: Test) -> None:
@@ -52,8 +51,6 @@ def einspielen(t: Test) -> None:
     t.verbinde_spark()
     neu.uv("sicherung", "kolophon-sicherung", "wiederherstellen", str(t.gemerkt["datei"]),
            eingabe=t.gemerkt["passwort"] + "\n")
-    p.ist("export", (neu.e.wurzel / "besondere.toml").read_bytes() == t.gemerkt["eigene_listen"],
-          "die eigenen Listen sind da")
     # Schon vor dem ersten Lauf: Sonst könnte er ergänzt haben, was die Sicherung vergisst
     t.gleich("export", vorher, t.bestand(daten.SAMMLUNG), "nach dem Einspielen")
 

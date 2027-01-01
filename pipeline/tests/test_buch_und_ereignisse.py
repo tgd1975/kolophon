@@ -59,14 +59,6 @@ def test_einzelnes_buch_mit_barcode(welt):
     assert len(welt.zeilen("exemplare")) == 1
 
 
-def test_handschriftliche_widmung_steht_in_den_merkmalen(welt):
-    lege_buch_ab(welt, [("vorderseite", seitenbild("mit Widmung"),
-                         seite(titel="Gewidmet", widmung_handschriftlich=True))])
-    welt.lauf()
-    (e,) = welt.zeilen("exemplare")
-    assert e["merkmale"] == ["widmung"]
-
-
 def test_nachscan_legt_kein_zweites_exemplar_an(welt):
     _ein_buch(welt, barcode=False)
     welt.lauf()
@@ -90,13 +82,12 @@ def test_nachscan_zu_einem_nur_gescannten_buch_bleibt(welt):
     welt.lauf()
     (vorher,) = welt.zeilen("exemplare")
     aufnahme = lege_buch_ab(welt, [("vorderseite", seitenbild("mit Zueignung"),
-                                    seite(titel="Gewidmet", widmung_handschriftlich=True))],
+                                    seite(titel="Gewidmet"))],
                             exemplar=vorher["exemplar"], zeit="2026-11-03T12:00:00Z", kasten="K09")
     welt.lauf()
     welt.lauf()
     (e,) = welt.zeilen("exemplare")
     assert (e["exemplar"], e["aufnahme"], e["isbn_gescannt"]) == (vorher["exemplar"], aufnahme, isbn)
-    assert e["merkmale"] == ["widmung"]
     assert _buchmeldung(welt, e["exemplar"])["titel"] == "Gewidmet"
     # Der Nachscan nennt nur den Kasten: Boden und Raum vom Scan bleiben
     assert [(s["raum"], s["kasten"], s["boden"]) for s in welt.zeilen("standorte")] == [
@@ -250,7 +241,6 @@ def test_stand_der_katalogabfrage_je_exemplar(welt):
     b = bestand.zusammensetzen(welt.kontext())
     mit_titel = {n for n, e in b.exemplare.items() if e.gelesen.get("titel")}
     assert mit_titel and b.katalog_offen() == mit_titel
-    assert all(e["katalogtreffer"] is None for e in welt.zeilen("exemplare"))
     welt.lauf()
     b = bestand.zusammensetzen(welt.kontext())
     assert not b.katalog_offen()

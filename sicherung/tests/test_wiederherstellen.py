@@ -10,9 +10,9 @@ import pytest
 
 from conftest import PASSWORT, fuelle, schreibe
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, Unvollstaendig
-from kolophon_sicherung import wiederherstellen
-from kolophon_sicherung.orte import Orte
+from kolophon_sicherung import archiv, wiederherstellen
 from kolophon_sicherung.fehler import Abgelehnt
+from kolophon_sicherung.sicherung import pruefe
 
 
 def zurueck(umgebung, *dateien, passwort=PASSWORT, melde=lambda text: None):
@@ -123,16 +123,6 @@ def test_import_nur_in_eine_leere_umgebung(quelle, neu, belegt):
     with pytest.raises(Abgelehnt, match="leere Umgebung"):
         zurueck(neu, datei)
     assert (neu.dateien(), neu.datenbank.belegt(), neu.tabellen.belegt()) == vorher
-
-
-def test_abweichende_eigene_listen_werden_nie_ueberschrieben(quelle, neu):
-    datei = quelle.sichere()
-    schreibe(neu.orte.besondere, "# die neueren\n")
-    with pytest.raises(Abgelehnt, match="überschrieben"):
-        zurueck(neu, datei)
-    assert neu.orte.besondere.read_text() == "# die neueren\n" and not neu.datenbank.belegt()
-    schreibe(neu.orte.besondere, quelle.orte.besondere.read_bytes())
-    zurueck(neu, datei)
 
 
 @pytest.mark.parametrize("spalten", [
@@ -262,19 +252,40 @@ def test_abbruch_hinterlaesst_nichts_das_als_vollstaendig_gilt(quelle, neu, stoe
         zurueck(neu, datei)
 
 
-@pytest.mark.parametrize("fall, meldung", [
-    ("neu", "Eigene Listen nach {} geschrieben"),
-    ("gleich", "{} hat schon denselben Inhalt"),
-    ("ohne", "Die Sicherung enthält keine eigenen Listen"),
-])
-def test_sagt_beim_einspielen_was_mit_den_eigenen_listen_geschieht(quelle, neu, fall, meldung):
-    if fall == "ohne":
-        quelle.orte.besondere.unlink()
-    if fall == "gleich":
-        schreibe(neu.orte.besondere, quelle.orte.besondere.read_bytes())
+def test_eine_alte_sicherung_mit_eigenen_listen_laesst_sich_einspielen(quelle, neu):
+    """Bis #36 lag `besondere.toml` in jeder Sicherung. Gebraucht wird sie nicht mehr."""
+    echt = archiv.Schreiber.abschliessen
+
+    def mit_liste(schreiber, verzeichnis):
+        schreiber.eintrag("eigene/besondere.toml", b"[listen]\nthemen = []\n")
+        echt(schreiber, verzeichnis)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(archiv.Schreiber, "abschliessen", mit_liste)
+        datei = quelle.sichere()
+    assert "eigene/besondere.toml" in pruefe(datei, PASSWORT).verzeichnis["eintraege"]
+
     meldungen = []
-    zurueck(neu, quelle.sichere(), melde=meldungen.append)
-    assert any(meldung.format(neu.orte.besondere) in m for m in meldungen), meldungen
+    zurueck(neu, datei, melde=meldungen.append)
+    assert neu.datenbank.belegt() and neu.tabellen.belegt()
+    assert not list(neu.orte.bilder.parents[1].rglob("besondere.toml"))
+    assert any("besondere.toml" in m for m in meldungen), meldungen
+
+
+def test_eine_unbekannte_eigene_datei_wird_abgewiesen(quelle):
+    """Nur die eine alte Liste wird geduldet, nichts anderes unter `eigene/`."""
+    echt = archiv.Schreiber.abschliessen
+
+    def mit_fremder(schreiber, verzeichnis):
+        schreiber.eintrag("eigene/anderes.toml", b"")
+        echt(schreiber, verzeichnis)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(archiv.Schreiber, "abschliessen", mit_fremder)
+        # Das Sichern liest die Datei mit derselben Prüfung zurück wie das Einspielen
+        with pytest.raises(Abgelehnt, match="unbekannte eigene Datei"):
+            quelle.sichere()
+    assert not list(quelle.ziel.iterdir())
 
 
 def test_eingespielte_dateien_liest_nur_der_besitzer(quelle, neu):
@@ -290,11 +301,6 @@ def test_eingespielte_dateien_liest_nur_der_besitzer(quelle, neu):
     assert rechte and set(rechte.values()) == {0o600}, rechte
 
 
-def _listen_ort_ist_nicht_schreibbar(u, tmp_path):
-    (tmp_path / "datei").write_text("")
-    u.orte = Orte(u.orte.bilder, tmp_path / "datei" / "besondere.toml")
-
-
 def _pilot_ort_ist_eine_datei(u, tmp_path):
     u.orte.pilot_wurzel.write_text("")
 
@@ -305,7 +311,7 @@ def _pilot_ort_ohne_schreibrecht(u, tmp_path):
 
 
 @pytest.mark.parametrize("hindernis", [
-    _listen_ort_ist_nicht_schreibbar, _pilot_ort_ist_eine_datei, _pilot_ort_ohne_schreibrecht])
+    _pilot_ort_ist_eine_datei, _pilot_ort_ohne_schreibrecht])
 def test_was_sich_nicht_schreiben_laesst_faellt_vorher_auf(quelle, neu, tmp_path, hindernis):
     datei = quelle.sichere()
     hindernis(neu, tmp_path)

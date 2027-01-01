@@ -14,6 +14,7 @@ from .datenbank import TABELLEN
 from .fehler import Abgelehnt
 from .inhalt import pruefsumme
 
+# Nur noch in älteren Sicherungen: die eigenen Listen für besondere Bücher (bis #36)
 EIGENE = "eigene/besondere.toml"
 _WIDERSPRUCH = "Die Sicherung widerspricht ihrem Verzeichnis: {}."
 _ERSTELLT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -25,7 +26,6 @@ class Sicherung:
     datei: Path
     verzeichnis: dict
     datenbank: dict[str, list[dict]] = field(default_factory=dict)
-    eigene: bytes | None = None
     leere: dict[str, set] = field(default_factory=dict)  # je Tabelle die Spalten mit leeren Werten
 
     @property
@@ -83,7 +83,7 @@ def pruefe(datei: Path, passwort: str) -> Sicherung:
     datei = Path(datei)
     if not datei.is_file():
         raise Abgelehnt(f"Die Datei gibt es nicht: {datei}")
-    tabellen, datenbank, eigene, leere = {}, {}, [], {}
+    tabellen, datenbank, leere = {}, {}, {}
 
     def je_eintrag(name: str, inhalt: bytes) -> None:
         try:
@@ -96,14 +96,12 @@ def pruefe(datei: Path, passwort: str) -> Sicherung:
                     json.loads(zeile) for zeile in inhalt.splitlines()]
         except (ValueError, TypeError):  # auch die Fehler von pyarrow und json
             raise Abgelehnt(_WIDERSPRUCH.format("ein Eintrag ist nicht lesbar")) from None
-        if name.startswith("eigene/"):
-            if name != EIGENE:
-                raise Abgelehnt(_WIDERSPRUCH.format("unbekannte eigene Datei"))
-            eigene.append(inhalt)
+        if name.startswith("eigene/") and name != EIGENE:
+            raise Abgelehnt(_WIDERSPRUCH.format("unbekannte eigene Datei"))
 
     verzeichnis = archiv.lies(datei, passwort, je_eintrag)
     _pruefe_verzeichnis(verzeichnis, tabellen, datenbank)
-    return Sicherung(datei, verzeichnis, datenbank, eigene[0] if eigene else None, leere)
+    return Sicherung(datei, verzeichnis, datenbank, leere)
 
 
 def _pruefe_verzeichnis(verzeichnis: dict, tabellen: dict, datenbank: dict) -> None:

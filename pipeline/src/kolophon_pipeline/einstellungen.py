@@ -17,7 +17,6 @@ class Einstellungen:
     bilder: Path
     config: Path
     prompts: Path
-    eigene_listen: Path  # besondere Bücher; nur die Vorgabedatei darf fehlen
 
 
 def lesen(umgebung: Mapping[str, str] | None = None, *, wurzel: Path | None = None) -> Einstellungen:
@@ -25,14 +24,9 @@ def lesen(umgebung: Mapping[str, str] | None = None, *, wurzel: Path | None = No
     noetig = ("SPARK_REMOTE", "KOLOPHON_KATALOG") + (() if wurzel else ("KOLOPHON_BILDER",))
     if fehlt := [n for n in noetig if not env.get(n)]:
         raise Fehlt(f"nicht gesetzt: {', '.join(fehlt)}")
-    genannt = env.get("KOLOPHON_BESONDERE")
-    if genannt and not Path(genannt).is_file():
-        # Still ohne sie liefe die Pipeline weiter und gäbe eigene Themen frei
-        raise Fehlt("die in KOLOPHON_BESONDERE genannte Datei fehlt")
     return Einstellungen(
         katalog=env["KOLOPHON_KATALOG"],
         bilder=wurzel or Path(env["KOLOPHON_BILDER"]),
         config=Path(env.get("KOLOPHON_REGELN") or _REPOSITORY / "config"),
         prompts=Path(env.get("KOLOPHON_PROMPTS") or _REPOSITORY / "prompts"),
-        eigene_listen=Path(genannt or _REPOSITORY / "data" / "besondere.toml"),
     )

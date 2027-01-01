@@ -1,0 +1,27 @@
+{
+  "stand": "2030-03-04T09:20:00Z",
+  "buecher": [
+    {
+      "exemplar": "00000000-0000-4000-8000-000000000022",
+      "standort": {
+        "kasten": "K04",
+        "boden": "B1"
+      },
+      "autoren": [],
+      "titel": null,
+      "ruecken_bild": null,
+      "gruende": [
+        {
+          "art_des_werts": "unbestimmt",
+          "grund": "Wegen eines gesperrten gleichen Buchs, laut Bestand in Kasten K03, Boden B2",
+          "beleg": "Gleiche ISBN: 9783000000010",
+          "quelle": "regel",
+          "sicherheit": 1.0
+        }
+      ],
+      "entscheidung": null,
+      "entschieden": null,
+      "notiz": null
+    }
+  ]
+}
