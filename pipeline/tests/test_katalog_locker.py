@@ -103,7 +103,7 @@ def test_eine_suche_mit_treffer_bleibt_wie_bisher():
         "https://openlibrary.org/search.json?title=Die+Gezeiten+der+Papierstadt&author=Aurelia+Fantasius"
         "&limit=5&fields=key%2Ctitle%2Cauthor_name%2Ceditions%2Ceditions.key%2Ceditions.title"
         "%2Ceditions.publisher%2Ceditions.publish_date%2Ceditions.isbn%2Ceditions.language"]
-    assert (ergebnis.locker, ergebnis.treffer, ergebnis.gewaehlt) == (False, 1, 0)
+    assert (ergebnis.locker, ergebnis.gewaehlt) == (False, 0)
 
 
 @pytest.mark.parametrize("hoechstens, je_katalog", [(0, 1), (1, 2), (2, 3), (9, 3)])
@@ -112,7 +112,7 @@ def test_die_zahl_der_abfragen_steht_in_config(hoechstens, je_katalog):
     ergebnis = _bestimmen(_dienst(abruf, fassungen_hoechstens=hoechstens),
                           f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
     assert len(abruf.anfragen) == 2 * je_katalog
-    assert (ergebnis.abfrage, ergebnis.kandidaten, ergebnis.treffer) == ("beantwortet", (), 0)
+    assert (ergebnis.abfrage, ergebnis.kandidaten) == ("beantwortet", ())
     assert _konfig().kataloge["fassungen_hoechstens"] == 2
 
 
@@ -139,7 +139,7 @@ def test_ausfall_mitten_in_den_fassungen_bleibt_offen_und_geht_spaeter_weiter():
     dienst = _dienst(abruf, speicher)
     ergebnis = _bestimmen(dienst, autor="Aurelia Fantasius (Hg.)")
     dienst.spuelen()
-    assert (ergebnis.abfrage, ergebnis.kandidaten, ergebnis.treffer) == ("offen", (), None)
+    assert (ergebnis.abfrage, ergebnis.kandidaten) == ("offen", ())
     # Die Fassung mit Nachnamen samt Wiederholung, danach keine lockerere mehr
     assert [a for *_, a in abruf.anfragen] == ["Aurelia Fantasius (Hg.)", AUTOR, AUTOR]
 
@@ -178,44 +178,26 @@ def test_die_wahl_sieht_das_ganze_gelesene():
     assert (buch["titel"], buch["autor"]) == (f"{TITEL} 2. Band", "Aurelia Fantasius (Hg.)")
 
 
-@pytest.mark.parametrize("anzahl, autor, index, treffer", [
-    # Mit Autor gefunden und gewählt: so viele Ausgaben dieses Buchs
-    (1, "Aurelia Fantasius (Hg.)", 0, 1),
-    (3, "Aurelia Fantasius (Hg.)", 0, 3),
+@pytest.mark.parametrize("anzahl, autor, index", [
+    (1, "Aurelia Fantasius (Hg.)", 0),
+    (3, "Aurelia Fantasius (Hg.)", 2),
     # Ohne Autor gefunden: dieselbe Regel wie mit
-    (1, "Erfundener Verlag", 0, 1),
-    (3, "Erfundener Verlag", 0, 3),
-    # Nichts davon ist dieses Buch: wie bisher nicht gefunden
-    (3, "Aurelia Fantasius (Hg.)", None, 0),
-    (3, "Erfundener Verlag", None, 0),
+    (1, "Erfundener Verlag", 0),
+    (3, "Erfundener Verlag", 1),
+    # Nichts davon ist dieses Buch
+    (3, "Aurelia Fantasius (Hg.)", None),
+    (3, "Erfundener Verlag", None),
 ])
-def test_treffer_nach_lockerer_suche(anzahl, autor, index, treffer):
+def test_nach_lockerer_suche_gilt_die_wahl_des_modells(anzahl, autor, index):
     ergebnis = _bestimmen(_dienst(Katalog(anzahl=anzahl)), autor=autor, wahl=Wahl(index))
-    assert len(ergebnis.kandidaten) == anzahl and ergebnis.treffer == treffer
+    assert len(ergebnis.kandidaten) == anzahl and ergebnis.gewaehlt == index
 
 
-def test_nach_lockerer_suche_zaehlt_nur_dasselbe_buch():
-    """Sonst machte ein fremdes Buch mit demselben Titel das gewählte „häufig“."""
-    autoren = iter([["Aurelia Fantasius"], ["Fantasius, Aurelia"], ["Bert Erfunden"]])
-    katalog = Katalog(anzahl=3)
-
-    def mit_autoren(url):
-        status, roh = katalog(url)
-        daten = json.loads(roh) if roh else {"docs": []}
-        for werk in daten["docs"]:
-            werk["author_name"] = next(autoren)
-        return status, json.dumps(daten)
-
-    ergebnis = _bestimmen(_dienst(mit_autoren), autor="Erfundener Verlag")
-    assert len(ergebnis.kandidaten) == 3 and ergebnis.treffer == 2
-
-
-def test_faellt_in_der_lockeren_suche_ein_katalog_aus_bleiben_die_treffer_leer():
+def test_faellt_in_der_lockeren_suche_ein_katalog_aus_bleibt_die_abfrage_offen():
     abruf = Katalog()
     abruf.gestoert = lambda quelle, titel, autor: quelle == "dnb" and autor == AUTOR
     ergebnis = _bestimmen(_dienst(abruf), autor="Aurelia Fantasius (Hg.)", sprache="de")
-    assert (ergebnis.abfrage, ergebnis.treffer, ergebnis.gewaehlt, ergebnis.locker) == (
-        "offen", None, 0, True)
+    assert (ergebnis.abfrage, ergebnis.gewaehlt, ergebnis.locker) == ("offen", 0, True)
 
 
 _FELDER = ("&limit=5&fields=key%2Ctitle%2Cauthor_name%2Ceditions%2Ceditions.key%2Ceditions.title"
@@ -246,10 +228,10 @@ def test_die_adressen_der_genauen_suche_bleiben(suche, dnb, bnf, ol):
     assert kataloge["openlibrary"].url(suche, 5) == _OL + ol + _FELDER
 
 
-def test_solange_die_wahl_aussteht_bleiben_die_treffer_leer():
+def test_solange_die_wahl_aussteht_ist_nichts_gewaehlt():
     ergebnis = _bestimmen(_dienst(Katalog()), autor="Aurelia Fantasius (Hg.)",
                           wahl=Wahl(antwortet=False))
-    assert ergebnis.kandidaten and ergebnis.treffer is None
+    assert ergebnis.kandidaten and ergebnis.gewaehlt is None
 
 
 # --- mehrere Bände ---
@@ -290,8 +272,7 @@ def test_nach_lockerer_suche_sieht_das_modell_die_baende():
     erste, zweite = wahl.texte[0]["ausgaben"]
     assert (erste["band"], zweite["band"]) == ("Band 1, Die Ebbe", "Band 2")
     assert erste["reihe"] == "Erfundene Reihe ; 17"
-    # Band 1 ist ein anderes Buch als das gewählte: Er zählt nicht mit
-    assert (ergebnis.gewaehlt, ergebnis.treffer, ergebnis.begruendung) == (1, 1, "erfunden")
+    assert (ergebnis.gewaehlt, ergebnis.begruendung) == (1, "erfunden")
 
 
 def test_der_text_der_genauen_suche_bleibt_zeichen_fuer_zeichen():
@@ -306,14 +287,13 @@ def test_der_text_der_genauen_suche_bleibt_zeichen_fuer_zeichen():
         '"titel":"Die Papierstadt","verlag":null}}']
 
 
-def test_ein_anderer_untertitel_ist_ein_anderes_werk():
+def test_der_untertitel_geht_nur_an_das_modell():
     dnb = Dnb((None, None), (None, None), (None, None),
               untertitel=("Ein Seestück", "Ein Kammerspiel", "Ein Seestück"))
     wahl = Wahl()
     ergebnis = _bestimmen(_dienst(dnb), f"{TITEL} 2. Band", wahl=wahl, sprache="de")
     assert [a["untertitel"] for a in wahl.texte[0]["ausgaben"]] == [
         "Ein Seestück", "Ein Kammerspiel", "Ein Seestück"]
-    assert ergebnis.treffer == 2
     assert all("untertitel" not in z for z in ergebnis.kandidaten)
 
 
@@ -329,7 +309,7 @@ def test_die_zeilen_der_ausgaben_bleiben_wie_im_vertrag():
 def test_ein_anderer_band_als_gelesen_gilt_nicht_als_bestimmt():
     ergebnis = _baende(Wahl(index=0), ("Band 1", None), ("Band 3", None))
     assert len(ergebnis.kandidaten) == 2
-    assert (ergebnis.gewaehlt, ergebnis.begruendung, ergebnis.treffer) == (None, None, 0)
+    assert (ergebnis.gewaehlt, ergebnis.begruendung) == (None, None)
 
 
 def test_heisst_die_reihe_wie_das_werk_zaehlt_ihre_nummer():
@@ -354,7 +334,7 @@ def test_die_genaue_suche_prueft_keine_baende():
     """Sie bleibt, wie sie war: Was sie findet, entscheidet allein das Modell."""
     titel = f"{TITEL} 2. Band"
     ergebnis = _bestimmen(_dienst(Dnb(("Band 1", None), titel=titel)), titel, wahl=Wahl(), sprache="de")
-    assert (ergebnis.locker, ergebnis.gewaehlt, ergebnis.treffer) == (False, 0, 1)
+    assert (ergebnis.locker, ergebnis.gewaehlt) == (False, 0)
 
 
 def test_auch_der_band_im_titel_der_ausgabe_zaehlt():
@@ -363,8 +343,8 @@ def test_auch_der_band_im_titel_der_ausgabe_zaehlt():
     assert ergebnis.kandidaten and ergebnis.gewaehlt is None
 
 
-@pytest.mark.parametrize("index, gewaehlt, treffer", [(0, None, 0), (1, 1, 1)])
-def test_baende_wie_die_bnf_sie_im_titel_nennt(index, gewaehlt, treffer):
+@pytest.mark.parametrize("index, gewaehlt", [(0, None), (1, 1)])
+def test_baende_wie_die_bnf_sie_im_titel_nennt(index, gewaehlt):
     titel = "Les marées imaginées"
 
     def bnf(url):
@@ -379,7 +359,7 @@ def test_baende_wie_die_bnf_sie_im_titel_nennt(index, gewaehlt, treffer):
                      "</srw:searchRetrieveResponse>")
 
     ergebnis = _bestimmen(_dienst(bnf), f"{titel} Tome 2", wahl=Wahl(index), sprache="fr")
-    assert (ergebnis.gewaehlt, ergebnis.treffer) == (gewaehlt, treffer)
+    assert ergebnis.gewaehlt == gewaehlt
 
 
 def test_der_text_mit_baenden_bleibt_unter_der_token_grenze():
@@ -428,7 +408,7 @@ def test_zweiter_lauf_fragt_nichts_und_aendert_nichts(welt: Welt):
     welt.lege_ab()
     welt.lauf()
     e = _buch(welt, lesung)  # der gelesene Titel bleibt, wie er ist
-    assert e["ausgabe"] and e["katalogtreffer"] == 1
+    assert e["ausgabe"] and e["katalogtreffer"] is None  # wird nicht mehr gezählt
     abrufe, aufrufe, abzug = len(welt.kataloge.abrufe), len(welt.modell.aufrufe), welt.abzug()
 
     welt.lauf()
@@ -458,7 +438,7 @@ def test_auch_beim_gescannten_barcode_bestaetigt_ein_lockerer_treffer_nichts(wel
     assert e["ausgabe"] and e["erkennung"] == "unsicher"
 
 
-def test_scheitert_die_wahl_endgueltig_gilt_das_buch_als_nicht_gefunden(welt: Welt):
+def test_scheitert_die_wahl_endgueltig_bleibt_das_buch_ohne_ausgabe(welt: Welt):
     lesung = _mit_band(welt)
     antworte = welt.modell.antworte
     welt.modell.antworte = lambda a: ({"unbrauchbar": True} if a.aufgabe == "ausgabe_waehlen"
@@ -468,10 +448,10 @@ def test_scheitert_die_wahl_endgueltig_gilt_das_buch_als_nicht_gefunden(welt: We
         welt.lauf()
         welt.uhr.weiter(days=1)
     e = _buch(welt, lesung)
-    assert not e["ausgabe"] and e["katalogtreffer"] == 0
+    assert not e["ausgabe"]
 
 
-def test_solange_das_modell_ausfaellt_bleiben_die_treffer_leer(welt: Welt):
+def test_solange_das_modell_ausfaellt_bleibt_die_wahl_offen(welt: Welt):
     lesung = _mit_band(welt)
     echtes = welt.modell.frage
 
@@ -484,52 +464,10 @@ def test_solange_das_modell_ausfaellt_bleiben_die_treffer_leer(welt: Welt):
     welt.lege_ab()
     welt.lauf()
     e = _buch(welt, lesung)
-    assert (e["ausgabe"], e["katalogtreffer"]) == (None, None)
+    assert not e["ausgabe"]
 
     welt.modell.frage = echtes
     welt.uhr.weiter(days=1)
     welt.lauf()
     e = _buch(welt, lesung)
-    assert e["ausgabe"] and e["katalogtreffer"] == 1
-
-
-def _unbrauchbar_bei(welt, titel):
-    antworte = welt.modell.antworte
-    welt.modell.antworte = lambda a: ({"unbrauchbar": True} if a.aufgabe == "ausgabe_waehlen"
-                                      and titel in a.text else antworte(a))
-
-
-def _bis_aufgegeben(welt):
-    welt.lege_ab()
-    for _ in range(4):
-        welt.lauf()
-        welt.uhr.weiter(days=1)
-
-
-def test_fehlt_noch_ein_katalog_bleiben_die_treffer_auch_nach_aufgegebener_wahl_leer(welt: Welt):
-    lesung = _mit_band(welt)
-    echte = welt.kataloge
-    ohne_band = lesung["titel"].removesuffix(" 2. Band")
-
-    class DnbAus:
-        abrufe = echte.abrufe
-
-        def __call__(self, url):
-            werte = parse_qs(urlsplit(url).query)
-            if f'tit="{ohne_band}"' in werte.get("query", [""])[0]:
-                return 503, ""
-            return echte(url)
-
-    welt.kataloge = DnbAus()
-    _unbrauchbar_bei(welt, lesung["titel"])
-    _bis_aufgegeben(welt)
-    e = _buch(welt, lesung)
-    assert (e["ausgabe"], e["katalogtreffer"]) == (None, None)
-
-
-def test_nach_genauer_suche_bleiben_die_treffer_auch_nach_aufgegebener_wahl(welt: Welt):
-    lesung = next(x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de")
-    _unbrauchbar_bei(welt, lesung["titel"])
-    _bis_aufgegeben(welt)
-    exemplare = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == lesung["titel"]]
-    assert exemplare and all((e["ausgabe"], e["katalogtreffer"]) == (None, 1) for e in exemplare)
+    assert e["ausgabe"]

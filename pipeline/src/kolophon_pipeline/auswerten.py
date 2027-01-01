@@ -1,5 +1,4 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
-from dataclasses import replace
 
 from kolophon_core.hinweise import gruende_von_hand
 from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben
@@ -39,9 +38,6 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
-    # Scheitert die Wahl nach einer lockeren Suche endgültig, gilt das Buch als nicht gefunden
-    if offen and not e.wahl_offen and e.wahl.locker and e.wahl.abfrage == "beantwortet":
-        e.wahl = replace(e.wahl, treffer=0)
 
 
 def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:

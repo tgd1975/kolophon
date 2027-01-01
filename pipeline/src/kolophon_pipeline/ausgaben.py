@@ -3,7 +3,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from kolophon_core.bandvergleich import anderer_band
-from kolophon_core.suchtreffer import gleiche_ausgaben
 
 from . import ids
 from .kataloge.basis import NUR_FUER_DIE_WAHL, Suche, satz
@@ -15,9 +14,6 @@ class Wahl:
     gewaehlt: int | None = None
     begruendung: str | None = None
     katalogantwort: str | None = None
-    # Ausgaben zu Titel und Autor. None: nicht oder nicht vollständig
-    # gefragt, auch nach einem Treffer zur ISBN: Er nennt immer nur diese eine Ausgabe
-    treffer: int | None = None
     # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
     locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
@@ -100,13 +96,13 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     ordnung = kataloge.sprache_fuer(sprache, isbn)
     if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
-    treffer, vollstaendig, nach_isbn, nach_titel, fassung = None, True, False, False, None
+    treffer, vollstaendig, nach_isbn, fassung = None, True, False, None
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
         treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
-        vollstaendig, nach_titel = vollstaendig and auch, True
+        vollstaendig = vollstaendig and auch
         for lockerer in kataloge.fassungen(titel, autor):
             # Nur wenn alle geantwortet haben und nichts da ist; sonst beim nächsten Lauf
             if not vollstaendig or treffer.saetze:
@@ -118,9 +114,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if treffer is None or not (treffer.saetze or vollstaendig):
         return Wahl(abfrage=abfrage)
     kandidaten, zusaetze = _ausgaben(treffer.saetze)
-    # Nur eine vollständige Suche nach dem Titel sagt, wie verbreitet ein Buch ist
-    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort,
-                treffer=len(kandidaten) if nach_titel and vollstaendig else None, abfrage=abfrage,
+    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, abfrage=abfrage,
                 locker=fassung is not None)
     if not kandidaten:
         return Wahl(**wahl)
@@ -131,14 +125,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         grenzen, zusaetze if fassung else None)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
     if antwort is None:
-        # Solange die Wahl aussteht, sagt eine lockere Suche nichts
-        return Wahl(**wahl | ({"treffer": None} if fassung else {}))
+        return Wahl(**wahl)
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
-    if fassung:
-        ganze = [z | zusatz for z, zusatz in zip(kandidaten, zusaetze)]
-        if index is not None and anderer_band(titel, ganze[index]):
-            index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
-        # Nach einer lockeren Suche zählt nur, was dasselbe Buch ist wie das gewählte
-        if wahl["treffer"] is not None:
-            wahl["treffer"] = 0 if index is None else gleiche_ausgaben(titel, ganze, index)
+    if fassung and index is not None and anderer_band(titel, kandidaten[index] | zusaetze[index]):
+        index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
     return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)

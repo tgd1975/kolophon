@@ -112,9 +112,3 @@ def anderer_band(gelesen: str | None, ausgabe: Mapping) -> bool:
     """
     eine, andere = _verglichen(_im_titel(gelesen), _der_ausgabe(ausgabe, gelesen))
     return bool(eine and andere and not eine & andere)
-
-
-def gleicher_band(eine: Mapping, andere: Mapping, gelesen: str | None) -> bool:
-    """Nennen zwei Ausgaben dieselben Nummern, auch beide keine?"""
-    x, y = _verglichen(_der_ausgabe(eine, gelesen), _der_ausgabe(andere, gelesen))
-    return x == y

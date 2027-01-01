@@ -29,6 +29,6 @@
     {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"},
     {"name": "gattung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Gattung"},
     {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal und weitere Namen aus config/"},
-    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "Ausgaben bei der Suche nach Titel und Autor; fand erst eine lockerere Suche etwas, die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (0: keine gewählt). Leer: nicht nach Titel gesucht, die Abfrage war unvollständig oder nach lockerer Suche steht die Wahl aus"}
+    {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "Wird nicht mehr gefüllt. Die Spalte bleibt, damit sich ältere Sicherungen einspielen lassen"}
   ]
 }

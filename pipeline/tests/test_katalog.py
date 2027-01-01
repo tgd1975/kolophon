@@ -81,7 +81,7 @@ def test_ausfall_ohne_treffer_bleibt_offen():
     dienst = _dienst(Abruf(openlibrary=(503, "")))
     wahl = ausgaben.bestimmen(dienst, dienst.frage, _nie, titel="T", autor=None, verlag=None,
                               sprache="en", isbn=None, grenzen=_grenzen())
-    assert (wahl.abfrage, wahl.kandidaten, wahl.treffer) == ("offen", (), None)
+    assert (wahl.abfrage, wahl.kandidaten) == ("offen", ())
 
 
 def _grenzen():
@@ -137,21 +137,6 @@ def test_abruf_nur_ueber_https_und_mit_neutraler_kennung(monkeypatch):
     assert not gesendet
     assert abruf("https://openlibrary.org/x") == (429, "")
     assert gesendet == [(konfig.kataloge["kennung"], 5)]
-
-
-@pytest.mark.parametrize("antworten, isbn, titel, treffer", [
-    ({}, ISBN, None, None),  # nur nach der ISBN gesucht
-    ({}, None, "T", 0),
-    ({"openlibrary": (200, _treffer())}, None, "T", 1),
-    ({"dnb": (503, ""), "openlibrary": (200, _treffer())}, None, "T", None),  # einer antwortete nicht
-    ({"dnb": (503, "")}, None, "T", None),
-], ids=["ohne-titel", "keine", "einer", "ausfall-mit-treffer", "ausfall-ohne-treffer"])
-def test_treffer_zaehlen_nur_nach_einer_vollstaendigen_suche_nach_titel(antworten, isbn, titel, treffer):
-    """B1, P1: Sonst stünde eine Zahl da, obwohl gar nicht oder nur halb gesucht wurde."""
-    dienst = _dienst(Abruf(**antworten))
-    wahl = ausgaben.bestimmen(dienst, dienst.frage, lambda *a: None, titel=titel, autor=None, verlag=None,
-                              sprache="de", isbn=isbn, grenzen=_grenzen())
-    assert wahl.treffer == treffer
 
 
 @pytest.mark.parametrize("sprache, isbn, erster", [

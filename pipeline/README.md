@@ -99,12 +99,6 @@ Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`),
   früher in `besondere` geschrieben haben, entfernt der nächste Lauf; Entscheidungen dazu gelten weiter
   (contracts/). Was frühere Prompt-Versionen mehr nannten, auch die
   Merkmale `sammlung` und `erstausgabe_moeglich`, wird in gespeicherten Antworten überlesen.
-- **Katalogtreffer** (`exemplare.katalogtreffer`) zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder
-  befragte Katalog geantwortet hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe. Fand erst eine
-  lockerere Suche etwas, zählen nur die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (`core`,
-  `suchtreffer`): gleicher Titel samt Teiltitel und Untertitel, gleiche Autoren, derselbe Band (nennt ein anderer
-  Treffer keinen Autor, widerspricht das nicht). Wählt das Modell keine (auch endgültig unbrauchbar), sind es 0.
-  Solange die Wahl aussteht, bleibt die Zahl leer.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
