@@ -304,6 +304,13 @@ def test_besondere(welt):
     assert {g["quelle"] for g in zwei["gruende"]} == {"regel", "hand"}
 
 
+def test_besondere_zweitexemplar_eines_ohne_angabe_vorgemerkten(welt):
+    """Seine Zeile stammt aus einer Regel und nennt keine Art."""
+    welt.tabellen.schreibe("probe-a", "besondere", grund("zwei", art="unbestimmt", sicherheit=1.0))
+    [buch] = welt.api().get("/v1/verkauf/besondere").json()["buecher"]
+    assert [(g["quelle"], g["art_des_werts"]) for g in buch["gruende"]] == [("regel", "unbestimmt")]
+
+
 @pytest.mark.parametrize("zuerst, zuletzt", [
     ("behalten", "doch_verkaufen"), ("doch_verkaufen", "behalten")])
 def test_besondere_zeigt_die_juengste_entscheidung(welt, zuerst, zuletzt):

@@ -726,7 +726,6 @@
             "if": { "properties": { "quelle": { "enum": ["regel", "ki"] } } },
             "then": {
               "properties": {
-                "art_des_werts": { "not": { "const": "unbestimmt" } },
                 "grund": { "not": { "type": "null" } },
                 "beleg": { "not": { "type": "null" } }
               }
