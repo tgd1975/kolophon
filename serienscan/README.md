@@ -35,6 +35,7 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
    scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
+   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten.
    Die Töne:
 
    | Ton | Bedeutet |
