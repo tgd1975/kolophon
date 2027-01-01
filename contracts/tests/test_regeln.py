@@ -146,3 +146,50 @@ def test_hoechstens_100_isbn_je_liste():
     vertrag.pruefe("api/IsbnListen", seite)
     seite["listen"][0]["eintraege"].append(eintrag)
     assert not vertrag.ist_gueltig("api/IsbnListen", seite)
+
+
+def kandidat() -> dict:
+    return dict.fromkeys(["katalognummer", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn", "sprache",
+                          "begruendung"]) | {"ausgabe": UUID, "quelle": "dnb", "autoren": []}
+
+
+def buchmeldung() -> dict:
+    return dict.fromkeys(["autor", "titel", "verlag", "sprache", "schrift", "ausgabe", "ruecken_bild"]) | {
+        "exemplar": UUID,
+        "aufnahme": UUID,
+        "standort": {"kasten": "K01"},
+        "erkennung": "unsicher",
+        "bestaetigt": False,
+        "vorschlaege": [kandidat()],
+        "vorgemerkt": False,
+    }
+
+
+def test_gespeicherte_rueckmeldungen_ohne_die_neuen_angaben_bleiben_gueltig():
+    """Nur ergänzt (api/): Nichts davon ist Pflicht, und leer darf jede Angabe sein."""
+    vertrag.pruefe("api/BuchMeldung", buchmeldung())
+    leer = kandidat() | dict.fromkeys(["einband", "seiten", "hoehe_cm"])
+    vertrag.pruefe("api/BuchMeldung", buchmeldung() | {"vorschlaege": [leer], "mehr_ausgaben": False})
+    defs = json.loads((vertrag.WURZEL / "api/schema.json").read_text(encoding="utf-8"))["$defs"]
+    for name in ("Kandidat", "BuchMeldung"):
+        assert not {"einband", "seiten", "hoehe_cm", "mehr_ausgaben"} & set(defs[name]["required"])
+
+
+@pytest.mark.parametrize("angabe", [
+    {"einband": "gebunden"}, {"einband": "broschiert"}, {"seiten": 320}, {"hoehe_cm": 20.5},
+])
+def test_was_eine_ausgabe_unterscheidet(angabe):
+    vertrag.pruefe("api/Kandidat", kandidat() | angabe)
+
+
+@pytest.mark.parametrize("angabe", [
+    {"einband": "unklar"}, {"einband": ""}, {"seiten": 0}, {"seiten": "320 Seiten"}, {"seiten": 320.5},
+    {"hoehe_cm": 0}, {"hoehe_cm": "21 cm"},
+])
+def test_unbrauchbare_angaben_zur_ausgabe_sind_ungueltig(angabe):
+    assert not vertrag.ist_gueltig("api/Kandidat", kandidat() | angabe)
+
+
+def test_mehr_ausgaben_ist_ja_oder_nein():
+    vertrag.pruefe("api/BuchMeldung", buchmeldung() | {"mehr_ausgaben": True})
+    assert not vertrag.ist_gueltig("api/BuchMeldung", buchmeldung() | {"mehr_ausgaben": "ja"})

@@ -75,6 +75,9 @@ FREIWILLIG = {
     "ablage/abschluss.schema.json#": {"exemplar"},
     "ablage/abschluss.schema.json#/properties/bilder/items": {
         "seite", "barcode", "bewegung", "naechster_boden"},
+    # Später ergänzt: Gespeicherte Rückmeldungen ohne sie bleiben gültig
+    "api/schema.json#/$defs/Kandidat": {"einband", "seiten", "hoehe_cm"},
+    "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben"},
 }
 
 

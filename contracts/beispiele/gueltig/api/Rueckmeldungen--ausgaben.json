@@ -1,0 +1,87 @@
+{
+  "eintraege": [
+    {
+      "nummer": 1,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000021",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "K03",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 3
+        },
+        "erkennung": "unsicher",
+        "bestaetigt": false,
+        "autor": null,
+        "titel": "Die Gezeiten",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [
+          {
+            "ausgabe": "00000000-0000-4000-8000-000000000031",
+            "quelle": "dnb",
+            "katalognummer": "probe-31",
+            "autoren": [
+              "Aurelia Fantasius"
+            ],
+            "titel": "Die Gezeiten der Papierstadt",
+            "verlag": "Muster Verlag",
+            "auflage": null,
+            "erscheinungsjahr": 2009,
+            "isbn": "9780000000002",
+            "sprache": "de",
+            "begruendung": null,
+            "einband": "gebunden",
+            "seiten": 320,
+            "hoehe_cm": 21
+          },
+          {
+            "ausgabe": "00000000-0000-4000-8000-000000000032",
+            "quelle": "dnb",
+            "katalognummer": "probe-32",
+            "autoren": [
+              "Aurelia Fantasius"
+            ],
+            "titel": "Die Gezeiten der Papierstadt",
+            "verlag": "Muster Verlag",
+            "auflage": null,
+            "erscheinungsjahr": 2011,
+            "isbn": "9780000000019",
+            "sprache": "de",
+            "begruendung": null,
+            "einband": "broschiert",
+            "seiten": 384,
+            "hoehe_cm": 18.5
+          },
+          {
+            "ausgabe": "00000000-0000-4000-8000-000000000033",
+            "quelle": "dnb",
+            "katalognummer": "probe-33",
+            "autoren": [
+              "Aurelia Fantasius"
+            ],
+            "titel": "Die Gezeiten der Papierstadt",
+            "verlag": "Muster Verlag",
+            "auflage": null,
+            "erscheinungsjahr": 2014,
+            "isbn": "9780000000026",
+            "sprache": "de",
+            "begruendung": null
+          }
+        ],
+        "mehr_ausgaben": true,
+        "vorgemerkt": false,
+        "ruecken_bild": null
+      }
+    }
+  ],
+  "naechste": 1,
+  "weitere": false
+}
