@@ -122,13 +122,19 @@ class Leser:
             elif self.heft:
                 self._messung.heft(self.heft.art, jetzt)
         except Exception as fehler:
-            self._messung = None
-            print(f"Die Zeitmessung ist ausgefallen ({type(fehler).__name__}), gescannt wird weiter.", flush=True)
+            self._ohne_messung(fehler)
 
-    def ende(self, jetzt: float) -> None:
+    def ende(self) -> None:
         """Das Buch, das beim Abschalten noch daliegt, zählt auch."""
         if self._messung:
-            self._messung.ende(jetzt)
+            try:
+                self._messung.ende()
+            except Exception as fehler:
+                self._ohne_messung(fehler)
+
+    def _ohne_messung(self, fehler: Exception) -> None:
+        self._messung = None
+        print(f"Die Zeitmessung ist ausgefallen ({type(fehler).__name__}), gescannt wird weiter.", flush=True)
 
     def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
         """Helligkeit, Bewegung und das gemittelte Bild."""

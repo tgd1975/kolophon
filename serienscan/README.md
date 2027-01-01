@@ -110,9 +110,12 @@ längsten gebraucht haben und woran es lag. Gründe nennt das Programm ab 3 Seku
 - **am Bild:** unscharf, zu dunkel, Lichtfleck, nicht ruhig, Strichcode zu klein, zu groß oder unlesbar
 - **am Lesen:** Nummer falsch oder unvollständig gelesen, Texterkennung zu langsam, Rechner ausgelastet, Schärfe gesucht
 
+Die Ausgabe nennt ISBN aus dem Bestand: nicht veröffentlichen, auch nicht in einem Issue.
+
 Dass ein Buch daliegt, erkennt das Programm am Unterschied zum leeren Karton, ohne Strichcode. Das leere Bild lernt es
-selbst; liegt beim Start schon ein Buch da, wird dieses eine nicht gemessen. Aus der Hand, mit bewegtem Hintergrund,
-ist die Messung ungenauer.
+selbst. Liegt beim Start schon ein Buch da, fehlt dieses in der Messung. Bücher dürfen ohne Pause aufeinander folgen.
+Wird ein noch nicht erkanntes Buch stark verschoben oder umgedreht, stehen dafür zwei Einträge da. Aus der Hand, mit
+bewegtem Hintergrund, ist die Messung ungenauer.
 
 ## Was gespeichert wird
 
@@ -124,7 +127,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
-| `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und die zuletzt gelesene Zeile mit Ziffern; gesendet wird sie nie |
+| `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und was zuletzt nach einer Nummer aussah, ohne die übrigen Wörter; gesendet wird sie nie |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |

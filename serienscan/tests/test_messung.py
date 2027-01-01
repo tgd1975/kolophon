@@ -10,8 +10,8 @@ import pytest
 import bilder
 from bilder import ANDERE, ISBN
 from nachgestellt import TEXT, Fest, Strichcodes, Texterkennung, warte
-from kolophon_serienscan import cli
-from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text
+from kolophon_serienscan import aufdruck, cli, einstellungen
+from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text, nur_nummern
 from kolophon_serienscan.auswertung import Messprotokoll, bericht
 from kolophon_serienscan.gruende import GRUENDE, gruende
 from kolophon_serienscan.leser import Leser
@@ -20,12 +20,20 @@ from kolophon_serienscan.messung import Auflage, Blick, Messung, bildguete
 JE_S = 30
 ZUFALL = np.random.default_rng(0)
 LEER = np.full((36, 64, 3), 100.0)
-BUCH, ZWEITES, DRITTES = (ZUFALL.uniform(20, 230, (36, 64, 3)) for _ in range(3))
+
+
+def _buch(*farbe):
+    """Ein Umschlag in einer Farbe, mit Muster."""
+    return np.clip(ZUFALL.uniform(0.5, 1.2, (36, 64, 1)) * farbe, 0, 255)
+
+
+BUCH, ZWEITES, DRITTES = _buch(200, 60, 40), _buch(40, 190, 60), _buch(60, 60, 210)
+VERSCHOBEN = np.roll(BUCH, (7, 20), (0, 1))
 GRAU = np.full((1080, 1920), 120, np.uint8)
 PAUSE = (LEER, 2, None, 0)
 
 
-def spiele(konfig, plan, lesungen=()):
+def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
     """`plan`: (Bild, Dauer, ISBN oder None, Sekunden bis erkannt). Zurück: die Einträge."""
     eintraege, t, vorher, liegt = [], 0.0, None, None
     messung, offen = Messung(konfig, eintraege.append), list(lesungen)
@@ -38,18 +46,19 @@ def spiele(konfig, plan, lesungen=()):
             neu = [z for z in offen if z.ende <= t]
             offen = [z for z in offen if z.ende > t]
             # Nach jedem Wechsel regelt die Kamera die Helligkeit nach
-            hell = bild * (0.9 + 0.1 * min(1.0, t - ab))
-            messung.bild(Blick(hell, GRAU, bild is not vorher, liegt is not None, False, 0, code, 0.02), neu, t)
+            hell = bild * (0.9 + 0.1 * min(1.0, t - ab)) + ZUFALL.uniform(-rauschen, rauschen, bild.shape)
+            messung.bild(Blick(hell, GRAU, bild is not vorher or unruhig and bild is not LEER,
+                               liegt is not None, sucht, 0, code, 0.02), neu, t)
             if code and code != liegt:
                 messung.erkannt(code, "strichcode", t)
                 liegt = code
             vorher, t = bild, t + 1 / JE_S
-    messung.ende(t)
+    messung.ende()
     return eintraege
 
 
 def kurz(eintraege):
-    return [(e["isbn"], e["bis_erkannt"] and round(e["bis_erkannt"]), round(e["lag"]), e["ohne_luecke"])
+    return [(e["isbn"], None if e["bis_erkannt"] is None else round(e["bis_erkannt"]), round(e["lag"]), e["ohne_luecke"])
             for e in eintraege]
 
 
@@ -63,13 +72,24 @@ def kurz(eintraege):
     ([PAUSE, (BUCH, 4, ISBN, 1), (DRITTES, 4, ISBN, 1), PAUSE], [(ISBN, 1, 8, False)]),
     ([PAUSE, (BUCH, 0.3, None, 0), PAUSE], []),
     ([PAUSE, (BUCH, 3, ISBN, 1)], [(ISBN, 1, 3, False)]),
-], ids=["mit_luecke", "ohne_luecke", "danach_unerkannt", "dasselbe_verschoben", "nur_die_hand", "liegt_am_ende"])
+    ([PAUSE, (BUCH, 5, None, 0), (ZWEITES, 4, ISBN, 1), PAUSE],
+     [(None, None, 5, False), (ISBN, 1, 4, True)]),
+    ([PAUSE, (BUCH, 5, None, 0), (ZWEITES, 4, ISBN, 0.1), PAUSE],
+     [(None, None, 5, False), (ISBN, 0, 4, True)]),
+    ([PAUSE, (BUCH, 5, None, 0), (VERSCHOBEN, 5, ISBN, 1), PAUSE], [(ISBN, 6, 10, False)]),
+    ([PAUSE, (BUCH, 2, ISBN, 0), PAUSE], [(ISBN, 0, 2, False)]),
+    ([PAUSE, (BUCH, 4, ISBN, 1), (BUCH, 4, ANDERE, 1), PAUSE],
+     [(ISBN, 1, 5, False), (ANDERE, None, 3, True)]),
+], ids=["mit_luecke", "ohne_luecke", "danach_unerkannt", "dasselbe_verschoben", "nur_die_hand", "liegt_am_ende",
+        "unerkannt_dann_gleich_das_naechste", "naechstes_gezaehlt_bevor_der_wechsel_feststeht",
+        "unerkannt_und_verschoben", "strichcode_im_ersten_bild", "gleich_aussehender_band"])
 def test_je_buch_ein_eintrag(konfig, plan, erwartet):
     assert kurz(spiele(konfig, plan)) == erwartet
 
 
 def test_ein_buch_so_hell_wie_der_leere_karton_zaehlt(konfig):
     gleich_hell = BUCH * LEER.mean() / BUCH.mean()
+    assert gleich_hell.mean() == pytest.approx(LEER.mean())
     assert kurz(spiele(konfig, [PAUSE, (gleich_hell, 4, None, 0), PAUSE])) == [(None, None, 4, False)]
 
 
@@ -78,18 +98,62 @@ def test_liegt_beim_start_schon_ein_buch_lernt_die_messung_das_leere_bild_neu(ko
     assert kurz(spiele(konfig, plan)) == [(ANDERE, 1, 4, False)]
 
 
-def test_anderer_leerer_karton_wird_nach_einer_weile_gelernt(konfig):
-    lesungen = [Lesung(t, t, t + 0.5, "kein_text", None, "") for t in range(3, 40, 3)]
-    plan = [PAUSE, (DRITTES, 30, None, 0), (BUCH, 4, ISBN, 1), (DRITTES, 2, None, 0)]
-    assert kurz(spiele(konfig, plan, lesungen))[1:] == [(ISBN, 1, 4, False)]
+def test_liegt_beim_start_ein_unerkanntes_buch_stimmen_die_naechsten_zeiten_trotzdem(konfig):
+    """Das Buch gilt als leerer Karton. Der echte fällt auf, weil er wiederkehrt, und zählt nicht als Buch."""
+    plan = [(DRITTES, 3, None, 0), PAUSE, (BUCH, 4, ISBN, 1), PAUSE, (ZWEITES, 4, ANDERE, 1), PAUSE]
+    assert [k[:3] for k in kurz(spiele(konfig, plan))] == [(ISBN, 1, 4), (ANDERE, 1, 4)]
+
+
+def test_dasselbe_unlesbare_buch_zweimal_ist_kein_leerer_karton(konfig):
+    plan = [PAUSE, (BUCH, 4, None, 0), PAUSE, (ZWEITES, 4, ISBN, 1), PAUSE, (BUCH, 4, None, 0), PAUSE]
+    assert [k[:3] for k in kurz(spiele(konfig, plan))] == [(None, None, 4), (ISBN, 1, 4), (None, None, 4)]
+
+
+def test_langsames_wegnehmen_ist_kein_eigenes_buch(konfig):
+    hand = [(np.roll(DRITTES, n * 5, 1), 1 / JE_S, None, 0) for n in range(JE_S)]
+    assert [k[0] for k in kurz(spiele(konfig, [PAUSE, (BUCH, 3, ISBN, 1), *hand, PAUSE]))] == [ISBN]
 
 
 def test_eine_lesung_gehoert_zum_buch_auf_ihrem_bild(konfig):
-    spaet = Lesung(4.0, 4.0, 7.0, "zwei_isbn", None, "vom ersten Buch")
+    spaet = Lesung(4.0, 4.0, 7.0, "zwei_isbn", None, "9 vom ersten Buch")
     eigene = Lesung(7.5, 7.5, 8.0, "kein_text", None, "")
     eintraege = spiele(konfig, [PAUSE, (BUCH, 4, None, 0), (LEER, 0.5, None, 0), (ZWEITES, 4, None, 0), PAUSE],
                        [spaet, eigene])
-    assert [e["befunde"] for e in eintraege] == [[], ["kein_text"]]
+    assert [e["befunde"] for e in eintraege] == [["zwei_isbn"], ["kein_text"]]
+
+
+def test_der_leere_karton_darf_rauschen(konfig):
+    plan = [PAUSE, (BUCH, 4, ISBN, 1), PAUSE, (ZWEITES, 4, ANDERE, 1), PAUSE]
+    assert kurz(spiele(konfig, plan, rauschen=12.0)) == [(ISBN, 1, 4, False), (ANDERE, 1, 4, False)]
+
+
+@pytest.mark.parametrize("umstand,grund", [({}, None), ({"unruhig": True}, "verwackelt"), ({"sucht": True}, "scharfstellen")])
+def test_gruende_kommen_aus_dem_was_zu_sehen_war(konfig, umstand, grund):
+    """Eine Bewegung am Anfang genügt nicht für „lag nicht ruhig“."""
+    lesungen = [Lesung(t, t, t + 0.5, "kein_text", None, "") for t in (3.0, 4.0, 5.0)]
+    plan = [PAUSE, (BUCH, 1, None, 0), (BUCH.copy(), 5, None, 0), PAUSE]
+    eintraege = spiele(konfig, plan, lesungen, **umstand)
+    if umstand.get("unruhig"):
+        assert eintraege == []  # nie ruhig und nichts gezählt: kein Buch, nur Bewegung
+        eintraege = spiele(konfig, [PAUSE, (BUCH, 6, ISBN, 5), PAUSE], lesungen, **umstand)
+    (e,) = eintraege
+    assert {"verwackelt", "scharfstellen"} & set(e["gruende"]) == ({grund} if grund else set())
+
+
+def test_lesungen_nach_dem_erkennen_zaehlen_nicht_mit(konfig):
+    lesungen = [Lesung(2.5, 2.5, 2.8, "kein_text", None, ""), Lesung(4.0, 4.0, 4.5, "keine_nummer", None, "")]
+    (e,) = spiele(konfig, [PAUSE, (BUCH, 4, ISBN, 1), PAUSE], lesungen)
+    assert e["befunde"] == ["kein_text"]
+
+
+def test_textleser_merkt_sich_wann_das_bild_kam():
+    uhr = SimpleNamespace(jetzt=1.0)
+    text = Textleser(Texterkennung([TEXT]), 2, 2, uhr=lambda: uhr.jetzt)
+    text.gib(GRAU)
+    uhr.jetzt = 3.0
+    text.abarbeiten()
+    (z,) = text.lesungen
+    assert (z.gegeben, z.beginn, z.befund, z.isbn) == (1.0, 3.0, "gelesen", ISBN)
 
 
 def lesung(befund, beginn=0.5, ende=1.0):
@@ -152,22 +216,26 @@ def leser_mit(konfig, schreibe, ocr, strichcodes):
     return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe))
 
 
-def test_leser_misst_ein_buch_mit_aufdruck(konfig):
-    """Der ganze Weg im Leser: leer, Buch, leer."""
+@pytest.mark.parametrize("zeile,ergebnis,nummer,art", [
+    (TEXT, "isbn", ISBN, "aufdruck"),
+    ("ISSN 1234-5679", "heft", None, "issn"),
+])
+def test_leser_misst_was_der_aufdruck_zeigt(konfig, zeile, ergebnis, nummer, art):
+    """Der ganze Weg im Leser: leer, Buch oder Heft, leer."""
     eintraege = []
-    uhr, text, leser = leser_mit(konfig, eintraege.append, Texterkennung([TEXT], [TEXT]), Strichcodes())
+    uhr, text, leser = leser_mit(konfig, eintraege.append, Texterkennung(*[[zeile]] * 20), Strichcodes())
     leer = bilder.kamerabild()
-    buch = bilder.kamerabild((np.full((700, 1900, 3), 240, np.uint8), 0, 0), (bilder.aufdruck(TEXT), 600, 300))
-    # Beim leeren Karton gibt es nichts zu lesen: Die vorgegebenen Lesungen gelten dem Buch
+    buch = bilder.kamerabild((np.full((700, 1900, 3), 240, np.uint8), 0, 0), (bilder.aufdruck(zeile), 600, 300))
     for n, bild in enumerate([leer] * 20 + [buch] * 30 + [leer] * 10):
         uhr.jetzt = n * 0.1
         leser.verarbeite(bild, uhr.jetzt)
         if bild is buch:
             text.abarbeiten()
         else:
-            text._auftrag = None
+            text._auftrag = None  # beim leeren Karton gibt es nichts zu lesen
+    leser.ende()
     (e,) = eintraege
-    assert (e["ergebnis"], e["isbn"], e["art"], e["befunde"][:2]) == ("isbn", ISBN, "aufdruck", ["gelesen"] * 2)
+    assert (e["ergebnis"], e["isbn"], e["art"]) == (ergebnis, nummer, art)
     assert 0.4 < e["bis_erkannt"] < 1.5 and 2.5 < e["lag"] < 3.3
 
 
@@ -181,6 +249,34 @@ def test_ein_fehler_in_der_messung_haelt_das_scannen_nicht_auf(konfig, capsys):
     assert capsys.readouterr().out.count("Zeitmessung ist ausgefallen") == 1
 
 
+def test_ein_fehler_beim_abschluss_gibt_die_kamera_trotzdem_frei(aufbau, capsys):
+    def kaputt():
+        raise RuntimeError
+
+    aufbau.betrieb._miss = lambda eintrag: None
+    aufbau.betrieb.an()
+    aufbau.betrieb._leser._messung.ende = kaputt
+    aufbau.betrieb.aus()
+    assert aufbau.kamera.zu and not aufbau.betrieb.laeuft
+    assert "ausgefallen" in capsys.readouterr().out
+
+
+def test_ein_fehler_beim_festhalten_einer_lesung_haelt_das_lesen_nicht_auf(monkeypatch):
+    def kaputt(texte):
+        raise RuntimeError
+
+    monkeypatch.setattr(aufdruck, "nur_nummern", kaputt)
+    text = Textleser(Texterkennung([TEXT], [TEXT]), 2, 2)
+    text.lese(GRAU)
+    text.lese(GRAU)
+    assert text.isbn == ISBN and not text.lesungen
+
+
+def test_von_anderen_woertern_bleibt_nichts_stehen():
+    assert nur_nummern(["Vera Muster, Tel. 01 000 00 00", "ISBN 978-3-00-0", "Vera Muster"]) == (
+        "… … … 01 000 00 00 | ISBN 978-3-00-0")
+
+
 def test_beim_scannen_laeuft_die_messung_von_selbst_mit(aufbau):
     eintraege = []
     aufbau.betrieb._miss = eintraege.append
@@ -189,8 +285,8 @@ def test_beim_scannen_laeuft_die_messung_von_selbst_mit(aufbau):
     buch = bilder.kamerabild((np.full((700, 1900, 3), 240, np.uint8), 0, 0), (bilder.strichcode(ISBN), 700, 200))
     aufbau.kamera.zeige(buch)
     warte(lambda: aufbau.betrieb.liegt)
-    aufbau.kamera.zeige(bilder.kamerabild())
-    (e,) = warte(lambda: eintraege)
+    aufbau.betrieb.aus()
+    (e,) = eintraege
     assert (e["ergebnis"], e["isbn"], e["art"]) == ("isbn", ISBN, "strichcode") and e["bis_erkannt"] <= e["lag"]
 
 
@@ -199,6 +295,33 @@ def test_auswertung_braucht_weder_schluessel_noch_server(tmp_path, capsys):
     fehlt = str(tmp_path / "kein.token")
     assert cli.main(["--auswertung", "--daten", str(tmp_path), "--schluesseldatei", fehlt]) == 0
     assert "Strichcode: 1 erkannt" in capsys.readouterr().out
+
+
+def test_das_programm_schliesst_die_messung_an(tmp_path, monkeypatch):
+    """Ohne `miss` liefe alles, nur gemessen würde nichts."""
+    gesehen = {}
+
+    class Halt(Exception):
+        pass
+
+    def betrieb(*args, **kwargs):
+        gesehen.update(kwargs)
+        raise Halt
+
+    monkeypatch.setattr(cli, "Kamerabetrieb", betrieb)
+    monkeypatch.setattr(cli.Server, "info", lambda selbst: None)
+    monkeypatch.setattr(cli.Sitzung, "verbinde", lambda selbst: None)
+    monkeypatch.setenv(einstellungen.SCHLUESSEL_VARIABLE, "nur-fuer-den-test")
+    with pytest.raises(Halt):
+        cli.main(["--daten", str(tmp_path), "--port", "0", "--kein-browser"])
+    gesehen["miss"](eintrag())
+    assert "1 aufgelegt" in bericht(tmp_path / "messung")
+
+
+def test_auswertung_liest_im_repository_nur_unter_data(capsys):
+    ordner = einstellungen.WURZEL / "serienscan"
+    assert cli.main(["--auswertung", "--daten", str(ordner)]) == 1
+    assert "data/" in capsys.readouterr().err
 
 
 def eintrag(**felder):
@@ -214,13 +337,23 @@ def test_protokoll_und_bericht(tmp_path):
     protokoll(eintrag(ergebnis="nichts", isbn=None, art=None, bis_erkannt=None, lag=12.0, gruende=["unscharf"]))
     protokoll(eintrag(ergebnis="heft", isbn=None, art="issn", bis_erkannt=4.0, gruende=["issn"]))
     (datei,) = ordner.iterdir()
+    assert stat.S_IMODE(ordner.stat().st_mode) == 0o700
     assert stat.S_IMODE(datei.stat().st_mode) == 0o600 and datei.name == "2026-01-02.jsonl"
-    with datei.open("a") as f:
-        f.write('{"halb')
+    protokoll(eintrag(bis_erkannt=None))
+    with datei.open("ab") as f:
+        f.write('{"hälfte'.encode()[:4])  # mitten im Umlaut abgebrochen
     text = bericht(ordner)
-    assert "4 aufgelegt" in text and "Strichcode: 1 erkannt, Mitte 0,8 s" in text
+    assert "5 aufgelegt" in text and "nicht zu sehen: 1" in text and "Strichcode: 1 erkannt, Mitte 0,8 s" in text
     assert "nicht erkannt: 1, zusammen 12,0 s" in text and "1 × Bild unscharf" in text
-    assert text.index("12,0 s  nicht erkannt") < text.index(f"{ANDERE}: Texterkennung")
+    assert text.index("10:00 Uhr, 12,0 s  nicht erkannt") < text.index(f"{ANDERE}: Texterkennung")
+
+
+def test_bericht_je_tag_der_neueste_zuletzt(tmp_path):
+    protokoll = Messprotokoll(tmp_path)
+    protokoll(eintrag(zeit="2026-01-03T00:10:00+01:00"))
+    protokoll(eintrag())
+    erster, zweiter = bericht(tmp_path).split("\n\n")
+    assert erster.startswith("2026-01-02: 1") and zweiter.startswith("2026-01-03: 1")
 
 
 def test_bericht_ohne_messung(tmp_path):

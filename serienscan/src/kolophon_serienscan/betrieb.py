@@ -89,7 +89,7 @@ class Kamerabetrieb:
                 return
             self._halt.set()
             self._faden.join(10)
-            self._leser.ende(time.monotonic())
+            self._leser.ende()
             self._leser.text.ende()
             self._leser.schaerfe.zurueck()
             self._strom.ende()

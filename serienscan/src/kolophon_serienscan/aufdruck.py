@@ -64,7 +64,7 @@ class Lesung(NamedTuple):
     ende: float
     befund: str  # „gelesen“ oder ein Schlüssel aus gruende.GRUENDE
     isbn: str | None
-    roh: str  # Zeilen mit vielen Ziffern, gekürzt
+    roh: str  # was nach einer Nummer aussah, siehe `nur_nummern`
 
 
 def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeichen | None) -> str:
@@ -75,6 +75,13 @@ def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeich
     if not texte:
         return "kein_text"
     return "nummer_ungueltig" if any(map(_NACH_ISBN.search, _alte_ziffern(texte))) else "keine_nummer"
+
+
+def nur_nummern(texte: Sequence[str]) -> str:
+    """Zeilen mit vielen Ziffern, ohne die übrigen Wörter: In einem Buch kann auch ein Name stehen."""
+    zeilen = [" ".join(w if re.search(rf"\d|{_WORT}|[Ss][Ss][Nn]", w) else "…" for w in t.split())
+              for t in texte if sum(map(str.isdigit, t)) > 5]
+    return " | ".join(zeilen)[:80]
 
 
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
@@ -155,10 +162,13 @@ class Textleser:
         isbns = isbns_im_text(texte)
         self.befund = Befund(self.befund.nummer + 1, bool(isbns),
                              None if isbns else kennzeichen_im_text(_alte_ziffern(texte)))
-        self.lesungen.append(Lesung(
-            beginn if gegeben is None else gegeben, beginn, self._uhr(),
-            befund_im_text(texte, isbns, self.befund.kennzeichen), next(iter(isbns)) if len(isbns) == 1 else None,
-            " | ".join(t for t in texte if sum(map(str.isdigit, t)) > 5)[:80]))
+        try:
+            self.lesungen.append(Lesung(
+                beginn if gegeben is None else gegeben, beginn, self._uhr(),
+                befund_im_text(texte, isbns, self.befund.kennzeichen),
+                next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte)))
+        except Exception as fehler:  # nur die Messung: Das Lesen geht weiter
+            print(f"Zeitmessung: eine Lesung fehlt ({type(fehler).__name__}).", flush=True)
         self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
         if len(isbns) > 1:
             self.vergiss()

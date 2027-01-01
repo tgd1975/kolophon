@@ -36,14 +36,14 @@ def gruende(auflage, lesungen, wartezeit: float, konfig) -> list[str]:
     if befunde["gelesen"] and not auflage.isbn:
         gefunden.append("einmal_gelesen")
     gefunden += _strichcode(auflage, k, lesen)
-    if auflage.sucht > 1:
+    if auflage.sucht > k["scharfstellen_sekunden"]:
         gefunden.append("scharfstellen")
-    if auflage.bildzeiten and auflage.ruhezeit < 0.5 * wartezeit:
+    if auflage.bildzeiten and auflage.ruhezeit < k["ruhig_anteil"] * wartezeit:
         gefunden.append("verwackelt")
     gefunden += _bild(auflage, k, lesen)
     gefunden += _tempo(auflage, lesungen, wartezeit, k)
     if not set(gefunden) & {*_NUMMERN, "einmal_gelesen"}:
-        gefunden += [n for n in ("kein_text", "keine_nummer") if befunde[n] > len(lesungen) / 2]
+        gefunden += [n for n in ("kein_text", "keine_nummer") if befunde[n] > k["befund_anteil"] * len(lesungen)]
     return gefunden or ["unklar"]
 
 
@@ -71,4 +71,4 @@ def _tempo(auflage, lesungen, wartezeit: float, k) -> list[str]:
     if auflage.art == "strichcode" or wartezeit < k["erste_lesung_hoechstens"]:
         return []
     spaet = not lesungen or lesungen[0].beginn - auflage.ab > k["erste_lesung_hoechstens"]
-    return ["textlesen"] if spaet or auflage.isbn and lesezeit > 0.5 * wartezeit else []
+    return ["textlesen"] if spaet or auflage.isbn and lesezeit > k["lesezeit_anteil"] * wartezeit else []

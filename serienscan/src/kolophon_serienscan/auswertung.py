@@ -33,7 +33,7 @@ class Messprotokoll:
 
 def _lies(datei: Path) -> list[dict]:
     eintraege = []
-    for zeile in datei.read_text(encoding="utf-8").splitlines():
+    for zeile in datei.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             eintraege.append(json.loads(zeile))
         except ValueError:  # beim Absturz halb geschrieben
@@ -50,9 +50,12 @@ def _tag(name: str, eintraege: list[dict]) -> list[str]:
     erkannt = [e for e in eintraege if e["ergebnis"] != "nichts"]
     for art, titel in (("strichcode", "Strichcode"), ("aufdruck", "gedruckte ISBN"),
                        ("issn", "Heft mit ISSN"), ("reclam", "Reclam-Heft")):
-        if werte := sorted(e["bis_erkannt"] for e in erkannt if e["art"] == art):
+        if werte := sorted(e["bis_erkannt"] for e in erkannt
+                           if e["art"] == art and e["bis_erkannt"] is not None):
             zeilen.append(f"  {titel}: {len(werte)} erkannt, Mitte {_sek(statistics.median(werte))}, "
                           f"längstens {_sek(werte[-1])}")
+    if ohne := sum(e["bis_erkannt"] is None for e in erkannt):
+        zeilen.append(f"  erkannt, aber das Auflegen war nicht zu sehen: {ohne}")
     if nichts := [e for e in eintraege if e["ergebnis"] == "nichts"]:
         zeilen.append(f"  nicht erkannt: {len(nichts)}, zusammen {_sek(sum(e['lag'] for e in nichts))}")
     if gruende := Counter(g for e in eintraege for g in e["gruende"]):
@@ -65,7 +68,7 @@ def _tag(name: str, eintraege: list[dict]) -> list[str]:
     for e in langsam[:_LANGSAMSTE]:
         dauer = e["lag"] if e["bis_erkannt"] is None else e["bis_erkannt"]
         was = e["isbn"] or (GRUENDE[e["art"]] if e["ergebnis"] == "heft" else "nicht erkannt")
-        zeilen.append(f"    {_sek(dauer)}  {was}: {', '.join(GRUENDE.get(g, g) for g in e['gruende'])}")
+        zeilen.append(f"    {e['zeit'][11:16]} Uhr, {_sek(dauer)}  {was}: {', '.join(GRUENDE.get(g, g) for g in e['gruende'])}")
     return zeilen
 
 
