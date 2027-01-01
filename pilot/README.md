@@ -120,8 +120,8 @@ uv run --project pilot kolophon-pilot auswerten
 ```
 
 Je Sprache: richtig, falsch, erfunden, übersehen, im Katalog gefunden und das Urteil gegen `config/schwellen.toml`,
-dazu die KI-Kosten je Buch. Das Ergebnis steht auch in `data/echt/pilot/pilot/auswertung.md`. Eine Sprache mit weniger als
-20 Büchern bekommt kein Urteil; ein erfundener Titel führt auch dort zu „nicht bestanden“.
+dazu die KI-Kosten je Buch. Das Ergebnis steht auch in `data/echt/pilot/pilot/auswertung.md`. Eine Sprache mit weniger
+als 20 Büchern bekommt kein Urteil; ein erfundener Titel führt auch dort zu „nicht bestanden“.
 
 Gelesen wird je Boden genau `<boden>.csv`; andere CSV-Dateien nennt der Bericht und zählt sie nicht. Kein Urteil
 gibt es, solange eine Zeile ohne Kreuz ist, ein Boden fehlt, ein Kasten wartet oder seit der letzten `vorlage` ein
