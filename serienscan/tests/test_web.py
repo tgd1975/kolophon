@@ -107,7 +107,10 @@ def test_vom_strichcode_vor_der_kamera_bis_zum_ereignis(aufbau, tmp_path):
     assert stand["phase"] == "wahl" and stand["kaesten"][0]["kasten"] == "K01"
     assert not aufbau.betrieb.laeuft
 
+    assert not stand["kamera"]["laeuft"]
     assert seite.post("/api/start", json={"kasten": "K01", "raum": None}).status_code == 200
+    assert seite.get("/api/stand").json()["kamera"]["laeuft"]
+    assert seite.get("/favicon.ico").status_code == 204
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(ISBN)))
     meldung = warte(lambda: seite.get("/api/stand").json()["meldungen"])[-1]
     assert (meldung["ton"], meldung["isbn"], meldung["bild"]) == ("ok", ISBN, BILD)

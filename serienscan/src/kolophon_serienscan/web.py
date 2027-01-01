@@ -111,6 +111,10 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     def seite():
         return FileResponse(_SEITE / "index.html", media_type="text/html")
 
+    @app.get("/favicon.ico")
+    def kein_symbol():
+        return Response(status_code=204)
+
     @app.get("/seite.js")
     def skript():
         return FileResponse(_SEITE / "seite.js", media_type="text/javascript")
@@ -124,7 +128,8 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
         return {
             **sitzung.ansicht(), "fenster": fenster,
             "spiegeln": sitzung.gemerkt("spiegeln") or 0,
-            "kamera": {"fehler": betrieb.fehler, "hinweis": betrieb.hinweis, "liegt": betrieb.liegt},
+            "kamera": {"laeuft": betrieb.laeuft, "fehler": betrieb.fehler, "hinweis": betrieb.hinweis,
+                       "liegt": betrieb.liegt},
         }
 
     @app.post("/api/start")

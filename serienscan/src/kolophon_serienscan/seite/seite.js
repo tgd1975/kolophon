@@ -77,6 +77,9 @@ function spiele(art, ab) {
   }
 }
 
+const buecherText = (n) => `${n} ${n === 1 ? "Buch" : "Bücher"}`;
+const wartenText = (n) => `${n} ${n === 1 ? "wartet" : "warten"} auf den Server`;
+
 const platz = (b) => [
   b.boden ? `Boden ${b.boden}` : null,
   b.reihe && b.reihe > 1 ? `Reihe ${b.reihe}` : null,
@@ -164,7 +167,7 @@ function wahl(stand) {
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
-      neu("span", {}, `${k.buecher} Bücher, ${k.ohne_scan} ohne Scan`),
+      neu("span", {}, `${buecherText(k.buecher)}, ${k.ohne_scan} ohne Scan`),
       k.zweifel ? neu("span", {}, `, ${k.zweifel} Zweifel offen`) : null);
     const [kasten, raum] = stand.gemerkter_kasten || [];
     if (kasten === k.kasten && raum === k.raum) knopf.className = "haupt";
@@ -174,6 +177,13 @@ function wahl(stand) {
     });
     return knopf;
   }));
+}
+
+// Der Bildstrom beginnt erst, wenn die Kamera offen ist, und endet mit ihr
+function bildstrom(laeuft) {
+  const an = $("bild").hasAttribute("src");
+  if (laeuft && !an) $("bild").src = `/kamera?n=${Date.now()}`;
+  else if (!laeuft && an) $("bild").removeAttribute("src");
 }
 
 function scannen(stand) {
@@ -207,13 +217,13 @@ function scannen(stand) {
   $("zweifel-zahl").textContent = z.zweifel ? `${z.zweifel} Zweifel – am Schluss klären` : "";
   zeichne("zweifel-liste", stand.zweifel.map((x) => [x.isbn, x.titel]), () =>
     stand.zweifel.map((x) => neu("li", {}, x.titel ? `${x.isbn} · ${x.titel}` : x.isbn)));
-  $("wartend").textContent = z.wartend ? `${z.wartend} warten auf den Server` : "";
+  $("wartend").textContent = z.wartend ? wartenText(z.wartend) : "";
 }
 
 function abschluss(stand) {
   const z = stand.zaehler;
   $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher} gescannt` +
-    (z.wartend ? `, ${z.wartend} warten auf den Server` : "");
+    (z.wartend ? `, ${wartenText(z.wartend)}` : "");
   $("zweifel-titel").textContent = `Zweifel (${stand.zweifel.length})`;
   zeichne("zweifel", stand.zweifel, () => stand.zweifel.length
     ? stand.zweifel.map((x) => frage(x, aufgeklappt))
@@ -245,11 +255,9 @@ function zeige(stand) {
     phase = stand.phase;
     for (const name of ["wahl", "scannen", "abschluss"]) $(name).hidden = name !== phase;
     gezeigt.clear();
-    // Der Bildstrom läuft nur beim Scannen
-    if (phase === "scannen") $("bild").src = `/kamera?n=${Date.now()}`;
-    else $("bild").removeAttribute("src");
     window.scrollTo(0, 0);
   }
+  bildstrom(phase === "scannen" && stand.kamera.laeuft);
   ({ wahl, scannen, abschluss })[phase](stand);
 }
 

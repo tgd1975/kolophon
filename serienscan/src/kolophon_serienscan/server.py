@@ -101,7 +101,7 @@ class Server:
 
     def bild(self, sha256: str) -> tuple[str, bytes]:
         """`sha256` hat der Aufrufer geprüft."""
-        return self._ruf("GET", f"/v1/images/{sha256}?groesse=klein")
+        return self._ruf("GET", f"/v1/images/{sha256}?groesse=gross")
 
     def ereignisse(self, stapel: list[dict]) -> list[dict]:
         return self._json("POST", "/v1/events", {"ereignisse": stapel})["ergebnisse"]
