@@ -52,6 +52,10 @@ def vergleichsform(titel: str, sprache: str | None = None) -> str:
     ).split())
 
 
+def ist_artikel(wort: str, sprache: str | None) -> bool:
+    return wort.casefold() in _ARTIKEL.get(sprachkuerzel(sprache), ())
+
+
 def suchformen(text: str, sprache: str | None = None) -> frozenset[str]:
     """Original und beide Umschriften, damit die Suche über die Schriften hinweg findet."""
     formen = (vergleichsform(f(text), sprache) for f in (str, umschrift_deutsch, umschrift_iso9))
