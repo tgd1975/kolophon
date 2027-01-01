@@ -87,6 +87,8 @@ class Server:
         self.stand: str | None = ZEIT  # Beginn des letzten Laufs
         self.uhr = datetime(2027, 1, 1, 10, 0, 10, tzinfo=UTC)  # Kopf `Date` seiner Antworten
         self.weg = False  # nicht erreichbar
+        self.verliert = False  # nimmt Ereignisse an, die Antwort kommt nicht an
+        self.fehlerstatus: int | None = None  # antwortet auf alles damit
         self.ablehnen: str | None = None  # Grund für jedes neue Ereignis
         self.ereignisse: dict[str, dict] = {}
         self.anfragen: list[tuple[str, str]] = []
@@ -97,6 +99,8 @@ class Server:
         teile = urlsplit(url)
         self.anfragen.append((methode, url))
         assert SCHLUESSEL not in url and SCHLUESSEL.encode() not in (koerper or b"")
+        if self.fehlerstatus:
+            return self.fehlerstatus, "", b"", None
         if koepfe.get("X-Kolophon-Geraet") != SCHLUESSEL:
             return self._json(401, "api/Fehler", {"fehler": {
                 "code": "nicht_angemeldet", "meldung": "Der Geräteschlüssel gilt nicht.", "details": None}})
@@ -110,7 +114,10 @@ class Server:
                 return 404, "application/json", b"{}", None
             return 200, "image/jpeg", b"\xff\xd8\xff\xe0kein-echtes-bild", None
         if pfad == "/v1/events" and methode == "POST":
-            return self._nimm(json.loads(koerper))
+            antwort = self._nimm(json.loads(koerper))
+            if self.verliert:
+                raise NichtErreichbar("TimeoutError")
+            return antwort
         raise AssertionError(f"unerwartet: {methode} {pfad}")
 
     def _json(self, status, schema, daten):
@@ -258,6 +265,7 @@ class Welt:
         self.ordner, self.fern, self.spaeter = ordner, fern, []
         self.gefragt = []
         self.katalog = katalog or {}
+        self.katalog_fragt = lambda isbn: self.katalog.get(isbn, [])  # ersetzbar: Ausfall, Eingriff
         takt, nummern = itertools.count(), itertools.count(1)
         self.sitzung = Sitzung(
             Anschluss("http://127.0.0.1:8000", SCHLUESSEL, fern.sende),
@@ -270,7 +278,7 @@ class Welt:
 
     def _frage(self, isbn):
         self.gefragt.append(isbn)
-        return self.katalog.get(isbn, [])
+        return self.katalog_fragt(isbn)
 
     def start(self, code="K01"):
         self.sitzung.verbinde()

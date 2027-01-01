@@ -3,7 +3,10 @@ import pytest
 
 import nachgestellt
 from nachgestellt import ANDERE, DRITTE, ISBN, Welt, ausgabe, daten, exemplar, kasten, kennung
+from kolophon_serienscan import warteschlange
+from kolophon_serienscan.bestand import Bestand
 from kolophon_serienscan.sitzung import SitzungsFehler
+from kolophon_serienscan.warteschlange import Warteschlange
 
 
 def test_die_kaesten_stehen_zur_wahl(tmp_path):
@@ -56,6 +59,104 @@ def test_ein_zweites_passendes_buch_ist_eine_frage_am_schluss(tmp_path):
     assert (zweifel["grund"], [b["exemplar"] for b in zweifel["kandidaten"]]) == ("zweites", [kennung(2)])
 
 
+def test_zwei_gleiche_buecher_nacheinander(tmp_path):
+    """Zwei Exemplare derselben ISBN: je eine Frage am Schluss, am Ende haben beide ihren Scan."""
+    a = ausgabe(1, ISBN, "Doppelt")
+    fern = nachgestellt.Server([exemplar(1, ausgabe=a), exemplar(2, ausgabe=a, position=2)], [a])
+    welt = Welt(tmp_path, fern).start()
+    assert welt.lies(ISBN)["ton"] == "zweifel"
+    assert welt.sende() == []
+    (zweifel,) = welt.zweifel
+    assert [b["exemplar"] for b in zweifel["kandidaten"]] == [kennung(1), kennung(2)]
+    welt.sitzung.klaere(zweifel["kennung"], "exemplar", kennung(1))
+
+    assert welt.lies(ISBN)["ton"] == "schon"
+    (zweifel,) = welt.zweifel
+    assert [b["exemplar"] for b in zweifel["kandidaten"]] == [kennung(2)]
+    welt.sitzung.klaere(zweifel["kennung"], "exemplar", kennung(2))
+    assert [e["daten"]["exemplar"] for e in welt.sende()] == [kennung(1), kennung(2)]
+
+
+def test_die_kandidaten_eines_zweifels_folgen_dem_stand(tmp_path):
+    a = ausgabe(1, ISBN)
+    fern = nachgestellt.Server([exemplar(n, ausgabe=a, position=n) for n in (1, 2, 3)], [a])
+    welt = Welt(tmp_path, fern).start()
+    welt.lies(ISBN)
+    assert len(welt.zweifel[0]["kandidaten"]) == 3
+    welt.lies(DRITTE)
+    anderer = next(z for z in welt.zweifel if z["isbn"] == DRITTE)
+    welt.sitzung.klaere(anderer["kennung"], "exemplar", kennung(1))
+    (zweifel,) = welt.zweifel
+    assert [b["exemplar"] for b in zweifel["kandidaten"]] == [kennung(2), kennung(3)]
+
+
+def test_zweifel_gehoeren_zu_ihrem_kasten(welt):
+    welt.lies(DRITTE)
+    aus_k01 = welt.zweifel[0]["kennung"]
+    welt.sitzung.waehle("K02", None)
+    assert welt.zweifel == []
+    with pytest.raises(SitzungsFehler):
+        welt.sitzung.klaere(aus_k01, "neu")
+    welt.lies(DRITTE)
+    assert [z["isbn"] for z in welt.zweifel] == [DRITTE]  # hier ist es ein eigener
+
+
+def test_ein_neues_buch_steht_nur_in_seinem_kasten(tmp_path):
+    fern = nachgestellt.Server([exemplar(1), exemplar(2, kasten="K02")])
+    welt = Welt(tmp_path, fern).start()
+    welt.lies(DRITTE)
+    welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
+    welt.sitzung.waehle("K02", None)
+    assert welt.sitzung.ansicht()["zaehler"]["gescannt"] == 0
+    assert welt.lies(DRITTE)["ton"] != "schon"
+
+
+def test_ein_neues_buch_ist_nicht_waehlbar(welt):
+    welt.lies(DRITTE)
+    welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
+    neu = next(k for k in welt.sitzung._buecher(("K01", None)) if k.startswith("neu:"))
+    welt.lies("9783000000034")
+    with pytest.raises(SitzungsFehler):
+        welt.sitzung.klaere(welt.zweifel[0]["kennung"], "exemplar", neu)
+
+
+def test_nach_fertig_wird_nichts_mehr_zugeordnet(welt):
+    welt.sitzung.fertig()
+    welt.sitzung.lies(ISBN)
+    assert welt.sende() == []
+
+
+def test_die_gewaehlte_ausgabe_gilt_beim_naechsten_scan(welt):
+    welt.sitzung.waehle_ausgabe(kennung(2), kennung(1002))
+    assert welt.lies(ANDERE)["ton"] == "ok"
+
+
+def test_der_gewaehlte_kasten_wird_gemerkt(welt):
+    assert welt.sitzung.ansicht()["gemerkter_kasten"] == ["K01", None]
+
+
+def test_ein_geloeschtes_exemplar_zaehlt_nicht():
+    eintraege = [
+        {"art": "exemplar", "kennung": kennung(1), "geloescht": False, "daten": exemplar(1)},
+        {"art": "exemplar", "kennung": kennung(1), "geloescht": True, "daten": None},
+    ]
+    assert Bestand(eintraege, []).orte() == []
+
+
+def test_laesst_sich_nicht_speichern_gibt_es_keinen_scan(welt, monkeypatch):
+    """Erst auf die Platte, dann der Ton: Bei voller Platte wird nichts gemeldet und nichts gezählt."""
+    Warteschlange(welt.ordner).geraet()  # die Kennung des Rechners steht schon
+
+    def voll(*args):
+        raise OSError("voll")
+
+    monkeypatch.setattr(warteschlange, "_schreibe", voll)
+    with pytest.raises(OSError):
+        welt.sitzung.lies(ISBN)
+    ansicht = welt.sitzung.ansicht()
+    assert (ansicht["zaehler"]["gescannt"], ansicht["wartend"], ansicht["meldungen"]) == (0, 0, [])
+
+
 def test_klaeren_mit_dem_richtigen_ruecken(welt):
     welt.lies(DRITTE)
     (zweifel,) = welt.zweifel
@@ -76,6 +177,7 @@ def test_verwerfen_sendet_nichts(welt):
     welt.lies(DRITTE)
     welt.sitzung.klaere(welt.zweifel[0]["kennung"], "verwerfen")
     assert welt.zweifel == [] and welt.sende() == []
+    assert Warteschlange(welt.ordner).offen() == []  # auch nach einem Neustart
 
 
 def test_ein_schon_gescanntes_buch_laesst_sich_nicht_waehlen(welt):

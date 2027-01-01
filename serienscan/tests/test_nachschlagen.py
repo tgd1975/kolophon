@@ -42,6 +42,8 @@ def test_der_titel_laut_katalog_steht_beim_spaeten_zweifel(welt):
     welt.nachschlagen_fertig()
     assert welt.sitzung.ansicht()["meldungen"][-1]["katalog"] == "Ein fremdes Werk – Karl Fremd"
     assert (welt.zweifel[0]["titel"], welt.zweifel[0]["autor"]) == ("Ein fremdes Werk", "Karl Fremd")
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert neu.zweifel[0]["titel"] == "Ein fremdes Werk"  # auch nach einem Neustart
 
 
 def zwei_kaesten():
@@ -71,3 +73,64 @@ def test_eine_spaete_antwort_schweigt_nach_dem_kastenwechsel(tmp_path, wechsel, 
     assert daten(welt.sende()) == ereignisse
     welt.sitzung.waehle("K01", None)
     assert [z["isbn"] for z in welt.zweifel] == zweifel
+
+
+@pytest.mark.parametrize("wahl,erwartet", [
+    ("neu", [("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}})]),
+    ("verwerfen", []),
+    ("exemplar", [("isbn_gescannt", {"isbn": DRITTE, "exemplar": kennung(1)})]),
+])
+def test_wer_waehrend_des_nachschlagens_entscheidet_behaelt_recht(tmp_path, wahl, erwartet):
+    welt = Welt(tmp_path, kasten())
+
+    def katalog(isbn):
+        gewaehlt = kennung(1) if wahl == "exemplar" else None
+        welt.sitzung.klaere(welt.zweifel[0]["kennung"], wahl, gewaehlt)
+        return [GARTEN]
+
+    welt.katalog_fragt = katalog
+    welt.start().lies(DRITTE)
+    welt.nachschlagen_fertig()
+    assert welt.zweifel == [] and daten(welt.sende()) == erwartet
+
+
+def test_ist_das_buch_inzwischen_vergeben_bleibt_ein_zweifel(tmp_path):
+    zweite = "9783000000034"
+    welt = Welt(tmp_path, kasten(), {DRITTE: [GARTEN], zweite: [GARTEN]}).start()
+    welt.lies(DRITTE)
+    welt.lies(zweite)
+    welt.nachschlagen_fertig()
+    assert len(welt.sende()) == 1
+    assert [z["isbn"] for z in welt.zweifel] == [zweite]
+
+
+def test_faellt_der_katalog_aus_bleibt_es_beim_zweifel(tmp_path):
+    welt = Welt(tmp_path, kasten())
+
+    def katalog(isbn):
+        raise RuntimeError("kaputt")
+
+    welt.katalog_fragt = katalog
+    welt.start().lies(DRITTE)
+    welt.nachschlagen_fertig()
+    assert welt.sitzung.ansicht()["meldungen"][-1]["ton"] == "zweifel"
+    assert [z["isbn"] for z in welt.zweifel] == [DRITTE]
+
+
+def test_passt_eine_isbn_wird_kein_katalog_gefragt(tmp_path):
+    """Auch nicht, wenn das Buch schon anders gescannt ist."""
+    a = ausgabe(1, ISBN)
+    fern = nachgestellt.Server(
+        [exemplar(1, ausgabe=a, gescannt=ANDERE), exemplar(2, titel="Ein Titel")], [a])
+    welt = Welt(tmp_path, fern).start()
+    welt.lies(ISBN)
+    assert welt.spaeter == []
+
+
+def test_die_spaete_antwort_nennt_die_kandidaten(tmp_path):
+    buecher = [exemplar(n, titel="Garten der Zahlen", autor="Muster, Vera", position=n) for n in (1, 2)]
+    welt = Welt(tmp_path, nachgestellt.Server(buecher), {DRITTE: [GARTEN]}).start()
+    welt.lies(DRITTE)
+    assert welt.zweifel[0]["kandidaten"] == []
+    welt.nachschlagen_fertig()
+    assert len(welt.zweifel[0]["kandidaten"]) == 2 and welt.sende() == []

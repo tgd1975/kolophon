@@ -1,6 +1,9 @@
 """Was bestätigt ist, steht sofort auf der Platte und geht bei keinem Abbruch verloren."""
 import stat
 
+import pytest
+
+from kolophon_serienscan import warteschlange
 from kolophon_serienscan.warteschlange import Warteschlange
 
 
@@ -58,3 +61,16 @@ def test_einstellungen(tmp_path):
     w.merke("schaerfe", 60)
     w.merke("spiegeln", 1)
     assert (Warteschlange(tmp_path).gemerkt("schaerfe"), w.gemerkt("spiegeln")) == (60, 1)
+
+
+def test_ein_abbruch_beim_schreiben_laesst_den_alten_eintrag(tmp_path, monkeypatch):
+    schlange = Warteschlange(tmp_path)
+    schlange.lege(eintrag(1, isbn="9783000000003"))
+
+    def weg(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(warteschlange.os, "fsync", weg)
+    with pytest.raises(KeyboardInterrupt):
+        schlange.lege(eintrag(1, isbn="9783000000010", viel="x" * 99999))
+    assert [e["isbn"] for e in Warteschlange(tmp_path).offen()] == ["9783000000003"]

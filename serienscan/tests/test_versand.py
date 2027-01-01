@@ -1,7 +1,8 @@
 """Senden und Abholen: Ablehnung, Störung, Neustart und fremde Bestände."""
 import pytest
 
-from nachgestellt import DRITTE, ISBN, Welt, daten, kasten, kennung
+from nachgestellt import ANDERE, DRITTE, ISBN, Welt, daten, kasten, kennung
+from kolophon_serienscan import versand
 
 
 def test_ein_neustart_verliert_nichts_und_macht_dort_weiter(tmp_path):
@@ -80,6 +81,7 @@ def test_eintraege_anderer_sammlungen_werden_gezaehlt(tmp_path):
     anderer.datenbestand = kennung(501)
     zweiter = Welt(tmp_path, anderer).start()
     assert zweiter.sitzung.ansicht()["fremd"] == 2
+    assert zweiter.sende() == []  # an den neuen Bestand geht davon nichts
     assert zweiter.sitzung.rest() == {"wartend": 0, "zweifel": 0, "fremd": 2}
 
 
@@ -90,3 +92,51 @@ def test_ohne_server_sind_auch_die_zweifel_gezaehlt(tmp_path):
     welt = Welt(tmp_path, fern)
     welt.sitzung.verbinde()
     assert welt.sitzung.ansicht()["zweifel_offen"] == 1
+
+
+def test_geht_die_antwort_verloren_kommt_nichts_doppelt_an(welt):
+    welt.fern.verliert = True
+    welt.lies(ISBN)
+    assert len(welt.sende()) == 1
+    assert welt.sitzung.ansicht()["wartend"] == 1
+    welt.fern.verliert = False
+    assert len(welt.sende()) == 1
+    assert welt.sitzung.ansicht()["wartend"] == 0
+
+
+@pytest.mark.parametrize("status", [401, 413, 500, 503])
+def test_antwortet_der_server_mit_einem_fehler_wartet_alles(welt, status):
+    welt.lies(ISBN)
+    welt.fern.fehlerstatus = status
+    welt.sitzung.sende()
+    assert not welt.sitzung.verbinde()
+    ansicht = welt.sitzung.ansicht()
+    assert ansicht["wartend"] == 1 and ansicht["server_hinweis"]
+
+    welt.fern.fehlerstatus = None
+    welt.sitzung.auffrischen()
+    assert len(welt.fern.ereignisse) == 1
+    assert welt.sitzung.ansicht()["server_hinweis"] is None
+
+
+def test_war_der_server_beim_start_weg_wird_spaeter_verbunden(tmp_path):
+    fern = kasten()
+    fern.weg = True
+    welt = Welt(tmp_path, fern)
+    welt.sitzung.auffrischen()
+    fern.weg = False
+    welt.sitzung.auffrischen()
+    assert welt.sitzung.ansicht()["kaesten"]
+
+
+def test_ein_scan_weckt_das_senden(welt):
+    assert not welt.sitzung.neues.is_set()
+    welt.lies(ISBN)
+    assert welt.sitzung.neues.is_set()
+
+
+def test_mehr_als_ein_stapel_wird_ganz_gesendet(welt, monkeypatch):
+    monkeypatch.setattr(versand, "_JE_STAPEL", 1)
+    welt.lies(ISBN)
+    welt.lies(ANDERE)
+    assert len(welt.sende()) == 2
