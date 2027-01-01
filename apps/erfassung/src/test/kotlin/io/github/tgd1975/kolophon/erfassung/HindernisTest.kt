@@ -240,19 +240,45 @@ class HindernisTest {
         regel.onNodeWithText("Doch verkaufen").assertIsNotEnabled()
     }
 
+    private suspend fun entschiedenesBuch() {
+        buch(1, vorgemerkt = true)
+        val speicher = app.behaelter.speicher(app.behaelter.einstellungen.sammlung!!.kennung)
+        speicher.gib(Eingabe.EntscheidungBesonders(id(1), "behalten", emptyList(), null))
+    }
+
     /** Entschieden und ohne Gründe, etwa nach einem alten Grund der KI: Neu entscheiden geht ganz. */
     @Test
     fun einEntschiedenesBuchOhneGruendeLaesstSichDochVerkaufen() {
         val modell = modell {
-            buch(1, vorgemerkt = true)
-            val speicher = app.behaelter.speicher(app.behaelter.einstellungen.sammlung!!.kennung)
-            speicher.gib(Eingabe.EntscheidungBesonders(id(1), "behalten", emptyList(), null))
+            entschiedenesBuch()
             besondere()
         }
         regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
         zeige("Neu entscheiden")
         tippe("Neu entscheiden")
         regel.onNodeWithText("Doch verkaufen").assertIsEnabled()
+        vonHand { regel.onNodeWithText("Doch verkaufen").performClick() }
+        vonHand { regel.onNodeWithText("Speichern").performClick() }
+        regel.mainClock.autoAdvance = true
+        regel.waitUntil(5_000) { ereignisse().size == 2 }
+        val daten = ereignisse().single { "doch_verkaufen" in it.daten }.daten
+        assertEquals(true, """"arten":[]""" in daten)
+        // Schon vor dem Abgleich ist das Buch frei.
+        regel.waitUntil(5_000) {
+            regel.onAllNodes(hasText("Vorgemerkt und gesperrt", substring = true)).fetchSemanticsNodes().isEmpty()
+        }
+        fehlt("Neu entscheiden")
+    }
+
+    /** Ohne die Liste der besonderen Bücher ist unbekannt, ob außer der Entscheidung noch Gründe halten. */
+    @Test
+    fun einEntschiedenesBuchWartetAufDieListeDerBesonderen() {
+        val modell = modell { entschiedenesBuch() }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Neu entscheiden")
+        tippe("Neu entscheiden")
+        regel.onNodeWithText("Die Gründe sind noch nicht geladen", substring = true).assertExists()
+        regel.onNodeWithText("Doch verkaufen").assertIsNotEnabled()
     }
 
     /** `arten` nennt die Gründe des Buchs, und der Mensch sieht sie, bevor er freigibt. */
