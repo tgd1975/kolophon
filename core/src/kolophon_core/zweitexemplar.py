@@ -74,6 +74,17 @@ def wartende_zweitexemplare(buecher: Mapping[str, Regalbuch]) -> set[str]:
     return {kennung for kennung, _, _ in _gleiche(buecher, offene)}
 
 
+def dasselbe_werk(a: Buch, b: Buch) -> bool:
+    """Gleicher Titel und Autor, wie oben beschrieben, für ein einzelnes Paar."""
+    sprachen = {a.sprache, b.sprache, None}
+    return _dasselbe_werk(a, _formen(a, sprachen), b, _formen(b, sprachen))
+
+
+def autor_bekannt(buch: Buch) -> bool:
+    """Ein Autor nur aus Initialen gilt als unbekannt."""
+    return bool(_formen(buch, {None}).namen)
+
+
 def _von_hier(grund: Grund) -> bool:
     return grund.quelle == "regel" and grund.ausloeser.split("/")[1:2] == [REGEL]
 
