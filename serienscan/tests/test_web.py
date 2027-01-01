@@ -1,7 +1,6 @@
 """Die Seite: nur vom eigenen Rechner, und der ganze Weg von der Kamera bis zum Ereignis."""
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 import cv2
@@ -11,58 +10,12 @@ from fastapi.testclient import TestClient
 
 import bilder
 import nachgestellt
-from nachgestellt import ANDERE, BILD, ISBN, ausgabe, exemplar, kennung
+from nachgestellt import ADRESSE, ANDERE, BILD, ISBN, LEER, ZUFALL, Aufbau, kennung, warte
 from kolophon_serienscan.betrieb import Kamerabetrieb
 from kolophon_serienscan.kamera import KeineKamera
-from kolophon_serienscan.server import Server
-from kolophon_serienscan.sitzung import Sitzung
-from kolophon_serienscan.warteschlange import Warteschlange
 from kolophon_serienscan.web import create_app
-from kunstkamera import Kunstkamera
 
 SEITE = Path(__file__).resolve().parents[1] / "src" / "kolophon_serienscan" / "seite"
-ADRESSE = "http://127.0.0.1:8765"
-ZUFALL = "zufall-nur-fuer-den-test"
-LEER = bilder.kamerabild()
-
-
-class Aufbau:
-    def __init__(self, ordner, konfig, kamera=None):
-        a = ausgabe(1, ISBN, "<img src=x onerror=alert(1)>")
-        self.fern = nachgestellt.Server(
-            [exemplar(1, ausgabe=a, titel="<b>Böse</b>"), exemplar(2, position=2)], [a])
-        self.schlange = Warteschlange(ordner)
-        self.schlange.merke("schaerfe", 60)  # schon eingestellt
-        self.sitzung = Sitzung(
-            Server("http://127.0.0.1:8000", nachgestellt.SCHLUESSEL, self.fern.sende), self.schlange)
-        self.sitzung.verbinde()
-        self.kamera = kamera or Kunstkamera([LEER])
-        self.betrieb = Kamerabetrieb(
-            konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [])
-        self.app = create_app(self.sitzung, self.betrieb, konfig, port=8765, zufall=ZUFALL)
-
-    def seite(self, angemeldet=True):
-        seite = TestClient(self.app, base_url=ADRESSE, follow_redirects=False)
-        if angemeldet:
-            seite.get(f"/start?zufall={ZUFALL}")
-        seite.headers["Origin"] = ADRESSE
-        return seite
-
-
-@pytest.fixture
-def aufbau(tmp_path, konfig):
-    aufbau = Aufbau(tmp_path / "daten", konfig)
-    yield aufbau
-    aufbau.betrieb.aus()
-
-
-def warte(bedingung, sekunden=8.0):
-    ende = time.monotonic() + sekunden
-    while time.monotonic() < ende:
-        if ergebnis := bedingung():
-            return ergebnis
-        time.sleep(0.02)
-    raise AssertionError("nicht eingetreten")
 
 
 def test_ohne_den_zufallswert_dieses_starts_gibt_es_nichts(aufbau):
@@ -115,7 +68,7 @@ def test_vom_strichcode_vor_der_kamera_bis_zum_ereignis(aufbau, tmp_path):
     meldung = warte(lambda: seite.get("/api/stand").json()["meldungen"])[-1]
     assert (meldung["ton"], meldung["isbn"], meldung["bild"]) == ("ok", ISBN, BILD)
     aufbau.kamera.zeige(LEER)
-    time.sleep(1.0)
+    warte(lambda: not aufbau.betrieb.liegt)  # das erste Buch ist aus dem Bild
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(ANDERE)))
     warte(lambda: seite.get("/api/stand").json()["zweifel"])
 

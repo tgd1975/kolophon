@@ -4,18 +4,25 @@ Alle Titel, Namen, ISBNs und Kennungen sind erfunden.
 """
 import itertools
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
+from fastapi.testclient import TestClient
 
+import bilder
+
+from kolophon_serienscan.betrieb import Kamerabetrieb
 from kolophon_serienscan.server import NichtErreichbar
 from kolophon_serienscan.server import Server as Anschluss
 from kolophon_serienscan.sitzung import Sitzung
 from kolophon_serienscan.strichcode import Fund
 from kolophon_serienscan.warteschlange import Warteschlange
+from kolophon_serienscan.web import create_app
+from kunstkamera import Kunstkamera
 
 SCHLUESSEL = "nur-fuer-tests-ohne-wert"
 BILD = "ab" * 32
@@ -205,6 +212,43 @@ class Fest:
 
     def schritt(self, grau, isbn, jetzt):
         pass
+
+
+ADRESSE = "http://127.0.0.1:8765"
+ZUFALL = "zufall-nur-fuer-den-test"
+LEER = bilder.kamerabild()
+
+
+class Aufbau:
+    def __init__(self, ordner, konfig, kamera=None):
+        a = ausgabe(1, ISBN, "<img src=x onerror=alert(1)>")
+        self.fern = Server(
+            [exemplar(1, ausgabe=a, titel="<b>Böse</b>"), exemplar(2, position=2)], [a])
+        self.schlange = Warteschlange(ordner)
+        self.schlange.merke("schaerfe", 60)  # schon eingestellt
+        self.sitzung = Sitzung(
+            Anschluss("http://127.0.0.1:8000", SCHLUESSEL, self.fern.sende), self.schlange)
+        self.sitzung.verbinde()
+        self.kamera = kamera or Kunstkamera([LEER])
+        self.betrieb = Kamerabetrieb(
+            konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [])
+        self.app = create_app(self.sitzung, self.betrieb, konfig, port=8765, zufall=ZUFALL)
+
+    def seite(self, angemeldet=True):
+        seite = TestClient(self.app, base_url=ADRESSE, follow_redirects=False)
+        if angemeldet:
+            seite.get(f"/start?zufall={ZUFALL}")
+        seite.headers["Origin"] = ADRESSE
+        return seite
+
+
+def warte(bedingung, sekunden=8.0):
+    ende = time.monotonic() + sekunden
+    while time.monotonic() < ende:
+        if ergebnis := bedingung():
+            return ergebnis
+        time.sleep(0.02)
+    raise AssertionError("nicht eingetreten")
 
 
 class Welt:

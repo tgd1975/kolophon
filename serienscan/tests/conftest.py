@@ -32,3 +32,11 @@ def konfig():
 def welt(tmp_path):
     """Verbunden, der Kasten K01 ist gewählt."""
     return nachgestellt.Welt(tmp_path / "daten", nachgestellt.kasten()).start()
+
+
+@pytest.fixture
+def aufbau(tmp_path, konfig):
+    """Seite, Sitzung und Betrieb mit nachgestelltem Server und nachgestellter Kamera."""
+    aufbau = nachgestellt.Aufbau(tmp_path / "daten", konfig)
+    yield aufbau
+    aufbau.betrieb.aus()
