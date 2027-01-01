@@ -1,6 +1,6 @@
 # Die Druckteile
 
-Neun Teile, sechs verschiedene. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
+Neun Teile, sieben verschiedene. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
 der [Anleitung](README.md#bauen).
 
 | Nr. | Teil | Stück | Platte | Größe in mm |
@@ -10,7 +10,8 @@ der [Anleitung](README.md#bauen).
 | 3 | Abstandshalter | 1 | Kamera | 101,5 × 26 × 1 |
 | 4 | Lichthalter | 1 | Licht | 118 × 74 × 52 |
 | 5 | Gegenstreifen für das Licht | 2 | Licht | 118 × 16 × 5 |
-| 6 | Scheibe für das Drehpoti | 2 | Licht | Ø 30 × 2 |
+| 6 | Innere Scheibe für das Drehpoti, mit Aussparung | 1 | Licht | Ø 30 × 2 |
+| 7 | Äußere Scheibe für das Drehpoti | 1 | Licht | Ø 30 × 2 |
 
 ## Kamerawand
 
@@ -75,9 +76,23 @@ Von außen:
 
 Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) zeigen vom Karton weg.
 
-## 6 – Scheiben für das Drehpoti
+## Drehpoti
 
-![Scheibe](teile/scheibe-poti.svg)
+![Drehpoti, innere Scheibe, Mutter, Kartonwand und äußere Scheibe, auseinandergezogen](teile/poti-eingebaut.svg)
 
-Zwei gleiche Scheiben zum Ankleben, außen 30 mm, innen 7 mm, 2 mm dick. Eine kommt innen, eine
-außen auf die Kartonwand, damit das Drehpoti nicht in der Pappe wackelt.
+Von außen gesehen, links ist das Innere des Kartons. Das Poti (R) wird mit seiner Mutter (M) an der inneren Scheibe (6)
+festgeschraubt und mit ihr von innen an die Pappe (K) geklebt. Die Mutter verschwindet dabei im Loch der Pappe. Die äußere
+Scheibe (7) deckt das Loch ab.
+
+### 6 – Innere Scheibe
+
+![Innere Scheibe](teile/scheibe-poti-innen.svg)
+
+Außen 30 mm, innen 7 mm, 2 mm dick. In der Aussparung (**A**) sitzt der Nippel (N im Bild oben), damit sich das Poti nicht
+mitdreht.
+
+### 7 – Äußere Scheibe
+
+![Äußere Scheibe](teile/scheibe-poti-aussen.svg)
+
+Gleich groß, ohne Aussparung.

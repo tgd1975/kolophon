@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["trimesh", "manifold3d", "numpy", "scipy"]
 # ///
-"""Gegenstreifen für außen (mit Taschen für M3-Muttern), Abstandshalter für den Köcher und Scheibe für ein Drehpoti.
+"""Gegenstreifen für außen (mit Taschen für M3-Muttern), Abstandshalter für den Köcher und die zwei Scheiben für das Drehpoti.
 Maße in mm, alles flach gedruckt."""
 
 import json
@@ -52,9 +52,14 @@ k = trimesh.boolean.difference(
 assert k.is_watertight and len(k.split()) == 1
 k.export(d / "stl/abstandshalter.stl")
 print("abstandshalter.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")
-# Scheibe für ein Drehpoti, 2 Stück zum Ankleben
+# Zwei Scheiben für das Drehpoti zum Ankleben. Die innere hat eine Aussparung für den Nippel, der das Poti gegen Verdrehen
+# sichert: nach Fotos 8,3 mm neben der Achse, 1,5 mm dick, 2,9 mm breit und bis zu 3 mm lang, rundum rund 1 mm Spiel nach
+# innen und außen
+NIPPEL, AUS = (6.5, 10.1), 3.4
 k = trimesh.creation.annulus(r_min=3.5, r_max=15, height=2, sections=96)
 k.apply_translation([0, 0, 1])
-assert k.is_watertight
-k.export(d / "stl/scheibe-poti.stl")
-print("scheibe-poti.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")
+innen = trimesh.boolean.difference([k, kiste(NIPPEL[1] - NIPPEL[0], AUS, 6, (-sum(NIPPEL) / 2, 0, 1))])
+for name, k in (("scheibe-poti-innen", innen), ("scheibe-poti-aussen", k)):
+    assert k.is_watertight and len(k.split()) == 1
+    k.export(d / f"stl/{name}.stl")
+    print(f"{name}.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")

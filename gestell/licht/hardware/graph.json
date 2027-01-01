@@ -39,14 +39,14 @@
     "designator": "R1",
     "type": "resistor",
     "label": "Vorwiderstand D1",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D1",
@@ -66,14 +66,14 @@
     "designator": "R2",
     "type": "resistor",
     "label": "Vorwiderstand D2",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D2",
@@ -93,14 +93,14 @@
     "designator": "R3",
     "type": "resistor",
     "label": "Vorwiderstand D3",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D3",
@@ -120,14 +120,14 @@
     "designator": "R4",
     "type": "resistor",
     "label": "Vorwiderstand D4",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D4",
@@ -147,14 +147,14 @@
     "designator": "R5",
     "type": "resistor",
     "label": "Vorwiderstand D5",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D5",
@@ -174,14 +174,14 @@
     "designator": "R6",
     "type": "resistor",
     "label": "Vorwiderstand D6",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D6",
@@ -201,14 +201,14 @@
     "designator": "R7",
     "type": "resistor",
     "label": "Vorwiderstand D7",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D7",
@@ -228,14 +228,14 @@
     "designator": "R8",
     "type": "resistor",
     "label": "Vorwiderstand D8",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D8",
@@ -283,14 +283,14 @@
     "designator": "R11",
     "type": "resistor",
     "label": "Vorwiderstand D9",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D9",
@@ -310,14 +310,14 @@
     "designator": "R12",
     "type": "resistor",
     "label": "Vorwiderstand D10",
-    "part": "CF-270R",
-    "value": "270",
+    "part": "CF-330R",
+    "value": "330",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 330 Ω ≈ 4 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D10",
@@ -370,7 +370,7 @@
      "3": "E"
     },
     "bom": false,
-    "notes": "Emitterfolger: Spannung an den LEDs = Spannung am Schleifer − 0,7 V. Höchstens 77 mA von 100 mA."
+    "notes": "Emitterfolger: Spannung an den LEDs = Spannung am Schleifer − 0,7 V. Höchstens rund 65 mA von 100 mA."
    },
    {
     "designator": "RV1",
@@ -384,7 +384,7 @@
      "3": "3"
     },
     "bom": false,
-    "notes": "Drehpoti in der Kartonwand, über drei Litzen an P15, Q15 und R15"
+    "notes": "Drehpoti in der Kartonwand, angesteckt an einer 3-poligen Stiftleiste: Schwarz an P15, Weiß an Q15, Grau an R15"
    },
    {
     "designator": "C1",

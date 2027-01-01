@@ -6,8 +6,8 @@
   "notes": "Aus dem Bestand, Aufdruck B50K"
  },
  "kind": "potentiometer",
- "package": "Drehpoti zum Durchstecken, Gewinde M7, über drei Litzen angelötet",
- "footprint": "Litzen_3x_P2.54",
+ "package": "Drehpoti zum Durchstecken, Gewinde M7, drei Drähte mit Steckbuchsen auf einer 3-poligen Stiftleiste",
+ "footprint": "Stiftleiste_3x_P2.54",
  "pins": {
   "1": {
    "name": "1",
@@ -36,11 +36,12 @@
  },
  "lead": {
   "*": {
-   "shape": "round",
-   "a_mm": 0.6,
-   "tol_mm": 0.1,
+   "shape": "square",
+   "a_mm": 0.64,
+   "b_mm": 0.64,
+   "tol_mm": null,
    "hole_rec_mm": null,
-   "source": "Annahme: dünne Litze, verzinnt"
+   "source": "Annahme: übliche Stiftleiste 2,54 mm, Stift 0,64 mm"
   }
  },
  "footprint_data": {
@@ -91,5 +92,5 @@
   "Aufdruck B50K, Schaftgewinde M7",
   "Annahme: ±20 %, 50 mW, 50 V (untere übliche Werte kleiner Drehpotis)"
  ],
- "notes": "Sitzt in der Kartonwand. Die drei Löcher auf dem Brett nehmen nur die Litzen auf. 1 = rechter, 3 = linker Anschluss, auf die Achse gesehen, Anschlüsse nach unten."
+ "notes": "Sitzt in der Kartonwand, auf dem Brett steckt nur die Stiftleiste. Auf die Achse gesehen, Anschlüsse nach unten: 1 = rechts (Schwarz), 2 = Mitte (Weiß), 3 = links (Grau)."
 }

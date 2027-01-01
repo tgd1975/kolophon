@@ -19,8 +19,8 @@ ECKEN = [(x, y) for x in (-4.2, 77.9) for y in (-2.3, 23 * T)]
 TIEF = UNTEN - OBEN
 BLAU, GRAU, ROT, ORANGE, SCHWARZ, GRUEN = "#1457b8", "#8a8a8a", "#d42020", "#e07b00", "#1b1b1b", "#1f8a3b"
 NETZ = {"VBUS": ROT, "VLED": ORANGE, "GND": SCHWARZ}
-RING = dict(br="#7a4320", sw="#151515", rt="#cf2222", ge="#f2cf1d", gn="#2e9440", vi="#7b3fa0", go="#c9a13b")
-RINGE = {"270": "rt vi br go", "5.1k": "gn br sw br br", "220k": "rt rt ge go", "100": "br sw br go"}
+RING = dict(og="#ee7f1b", br="#7a4320", sw="#151515", rt="#cf2222", ge="#f2cf1d", gn="#2e9440", go="#c9a13b")
+RINGE = {"330": "og og br go", "5.1k": "gn br sw br br", "220k": "rt rt ge go", "100": "br sw br go"}
 
 
 def loch(s):  # edakit nennt erst die Nummer als Buchstaben, dann die Reihe als Zahl: M13 ist Nummer 13, Reihe M
@@ -38,8 +38,8 @@ for k, v in PLAN["place"].items():
     if re.fullmatch(r"R\d+", k):
         (n, r), s = loch(v["at"]), v["span"]
         R[k] = ((n, r), {0: (n + s, r), 90: (n, r - s), 270: (n, r + s)}[v["rot"]])
-WERT = {k: "270" for k in R} | {"R9": "5.1k", "R10": "5.1k", "R13": "220k", "R14": "100"}
-VOR = [k for k in R if WERT[k] == "270"]
+WERT = {k: "330" for k in R} | {"R9": "5.1k", "R10": "5.1k", "R13": "220k", "R14": "100"}
+VOR = [k for k in R if WERT[k] == "330"]
 DRAHT = [(w["net"], *map(loch, w["path"]), w["side"]) for w in PLAN["wire"]]
 n0, r0 = loch(PLAN["place"]["J1"]["at"])
 USB = {s: (n0, r0 - i) for i, s in enumerate(("GND", "CC2", "SBU2", "D−", "D+", "SBU1", "CC1", "VUSB"))}
@@ -48,7 +48,8 @@ Q = dict(C=(n0, r0), B=(n0 + 1, r0 + 1), E=(n0 + 2, r0))
 n0, r0 = loch(PLAN["place"]["C1"]["at"])
 ELKO = {"+": (n0, r0), "−": (n0, r0 + 1)}
 n0, r0 = loch(PLAN["place"]["RV1"]["at"])
-POTI = [((n0, r0), "rechts", ROT), ((n0, r0 + 1), "Mitte", BLAU), ((n0, r0 + 2), "links", GRUEN)]
+# Drähte am Poti; auf die Achse gesehen, Anschlüsse nach unten, von rechts nach links
+POTI = [((n0, r0), "schwarz", "#1b1b1b", "#fff"), ((n0, r0 + 1), "weiß", "#fff", "#1b1b1b"), ((n0, r0 + 2), "grau", "#8c8c8c", "#fff")]
 
 # --- Zeichnen
 
@@ -187,6 +188,11 @@ class Seite:
             if seite == "top":
                 s.z.append(f'<g opacity="{1 if an else 0.4}">{linie(*s(a), *s(b), "#b35c00", 1.5)}{linie(*s(a), *s(b), "#ffa640", 1.0)}</g>')
 
+    def stifte(s, an):
+        (x, y0), (_, y1) = s(POTI[0][0]), s(POTI[-1][0])
+        k = kasten(x - 1.25, y0 - 1.25, 2.5, y1 - y0 + 2.5, "#222", "#000", 0.2, 0.2)
+        s.z.append(f'<g opacity="{1 if an else 0.4}">{k}{"".join(kasten(x - 0.45, s(p[0])[1] - 0.45, 0.9, 0.9, "#e7c04a", "#555", 0.1) for p in POTI)}</g>')
+
     def fertig(s, *was, neu=()):  # was schon drin ist blass, was neu ist kräftig
         for w in (*was, *neu):
             an = w in neu
@@ -246,8 +252,8 @@ s.fertig(neu=["vor"])
 x, y = 108, 20
 bild(
     "2-vorwiderstaende", 175, 84,
-    text(4, 6, "10 × 270 Ω, Reihe D bis H", 3.8, fett=True), gruppe(4, KOPF, s), unter_brett(),
-    ringbild(140, 22, "270"), text(140, 31, "rot – violett – braun – gold", 3, anker="middle"), text(140, 36, "Richtung egal", 3.4, GRUEN, "middle", True),
+    text(4, 6, "10 × 330 Ω, Reihe D bis H", 3.8, fett=True), gruppe(4, KOPF, s), unter_brett(),
+    ringbild(140, 22, "330"), text(140, 31, "orange – orange – braun – gold", 3, anker="middle"), text(140, 36, "Richtung egal", 3.4, GRUEN, "middle", True),
     schnitt(118, 62, 44), zug([(130, 69), (130, 58.5), (150, 58.5), (150, 69)], "#888", 0.8), kasten(135, 56.4, 10, 4.2, "#e8d2a0", "#555", 0.3, 1.4),
     text(130, 73, "D", 3.2, BLAU, "middle", True), text(150, 73, "H", 3.2, BLAU, "middle", True), text(140, 51, "flach aufs Brett", 3, anker="middle"),
 )
@@ -373,31 +379,34 @@ bild(
     text(x, 78, "von der Seite 001 gesehen", 2.8, GRAU, "middle"),
 )
 
-# 9 Drehpoti
-s = Seite(aktiv=[p for p, _, _ in POTI])
-s.fertig("vor", "rest", "isoliert", "led", "transistor", "usb", "elko")
-for i, (p, _, f) in enumerate(POTI):
+# 9 Stiftleiste fürs Drehpoti
+def schild(x, y, s, f, schrift, g, anker="middle"):  # Text auf der Farbe des Drahts
+    b = len(s) * g * 0.68 + g * 0.8
+    x0 = x - b / 2 if anker == "middle" else x - b
+    return kasten(x0, y - g * 0.75, b, g * 1.5, f, "#1b1b1b", g * 0.07, g * 0.3) + text(x0 + b / 2, y + g * 0.36, s, g, schrift, "middle", True)
+
+
+s = Seite(aktiv=[p[0] for p in POTI])
+s.fertig("vor", "rest", "isoliert", "led", "transistor", "usb", "elko", neu=["stifte"])
+for p, n, f, schrift in POTI:
     x, y = s(p)
-    s.z.append(zug([(x, y), (x - 9 - i * 2.5, y + 0), (x - 9 - i * 2.5, TIEF - 1)], f, 0.9) + kreis(x, y, 0.8, f, "none", 0))
-    s.marke(p, 3.6, 0, f)
-
-
-def poti(x, y, vorn):
-    d = [kreis(x, y, 9, "#c9ced6" if vorn else "#8f8f8f", "#444", 0.5)]
-    d += [kreis(x, y, 3.9, "#e5e5e5", "#444", 0.4) + kreis(x, y, 3.1, "#bdbdbd", "#444", 0.3) + linie(x, y, x, y - 3, "#444", 0.6)] if vorn else [text(x, y + 1, "B50K", 3.2, "#fff", "middle", True)]
-    for i, (p, _, f) in enumerate(reversed(POTI) if vorn else POTI):
-        px = x + (i - 1) * 5
-        d += [kasten(px - 1, y + 8, 2, 6, "#d8b65a", "#555", 0.3), linie(px, y + 13, px, y + 18, f, 1.1), text(px + (i - 1) * 2.2, y + 22.5, name(p), 3, f, "middle", True)]
-    return d
-
-
+    s.z.append(schild(x - 2, y, f"{name(p)} {n}", f, schrift, 1.5, "end"))
+gross, rahmen = lupe(s, (9, 14), (17, 20), 101, 14, 2.5)
+x, y = 190, 32
+vorn = [kasten(x - 8.4, y - 1, 16.8, 15, "#96502d", "#444", 0.4, 0.6), kreis(x, y, 8.4, "#c9ced6", "#444", 0.5)]
+vorn += [kreis(x, y, 3.5, "#e5e5e5", "#444", 0.4) + kreis(x, y, 3.0, "#bdbdbd", "#444", 0.3), kasten(x - 9, y - 1.45, 1.5, 2.9, "#555", "#111", 0.3)]
+for i, (p, n, f, schrift) in enumerate(reversed(POTI)):
+    px, weit = x + (i - 1) * 5, x + (i - 1) * 15
+    vorn += [kreis(px, y + 11.5, 1, "#ddd", "#444", 0.3)]
+    vorn += [zug([(px, y + 12), (px, y + 18), (weit, y + 23), (weit, y + 27)], g, b) for g, b in (("#1b1b1b", 1.9), (f, 1.3))]
+    vorn += [schild(weit, y + 30, n, f, schrift, 2.5), text(weit, y + 36.5, name(p), 3.2, BLAU, "middle", True)]
 bild(
-    "9-drehpoti", 185, 84,
-    text(4, 6, "Drehpoti B50K an drei Litzen, je rund 20 cm", 3.8, fett=True), gruppe(4, KOPF, s), unter_brett(KOPF + TIEF + 4.5),
-    zeilen(122, 15, "Von hinten,\nso lötest du", 3, anker="middle", fett=True), *poti(122, 34, False),
-    zeilen(160, 15, "Von vorn,\nauf die Achse gesehen", 3, anker="middle", fett=True), *poti(160, 34, True),
-    '<path d="M150.500,27 A12,12 0 0 1 169.500,27" fill="none" stroke="#1457b8" stroke-width=".7" marker-end="url(#p1457b8)"/>', text(173, 27, "heller", 2.8, BLAU),
-    text(141, 66, "Anschlüsse nach unten halten", 3.2, GRUEN, "middle", True), text(141, 71, "Links und rechts sind von hinten vertauscht.", 2.7, GRAU, "middle"),
+    "9-drehpoti", 216, 84,
+    text(4, 6, "Stiftleiste in P15, Q15 und R15", 3.8, fett=True), gruppe(4, KOPF, s, rahmen), unter_brett(), gross,
+    zeilen(x, 9, "Poti von vorn, auf die Achse\ngesehen, Anschlüsse unten", 2.8, anker="middle", fett=True), *vorn,
+    text(x - 12, y + 5, "Nippel", 2.4, "#444", "end"), linie(x - 14, y + 2.5, x - 9.4, y + 0.5, "#444", 0.3),
+    '<path d="M180,24 A12.500,12.500 0 0 1 200,24" fill="none" stroke="#1457b8" stroke-width=".7" marker-end="url(#p1457b8)"/>', text(203, 24, "heller", 2.6, BLAU),
+    text(x, 76, "Schwarz ist hier Plus", 3.2, ROT, "middle", True),
 )
 
 
@@ -406,7 +415,7 @@ def farbe(netz):
     return NETZ.get(netz, GRUEN if netz.startswith("LED") else BLAU)
 
 
-STIFTE = [p for v in (*R.values(), *LED.values(), USB.values(), Q.values(), ELKO.values()) for p in v] + [p for p, _, _ in POTI] + [a, b]
+STIFTE = [p for v in (*R.values(), *LED.values(), USB.values(), Q.values(), ELKO.values()) for p in v] + [p[0] for p in POTI] + [a, b]
 
 
 def loetseite(netze, blass=()):
@@ -460,9 +469,7 @@ bild("12-messen", 108, 84, KOPFZEILE("Lötseite: hier messen"), gruppe(4, KOPF, 
 
 # Übersicht: alles fertig
 s = Seite()
-s.fertig(neu=["vor", "rest", "isoliert", "led", "transistor", "usb", "elko"])
-for p, _, f in POTI:
-    s.z.append(kreis(*s(p), 0.8, f, "none", 0))
+s.fertig(neu=["vor", "rest", "isoliert", "led", "transistor", "usb", "elko", "stifte"])
 t, sel = loetseite(lambda n: True)
 bild("fertig", 212, 84, KOPFZEILE("Oberseite"), gruppe(4, KOPF, s), text(112, 6, "Lötseite, über die lange Kante umgedreht", 3.8, fett=True), gruppe(112, KOPF, t))
 print(len(list((LICHT / "schritte").glob("*.svg"))), "Bilder in licht/schritte/")
