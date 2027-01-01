@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
+from kolophon_core.suchfassungen import derselbe_titel
 
 from . import ids
 from .kataloge.basis import NICHT_IN_DER_TABELLE, NUR_FUER_DIE_WAHL, Suche, satz
@@ -14,7 +15,7 @@ class Wahl:
     kandidaten: tuple[dict, ...] = ()  # Zeilen aus `ausgaben`, wie der Katalog sie reiht
     gewaehlt: int | None = None
     begruendung: str | None = None
-    katalogantwort: str | None = None
+    katalogantworten: tuple[str, ...] = ()  # je Kandidat die Antwort, aus der er stammt
     # Die Kandidaten fand erst eine lockerere Fassung der Suche: Sie bestätigen die Lesung nicht
     locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
@@ -102,13 +103,15 @@ def _auswahltext(buch: dict, kandidaten: tuple[dict, ...], grenzen: Mapping,
          "ausgaben": ausgaben})
 
 
-def _ausgaben(saetze: tuple[dict, ...]) -> tuple[tuple[dict, ...], list[dict]]:
-    """Die Zeilen aus `ausgaben` ohne Doppelte und je Zeile, was nur die Wahl braucht."""
+def _ausgaben(saetze: list[tuple[dict, str]]) -> tuple[tuple[dict, ...], list[dict], tuple[str, ...]]:
+    """`saetze`: Katalogsatz und seine Antwort. Zurück die Zeilen aus `ausgaben` ohne Doppelte und je
+    Zeile, was nur die Wahl braucht, und die Antwort."""
     je = {}
-    for roh in saetze:
+    for roh, antwort in saetze:
         z = zeile(_spalten(roh))
-        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}
-    return tuple(z for z, _ in je.values()), [zusatz for _, zusatz in je.values()]
+        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}, antwort
+    return (tuple(z for z, _, _ in je.values()), [zusatz for _, zusatz, _ in je.values()],
+            tuple(antwort for _, _, antwort in je.values()))
 
 
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
@@ -116,8 +119,9 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
               grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
 
-    Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Das Modell
-    sieht dabei immer alles Gelesene.
+    Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
+    noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
+    gesucht, und beide Trefferlisten stehen zur Wahl. Das Modell sieht immer alles Gelesene.
 
     `hole` fragt die Kataloge oder liefert Gespeichertes, `waehle(eingabe, text, anzahl)` ebenso
     für das Modell.
@@ -127,26 +131,51 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     ordnung = kataloge.sprache_fuer(sprache, isbn)
     if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
-    treffer, vollstaendig, nach_isbn, fassung = None, True, False, None
+    treffer, vollstaendig, nach_isbn, fassung, zweite = None, True, False, None, None
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
         treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
         vollstaendig = vollstaendig and auch
+        verbraucht = 0
         for lockerer in kataloge.fassungen(titel, autor):
             # Nur wenn alle geantwortet haben und nichts da ist; sonst beim nächsten Lauf
             if not vollstaendig or treffer.saetze:
                 break
+            verbraucht += 1
             treffer, vollstaendig = kataloge.suchen(lockerer, ordnung, hole)
             if treffer and treffer.saetze:
                 fassung = lockerer
+
+        def passt(satz: dict) -> bool:
+            return derselbe_titel(titel, autor, satz["titel"], satz["autoren"])
+
+        # Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen
+        eines = kataloge.zusammengeschrieben(titel, autor, sprache, verbraucht)
+        if eines and vollstaendig and not any(map(passt, treffer.saetze)):
+            zweite, vollstaendig = kataloge.suchen(eines, ordnung, hole)
+            if zweite and zweite.saetze:
+                fassung = eines
     abfrage = "beantwortet" if vollstaendig else "offen"
-    if treffer is None or not (treffer.saetze or vollstaendig):
+    if treffer is None:
         return Wahl(abfrage=abfrage)
-    kandidaten, zusaetze = _ausgaben(treffer.saetze)
-    wahl = dict(kandidaten=kandidaten, katalogantwort=treffer.katalogantwort, abfrage=abfrage,
-                locker=fassung is not None, weitere=treffer.weitere)
+    saetze = [(s, treffer.katalogantwort) for s in treffer.saetze]
+    weitere = treffer.weitere
+    if zweite and zweite.saetze:
+        neue = [(s, zweite.katalogantwort) for s in zweite.saetze]
+        # Zuerst, was das Gelesene nennt, dann die bisherigen, dann der Rest
+        saetze = ([p for p in neue if passt(p[0])] + saetze + [p for p in neue if not passt(p[0])])
+        weitere = weitere or zweite.weitere
+    if not (saetze or vollstaendig):
+        return Wahl(abfrage=abfrage)
+    kandidaten, zusaetze, antworten = _ausgaben(saetze)
+    # Mehr als aus einer Suche sieht das Modell nie: Sonst reicht die Token-Grenze nicht
+    hoechstens = kataloge.konfig["treffer_hoechstens"]
+    weitere = weitere or len(kandidaten) > hoechstens
+    kandidaten, zusaetze = kandidaten[:hoechstens], zusaetze[:hoechstens]
+    wahl = dict(kandidaten=kandidaten, katalogantworten=antworten[:hoechstens], abfrage=abfrage,
+                locker=fassung is not None, weitere=weitere)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:

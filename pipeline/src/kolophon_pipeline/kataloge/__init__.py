@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from kolophon_core.isbn import sprache_der_gruppe
-from kolophon_core.suchfassungen import fassungen
+from kolophon_core.suchfassungen import fassungen, zusammengeschrieben
 
 from .. import ids
 from ..tabellen import Tabellen
@@ -54,6 +54,14 @@ class KatalogDienst:
         """Die lockereren Suchen nach Titel und Autor, höchstens so viele, wie in config/ steht."""
         lockerer = fassungen(titel, autor, **self.konfig["aussagekraft"])
         return [Suche(titel=f.titel, autor=f.autor) for f in lockerer[:self.konfig["fassungen_hoechstens"]]]
+
+    def zusammengeschrieben(self, titel: str, autor: str | None, sprache: str | None,
+                            verbraucht: int) -> Suche | None:
+        """Die Suche mit zwei Wörtern als einem, falls nach `verbraucht` lockereren noch eine erlaubt ist."""
+        if verbraucht >= self.konfig["fassungen_hoechstens"]:
+            return None
+        f = zusammengeschrieben(titel, autor, sprache, **self.konfig["aussagekraft"])
+        return f and Suche(titel=f.titel, autor=f.autor)
 
     def _je_abfrage(self) -> dict[tuple[str, str], list[dict]]:
         if self._zeilen is None:
