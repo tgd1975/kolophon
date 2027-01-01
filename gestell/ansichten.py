@@ -186,15 +186,14 @@ bild(
     el=30,
 )
 leds = [
-    stift(auf(H["reihe"](12.5), (n - 15.5) * H["R"], 1.6), auf(H["reihe"](12.5), (n - 15.5) * H["R"], 7), 1.5) for n in range(2, 30, 3)
+    stift(auf(H["reihe"](9.5), (n - 15.5) * H["R"], 1.6), auf(H["reihe"](9.5), (n - 15.5) * H["R"], 7), 1.5) for n in range(2, 30, 3)
 ]
 aussen = H["WAND"] + 45
 ecken = [(s * H["ECKE_Y"], e) for s in (-1, 1) for e in H["ECKE_S"]]
 platinenschrauben = [stift(auf(e, y, 1.6), auf(e, y, 4), 3) for y, e in ecken]
 usb = H["usb"][0].copy()  # bei 030, von innen gesehen rechts
 usb.apply_translation([0, -2 * usb.centroid[1], 0])
-# Trimmpoti bei D15 bis F15, nur angedeutet
-poti = H["prisma"]([H["P"](H["reihe"](r), n) for r, n in ((6.9, 1.6), (3.1, 1.6), (3.1, 11), (6.9, 11))], -1, 4)
+elko = stift(auf(H["reihe"](19.5), -4.5 * H["R"], 1.6), auf(H["reihe"](19.5), -4.5 * H["R"], 12.6), 2.5)  # bei S20 und T20
 oben, unten = streifen("gegenstreifen-licht", aussen, H["LOCH_Z"][1], 1), streifen("gegenstreifen-licht", aussen, H["LOCH_Z"][0], 1)
 bild(
     "halter-eingebaut",
@@ -202,7 +201,7 @@ bild(
         (halter, DRUCK),
         (platine, GRUEN),
         (usb, KAM),
-        (poti, BLAUER),
+        (elko, BLAUER),
         *[(l, LED) for l in leds],
         *[(s, METALL) for s in platinenschrauben],
         (oben, DRUCK),
@@ -214,7 +213,7 @@ bild(
         ("5", (aussen, -40, H["LOCH_Z"][1] + 6), (10, -70)),
         ("P", auf(-25, 0, 1.6), (-30, 80)),
         ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 4), (40, 110)),
-        ("U", auf(24, -35, 9), (20, -150)),
+        ("U", auf(H["reihe"](16.5), -35, 9), (20, -150)),
     ],
     az=215,
     el=30,
@@ -246,7 +245,7 @@ ganz = [
     (halter, DRUCK),
     (platine, GRUEN),
     (usb, KAM),
-    (poti, BLAUER),
+    (elko, BLAUER),
     *[(l, LED) for l in leds],
     *[(s, METALL) for s in (*platinenschrauben, *schrauben)],
     (streifen("gegenstreifen-licht", ab, H["LOCH_Z"][1], 1), DRUCK),
@@ -261,8 +260,8 @@ bild(
         ("5", (ab + 2, 20, H["LOCH_Z"][1] + 8), (30, -70)),
         ("P", auf(-25, 0, 1.6), (-30, 110)),
         ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 4), (30, 120)),
-        ("U", auf(24, -35, 9), (90, -110)),
-        ("R", auf(H["reihe"](5), 1.5, 11), (-60, -130)),
+        ("U", auf(H["reihe"](16.5), -35, 9), (90, -110)),
+        ("C", auf(H["reihe"](19.5), -4.5 * H["R"], 12), (10, 150)),
         ("M", (wand - 2.9, -H["LOCH_Y"], H["LOCH_Z"][1]), (90, -10)),
     ],
     az=215,

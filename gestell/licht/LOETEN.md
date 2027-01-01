@@ -1,8 +1,8 @@
 # Leuchtleiste löten
 
 Noch nicht gebaut. Schaltung und Lötplan kommen aus [edakit](https://github.com/tgd1975/edakit) und sind dort geprüft:
-Schaltplan, Simulation von 4,75 bis 5,5 V und Lochraster ohne Fehler. `edakit perfboard` schreibt dazu eine Liste aller
-Drähte mit Längen nach `build/`.
+Schaltplan, Simulation von 4,75 bis 5,5 V und Lochraster ohne Fehler. Die Bilder zeichnet `loetbilder.py` direkt
+aus diesem Lötplan.
 
 ## Teile
 
@@ -11,87 +11,125 @@ Drähte mit Längen nach `build/`.
 | 10 | LED weiß 3 mm, XL-304UWC | klar, 30°, LCSC C2895459 |
 | 10 | 270 Ω, 1/8 W (R1–R8, R11, R12) | nicht kleiner, sonst wird es dem Transistor zu viel |
 | 2 | 5,1 kΩ, 1/4 W (R9, R10) | ohne sie gibt ein USB-C-Netzteil keine 5 V aus |
-| 1 | Trimmpoti 10 kΩ (RV1) | zum Einlöten, stellt die Helligkeit ein |
-| 1 | NPN-Transistor (Q1) | BC546B |
-| 1 | 47 kΩ, 1/8 W (R13) | unteres Ende des Potis |
-| 1 | 100 Ω, 1/8 W (R14) | vor der Basis |
-| 1 | USB-C-Platine Soldered 333011 mit Stiftleiste 8-polig | – |
+| 1 | 220 kΩ, 1/8 W (R13) | damit es ganz unten nicht finster wird |
+| 1 | 100 Ω, 1/8 W (R14) | vor der Basis des Transistors |
+| 1 | Drehpoti B50K, Gewinde M7 (RV1) | stellt die Helligkeit ein |
+| 1 | NPN-Transistor BC546B (Q1) | – |
+| 1 | Elko 47 µF, mindestens 16 V (C1) | glättet das Licht |
+| 1 | USB-C-Platine Soldered 333011 mit Stiftleiste 8-polig (J1) | – |
 | 1 | Lochbrett 7 × 9 cm, 24 × 30 Löcher (A–X, 001–030), ein Lötauge je Loch | nicht zuschneiden |
-| 25 cm | blanker Draht, etwa 0,6 mm | für unten |
-| 6 cm | isolierter Draht | für oben |
+| 35 cm | blanker Draht, etwa 0,6 mm | für unten |
+| 5 cm | isolierter Draht | für oben |
+| 3 × 20 cm | dünne Litze, drei Farben | zum Drehpoti |
 
-## Schaltplan
+## Schritt für Schritt
 
-Das Poti (RV1) stellt die Spannung an der Basis des Transistors (Q1) ein, und der gibt den LEDs entsprechend mehr oder
-weniger. Rot ist 5 V vom USB, orange das geregelte Plus für die LEDs, schwarz Minus. Wo sich Linien ohne Punkt kreuzen, sind
-sie nicht verbunden.
+Löcher heißen wie auf dem Brett: M26 ist Reihe M, Nummer 026. Im Bild ist das neue Teil kräftig, was schon sitzt, ist blass.
 
-![Schaltplan](schaltplan.svg)
+### Schritt 1: Brett aufbohren und richtig hinlegen
 
-## Oberseite
+![Beide Seiten des Bretts](schritte/1-brett.svg)
 
-Das ist die Seite mit dem Aufdruck. Das Brett quer legen: **Reihe A oben, 030 rechts.**
+Die vier Ecklöcher auf 3 mm aufbohren, sie haben rund 2,6 mm. Die Bauteile kommen auf die Seite mit dem weißen Aufdruck. Das
+Brett quer legen: **Reihe A oben, 030 rechts.** Zum Löten über die lange Kante umdrehen, dann bleibt 030 rechts.
 
-![Oberseite](loetplan-oben.svg)
+### Schritt 2: Zehn Widerstände 270 Ω
 
-## Unterseite, durch das Brett gesehen
+![Zehn Widerstände](schritte/2-vorwiderstaende.svg)
 
-Das Bild ist nicht gespiegelt: 001 ist auch hier links. Drehst du das Brett um, sind links und rechts vertauscht.
+Von Reihe D nach Reihe H, bei den Nummern 2, 5, 8, 11, 14, 17, 20, 23, 26 und 29.
 
-![Unterseite](loetplan-unten.svg)
+### Schritt 3: Vier einzelne Widerstände
 
-## Schritte
+![Vier Widerstände](schritte/3-widerstaende.svg)
 
-Löcher heißen wie auf dem Brett: B26 ist Reihe B, Nummer 026.
+Vor dem Einlöten nachmessen, die Ringe sind leicht zu verwechseln.
 
-1. Die vier Ecklöcher im Brett auf 3 mm aufbohren, sie haben rund 2,6 mm.
-2. Widerstände flach einlöten:
-   - 10 × 270 Ω von Reihe N nach Reihe R, bei den Nummern 2, 5, 8, 11, 14, 17, 20, 23, 26 und 29
-   - R9 (5,1 kΩ) von C22 nach G22
-   - R10 (5,1 kΩ) von H24 nach L24
-   - R13 (47 kΩ) von H15 nach L15
-   - R14 (100 Ω) von E16 nach E20
-3. Isolierten Draht oben vom Loch E21 zum Loch R21 legen. Er führt Plus für die LEDs über die Minusleitung.
-4. Stiftleiste in B26 bis I26, USB-C-Platine darauf. Die Buchse schaut rechts über den Rand. **VUSB muss in B26 liegen,
-   GND in I26:** Aufdruck ansehen, bevor du lötest.
-5. Transistor einlöten, **die flache Seite zu den LEDs**: linkes Bein (Kollektor) in C19, mittleres (Basis) leicht nach vorn
-   gebogen in D20, rechtes (Emitter) in C21.
-6. LEDs senkrecht einlöten, bei denselben Nummern wie die 270-Ω-Widerstände: langes Bein (+) in Reihe M, kurzes in
-   Reihe L. Mindestens 2 mm Bein zwischen Lötstelle und LED-Körper lassen und je Bein höchstens 3 Sekunden löten.
-7. Trimmpoti einlöten: die beiden Enden in D15 und F15, den Schleifer in E15, E14 oder E13. Diese drei Löcher werden unten
-   verbunden, also nimm das, in das das mittlere Bein passt. Die Enden sind die zwei Beine, zwischen denen das Messgerät
-   in jeder Stellung rund 10 kΩ zeigt. In welche Richtung es heller wird, hängt vom Poti ab.
-8. Unten verbinden, alle Drähte liegen gerade:
-   - Plus vom USB: B26 bis B14, dazu B15 bis D15 und B19 bis C19
-   - Plus für die LEDs: Reihe R von 2 bis 29, dazu C21 bis E21
-   - Minus: Reihe L von 2 bis 29, dazu I26 bis L26 und G22 bis L22
-   - je LED Reihe M mit Reihe N, dafür reicht das umgebogene lange Bein
-   - C26 mit C22, H26 mit H24
-   - D20 mit E20, E13 bis E16, F15 bis H15
+### Schritt 4: Isolierter Draht
 
-## Messen, bevor Strom drankommt
+![Isolierter Draht](schritte/4-draht.svg)
+
+Er führt das Plus der LEDs über die anderen Leitungen hinweg. Im Loch O21 steckt später ein Bein des Transistors: das blanke
+Ende daneben legen und das Loch frei lassen.
+
+### Schritt 5: Zehn LEDs
+
+![Zehn LEDs](schritte/5-leds.svg)
+
+**Langes Bein (+) in Reihe I, kurzes in Reihe J.** Senkrecht einlöten, je Bein höchstens 3 Sekunden. Das lange Bein unten noch
+nicht abzwicken, es wird in Schritt 11 gebraucht.
+
+### Schritt 6: Transistor
+
+![Transistor](schritte/6-transistor.svg)
+
+**Die flache Seite schaut zu Reihe X**, also weg von den LEDs. Das mittlere Bein kommt eine Reihe weiter,
+Richtung Reihe X.
+
+### Schritt 7: USB-C-Platine
+
+![USB-C-Platine](schritte/7-usb.svg)
+
+Zuerst die Stiftleiste in M26 bis T26, dann die Platine darauf. **VUSB muss in M26 liegen, GND in T26.** Steht es auf deiner
+Platine umgekehrt, nicht löten.
+
+### Schritt 8: Kondensator
+
+![Kondensator](schritte/8-elko.svg)
+
+**Der helle Streifen mit dem Minus schaut zu Reihe X.** Verkehrt herum geht der Elko kaputt.
+
+### Schritt 9: Drehpoti
+
+![Drehpoti](schritte/9-drehpoti.svg)
+
+Die Farben der Litzen sind egal, nur die Löcher müssen stimmen. Das Poti mit den Anschlüssen nach unten halten. Sind P15 und R15
+vertauscht, wird es nur nach links statt nach rechts heller.
+
+### Schritt 10: Minus verbinden
+
+![Minus auf der Lötseite](schritte/10-minus.svg)
+
+Ab hier wird auf der Lötseite gearbeitet. Blanken Draht gerade über die Lötaugen legen und an jedem Bein anlöten.
+
+### Schritt 11: Plus und die kurzen Stücke
+
+![Plus und kurze Stücke auf der Lötseite](schritte/11-plus.svg)
+
+Der blaue Rahmen ist unten vergrößert. Für die kurzen Stücke reichen abgezwickte Beine der Widerstände,
+O21–N21 ist das blanke Ende aus Schritt 4. Kein Draht kreuzt
+einen anderen; berühren sich Rot und Schwarz, ist das ein Kurzschluss.
+
+### Schritt 12: Messen, bevor Strom drankommt
+
+![Messpunkte auf der Lötseite](schritte/12-messen.svg)
+
+Poti angelötet, USB nicht angesteckt:
 
 | Zwischen | Soll |
 |---|---|
-| B26 (Plus) und I26 (Minus) | kein Piepsen |
-| C26 (CC1) und I26 (Minus) | rund 5,1 kΩ |
-| H26 (CC2) und I26 (Minus) | rund 5,1 kΩ |
-| B26 (Plus) und C26 (CC1) | kein Piepsen |
-| B26 (Plus) und Loch R2 (Plus für die LEDs) | kein Piepsen |
-| F15 und I26 (Minus) | rund 47 kΩ |
+| M26 (Plus) und T26 (Minus) | kein Piepsen |
+| N26 (CC1) und T26 | rund 5,1 kΩ |
+| S26 (CC2) und T26 | rund 5,1 kΩ |
+| M26 und N26 | kein Piepsen |
+| M26 und D2 (Plus für die LEDs) | kein Piepsen |
+| P15 und R15 (Enden des Potis) | rund 50 kΩ |
+| R15 und T26 | rund 220 kΩ, der Wert braucht ein paar Sekunden |
 
-Danach USB-C anstecken: Alle zehn LEDs leuchten und lassen sich von rund 10 % bis voll
-verstellen. Voll aufgedreht brauchen sie zusammen rund 0,05 A. Danach geht es
-in der Anleitung für den Karton unter [Bauen](../README.md#bauen) weiter, Schritt 3.
+Danach USB-C anstecken: Alle zehn LEDs leuchten. Nach rechts gedreht wird es heller, voll aufgedreht brauchen sie zusammen rund
+0,05 A. Der Kondensator lädt sich erst auf, daher geht das Licht bei kleiner Helligkeit erst nach rund 5 Sekunden an. In der
+Mittelstellung ist es nur mehr rund ein Fünftel so hell, geregelt wird vor allem in der rechten Hälfte.
 
-## Drehpoti außen statt Trimmpoti
+Weiter geht es in der Anleitung für den Karton unter [Bauen](../README.md#bauen), Schritt 3.
 
-Das Poti sitzt dann mit zwei gedruckten, [angeklebten Scheiben](../TEILE.md#6--scheiben-für-ein-drehpoti) in der Kartonwand und das
-Trimmpoti entfällt. Drei isolierte Litzen führen aus seinen Löchern dorthin. Auf die Achse gesehen, Anschlüsse nach unten:
-D15 zum rechten, E15 zum mittleren, F15 zum linken Anschluss. Dann wird es nach rechts heller.
+## Fertig
 
-| Aufdruck | Geht es? |
-|---|---|
-| B10K | ja, R13 bleibt bei 47 kΩ |
-| B50K | ja, aber R13 mit 220 kΩ einlöten, sonst wird es noch schneller dunkel. Auch so wirkt vor allem die obere Hälfte der Drehung. Beim Messen zeigt F15 dann 220 kΩ |
-| B1M | nein, viel zu hochohmig für den Transistor |
+![Fertige Leuchtleiste von beiden Seiten](schritte/fertig.svg)
+
+## Schaltplan
+
+Das Poti (RV1) stellt die Spannung an der Basis des Transistors (Q1) ein, und der gibt den LEDs entsprechend mehr oder weniger.
+Der Kondensator (C1) hält diese Spannung ruhig: Störungen vom Netzteil kommen dadurch kaum mehr bei den LEDs an. Rot ist 5 V vom
+USB, orange das geregelte Plus für die LEDs, schwarz Minus. Wo sich Linien ohne Punkt kreuzen, sind sie nicht verbunden.
+
+![Schaltplan](schaltplan.svg)

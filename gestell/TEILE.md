@@ -10,7 +10,7 @@ der [Anleitung](README.md#bauen).
 | 3 | Abstandshalter | 1 | Kamera | 101,5 × 26 × 1 |
 | 4 | Lichthalter | 1 | Licht | 118 × 74 × 52 |
 | 5 | Gegenstreifen für das Licht | 2 | Licht | 118 × 16 × 5 |
-| 6 | Scheibe für ein Drehpoti | 2 | Licht | Ø 30 × 2 |
+| 6 | Scheibe für das Drehpoti | 2 | Licht | Ø 30 × 2 |
 
 ## Kamerawand
 
@@ -51,7 +51,7 @@ Von innen gesehen, die Kartonwand ist auch hier weggelassen. Der Lichthalter (4)
 Schrauben (S) halten sie an den Ecklöchern. Die USB-C-Platine (U) sitzt rechts.
 
 Fertig zusammengebaut sieht das so aus. Der Spalt von 7 mm ist die Kartonwand, M sind die vier Schrauben M3 × 20, innen mit
-Beilagscheibe, außen mit Mutter. R ist das Trimmpoti:
+Beilagscheibe, außen mit Mutter. C ist der Kondensator:
 
 ![Lichthalter zusammengebaut, von innen](teile/halter-gesamt-innen.svg)
 
@@ -75,9 +75,9 @@ Von außen:
 
 Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) zeigen vom Karton weg.
 
-## 6 – Scheiben für ein Drehpoti
+## 6 – Scheiben für das Drehpoti
 
 ![Scheibe](teile/scheibe-poti.svg)
 
-Zwei gleiche Scheiben zum Ankleben, außen 30 mm, innen 7 mm, 2 mm dick. Nur nötig, wenn ein Drehpoti in die Kartonwand
-kommt, siehe [Löten](licht/LOETEN.md#drehpoti-außen-statt-trimmpoti).
+Zwei gleiche Scheiben zum Ankleben, außen 30 mm, innen 7 mm, 2 mm dick. Eine kommt innen, eine
+außen auf die Kartonwand, damit das Drehpoti nicht in der Pappe wackelt.

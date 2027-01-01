@@ -1,13 +1,13 @@
 {
- "mpn": "POTI-10K",
+ "mpn": "POTI-B50K",
  "manufacturer": "own",
  "own": {
   "what": "bin",
-  "notes": "Aus dem Bestand, Aufdruck 10K"
+  "notes": "Aus dem Bestand, Aufdruck B50K"
  },
  "kind": "potentiometer",
- "package": "Trimmpoti zum Einlöten, Enden 5,08 mm auseinander",
- "footprint": "Trimmpoti_3x_P2.54",
+ "package": "Drehpoti zum Durchstecken, Gewinde M7, über drei Litzen angelötet",
+ "footprint": "Litzen_3x_P2.54",
  "pins": {
   "1": {
    "name": "1",
@@ -26,9 +26,9 @@
   }
  },
  "values": {
-  "value_ohm": 10000,
+  "value_ohm": 50000,
   "tolerance": 0.2,
-  "adjust": "trimmer"
+  "adjust": "panel"
  },
  "limits": {
   "p_max_w": 0.05,
@@ -40,7 +40,7 @@
    "a_mm": 0.6,
    "tol_mm": 0.1,
    "hole_rec_mm": null,
-   "source": "übliches Maß kleiner Trimmpotis"
+   "source": "Annahme: dünne Litze, verzinnt"
   }
  },
  "footprint_data": {
@@ -88,8 +88,8 @@
   "rohs": "not known"
  },
  "sources": [
-  "Aufdruck 10K",
-  "Annahme: ±20 %, 50 mW, 50 V (untere übliche Werte kleiner Trimmpotis)"
+  "Aufdruck B50K, Schaftgewinde M7",
+  "Annahme: ±20 %, 50 mW, 50 V (untere übliche Werte kleiner Drehpotis)"
  ],
- "notes": "Bauform nicht bekannt. Die Enden passen in D15 und F15, der Schleifer in E15, E14 oder E13 (unten verbunden)."
+ "notes": "Sitzt in der Kartonwand. Die drei Löcher auf dem Brett nehmen nur die Litzen auf. 1 = rechter, 3 = linker Anschluss, auf die Achse gesehen, Anschlüsse nach unten."
 }

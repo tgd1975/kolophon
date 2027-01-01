@@ -20,7 +20,8 @@ h1 { font-size: 20pt; margin: 0 0 4mm } h2 { font-size: 14pt; margin: 7mm 0 2mm 
 h1, h2, h3 { break-after: avoid } li { margin: 1mm 0 } p:has(img) { margin: 2mm 0 }
 img { display: block; max-width: 100%; max-height: 105mm; margin: auto }
 .teile img { max-height: 56mm } .loeten li { margin: 0.3mm 0; line-height: 1.35 } .loeten h2 { margin-top: 5mm } .loeten img { width: 100%; max-height: 215mm }
-#loeten-schaltplan, #loeten-oberseite, #loeten-unterseite-durch-das-brett-gesehen, #loeten-schritte { break-before: page }
+#loeten-schaltplan, #loeten-schritt-für-schritt { break-before: page }
+.loeten h3 + p, .loeten h3 + p + p { break-inside: avoid } .loeten p:has(img) { break-after: avoid }
  .quer { page: quer; text-align: center } .quer img { max-height: 180mm; width: 100% }
 table { border-collapse: collapse; margin: 3mm 0 } th, td { border: 1px solid #bbb; padding: 1mm 2.5mm; text-align: left }
 tr { break-inside: avoid } th { background: #f0f0f0 } a { color: #1f5fa8; text-decoration: none }

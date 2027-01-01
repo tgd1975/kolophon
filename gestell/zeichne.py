@@ -159,8 +159,9 @@ for z in HL["loch_z"]:
 for z in SZ:
     rect(X(-P - 5), Z(z + 8), 5 * k, 16 * k, DRUCK)
     line(X(-P - 7), Z(z), X(7), Z(z), "#555", 3)
+ux, uz = (HL["platine"][3][i] + (HL["platine"][2][i] - HL["platine"][3][i]) / 3 for i in (0, 1))  # Buchse, ein Drittel über der Unterkante
 o.append(
-    f'<path d="M{X(HL["led"][0])} {Z(HL["led"][1])} C{X(172)} {Z(HL["led"][1])} {X(190)} {Z(4)} {X(150)} {Z(4)} H{X(-34)}" fill="none" stroke="#8a2be2" stroke-width="3.5"/>'
+    f'<path d="M{X(ux)} {Z(uz)} C{X(188)} {Z(uz + 12)} {X(190)} {Z(4)} {X(150)} {Z(4)} H{X(-34)}" fill="none" stroke="#8a2be2" stroke-width="3.5"/>'
 )
 text(X(112), Z(4) - 9, "USB-Kabel der LEDs", "middle", "#6a1fb0", 13)
 poly([(X(a), Z(b)) for a, b in HL["rippe"]], DRUCK)
@@ -219,6 +220,10 @@ for a, b in zip(kl, kl[1:]):
 for q, v in ((16, hz[0]), (56, hz[1])):
     mv(U(-B / 2) - q, V(T), V(T + v), f"{v:.0f}", True)
     line(U(-B / 2) - q - 6, V(T + v), U(ly[0]), V(T + v), MASS, 1, 'stroke-dasharray="3 3"')
+# Vorschlag fürs Drehpoti: in der Vorderwand links neben dem Lichthalter, die USB-Buchse sitzt rechts
+py, pv = -105, H - 40
+o.append(f'<circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{15 * m:.1f}" fill="{DRUCK}" fill-opacity=".4" stroke="{INK}" {DASH}/><circle cx="{U(py):.1f}" cy="{V(T + pv):.1f}" r="{3.5 * m:.1f}" fill="#fff" stroke="{ROT}" stroke-width="2"/>')
+text(U(py), V(T + pv) - 19, "Drehpoti Ø 7", "middle", "#6b2f0c", 12)
 # --- Text
 for i, (f, t) in enumerate(
     [
