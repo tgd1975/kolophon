@@ -28,6 +28,7 @@ class Kastenbuch:
     sprache: str | None = None
     reihe: str | None = None
     band: str | None = None
+    bestaetigt: bool = False  # ein Mensch hat die Ausgabe bestimmt
 
 
 class Art(StrEnum):
@@ -42,7 +43,6 @@ class Zuordnung:
     exemplar: str | None = None  # das eine, oder das schon gescannte
     # Bücher ohne Scan, die in Frage kommen. Bei SCHON_GESCANNT: ein weiteres, das auch passt
     kandidaten: tuple[str, ...] = ()
-    beleg: str | None = None  # bei EINDEUTIG: "isbn", "ausgabe" oder "titel"
 
 
 def regalfolge(standort: Mapping, exemplar: str) -> tuple:
@@ -71,11 +71,12 @@ def zuordnen(
         return Zuordnung(Art.SCHON_GESCANNT, schon[0].exemplar, tuple(weitere))
 
     belegt = False  # Ein früher passendes Buch hat schon einen anderen Scan
-    for beleg, passende in stufen:
+    for stufe, passende in stufen:
         offen = [b for b in passende if b.gescannt is None]
         if offen:
-            if len(offen) == 1 and not belegt and (beleg != "titel" or _autor_belegt(offen[0], angaben)):
-                return Zuordnung(Art.EINDEUTIG, offen[0].exemplar, beleg=beleg)
+            if len(offen) == 1 and not belegt and (
+                    stufe != "titel" or _titel_genuegt(offen[0], isbn, angaben)):
+                return Zuordnung(Art.EINDEUTIG, offen[0].exemplar)
             return Zuordnung(Art.ZWEIFEL, kandidaten=tuple(b.exemplar for b in offen))
         belegt = belegt or bool(passende)
     return Zuordnung(Art.ZWEIFEL)
@@ -100,3 +101,9 @@ def _autor_belegt(b: Kastenbuch, angaben: list[Mapping]) -> bool:
     """Ein fehlender Autor widerspricht zwar nicht, belegt aber auch nichts."""
     return autor_bekannt(_als_gelesen(b)) and any(
         autor_bekannt(_als_buch(a)) for a in angaben if _gleiches_werk(b, a))
+
+
+def _titel_genuegt(b: Kastenbuch, isbn: str, angaben: list[Mapping]) -> bool:
+    """Nicht gegen eine Ausgabe, die ein Mensch bestimmt hat und die eine andere ISBN nennt."""
+    widerspricht = b.bestaetigt and b.isbn is not None and b.isbn != isbn
+    return not widerspricht and _autor_belegt(b, angaben)

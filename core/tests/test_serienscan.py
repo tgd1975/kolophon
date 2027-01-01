@@ -17,7 +17,7 @@ def angabe(titel="Der Garten der Zahlen", autoren=("Vera Muster",), **mehr):
 
 def test_die_geltende_isbn_trifft_genau_ein_buch():
     ergebnis = zuordnen(ISBN, [buch("a", isbn=ISBN), buch("b", isbn=ANDERE)])
-    assert (ergebnis.art, ergebnis.exemplar, ergebnis.beleg) == (Art.EINDEUTIG, "a", "isbn")
+    assert (ergebnis.art, ergebnis.exemplar) == (Art.EINDEUTIG, "a")
 
 
 def test_die_geltende_isbn_geht_vor_den_moeglichen_ausgaben():
@@ -28,7 +28,7 @@ def test_die_geltende_isbn_geht_vor_den_moeglichen_ausgaben():
 def test_sonst_zaehlen_die_moeglichen_ausgaben():
     buecher = [buch("a", isbn=ANDERE, ausgaben=frozenset({ISBN})), buch("b")]
     ergebnis = zuordnen(ISBN, buecher)
-    assert (ergebnis.art, ergebnis.exemplar, ergebnis.beleg) == (Art.EINDEUTIG, "a", "ausgabe")
+    assert (ergebnis.art, ergebnis.exemplar) == (Art.EINDEUTIG, "a")
 
 
 def test_sonst_titel_und_autor_aus_dem_katalog():
@@ -37,7 +37,7 @@ def test_sonst_titel_und_autor_aus_dem_katalog():
         buch("b", titel="Ein ganz anderes Buch", autoren=("Vera Muster",)),
     ]
     ergebnis = zuordnen(ISBN, buecher, [angabe()])
-    assert (ergebnis.art, ergebnis.exemplar, ergebnis.beleg) == (Art.EINDEUTIG, "a", "titel")
+    assert (ergebnis.art, ergebnis.exemplar) == (Art.EINDEUTIG, "a")
 
 
 def test_ohne_katalog_bleibt_es_ein_zweifel():
@@ -105,3 +105,15 @@ def test_von_zwei_gleichen_bleibt_das_ohne_scan():
 
 def test_ein_leerer_kasten_ist_ein_zweifel():
     assert zuordnen(ISBN, []).art == Art.ZWEIFEL
+
+
+def test_ueber_den_titel_nicht_an_eine_bestaetigte_ausgabe_mit_anderer_isbn():
+    """Ein Mensch hat die Ausgabe bestimmt: Eine andere ISBN passt dann nicht von selbst dazu."""
+    werk = {"titel": "Der Garten der Zahlen", "autoren": ("Vera Muster",), "isbn": ANDERE}
+    ergebnis = zuordnen(ISBN, [buch("a", bestaetigt=True, **werk)], [angabe()])
+    assert (ergebnis.art, ergebnis.kandidaten) == (Art.ZWEIFEL, ("a",))
+    # Nur von der KI bestimmt: Die gescannte ISBN gilt mehr
+    assert zuordnen(ISBN, [buch("a", **werk)], [angabe()]).exemplar == "a"
+    # Bestätigt, aber ohne ISBN: keine andere, die widerspricht
+    ohne = buch("a", bestaetigt=True, **(werk | {"isbn": None}))
+    assert zuordnen(ISBN, [ohne], [angabe()]).exemplar == "a"
