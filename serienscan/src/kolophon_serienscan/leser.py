@@ -1,7 +1,7 @@
 """Bild für Bild: Strichcode, sonst der Aufdruck; gemeldet wird jedes Buch einmal, auch ein Heft
 ohne ISBN.
 
-Kein Bild wird gespeichert. Gehalten wird nur das gemittelte Bild für die Texterkennung.
+Kein Bild wird gespeichert. Gehalten werden nur die gemittelten Bilder für die Texterkennung.
 """
 import cv2
 import numpy as np
@@ -27,7 +27,7 @@ class Leser:
         self._bewegt = 0.0
         self._gegeben = float("-inf")
         self._erledigt = False  # dieses ruhige Bild hat schon ein Buch gezählt
-        self._winzig = self._ruhig = None
+        self._winzig = self._ruhig = self._gruen = None
         self._hell = 0.0
         self._kasten_bilder = 0
 
@@ -73,11 +73,11 @@ class Leser:
             # Wird das Bild langsam heller oder rückt das Buch ein wenig, gilt das nicht als Bewegung.
             # Ein gezähltes Buch, das liegen bleibt, zählte dabei aber noch einmal
             if jetzt - self._bewegt <= self._konfig["still_sekunden"]:
-                self.text.leerlauf = 0
+                self.text.leerlauf, self.text.gruen = 0, False  # neues Bild: wieder zuerst Rot
             elif mitteln and (self.text.leerlauf < self._konfig["versuche_je_bild"]
                               or not self._erledigt
                               and jetzt - self._gegeben >= self._konfig["erneut_sekunden"]):
-                self.text.gib(self._ruhig.astype(np.uint8))
+                self.text.gib(self._ruhig.astype(np.uint8), self._gruen.astype(np.uint8))
                 self._gegeben = jetzt
             isbn = self.text.isbn
             zwei = self.text.zwei
@@ -100,7 +100,7 @@ class Leser:
         return isbn if neu else None
 
     def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
-        """Helligkeit, Bewegung und das gemittelte Bild."""
+        """Helligkeit, Bewegung und die gemittelten Bilder."""
         h, b = grau.shape
         hell = float(bild[h // 4:h - h // 4:8, b // 4:b - b // 4:8].mean())
         self._hell = 0.9 * self._hell + 0.1 * hell if self._nummer > 1 else hell
@@ -112,6 +112,11 @@ class Leser:
         if mitteln or self._ruhig is None:
             neu = self._bewegt == jetzt or self._ruhig is None or self.schaerfe.sucht
             self._ruhig = grau.astype(np.float32) if neu else 0.7 * self._ruhig + 0.3 * grau
+            gruen = cv2.extractChannel(bild, 1)
+            if neu:
+                self._gruen = gruen.astype(np.float32)
+            else:
+                cv2.accumulateWeighted(gruen, self._gruen, 0.3)
 
     def _sage(self, zwei: bool, kasten) -> str:
         if self.schaerfe.sucht:

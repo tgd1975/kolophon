@@ -184,6 +184,57 @@ def test_die_texterkennung_bekommt_den_rotkanal(konfig):
     assert ocr.bilder and abs(ocr.bilder[0].mean() - ROT[0]) < 3
 
 
+def test_lesbarer_strichcode_zaehlt_trotz_halb_gelesener_isbn(konfig):
+    """Derselbe Aufdruck einmal lesbar, einmal unter dem Aufkleber verstümmelt."""
+    halb = "ISBN 978-3-00-0?0000-3"
+    ocr = Texterkennung(*[[TEXT, halb]] * 40)
+    assert laeuft(konfig, ocr, [LEER] * 60, Strichcodes(*[KEINER] * 30, *[A] * 30))[0] == [ISBN]
+    assert len(ocr.lesungen) < 40  # der Aufdruck allein zählte nicht
+
+
+ZART = np.full((1080, 1920, 3), ROT[::-1], np.uint8)  # Rot- und Grünkanal weit auseinander
+
+
+def nach_kanal(rot=(), gruen=()):
+    """Texterkennung, die je Kanal eigene Zeilen liefert und festhält, welchen sie bekam."""
+    kanaele = []
+    je = {"rot": list(rot), "gruen": list(gruen)}
+
+    def ocr(bild):
+        kanal = "rot" if abs(bild.mean() - ROT[0]) < 5 else "gruen"
+        assert kanal == "rot" or abs(bild.mean() - ROT[1]) < 5
+        kanaele.append(kanal)
+        return Texterkennung(je[kanal].pop(0) if je[kanal] else [])(bild)
+
+    return ocr, kanaele
+
+
+def test_bringt_rot_nichts_ist_gruen_dran_und_dann_wieder_rot(konfig):
+    ocr, kanaele = nach_kanal()
+    laeuft(konfig, ocr, [ZART] * 120, Strichcodes())
+    assert kanaele[:4] == ["rot", "gruen", "rot", "gruen"]
+
+
+def test_zarte_rote_schrift_wird_im_gruenkanal_gelesen(konfig):
+    ocr, kanaele = nach_kanal(gruen=[[TEXT]] * 20)
+    assert laeuft(konfig, ocr, [ZART] * 60, Strichcodes())[0] == [ISBN]
+    assert kanaele[:3] == ["rot", "gruen", "gruen"]
+
+
+def test_die_bestaetigung_darf_aus_beiden_kanaelen_kommen(konfig):
+    ocr, kanaele = nach_kanal(rot=[[TEXT]], gruen=[[TEXT]])
+    assert laeuft(konfig, ocr, [ZART] * 60, Strichcodes())[0] == [ISBN]
+    assert kanaele[:3] == ["rot", "rot", "gruen"]
+
+
+def test_ein_neues_bild_beginnt_wieder_mit_rot(konfig):
+    ocr, kanaele = nach_kanal()
+    heller = np.full((1080, 1920, 3), (ROT[2] + 20, ROT[1] + 20, ROT[0]), np.uint8)
+    konfig = {**konfig, "lesen": {**konfig["lesen"], "versuche_je_bild": 1, "erneut_sekunden": 1e9}}
+    laeuft(konfig, ocr, [ZART] * 20 + [heller] * 20, Strichcodes())
+    assert kanaele == ["rot", "rot"]
+
+
 @pytest.mark.parametrize("breite,wort", [(200, "heran"), (1000, "weiter weg"), (500, "Still")])
 def test_bei_unlesbarem_strichcode_ein_hinweis_zum_abstand(konfig, breite, wort):
     kasten = np.array([[0, 0], [breite, 0], [breite, 100], [0, 100]], np.float32)

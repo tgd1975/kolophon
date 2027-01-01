@@ -137,21 +137,24 @@ def test_nach_zwei_leeren_lesungen_ist_das_buch_weg():
     assert lese([TEXT], [TEXT], [], []).isbn is None
 
 
-def test_zur_bestaetigung_wird_nur_die_zeile_von_vorhin_gelesen():
-    """Der Ausschnitt liegt um die Zeile, und seine Koordinaten gelten wieder im ganzen Bild."""
+def test_erst_nach_der_bestaetigung_genuegt_die_zeile():
+    """Bestätigt wird am ganzen Bild. Danach liegt der Ausschnitt um die Zeile, und seine Koordinaten
+    gelten wieder im ganzen Bild."""
     ausschnitte = []
 
     def ocr(bild):
         ausschnitte.append(bild.shape)
-        links, oben = (300, 500) if len(ausschnitte) == 1 else (100, 100)
+        links, oben = (300, 500) if len(ausschnitte) <= 2 else (100, 100)
         ecken = [[links, oben], [links + 400, oben], [links + 400, oben + 40], [links, oben + 40]]
         return [(ecken, TEXT)]
 
     leser = Textleser(ocr, gleiche=2, leere=2)
     leser.lese(LEER)
+    leser.lese(LEER)
     ort = leser._ort
     leser.lese(LEER)
-    assert ausschnitte[1][0] < 400 and leser._ort == ort
+    assert ausschnitte[1] == LEER.shape and leser.isbn == ISBN
+    assert ausschnitte[2][0] < 400 and leser._ort == ort
 
 
 def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
@@ -160,6 +163,51 @@ def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
     leser.lese(LEER)
     leser.lese(LEER)
     assert [b.shape for b in ocr.bilder] == [(1080, 1920)] * 2
+
+
+def test_die_zweite_isbn_der_seite_wird_nicht_ueberlesen():
+    """Originalausgabe und Taschenbuch: Sieht die erste Lesung nur eine, bestätigt das ganze Bild."""
+    ocr = Texterkennung([TEXT], [TEXT, TEXT_ANDERE], [TEXT])
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    for n in range(3):
+        leser.lese(LEER)
+        assert leser.isbn is None and leser.zwei == (n == 1)
+    assert [b.shape for b in ocr.bilder] == [LEER.shape] * 3
+
+
+HALB = "ISBN 3-00-00?001-O"  # die zweite Nummer unter einem Aufkleber
+
+
+@pytest.mark.parametrize("zeilen", [
+    [HALB], ["ISBN 978-3-00-000001-1"], ["ISBN-13: 978-3-00-0?0001-0"],
+])
+def test_eine_halb_gelesene_isbn_daneben_haelt_alles_offen(zeilen):
+    leser = lese(*[[TEXT, *zeilen]] * 4)
+    assert (leser.isbn, leser.zwei, leser.leerlauf) == (None, False, 4)
+    assert leser.befund.isbn and leser.befund.kennzeichen is None
+
+
+def test_nach_einer_halben_isbn_wird_neu_gezaehlt():
+    assert lese([TEXT], [HALB], [TEXT]).isbn is None
+    assert lese([TEXT], [TEXT, HALB], [TEXT]).isbn is None
+    assert lese([TEXT], [HALB], [TEXT], [TEXT]).isbn == ISBN
+
+
+def test_was_schon_bestaetigt_ist_bleibt_dabei_bestaetigt():
+    """Sonst zählte ein liegendes Buch nach ein paar wackligen Lesungen noch einmal."""
+    assert lese([TEXT], [TEXT], [TEXT, HALB], [TEXT, HALB]).isbn == ISBN
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["ISBN-13: 978-3-00-000000-3", "ISBN-10: 3-00-000000-3"],
+    ["ISBN-10: 3-00-000000-3"], ["ISBN-10 3-00-000000-3"], ["ISBN 13: 978-3-00-000000-3"],
+    ["ISBN-1O: 3-00-000000-3"], ["ISBN-10: 3-00-000000-3", "ISBN-13:", "978-3-00-000000-3"],
+    ["ISBN 978-3-00-00", "0000-3"], ["ISBN 978-3-00-000000-3", "ISBN der gebundenen Ausgabe 2019"],
+    ["ISBN", "978-3-00-000000-3"],
+])
+def test_dieselbe_ausgabe_sperrt_nichts(zeilen):
+    assert isbns_im_text(zeilen) == {ISBN}
+    assert lese(zeilen, zeilen).isbn == ISBN
 
 
 @pytest.fixture(scope="module")
