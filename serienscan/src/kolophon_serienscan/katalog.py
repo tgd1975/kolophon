@@ -12,7 +12,7 @@ from kolophon_core.isbn import isbn13, sprache_der_gruppe
 from kolophon_pipeline.kataloge import netz, vorhandene
 from kolophon_pipeline.kataloge.basis import Suche
 
-from .zdb import Zdb
+from . import zdb
 
 
 class Nachschlagen:
@@ -75,9 +75,8 @@ class Nachschlagen:
         return []
 
     def _frage_reihe(self, issn: str, ende: float) -> str | None:
-        zdb = Zdb()
-        # Die ZDB liegt am selben Rechner wie der Katalog der DNB
-        roh = self._hole("dnb", self._konfig["zdb"]["abstand_sekunden"],
+        # Die ZDB liegt am selben Rechner wie der Katalog der DNB, darum gilt dessen Abstand
+        roh = self._hole("dnb", self._konfig["dnb"]["abstand_sekunden"],
                          zdb.url(issn, self._konfig["treffer_hoechstens"]), ende)
         try:
             return None if roh is None else zdb.lies(roh, issn)

@@ -23,7 +23,7 @@ _ISSN = re.compile(
     re.IGNORECASE)
 _UNIVERSAL = rf"Universal\W{{0,3}}B{_I}b{_I}{{2}}othek"
 _RECLAM = re.compile(rf"Rec{_I}am|{_UNIVERSAL}", re.IGNORECASE)
-# Bei „7825/26“ und „7825 [2]“ zählt die erste Nummer. Folgt ein Zeichen, das auch eine Ziffer sein
+# Bei „99991/92“ und „99991 [2]“ zählt die erste Nummer. Folgt ein Zeichen, das auch eine Ziffer sein
 # kann, ist die Nummer nicht ganz gelesen
 _BESTELLNUMMER = re.compile(
     rf"(?:Beste{_I}{{2}}|{_UNIVERSAL})\W{{0,3}}Nr\W{{0,3}}([0-9]{{1,6}})(?![0-9Il|OS])", re.IGNORECASE)

@@ -82,7 +82,6 @@ class Leser:
             isbn = self.text.isbn
             zwei = self.text.zwei
 
-        # Auch mit der Nummer eines Hefts ist die Schärfe gut
         self.schaerfe.schritt(grau, isbn or self._hefte.kandidat(jetzt), jetzt)
         if zwei:
             self._zaehler.verwirf()

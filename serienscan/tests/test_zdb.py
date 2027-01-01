@@ -12,7 +12,7 @@ from kolophon_pipeline.kataloge.netz import KatalogNichtErreichbar
 
 from conftest import WURZEL
 from kolophon_serienscan.katalog import Nachschlagen
-from kolophon_serienscan.zdb import Zdb
+from kolophon_serienscan import zdb
 
 ISSN = "1234-5679"
 
@@ -49,7 +49,7 @@ def kataloge():
 
 
 def test_die_anfrage_nennt_nur_die_issn():
-    url = Zdb().url(ISSN, 5)
+    url = zdb.url(ISSN, 5)
     assert url.startswith("https://services.dnb.de/sru/zdb?")
     assert parse_qs(urlsplit(url).query) == {
         "version": ["1.1"], "operation": ["searchRetrieve"], "query": [f"iss={ISSN}"],
@@ -57,24 +57,24 @@ def test_die_anfrage_nennt_nur_die_issn():
 
 
 def test_der_name_kommt_vom_gedruckten_satz_mit_dieser_issn():
-    assert Zdb().lies(MEHRERE, ISSN) == "Das Jahrbuch – Blätter einer Runde"
+    assert zdb.lies(MEHRERE, ISSN) == "Das Jahrbuch – Blätter einer Runde"
 
 
 def test_ohne_gedruckten_satz_gilt_der_erste_mit_dieser_issn():
     nur_online = antwort([feld("022", a=ISSN), feld("245", a="Nur online"), ONLINE])
-    assert Zdb().lies(nur_online, ISSN) == "Nur online"
+    assert zdb.lies(nur_online, ISSN) == "Nur online"
 
 
 def test_ein_satz_ohne_diese_issn_nennt_keinen_namen():
     fremd = antwort([feld("022", a="0000-006X"), feld("245", a="Ein anderes"), BAND])
-    assert Zdb().lies(fremd, ISSN) is None
-    assert Zdb().lies(antwort(), ISSN) is None
+    assert zdb.lies(fremd, ISSN) is None
+    assert zdb.lies(antwort(), ISSN) is None
 
 
 @pytest.mark.parametrize("unbrauchbar", ["", "kein xml", "<a/>", '<!DOCTYPE x [<!ENTITY y "z">]><x/>'])
 def test_unbrauchbare_antwort(unbrauchbar):
     with pytest.raises(ValueError):
-        Zdb().lies(unbrauchbar, ISSN)
+        zdb.lies(unbrauchbar, ISSN)
 
 
 def abrufer_fuer(gefragt, ergebnis):
@@ -125,9 +125,13 @@ def test_die_zeitgrenze_gilt_auch_hier(kataloge):
     haengt.set()
 
 
+def test_die_zdb_hat_keinen_eigenen_abstand(kataloge):
+    assert "zdb" not in kataloge  # sie liegt am Rechner der DNB
+
+
 def test_zwischen_zwei_abfragen_am_selben_rechner_liegt_der_abstand(kataloge):
     pausen = []
     nachschlagen = Nachschlagen(kataloge, 4, abrufer_fuer([], (200, MEHRERE)), schlaf=pausen.append)
     nachschlagen.reihe(ISSN)
     nachschlagen.reihe(ISSN)
-    assert pausen == [pytest.approx(kataloge["zdb"]["abstand_sekunden"], abs=0.5)]
+    assert pausen == [pytest.approx(kataloge["dnb"]["abstand_sekunden"], abs=0.5)]
