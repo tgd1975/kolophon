@@ -115,7 +115,7 @@
       "enum": ["verkaufen", "antiquariat", "spenden"]
     },
     "Gattung": { "enum": ["belletristik", "sachbuch", "fachbuch", "kunstband", "lexikon", "sonstiges"] },
-    "Merkmal": { "enum": ["sammlung", "erstausgabe_moeglich", "buchclub", "beschaedigt"] },
+    "Merkmal": { "enum": ["buchclub", "beschaedigt"] },
     "Jahr": { "type": ["integer", "null"], "minimum": 1000, "maximum": 2100 },
     "Entscheidung": {
       "description": "behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen",

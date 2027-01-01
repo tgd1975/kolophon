@@ -47,23 +47,12 @@ App vorher ab, sendet sie es noch einmal.
 | alle Tabellen aller Schichten als Parquet | `config/` und `prompts/` (liegen im Repository) |
 | die Datenbank des Servers zur Sammlung | andere Sammlungen |
 | die Vorlagen des Pilots (`data/<umgebung>/pilot/<sammlung>/`) | der Verlauf (ältere Versionen) der Delta-Tabellen |
-| eigene Listen (`besondere.toml`, unten) | deine Originalfotos in `data/pilot-fotos/`: selbst kopieren (gesichert ist die neu geschriebene Fassung ohne Ortsdaten) |
 
 Ein Verzeichnis in der Datei nennt je Eintrag Größe und Prüfsumme, je Tabelle Zeilenzahl, Inhaltsprüfsumme und
 Spalten, dazu die Version des Vertrags und den Commit des Programms.
 
-### Eigene Listen (`besondere.toml`)
-
-Die eigenen Themen, Orte und Namen liegen nur bei dir (`data/besondere.toml` oder `KOLOPHON_BESONDERE`), nicht im
-Repository. Deshalb gilt:
-
-- **Sie sind in jeder Sicherung jeder Sammlung**, verschlüsselt wie alles andere. Wer die Datei und das Passwort hat,
-  kann sie lesen.
-- `sichern` sagt, ob sie dabei sind, `pruefen` ebenfalls.
-- Beim Wiederherstellen entsteht die Datei dort, wo keine liegt. Eine gleiche bleibt, wie sie ist. Eine **abweichende
-  wird nie überschrieben**: Dann bricht das Werkzeug ab, bevor es etwas schreibt; die Datei vorher beiseitelegen.
-  Bei mehreren Sicherungen gilt die Fassung der jüngsten.
-- Danach die Umgebungszeilen neu holen (`kolophon-lokal status --env`), damit die Pipeline die Datei liest.
+Nicht drin sind auch deine Originalfotos in `data/pilot-fotos/`: selbst kopieren (gesichert ist die neu geschriebene
+Fassung ohne Ortsdaten).
 
 ## Prüfen
 
@@ -102,6 +91,9 @@ uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...
   alle zusammen in eine weitere leere Umgebung wiederherstellen.
 - Danach **neue Geräteschlüssel** anlegen (`kolophon-server schluessel-erzeugen`) und in die App eintragen. Sonst
   merkt die App nichts: Kennungen, Änderungsnummern und `datenbestand` bleiben.
+- **Ältere Sicherungen** enthalten noch `besondere.toml` (eigene Listen für besondere Bücher, gibt es nicht mehr), auch
+  weiterhin verschlüsselt. Sie lassen sich wie jede andere einspielen; die Datei wird dabei nicht zurückgeschrieben.
+  Eine vorhandene `data/besondere.toml` wird nicht mehr gelesen und bleibt liegen; du kannst sie selbst löschen.
 
 ### Im Ernstfall: den echten Bestand wiederherstellen
 
@@ -114,12 +106,10 @@ mv data/echt "data/echt-alt-$(date +%F-%H%M)"
 uv run --project lokal kolophon-lokal start --umgebung echt
 eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
 uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...   # je Sammlung die jüngste
-eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"  # nochmals, wegen besondere.toml
 uv run --project server kolophon-server schluessel-erzeugen <sammlung> --name "<Gerät>"
 ```
 
 - Vorher nicht `kolophon-server migrieren` aufrufen und keine Sammlung anlegen: Die Umgebung muss leer sein.
-- Weicht `data/besondere.toml` von der Sicherung ab, bricht der Import ab; die Datei dann umbenennen.
 - Der umbenannte Ordner läuft nur unter seinem alten Namen wieder, weil Unity Catalog volle Pfade speichert.
 - `data/pilot-fotos/` bleibt liegen; ist auch das verloren, aus deiner Kopie zurücklegen.
 

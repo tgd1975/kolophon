@@ -65,7 +65,7 @@ class Modell:
             return {"index": index, "begruendung": "Titel stimmt" if index is not None else None}
         if anfrage.aufgabe == "buch_einordnen":
             titel = json.loads(anfrage.text).get("titel")
-            return self.einordnungen.get(titel, {"gattung": None, "merkmale": [], "hinweise": []})
+            return self.einordnungen.get(titel, {"gattung": None, "merkmale": []})
         tabelle = {"buchruecken_finden": self.finden, "ruecken_lesen": self.ruecken,
                    "seite_lesen": self.seiten}[anfrage.aufgabe]
         return tabelle[ids.sha256(anfrage.bild)]

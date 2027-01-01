@@ -12,25 +12,18 @@
       "ruecken_bild": null,
       "gruende": [
         {
-          "art_des_werts": "bibliophil",
-          "grund": "Erstausgabe möglich",
-          "beleg": "Jahr 1924 laut Katalog",
-          "quelle": "regel",
-          "sicherheit": null
-        },
-        {
-          "art_des_werts": "bibliophil",
-          "grund": "Signiert",
-          "beleg": "Signatur im Impressum",
-          "quelle": "ki",
-          "sicherheit": 0.6
-        },
-        {
-          "art_des_werts": "unbestimmt",
-          "grund": null,
+          "art_des_werts": "persoenlich",
+          "grund": "Erfundenes Geschenk",
           "beleg": null,
           "quelle": "hand",
           "sicherheit": null
+        },
+        {
+          "art_des_werts": "persoenlich",
+          "grund": "Wegen eines gesperrten gleichen Buchs, laut Bestand in Kasten K01, Boden B1",
+          "beleg": "Gleiche ISBN: 9783000000010",
+          "quelle": "regel",
+          "sicherheit": 1.0
         }
       ],
       "entscheidung": null,

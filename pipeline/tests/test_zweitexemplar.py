@@ -9,7 +9,7 @@ import nachgestellt
 from hilfen import Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from test_gold_verkauf import (
-    Beobachtet, _antwort, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
+    Beobachtet, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
     _korrigieren, _regal, _tabellen, _verkauf, _verpackt, _zu_teuer,
 )
 
@@ -100,16 +100,6 @@ def test_auch_eine_vormerkung_nach_dem_scan_sperrt(welt):
     welt.lauf()
     _nirgends(welt, neu)
     _unveraendert(welt)
-
-
-def test_auch_ein_grund_der_ki_am_gegenstueck_sperrt(welt):
-    titel = _titel(welt)
-    welt.modell.einordnungen[titel] = _antwort(merkmale=["erstausgabe_moeglich"])
-    alt = _regal(welt)[titel]
-    welt.modell.einordnungen.clear()
-    neu = _scan_am_regal(welt, titel, 1)
-    _nirgends(welt, neu)
-    assert {z["ausloeser"] for z in _besondere(welt, neu)} >= {f"bibliophil/zweitexemplar/{alt}"}
 
 
 def test_ohne_isbn_am_gegenstueck_zaehlen_titel_und_autor(welt):
@@ -236,7 +226,7 @@ def test_auch_ein_zweites_mit_hindernis_zeigt_dass_noch_etwas_aussteht(welt):
     assert _verkauf(welt)[neu]["hinweis"] == TITEL_FEHLT
 
 
-def test_die_spaete_antwort_bringt_einen_grund_und_das_zweite_war_nie_in_der_liste(welt):
+def test_die_spaete_antwort_findet_die_vormerkung_und_das_zweite_war_nie_in_der_liste(welt):
     titel = _titel(welt)
     echt = welt.modell
     alt = _erstes_ungeprueft(welt, titel)
@@ -244,7 +234,7 @@ def test_die_spaete_antwort_bringt_einen_grund_und_das_zweite_war_nie_in_der_lis
     _verpacken(welt, neu, 2)
     welt.lauf()
     assert neu not in _gelistet(welt) | _verpackt(welt)
-    echt.einordnungen[titel] = _antwort(merkmale=["erstausgabe_moeglich"])
+    _vormerken(welt, alt, 3)
     welt.modell = echt
     welt.lauf()
     _nirgends(welt, neu)

@@ -123,13 +123,13 @@ def test_der_server_liest_das_ergebnis_richtig(
     speicher = SparkSpeicher(spark, kolophon_umgebung.katalog)
     welt = Welt(tmp_path / "ablage", kleiner_kasten, speicher=speicher, sammlung=sammlung)
     titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})
-    welt.modell.einordnungen[titel[0]] = {"gattung": None, "merkmale": [], "hinweise": [{
-        "art": "persoenlich", "grund": "Zettel im Buch", "beleg": "am Rücken", "sicherheit": 0.6}]}
     welt.lege_ab()
     welt.lauf()
     buecher = {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare")
                if e["gelesen_titel"]}
     gesperrt, frei = buecher[titel[0]], set(buecher.values()) - {buecher[titel[0]]}
+    welt.ereignis("vorgemerkt", {"exemplar": gesperrt, "art_des_werts": "persoenlich",
+                                 "grund": "Zettel im Buch"})
     for exemplar_titel, exemplar in sorted(buecher.items()):
         welt.ereignis("isbn_gescannt",
                       {"exemplar": exemplar, "isbn": nachgestellt.isbn_zu(exemplar_titel)})

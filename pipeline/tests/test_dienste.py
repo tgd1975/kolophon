@@ -53,6 +53,9 @@ def test_testkasten_laeuft_durch_und_ein_zweiter_lauf_aendert_nichts(
                                  "art_des_werts": "persoenlich", "grund": None})
     welt.lege_ab()
     welt.lauf()
+    buch = min(z["exemplar"] for z in welt.zeilen("exemplare"))
+    welt.ereignis("vorgemerkt", {"exemplar": buch, "art_des_werts": "persoenlich", "grund": None})
+    welt.lauf()
     vorher, stand = _inhalt(welt), welt.stand()
     for name in ("ki_antworten", "buchruecken", "exemplare", "ausgaben", "standorte",
                  "vorschlaege", "rueckmeldungen", "aenderungen", "verkauf", "besondere",

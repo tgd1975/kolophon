@@ -42,7 +42,7 @@ def lies(dienste: Dienste, sammlung: str) -> Ausstehend:
     offen = [e["daten"] for e in neu if haelt_zurueck(e)]
     return Ausstehend(
         frozenset(d["exemplar"] for d in offen if "exemplar" in d)
-        # Auf den neuen Fotos kann stehen, was das Buch besonders macht
+        # Was auf den neuen Fotos steht, gehört noch zur Einordnung
         | {exemplar for aufnahme, exemplar in nachfotos if aufnahme not in verarbeitet},
         frozenset(d["bild"] for d in offen if "bild" in d),
         frozenset(e["daten"]["exemplar"] for e in neu

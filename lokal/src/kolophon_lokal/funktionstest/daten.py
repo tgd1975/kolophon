@@ -15,7 +15,7 @@ SEITEN = ("vorderseite", "rueckseite", "impressum")
 def _antwort(**werte) -> dict:
     """Was das nachgestellte Modell auf einer Seite liest (contracts/ki/seite_lesen)."""
     leer = {"titel": None, "autoren": [], "verlag": None, "auflage": None, "erscheinungsjahr": None,
-            "druckjahr": None, "isbn_text": None, "widmung_handschriftlich": False, "sprache": None}
+            "druckjahr": None, "isbn_text": None, "sprache": None}
     return leer | werte
 
 
@@ -40,10 +40,6 @@ def erzeuge(ordner: Path) -> None:
     }
     buch = {"titel": TITEL, "autor": AUTOR, "isbn": ISBN, "seiten": antworten}
     (ordner / "buch" / "buch.json").write_text(json.dumps(buch, ensure_ascii=False), encoding="utf-8")
-    # Eine eigene Liste besonderer Bücher, damit nie die echte aus data/ gelesen wird
-    (ordner / "a").mkdir()
-    (ordner / "a" / "besondere.toml").write_text('[listen]\nthemen = ["Erfundenes Testthema"]\n',
-                                                 encoding="utf-8")
 
 
 def buecher(kasten: list[dict]) -> int:

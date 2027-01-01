@@ -133,6 +133,29 @@ class RegelnSichtTest {
         assertEquals(true, gesperrt(dochVerkaufen("geld"), gruende = emptyList()))
     }
 
+    /** Entschieden und ohne bekannten Grund, etwa nach einem alten Grund der KI: Dann hält nur die Entscheidung. */
+    @Test
+    fun dochVerkaufenGibtEinEntschiedenesBuchOhneGruendeSofortFrei() {
+        fun nach(
+            vararg arten: List<String>, gruende: List<BesonderesBuch> = emptyList(), vorher: String? = "behalten",
+        ) = Sicht.buecher(
+            listOf(meldung(1, vorgemerkt = true)),
+            (listOfNotNull(vorher?.let { Eingabe.EntscheidungBesonders(id(1), it, emptyList()) }) +
+                arten.map { Eingabe.EntscheidungBesonders(id(1), "doch_verkaufen", it) })
+                .mapIndexed { i, e -> eingabe(i, e) },
+            besondere = gruende,
+        ).getValue(id(1))
+
+        val frei = nach(emptyList())
+        assertEquals(false, frei.vorgemerkt)
+        assertEquals("doch_verkaufen", frei.entscheidung)
+        // Mit einem Grund, den die Freigabe nicht nennt, bleibt es gesperrt.
+        assertEquals(true, nach(emptyList(), gruende = listOf(besonders(1, "geld"))).unentschieden)
+        // Ohne Entscheidung davor oder mit einer Art, die hier niemand kennt, lässt es sich nicht prüfen.
+        assertEquals(true, nach(emptyList(), vorher = null).unentschieden)
+        assertEquals(true, nach(listOf("geld")).unentschieden)
+    }
+
     /** P11 */
     @Test
     fun abgegebeneBuecherStehenNichtMehrImPosteingang() {

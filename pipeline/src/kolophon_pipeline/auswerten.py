@@ -1,6 +1,4 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
-from collections.abc import Iterable
-from dataclasses import replace
 
 from kolophon_core.hinweise import gruende_von_hand
 from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben
@@ -40,13 +38,9 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
-    # Scheitert die Wahl nach einer lockeren Suche endgültig, gilt das Buch als nicht gefunden
-    if offen and not e.wahl_offen and e.wahl.locker and e.wahl.abfrage == "beantwortet":
-        e.wahl = replace(e.wahl, treffer=0)
 
 
-def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
-                   fruehere: Iterable[dict] = ()) -> list[KiAngabe]:
+def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:
     """Was Lesung, Katalog, Seiten und Einordnung sagen (`core`).
 
     Hat ein Mensch die Ausgabe bestätigt, sagt die Wahl der KI nichts mehr.
@@ -55,8 +49,7 @@ def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
     gewaehlt = None if e.wahl.gewaehlt is None or bestaetigt else e.wahl.kandidaten[e.wahl.gewaehlt]
     return ki_angaben(
         e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
-        treffer=e.wahl.treffer, widmung_gesehen=e.widmung_gesehen, einordnung=einordnung,
-        fruehere=fruehere)
+        einordnung=einordnung)
 
 
 def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -> None:
@@ -99,7 +92,7 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.verlauf = status_verlauf(e.ereignisse, start)
     e.angaben = sperrangaben(
         e.stand, e.verlauf.status, gruende_von_hand(e.ereignisse),
-        geprueft=False,  # Die Prüfung auf besondere Bücher macht `bewerten`
+        geprueft=False,  # Ob es eingeordnet ist, sagt `bewerten`
     )
     e.buch = buch_aus_angaben(e.kennung, ki, e.ereignisse)
 

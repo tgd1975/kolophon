@@ -12,7 +12,6 @@
     "erscheinungsjahr",
     "druckjahr",
     "isbn_text",
-    "widmung_handschriftlich",
     "sprache"
   ],
   "properties": {
@@ -23,7 +22,6 @@
     "erscheinungsjahr": { "type": ["integer", "null"] },
     "druckjahr": { "type": ["integer", "null"] },
     "isbn_text": { "description": "gedruckte ISBN, wie sie dasteht", "type": ["string", "null"], "maxLength": 500 },
-    "widmung_handschriftlich": { "description": "handschriftliche Widmung zu sehen", "type": ["boolean", "null"] },
     "sprache": { "description": "ISO 639-1, etwa de", "type": ["string", "null"], "maxLength": 500 }
   }
 }

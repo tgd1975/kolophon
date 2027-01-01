@@ -26,7 +26,7 @@ def _exemplar(e: Exemplar) -> dict:
         "breite_relativ": e.breite_relativ, "hoehe_relativ": e.hoehe_relativ,
         "signiert": signiert, "widmung": widmung,
         "gattung": e.buch.gattung, "merkmale": sorted(e.buch.merkmale),
-        "katalogtreffer": e.wahl.treffer,
+        "katalogtreffer": None,  # wird nicht mehr gezählt; die Spalte bleibt für ältere Sicherungen
     }
 
 

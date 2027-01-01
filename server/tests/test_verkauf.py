@@ -190,7 +190,7 @@ def nachfoto(welt, exemplar, abschliessen=True):
 
 
 def test_ein_unverarbeitetes_nachfoto_haelt_sein_buch_zurueck(welt, zwei):
-    """G5: Auf ihm kann stehen, was das Buch besonders macht."""
+    """G5: In ihm kann eine Vormerkung stecken."""
     aufnahme = nachfoto(welt, E1)
     assert in_listen(zwei) == [E2] == [e["exemplar"] for e in vorschlaege(zwei)["eintraege"]]
     # Verarbeitet, auch wenn es endgültig gescheitert ist: Dann gilt, was in den Tabellen steht
@@ -302,6 +302,13 @@ def test_besondere(welt):
     # solange ein Grund unentschieden ist, ist es das Buch
     assert (zwei["entscheidung"], zwei["entschieden"], zwei["notiz"]) == (None, None, None)
     assert {g["quelle"] for g in zwei["gruende"]} == {"regel", "hand"}
+
+
+def test_besondere_zweitexemplar_eines_ohne_angabe_vorgemerkten(welt):
+    """Seine Zeile stammt aus einer Regel und nennt keine Art."""
+    welt.tabellen.schreibe("probe-a", "besondere", grund("zwei", art="unbestimmt", sicherheit=1.0))
+    [buch] = welt.api().get("/v1/verkauf/besondere").json()["buecher"]
+    assert [(g["quelle"], g["art_des_werts"]) for g in buch["gruende"]] == [("regel", "unbestimmt")]
 
 
 @pytest.mark.parametrize("zuerst, zuletzt", [

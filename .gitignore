@@ -41,9 +41,9 @@
 !/apps/**/src/main/res/**/*.png
 !/apps/**/src/main/res/**/*.webp
 
-# Eigene Listen für besondere Bücher sind persönlich, auch als Kopie außerhalb von data/
+# Alte eigene Listen für besondere Bücher sind persönlich, auch als Kopie außerhalb von data/. Das Werkzeug liest sie
+# nicht mehr, sie können aber noch herumliegen
 besondere*.toml
-!/config/besondere.toml
 
 # Zugangsdaten
 # Auch Kopien wie prod.env.bak, .env~ oder „.env (Kopie)“, in jeder Schreibweise

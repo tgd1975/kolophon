@@ -65,20 +65,16 @@ def _pruefe_spark() -> None:
         raise Abgelehnt("Spark antwortet nicht. Läuft die lokale Umgebung?") from None
 
 
-def _einstellungen(befehl: str) -> einstellungen.Einstellungen:
-    env = dict(os.environ)
-    if befehl == "wiederherstellen":
-        # Die genannte Datei steckt in der Sicherung und darf erst dabei entstehen
-        env.pop("KOLOPHON_BESONDERE", None)
+def _einstellungen() -> einstellungen.Einstellungen:
     try:
-        return einstellungen.lesen(env)
+        return einstellungen.lesen()
     except einstellungen.Fehlt as fehler:
         raise Abgelehnt(f"Umgebung unvollständig, {fehler}. {_UMGEBUNG}") from None
 
 
-def anschluesse(befehl: str, melde):
+def anschluesse(melde):
     """Orte, Tabellen und Datenbank der Umgebung. Sagt, welche es ist."""
-    umgebung = _einstellungen(befehl)
+    umgebung = _einstellungen()
     _pruefe_spark()
     from kolophon_pipeline.speicher_spark import ohne_werte_im_protokoll
     from pyspark.sql import SparkSession
@@ -87,7 +83,7 @@ def anschluesse(befehl: str, melde):
 
     ohne_werte_im_protokoll()
     melde(f"Umgebung: Katalog {umgebung.katalog}, Bilder in {umgebung.bilder}")
-    orte = wo.Orte(Path(umgebung.bilder).resolve(), wo.besondere_datei(umgebung.bilder))
+    orte = wo.Orte(Path(umgebung.bilder).resolve())
     return orte, SparkTabellen(SparkSession.builder.getOrCreate(), umgebung.katalog), Datenbank()
 
 
@@ -103,11 +99,9 @@ def _ausfuehren(args) -> int:
             zeilen = sum(t["zeilen"] for t in verzeichnis["tabellen"].values())
             _sagen(f"{datei}: in Ordnung. Sammlung {verzeichnis['sammlung']} vom "
                    f"{verzeichnis['erstellt']}, {len(verzeichnis['eintraege'])} Einträge, "
-                   f"{len(verzeichnis['tabellen'])} Tabellen mit {zeilen} Zeilen, "
-                   f"{'mit' if 'eigene/besondere.toml' in verzeichnis['eintraege'] else 'ohne'} "
-                   "eigene Listen.")
+                   f"{len(verzeichnis['tabellen'])} Tabellen mit {zeilen} Zeilen.")
         return 0
-    orte, tabellen, datenbank = anschluesse(args.befehl, _sagen)
+    orte, tabellen, datenbank = anschluesse(_sagen)
     if args.befehl == "sichern":
         sichern.pruefe_ziel(args.ziel.resolve())  # vor der Frage nach dem Passwort
         datei = sichern.sichere(args.sammlung, orte, tabellen, datenbank, args.ziel, _passwort(neu=True),

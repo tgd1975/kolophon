@@ -120,24 +120,7 @@ def _anhaltbar(modell, ordner: Path) -> None:
 
 
 def _kataloge(nachgestellt, kasten: list, buch: dict):
-    """Je Titel zwei Ausgaben: Mit nur einer gälte nach config/schwellen.toml jedes Buch als
-    selten und wäre gesperrt."""
-
-    class Kataloge(nachgestellt.Kataloge):
-        def __call__(self, url):
-            status, text = super().__call__(url)
-            if "openlibrary.org" not in url or "isbn=" in url:
-                return status, text
-            antwort = json.loads(text)
-            for werk in list(antwort["docs"]):
-                zweite = json.loads(json.dumps(werk))
-                ausgabe = zweite["editions"]["docs"][0]
-                ausgabe.update(key=ausgabe["key"] + "9", publisher=["Zweiter erfundener Verlag"],
-                               isbn=[nachgestellt.isbn_zu(werk["title"] + " (zweite Ausgabe)")])
-                antwort["docs"].append(zweite)
-            return status, json.dumps(antwort, ensure_ascii=False)
-
-    kataloge = Kataloge(kasten)
+    kataloge = nachgestellt.Kataloge(kasten)
     kataloge.buecher[buch["titel"]] = {"titel": buch["titel"], "autor": buch["autor"],
                                        "sprache": "de"}
     return kataloge

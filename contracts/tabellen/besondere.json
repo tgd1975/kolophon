@@ -1,7 +1,7 @@
 {
   "name": "besondere",
   "schicht": "gold_verkauf",
-  "beschreibung": "Ein Eintrag je Grund. Er wird nie gelöscht. Kein Geldwert.",
+  "beschreibung": "Ein Eintrag je Grund, den ein Mensch genannt hat, auch über ein zweites Exemplar. Ein Eintrag von Hand wird nie gelöscht. Kein Geldwert.",
   "schluessel": [
     "exemplar",
     "quelle",
@@ -10,12 +10,12 @@
   "anhaengen": false,
   "spalten": [
     {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
-    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "regel, ki, hand"},
-    {"name": "ausloeser", "typ": "STRING", "pflicht": true, "beschreibung": "regel: Art und feste Kennung der Regel, beim zweiten Exemplar `<art>/zweitexemplar/<Gegenstück>`; ki: KI-Antwort und Platz darin; hand: Ereignis"},
+    {"name": "quelle", "typ": "STRING", "pflicht": true, "beschreibung": "hand; regel: nur noch zweites Exemplar"},
+    {"name": "ausloeser", "typ": "STRING", "pflicht": true, "beschreibung": "hand: Ereignis; zweites Exemplar: `<art>/zweitexemplar/<Gegenstück>`"},
     {"name": "art_des_werts", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/WertArt"},
     {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit der Eingabe (Abschluss oder Ereignis), aus der der Grund zuerst folgte"},
-    {"name": "grund", "typ": "STRING", "pflicht": false, "beschreibung": "Grund; bei regel und ki Pflicht"},
-    {"name": "beleg", "typ": "STRING", "pflicht": false, "beschreibung": "Beleg; bei regel und ki Pflicht"},
+    {"name": "grund", "typ": "STRING", "pflicht": false, "beschreibung": "Grund; bei regel Pflicht"},
+    {"name": "beleg", "typ": "STRING", "pflicht": false, "beschreibung": "Beleg; bei regel Pflicht"},
     {"name": "sicherheit", "typ": "DOUBLE", "pflicht": false, "beschreibung": "0 bis 1"},
     {"name": "entscheidung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Entscheidung, wenn sie diesen Grund deckt; sonst leer"},
     {"name": "entschieden", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "Zeit der Entscheidung"},

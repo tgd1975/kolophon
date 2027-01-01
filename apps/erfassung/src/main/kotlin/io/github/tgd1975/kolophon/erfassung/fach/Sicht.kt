@@ -271,16 +271,19 @@ object Sicht {
 
     /**
      * doch_verkaufen gilt nur für die genannten Arten. Deckt es nicht alle bekannten Gründe, bleibt
-     * das Buch gesperrt und unentschieden; sind keine bekannt, lässt sich das nicht prüfen.
+     * das Buch gesperrt und unentschieden; sind keine bekannt, lässt sich das nicht prüfen. Anders bei
+     * einem schon entschiedenen Buch: Eine Freigabe ohne Arten bietet der Dialog erst an, wenn die Liste
+     * der Besonderen keine Gründe nennt, dann hält nur noch die Entscheidung.
      */
     private fun entschieden(buch: Buch, daten: JsonObject): Buch {
         val entscheidung = daten.text("entscheidung")
         if (entscheidung != "doch_verkaufen") return buch.copy(entscheidung = entscheidung, vorgemerkt = true)
         val genannt = (daten["arten"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty().toSet()
         val gedeckt = buch.gruende.isNotEmpty() && genannt.containsAll(buch.gruende)
+        val nurEntschieden = buch.entscheidung != null && buch.gruende.isEmpty() && genannt.isEmpty()
         return when {
             !buch.vorgemerkt -> buch.copy(entscheidung = entscheidung)
-            gedeckt -> buch.copy(entscheidung = entscheidung, vorgemerkt = false)
+            gedeckt || nurEntschieden -> buch.copy(entscheidung = entscheidung, vorgemerkt = false)
             else -> buch.copy(entscheidung = null)
         }
     }

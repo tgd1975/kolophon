@@ -380,9 +380,9 @@ def test_bloecke_hoechstens_hundert():
         isbn_listen([posten(1)], 101)
 
 
-def test_ohne_pruefung_auf_besondere_buecher_geht_nichts_in_den_verkauf():
+def test_ohne_einordnung_geht_nichts_in_den_verkauf():
     freigabe = verkaufsfreigabe(sperre(Status.VERKAUFEN, geprueft=False))
-    assert not freigabe.darf and freigabe.grund == "Prüfung auf besondere Bücher steht aus"
+    assert not freigabe.darf and freigabe.grund == "Einordnung steht aus"
     assert isbn_listen([posten(1, geprueft=False)], 100) == ()
     # Die Zuordnung bleibt bestehen und wirkt später: kein Grund für den Server
     assert ablehnungsgrund("paket_zugeordnet", {"paket": "P1"}, sperre(geprueft=False)) is None

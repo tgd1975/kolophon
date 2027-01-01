@@ -51,14 +51,6 @@ def test_jahre():
     assert (vertragsfelder._JAHRE[0], vertragsfelder._JAHRE[-1]) == (jahr["minimum"], jahr["maximum"])
 
 
-def test_arten_und_textlaenge_der_ki():
-    hinweis = vertrag("ki/buch_einordnen.schema.json")["properties"]["hinweise"]["items"]["properties"]
-    assert set(hinweise._ARTEN_DER_KI) == set(hinweis["art"]["enum"])
-    for feld in ("grund", "beleg"):
-        assert hinweise._HOECHSTENS_ZEICHEN == hinweis[feld]["maxLength"]
-    assert hinweise._HOECHSTENS_ZEICHEN == defs("Text")["maxLength"]
-
-
 def test_hindernisse(verkaufsregeln):
     """Eine App erkennt ein Hindernis am Text: Er steht im Vertrag, und keine Regel sagt ihn."""
     hindernisse = vertrag("api/schema.json")["$defs"]["Hindernis"]["enum"]

@@ -74,7 +74,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 - **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Finde-Antwort (`ki_antwort_finden`) höchstens ein Fund je Exemplar. Die Antworten werden in der Reihenfolge von `gefunden` zugeordnet, bei Gleichstand nach Kennung. Erst sonst wird zwischen Bildern zusammengeführt oder neu angelegt. Die Kennung folgt aus dem ältesten Fund, ohne Fund (Buchaufnahme, ISBN-Scan mit Standort) aus Aufnahme oder Ereignis. Ein neuer Prompt entfernt kein Exemplar.
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
 - **Gedrehte Lesung:** Bleibt die erste Lesung eines Rückens leer, wird er um 180° gedreht noch einmal gelesen. Die `eingabe` dieser Lesung ist die Prüfsumme (SHA-256) aus der Prüfsumme des Ausschnitts und dem Zusatz `gewendet`, unabhängig davon, wie das gedrehte Bild gerechnet wird.
-- **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. So finden sich auch die Antworten zu früheren Angaben, deren Gründe bleiben.
+- **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. An dieser Form hängt, dass gespeicherte Antworten wiedergefunden werden.
 - **Scan am Regal** (`isbn_gescannt` mit `standort`): Er gehört zu einem Exemplar am selben Standort ohne gültigen Scan, dessen geltende ISBN die gescannte ist. Geltend heißt: mit bestätigter Ausgabe, Korrekturen und geändertem Standort; verglichen werden der Kasten, dazu Raum, Boden, Reihe und Position, soweit genannt. Passt keines, bleibt der Scan offen, solange am Kasten eine Aufnahme wartet oder bei einem Buch dort ohne Scan eine Abfrage oder Wahl aussteht; sonst legt er ein Exemplar an (zu vorgemerkten Büchern: „Zweites Exemplar“ unter „Besondere Bücher und Sperre“). Eine getroffene Zuordnung steht in `korrekturen` (`feld: isbn_gescannt`) und bleibt. Kommt das Foto erst danach, bleiben beide Exemplare; verschmolzen wird nichts.
 
 ## Ereignisse
@@ -102,7 +102,9 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 
 ## Besondere Bücher und Sperre
 
-Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus der er folgt. Er verschwindet nie von selbst. Nennt die KI beim erneuten Fragen denselben Grund (Art und Text) noch einmal, kommt keine Zeile dazu. Ein Exemplar ist **gesperrt**, solange einer seiner Gründe nicht `doch_verkaufen` trägt: in keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg. **Unentschieden** ist es, solange einer gar keine Entscheidung trägt.
+Nur ein Mensch merkt vor: mit `vorgemerkt`, unmittelbar oder über ein zweites Exemplar. Weder Regeln noch KI, Katalogtreffer oder Listen sperren ein Buch.
+
+Jeder Grund ist eine Zeile in `besondere`, mit dem `zeitpunkt` der Eingabe, aus der er folgt. Er verschwindet nie von selbst. Ausgenommen sind Zeilen, die Regeln und KI früher geschrieben haben (`quelle: ki`, `quelle: regel` ohne zweites Exemplar, und die vom zweiten Exemplar übernommenen, sofern ihre Art weder `unbestimmt` ist noch beim Gegenstück von Hand steht): Der nächste Lauf der Pipeline entfernt sie, getroffene Entscheidungen gelten weiter. Gespeicherte KI-Antworten früherer Prompt-Versionen bleiben unverändert; was sie mehr nennen (`hinweise`, `widmung_handschriftlich`, die Merkmale `sammlung` und `erstausgabe_moeglich`), wird nicht mehr gelesen. Ein Exemplar ist **gesperrt**, solange einer seiner Gründe nicht `doch_verkaufen` trägt: in keiner ISBN-Liste, keinem Paket, ohne Verkaufsweg. **Unentschieden** ist es, solange einer gar keine Entscheidung trägt.
 
 - `behalten`, `familie`, `archiv_bibliothek` und `antiquariat` gelten für das ganze Buch.
 - `doch_verkaufen` nennt in `arten` (Pflicht) die Arten aller angezeigten Gründe und gilt für Gründe dieser Arten, auch spätere.
@@ -145,7 +147,7 @@ Bei einem `bild` trifft das jedes Exemplar, dessen `verkauf.bilder` es nennt. Be
 
 Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pipeline schreibt diese Zeile erst, nachdem `verkauf`, `isbn_listen`, `pakete` und `besondere` es berücksichtigen, auch wenn ein jüngeres Ereignis es überholt hat; der Server liest `verarbeitet` vor diesen Tabellen. Für ein Nachfoto steht dort die Kennung der Aufnahme: sobald alle seine Bilder fertig sind, auch endgültig gescheiterte, oder die Aufnahme abgelegt ist. Nennt eine abgelegte Datei kein Exemplar mehr, trägt die Pipeline die Kennung aus ihrem Namen ein: Welches Buch es war, weiß nur der Server, und er soll es nicht für immer ausblenden.
 
-**Sperre aus Regel oder KI:** Zu ihr gibt es kein Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Herausnehmen darf und soll sie vorher; eingetragen wird erst nach `verkauf`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
+**Sperre über ein zweites Exemplar:** Zu ihr gibt es kein eigenes Ereignis, sie muss auch während eines Laufs und nach einem Abbruch halten. Die Pipeline schreibt `verkauf` vor `isbn_listen` und `pakete`. Herausnehmen darf und soll sie vorher; eingetragen wird erst nach `verkauf`. Der Server liest umgekehrt, `verkauf` zuletzt, und zeigt einen Eintrag aus Listen und Paketen nur, wenn das Exemplar in `verkauf` steht und dort `zurueckgehalten` falsch ist.
 
 **Zweites Exemplar:** Ein gesperrtes Buch kann noch einmal im Bestand stehen, vor allem weil beim Scan am Regal der falsche Standort eingestellt ist. Dann bekommt das andere Exemplar Gründe mit `quelle: regel`.
 
@@ -156,6 +158,9 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
   - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
 - **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
+- **Ausnahme nach dem Entfernen alter Gründe:** Hält am Gegenstück nur noch die Entscheidung zu einem früheren Grund
+  aus Regel oder KI, ist dessen Art nicht mehr bekannt: Das zweite Exemplar bekommt `unbestimmt` und ist wieder
+  gesperrt, auch wenn es zum alten Grund schon `doch_verkaufen` trug.
 - **Zeilen:** je Gegenstück und Art seiner Gründe (ohne Gründe `unbestimmt`) eine, `ausloeser` `<art>/zweitexemplar/<exemplar>`. Der Text nennt Kasten, Boden und Titel des Gegenstücks. Gesperrt, entschieden und freigegeben wird wie bei jedem Grund.
 - **Warten:** Solange zu einem gleichen Buch (dieselbe Regel) die Prüfung aussteht, gilt auch dieses Exemplar als noch nicht geprüft, ohne Zeile in `besondere`, auch wenn das andere schon `doch_verkaufen` trägt. Es zählt nur der eigene Prüfstand des anderen, nie sein Warten. Auf ein Buch mit Hindernis wird nicht gewartet.
 - **Bis zum Lauf:** Ein Ereignis oder Nachfoto zum ersten Buch hält der Server nur für dieses zurück. Das zweite fällt erst mit dem Lauf heraus, der es verarbeitet.
@@ -165,7 +170,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 ## Verkauf
 
 - **Status:** Solange kein Mensch einen gesetzt hat, folgt er dem Verkaufsweg.
-- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn die Prüfung auf besondere Bücher samt `buch_einordnen` gelaufen ist; bis dahin sagt `hinweis` in `verkauf`, dass sie aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist. Nicht gelaufen ist sie auch, solange hochgeladene Fotos zu dem Buch nicht verarbeitet sind.
+- **ISBN-Listen** enthalten nur gescannte ISBNs (`isbn_gescannt` oder Barcode einer Buchaufnahme) von Büchern mit Status `verkaufen`, nicht gesperrt und ohne gemeldetes Ankaufsergebnis. Leert oder ändert ein Mensch die ISBN nach dem Scan, zählt der Scan nicht mehr; eine bestätigte Ausgabe ändert daran nichts. Ein Buch kommt erst hinein, wenn es mit `buch_einordnen` eingeordnet ist (geprüft); bis dahin sagt `hinweis` in `verkauf`, dass die Einordnung aussteht. Für `pakete` gilt dasselbe: Die Zuordnung bleibt bestehen und wirkt, sobald die Prüfung gelaufen ist. Nicht gelaufen ist sie auch, solange hochgeladene Fotos zu dem Buch nicht verarbeitet sind.
 - **Hindernisse:** Löst sich das durch Warten nicht, sagt `hinweis`, was zu tun ist: Es ist kein Titel bekannt, es kam nie eine brauchbare Antwort, das Rückenbild lässt sich nicht öffnen, oder ein Foto des Buchs (ein Nachfoto oder eine Seite der ersten Einzelaufnahme) ist endgültig gescheitert. Ein späteres gelungenes Foto hebt das nicht auf. Eine App erkennt ein Hindernis an zwei Texten (`Hindernis` in `api/schema.json`): Ist `hinweis` genau einer dieser Texte, kann ein Mensch das Buch freigeben; „Titel eintragen“ löst sich auch durch eine Korrektur des Titels. Jeden anderen Text zeigt die App nur an. Solange etwas aussteht, steht keiner der beiden dort. Ist zum Buch mit `behalten`, `familie`, `archiv_bibliothek` oder `antiquariat` entschieden, ist `hinweis` leer.
 - **Freigabe ohne Prüfung:** Bei einem Hindernis ersetzt `entscheidung_besonders` mit `doch_verkaufen` die Prüfung. Die App bietet das nur bei `status` `offen` oder `verkaufen` und `zurueckgehalten` falsch an, sonst führt der Weg über die Gründe. `arten` nennt wie immer die Arten aller Gründe des Buchs aus `besondere` und ist leer, wenn es keine hat. Die Liste zeigt das Ergebnis nach dem nächsten Lauf der Pipeline. Solange die Antwort der KI aussteht, ersetzt nichts die Prüfung; eine Entscheidung, die während des Wartens getroffen wurde, gilt, sobald die Antwort da und unbrauchbar ist.
 - **Verfall der Freigabe:** Sie gilt nur, wenn sie jünger ist als die letzte Änderung am Buch, danach braucht es eine neue. Eine Änderung ist
@@ -174,7 +179,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - ein ISBN-Scan mit einer anderen ISBN als der Scan davor,
   - eine andere bestätigte Ausgabe als die davor.
 
-  Der erste Scan und die erste bestätigte Ausgabe heben nichts auf: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand. Gründe aus Regeln und KI sperren weiterhin. Verglichen wird ein Scan nur mit dem vorigen Scan, eine bestätigte Ausgabe nur mit der vorigen bestätigten Ausgabe; was die KI las oder der Katalog nannte, zählt nicht. Es zählt die Zeit des Geräts (`zeitpunkt`, `abgeschlossen`), nicht `empfangen` und nicht die Reihenfolge des Eintreffens.
+  Der erste Scan und die erste bestätigte Ausgabe heben nichts auf: „scannen“ steht erst nach der Freigabe da, und dabei hält man das Buch in der Hand. Die Gründe eines zweiten Exemplars sperren weiterhin. Verglichen wird ein Scan nur mit dem vorigen Scan, eine bestätigte Ausgabe nur mit der vorigen bestätigten Ausgabe; was die KI las oder der Katalog nannte, zählt nicht. Es zählt die Zeit des Geräts (`zeitpunkt`, `abgeschlossen`), nicht `empfangen` und nicht die Reihenfolge des Eintreffens.
 - Eine leer gewordene Liste entfällt in der Antwort.
 - **Reihenfolge** von Listen und Vorschlägen: Kasten, Boden, Reihe, Position, Kennung des Exemplars; Leeres zuerst.
 
@@ -184,7 +189,6 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 - Zeiten sind echte Tage; die Prüfziffer der ISBN stimmt; der Status passt zum Zweck der Sammlung.
 - `buchruecken_finden`: Der Rahmen liegt im Bild (`x + breite` und `y + hoehe` höchstens 1). Ragt er nur wenig hinaus (Grenze in `config/`), endet er am Bildrand; die Rohantwort bleibt unverändert. Je Foto gibt es höchstens so viele Funde, wie `config/` erlaubt. Sonst ist die Antwort ungültig.
 - `ausgabe_waehlen`: `index` ist kleiner als die Länge der Liste.
-- `buch_einordnen`: Geldbeträge in `grund` und `beleg` werden gestrichen.
 - Jahre außerhalb von 1000 bis 2100 aus Katalog oder KI gelten als leer.
 - Die Zeilenschemas der Tabellen (`tabellen/<Name>`) prüfen nur Spalten und Typen; erlaubte Werte und Kennungen prüft die Pipeline.
 

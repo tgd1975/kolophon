@@ -18,7 +18,7 @@ from .vormerkung import (
 )
 
 
-PRUEFUNG_AUSSTEHT = "Prüfung auf besondere Bücher steht aus"
+PRUEFUNG_AUSSTEHT = "Einordnung steht aus"
 # Was ein Mensch in diesen Feldern ändert, ändert nichts daran, was über das Buch bekannt ist
 _NICHT_AM_BUCH = frozenset(
     {"entscheidung", "vorgemerkt", "status", "standort", "paket", "angenommen", "freigegeben"})
@@ -33,7 +33,7 @@ class Sperrangaben:
     # `ablehnungsgrund` verträgt ihn.
     status: Status
     gruende: tuple[Grund, ...]  # alle zu diesem Exemplar, `hinweise.alle_gruende`
-    # Regeln, Reihen und `buch_einordnen` sind für dieses Exemplar gelaufen
+    # `buch_einordnen` ist für dieses Exemplar gelaufen, `hinweise.pruefstand`
     geprueft: bool = field(kw_only=True)
     vorgemerkt_um: datetime | None = None  # von Hand vorgemerkt
     entscheidung: Entscheidung | None = None

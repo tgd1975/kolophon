@@ -89,7 +89,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
-- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum. Auch Widmungen lassen sich so festhalten.
+- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN bittet die App darum. Auch Widmungen lassen sich so festhalten.
 - **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
 
 ### Prüfen
@@ -162,7 +162,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
 | Gold Verkauf | `verkauf` | Verkaufsweg mit Begründung, Sperre, Paket, angenommen ja/nein |
 | Gold Verkauf | `isbn_listen`, `pakete`, `kennzahlen` | Listen in Blöcken zu 100, Paketzuordnung, Stand der Kennzahlen |
-| Gold Verkauf | `besondere` | Art des Werts, Begründung mit Beleg, Sicherheit, deine Entscheidung |
+| Gold Verkauf | `besondere` | Art des Werts, Grund, deine Entscheidung |
 | Gold Bibliothek | `bibliothek` | Suchindex und Regalansicht aller Bücher |
 | Technik | `auftraege` | Stand je Foto: Schritt, Versuche, Fehler |
 | Technik | `rueckmeldungen`, `aenderungen` | nummerierte Einträge für Posteingang und Abgleich |
@@ -228,7 +228,7 @@ Jede Endanwendung arbeitet mit ihrer eigenen Sammlung.
 | Am Ende | als Ganzes sichern oder löschen | bleibt |
 
 - **Kein Vergleich über Sammlungen hinweg:** Suche, Dubletten, Inventur und Kennzahlen gelten immer für genau eine Sammlung.
-- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg und wird zugleich auf besonderen Wert geprüft. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
+- **Direkt in die Verkaufsanalyse:** Jedes beim Auflösen erfasste Buch bekommt ohne Vorauswahl einen Verkaufsweg. Nimmst du eines heraus, setzt du es auf „entnommen“, dann fällt es aus der Analyse.
 - **Schutz vor Verwechslung:** Die Erfassungs-App zeigt die aktive Sammlung immer groß an. Jedes QR-Etikett enthält die Sammlung; passt es nicht zur aktiven, fragt die App nach, bevor sie speichert.
 - **Abgegebene Bücher:** Sie verschwinden aus der Ansicht. Es gibt kein Archiv mit Käufern oder Preisen, nur einen Vermerk, damit eine Inventur sie nicht als fehlend meldet. Verleih ist nicht vorgesehen.
 
@@ -312,7 +312,7 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 | --- | --- |
 | ISBN wahrscheinlich, neueres Sach- oder Fachbuch | scannen, dann momox, rebuy oder Studibuch |
 | ISBN wahrscheinlich, Belletristik | scannen; bei schwachem Preis Bookbot |
-| Älter als etwa 1970, Kunstband, Sammlung, Erstausgabe möglich | Antiquariat ansehen lassen |
+| Älter als etwa 1970, Kunstband | Antiquariat ansehen lassen |
 | Altes Lexikon, Buchclub-Ausgabe, sichtbar beschädigt | spenden oder Altpapier |
 | Fremdsprachig mit ISBN | wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen |
 | Fremdsprachig ohne ISBN, etwa ältere sowjetische Ausgaben | Antiquariat mit passendem Schwerpunkt, sonst spenden |
@@ -321,27 +321,16 @@ Es gilt die erste passende Regel. Annahmen bis zum Pilot:
 
 - Ein Lexikon gilt als alt, wenn es vor 1970 erschienen ist.
 - Was angesehen werden soll, geht vor: Ein beschädigter Kunstband oder ein beschädigtes altes Buch kommt zuerst zum Antiquariat. Ein beschädigtes neueres Buch ohne ISBN wird gespendet.
-- Solange du keinen Status gesetzt hast, folgt er dem Weg. In eine ISBN-Liste kommen nur Bücher mit Status „verkaufen“, für die noch kein Ankäufer geantwortet hat. In Liste und Paket kommt ein Buch erst, wenn es auf besonderen Wert geprüft ist.
-- Abgegeben bleibt abgegeben: Ein später geänderter Weg oder ein neuer Hinweis nimmt nichts davon zurück. Nur du selbst kannst es zurücknehmen, und nur auf „offen“.
+- Solange du keinen Status gesetzt hast, folgt er dem Weg. In eine ISBN-Liste kommen nur Bücher mit Status „verkaufen“, für die noch kein Ankäufer geantwortet hat. In Liste und Paket kommt ein Buch erst, wenn es eingeordnet ist: Titel bekannt, Kataloge gefragt, Gattung und Merkmale geliefert.
+- Abgegeben bleibt abgegeben: Ein später geänderter Weg oder eine neue Vormerkung nimmt nichts davon zurück. Nur du selbst kannst es zurücknehmen, und nur auf „offen“.
 
 ### Besondere Bücher
 
-Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entsteht aus denselben Daten wie die Verkaufsanalyse, nennt zu jedem Buch den Grund und wartet auf deine Entscheidung.
+Manche Bücher sind mehr als ihr Ankaufspreis. Welche das sind, entscheidest allein du: Kolophon stuft kein Buch von selbst als besonders ein, weder nach Regeln noch durch die KI, die Kataloge oder eine eigene Liste.
 
-| Art des Werts | Hinweise | Woran erkennbar |
-| --- | --- | --- |
-| Persönlich | Widmung, Name, Notizen, eingelegte Briefe oder Fotos | nur im aufgeschlagenen Buch |
-| Bibliophil | Erstausgabe, signiert, nummeriert, besonderer Einband, bekannte Illustratoren | teils am Rücken, sicher erst im Impressum |
-| Historisch | hohes Alter, Exil- oder Untergrunddruck, Zeitdokument | Jahr, Verlag, Ort |
-| Regional oder thematisch | Ortsgeschichte, Fachgebiete deiner Wahl | Titel, Thema |
-| Selten | wenige oder keine Treffer in den Katalogen | Katalogabfrage; kann auch ein Lesefehler sein |
-| Zusammenhang | vollständige Reihe, Werkausgabe, Sammlung zu einem Thema | Nachbarn im Regal |
-| Geld | Antiquariat zahlt vermutlich mehr als ein Ankäufer | Vergleichsangebote, von Hand geprüft |
-
-1. **Vormerken:** Regeln und Mistral schlagen Bücher vor, jeweils mit Grund und Beleg. Eine Punktzahl allein reicht nicht, und einen Geldwert schätzt die KI nicht.
+1. **Vormerken:** Fällt dir beim Fotografieren oder Durchsehen etwas auf, genügt ein Tipp. Dazu kannst du die Art des Werts nennen (persönlich, bibliophil, historisch, regional oder thematisch, selten, Zusammenhang, Geld) oder sie offen lassen.
 2. **Zurückhalten:** Ein vorgemerktes Buch kommt in keine ISBN-Liste und kein Paket, bis du entschieden hast.
-3. **Ansehen:** Die App zeigt die Liste nach Kasten und Boden sortiert. Du nimmst das Buch heraus, schlägst es auf und fotografierst Impressum, Widmung oder Beilagen.
-4. **Entscheiden:** behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
+3. **Entscheiden:** Die App zeigt die vorgemerkten Bücher nach Kasten und Boden sortiert: behalten, in der Familie weitergeben, Antiquariat, Archiv oder Bibliothek anbieten, doch verkaufen.
 
 | Entscheidung | Status | Verkauf |
 | --- | --- | --- |
@@ -352,11 +341,8 @@ Eine eigene Liste sammelt Bücher, die mehr sind als ihr Ankaufspreis. Sie entst
 
 - **Doch verkaufen** gilt nur für die Arten der Gründe, die du dabei gesehen hast. Kommt später eine andere Art dazu oder merkst du das Buch noch einmal vor, ist es wieder gesperrt.
 - **Nur ein Mensch entscheidet:** Keine Antwort der KI hebt eine Sperre auf. Ein schon abgegebenes Buch bleibt abgegeben.
-- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor, etwa wenn beim Scan am Regal der falsche Standort eingestellt ist und ein zweiter Eintrag entsteht. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch auf besonderen Wert geprüft wird, wartet auch dieses.
-
-- **Selbst vormerken:** Fällt dir beim Fotografieren etwas auf, genügt ein Tipp. Dein Eintrag schlägt jede Regel.
+- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor, etwa wenn beim Scan am Regal der falsche Standort eingestellt ist und ein zweiter Eintrag entsteht. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch nicht eingeordnet ist, wartet auch dieses.
 - **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
-- **Kontrolle:** 50 zufällige, nicht vorgemerkte Bücher werden von Hand geprüft. Findet sich darunter etwas Besonderes, sind die Regeln zu eng.
 - **Als Erinnerung:** Die Liste lässt sich mit Fotos und Begründungen als PDF sichern, auch wenn die Bücher weg sind.
 
 ## Reports auf Databricks
@@ -527,11 +513,10 @@ Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Biblio
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
 2. Welche Kataloge eignen sich für Russisch und Spanisch?
 3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
-4. Welche Themen, Orte, Namen oder Autoren machen ein Buch besonders?
-5. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
-6. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
-7. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
-8. Welche Lizenz soll gelten?
-9. Umfasst das MVP nur Erfassung und Verkauf, oder gehört ein Teil der Bibliothek dazu?
-10. Wird schon in Phase 1 wirklich verkauft, oder erst nach der Übertragung?
-11. Wie streng sind die Schwellen im Pilot? Bei 20 Büchern je Sprache ist jeder Fehler schon fünf Prozentpunkte wert, „höchstens 2 % erfunden“ heißt dort also: keiner.
+4. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
+5. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
+6. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?
+7. Welche Lizenz soll gelten?
+8. Umfasst das MVP nur Erfassung und Verkauf, oder gehört ein Teil der Bibliothek dazu?
+9. Wird schon in Phase 1 wirklich verkauft, oder erst nach der Übertragung?
+10. Wie streng sind die Schwellen im Pilot? Bei 20 Büchern je Sprache ist jeder Fehler schon fünf Prozentpunkte wert, „höchstens 2 % erfunden“ heißt dort also: keiner.

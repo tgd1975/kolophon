@@ -88,7 +88,7 @@ def status_verlauf(
 ) -> Verlauf:
     """Status eines Exemplars aus seinen Ereignissen, in der Reihenfolge ihrer Zeitpunkte.
 
-    Zählt die Felder "status", "entscheidung" und "vorgemerkt". Hinweise aus Regeln und KI
+    Zählt die Felder "status", "entscheidung" und "vorgemerkt". Die Zeilen in `besondere`
     zählen hier nicht: Sie wirken nie rückwirkend auf das, was ein Mensch schon getan hat
     (die Sperre selbst: `sperre.status_mit_sperre`). `weg` ist der Verkaufsweg für die
     Entscheidung „doch verkaufen“.

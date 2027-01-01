@@ -13,8 +13,6 @@ class Schwellen:
     antiquariat_vor_jahr: int
     lexikon_alt_vor_jahr: int
     isbn_wahrscheinlich_ab_jahr: int
-    historisch_vor_jahr: int
-    selten_hoechstens_treffer: int
     sicher_ab_sicherheit: float
     titel_je_sprache: int
     falsche_titel_hoechstens: int

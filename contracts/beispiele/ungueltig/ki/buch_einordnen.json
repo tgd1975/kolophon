@@ -1,15 +1,7 @@
 {
   "gattung": "belletristik",
   "merkmale": [
-    "erstausgabe_moeglich"
+    "buchclub"
   ],
-  "hinweise": [
-    {
-      "art": "bibliophil",
-      "grund": "Erstausgabe möglich",
-      "beleg": "Jahr und Verlag auf dem Rücken",
-      "sicherheit": 0.4,
-      "wert_eur": 50
-    }
-  ]
+  "hinweise": []
 }

@@ -1,4 +1,4 @@
-"""Gattung, Merkmale und Hinweise auf besonderen Wert: je Buch eine Frage an das Modell.
+"""Gattung und Merkmale für den Verkaufsweg: je Buch eine Frage an das Modell.
 
 Die Antwort steht in Bronze (`ki_antworten`). Tageslimit, Wiederholung und Warten gelten wie
 bei den anderen Aufgaben. Die Bibliothek verkauft nichts und fragt nicht.

@@ -110,7 +110,7 @@ Die Pipeline ist ein fester Workflow. Anthropic [empfiehlt](https://www.anthropi
 | Buchrücken finden und lesen | einzelner Modellaufruf | klare Aufgabe, festes Antwortschema |
 | Katalog abfragen | normaler Code | keine KI nötig |
 | Ausgabe wählen | Modellaufruf mit geschlossener Liste | Modell kann nichts erfinden |
-| Buch einordnen | einzelner Modellaufruf | Gattung, Merkmale und Hinweise in festem Schema; kein Geldwert |
+| Buch einordnen | einzelner Modellaufruf | Gattung und Merkmale in festem Schema, für den Verkaufsweg |
 | Schwierige Fälle | Agent mit Katalogsuche als Werkzeug | Suchweg ist je Buch anders |
 | Verkaufsweg | Regeln aus der Konfiguration | nachvollziehbar und leicht änderbar |
 
@@ -244,7 +244,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 10 | Natives DSM-Paket in Go mit SQLite | NAS unterstützt keine Container; ein Programm ohne weitere Abhängigkeiten | Container, Python auf dem NAS |
 | 11 | Jede Sammlung ist ein eigener Datensatz mit eigenem Gold-Layer | keine Vermischung, als Ganzes sicherbar und löschbar | gemeinsame Tabellen mit einer Spalte „Sammlung“ |
 | 12 | Austausch mit BOOKcook über Dateien und Profile | keine dokumentierte Schnittstelle; Felder lassen sich dort umbenennen | direkter Zugriff auf die BOOKcook-Datenbank |
-| 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatische Entscheidung nach Punktzahl |
+| 13 | Besondere Bücher sperren den Verkauf, bis ein Mensch entscheidet | ein verkauftes Buch kommt nicht zurück | Hinweis ohne Sperre, automatisches Einstufen durch Regeln oder KI |
 | 14 | MVP zuerst lokal, dann Übertragung in die Cloud | schnell und ohne Kontingente entwickeln, derselbe Code im Ziel | gleich in der Cloud, Databricks Connect, lokal nur SQLite oder DuckDB |
 | 15 | Server übergibt an die Pipeline über Dateien, zurück über Tabellen; vorerst kein schneller Weg | gleich in beiden Umgebungen, nur eine Stelle rechnet | schneller Weg im Server, Zugriff auf die Server-Datenbank, Server schreibt Bronze |
 
