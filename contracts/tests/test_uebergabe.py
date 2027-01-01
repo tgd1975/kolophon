@@ -144,16 +144,14 @@ def test_neue_ki_antworten_sind_geschlossen(aufgabe):
 
 
 def test_einordnung_darf_leer_sein():
-    vertrag.pruefe("ki/buch_einordnen", {"gattung": None, "merkmale": [], "hinweise": []})
+    vertrag.pruefe("ki/buch_einordnen", {"gattung": None, "merkmale": []})
 
 
-def test_ki_nennt_keinen_geldwert():
-    hinweis = {"art": "bibliophil", "grund": "x", "beleg": "y", "sicherheit": 0.5}
+def test_die_ki_stuft_kein_buch_als_besonders_ein():
+    """Nur ein Mensch merkt vor: Die Antwort hat keinen Platz für Hinweise und keinen freien Text."""
     leer = {"gattung": None, "merkmale": []}
-    assert vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis]})
-    assert not vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis | {"wert_eur": 50}]})
-    assert not vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": [hinweis | {"art": "geld"}]})
-
+    assert not vertrag.ist_gueltig("ki/buch_einordnen", leer | {"hinweise": []})
+    assert "widmung_handschriftlich" not in vertrag.schema("ki/seite_lesen")["properties"]
 
 def test_einordnung_hat_einen_platz_in_silber():
     assert {"gattung", "merkmale", "katalogtreffer"} <= set(spalten("exemplare"))
@@ -334,8 +332,6 @@ def test_ki_werte_passen_zu_den_gemeinsamen():
     einordnen = vertrag.schema("ki/buch_einordnen")["properties"]
     assert einordnen["gattung"]["enum"] == [*gemeinsam("Gattung")["enum"], None]
     assert einordnen["merkmale"]["items"]["enum"] == gemeinsam("Merkmal")["enum"]
-    arten = einordnen["hinweise"]["items"]["properties"]["art"]["enum"]
-    assert arten == [a for a in gemeinsam("WertArt")["enum"] if a not in {"unbestimmt", "geld"}]
 
 
 def test_jeder_grund_hat_eine_zeit():

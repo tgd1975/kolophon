@@ -2,13 +2,5 @@
   "gattung": "krimi",
   "merkmale": [
     "erstausgabe_moeglich"
-  ],
-  "hinweise": [
-    {
-      "art": "bibliophil",
-      "grund": "Erstausgabe möglich",
-      "beleg": "Jahr und Verlag auf dem Rücken",
-      "sicherheit": 0.4
-    }
   ]
 }
