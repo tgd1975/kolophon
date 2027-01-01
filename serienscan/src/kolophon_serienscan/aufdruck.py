@@ -30,6 +30,9 @@ _ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
 _ETIKETT = re.compile(rf"({_WORT})(?: ?[-‐-―] ?1[0Oo3](?![\d‐-―-])| ?1[0Oo3] ?:)")
 _AEHNLICH = re.compile(r"[\dIl|SsOoXx]")
 _HALB = 8  # so viele Ziffern oder Ähnliches hinter „ISBN“ sollten eine Nummer sein
+# In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer
+_PRAEFIX = re.compile(rf"9{_TRENNER}7{_TRENNER}[89]")
+_ES_GEHT_WEITER = re.compile(rf"{_TRENNER}\d")
 
 
 def _alte_ziffern(zeilen: Sequence[str]) -> list[str]:
@@ -40,13 +43,19 @@ def _bereinigt(zeilen: Sequence[str]) -> list[str]:
     return [_ETIKETT.sub(r"\1", zeile) for zeile in _alte_ziffern(zeilen)]
 
 
+def _zehnstellige(muster: re.Pattern, text: str) -> list[str]:
+    """Ohne den Anfang einer 13-stelligen, auch wenn die selbst falsch gelesen ist."""
+    return [t[1] for t in muster.finditer(text)
+            if not (_PRAEFIX.match(t[1]) and _ES_GEHT_WEITER.match(text, t.end()))]
+
+
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     """Alle gedruckten ISBNs als ISBN-13. Zehnstellige zählen nur mit „ISBN“ davor oder allein in
     einer Zeile, sonst ginge auch eine Telefonnummer durch."""
     zeilen = _bereinigt(zeilen)
     text = "  ".join(zeilen)
-    roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
-    roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]
+    roh = [t[0] for t in _DREIZEHN.finditer(text)] + _zehnstellige(_ZEHN, text)
+    roh += [z for zeile in zeilen for z in _zehnstellige(_ZEHN_GESTOERT, zeile)]
     roh += [z for zeile in zeilen if _ALLEIN.fullmatch(z := zeile.strip())]
     return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
 

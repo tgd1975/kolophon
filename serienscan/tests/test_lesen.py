@@ -1,4 +1,6 @@
 """Strichcode und gedruckte ISBN in einem Bild. Was über mehrere Bilder gilt: test_leser.py."""
+import random
+
 import numpy as np
 import pytest
 
@@ -107,6 +109,45 @@ def test_sonst_zaehlt_zehnstellig_nur_mit_isbn_davor(zeile):
 @pytest.mark.parametrize("zeile", ["19783000000003", "97830000000031"])
 def test_dreizehn_ziffern_in_einer_laengeren_zahl_sind_keine_isbn(zeile):
     assert isbns_im_text([zeile]) == set()
+
+
+# Die ersten zehn Ziffern dieser erfundenen Nummer sind für sich eine gültige ISBN-10
+TAEUSCHEND = "9783000004001"
+
+
+@pytest.mark.parametrize("zeile", [
+    "978-3-000004-00-1", "ISBN 978-3-000004-00-1", "ISBN978-3-000004-00-1", "ISBN 978 3 000004 00 1",
+    "ISBN-13: 978-3-000004-00-1", "ISBN: 978–3–000004–00–1",
+])
+def test_in_der_dreizehnstelligen_steckt_keine_zweite(zeile):
+    assert isbns_im_text([zeile]) == {TAEUSCHEND}
+
+
+@pytest.mark.parametrize("zeile", ["ISBN 978-3-000004-00-2", "978-3-000004-00-2", "ISBN 978-3-000004-0?-1"])
+def test_auch_aus_einer_falsch_gelesenen_dreizehnstelligen_wird_keine_zehnstellige(zeile):
+    assert isbns_im_text([zeile]) == set()
+
+
+def test_eine_zehnstellige_mit_preis_dahinter_zaehlt_weiter():
+    assert isbns_im_text(["ISBN 3-00-000000-3 2 Euro"]) == {ISBN}
+
+
+def test_jede_dreizehnstellige_ergibt_genau_eine_isbn():
+    """Viele erfundene Nummern, gegliedert wie üblich: Präfix, Gruppe, Verlag, Titel, Prüfziffer."""
+    zufall = random.Random(55)
+    falsch = []
+    for _ in range(3000):
+        praefix, gruppe = zufall.choice([("978", "0"), ("978", "1"), ("978", "2"), ("978", "3"), ("979", "10")])
+        verlag = zufall.randint(2, 9 - len(gruppe) - 1)
+        rumpf = "".join(zufall.choice("0123456789") for _ in range(9))[:9 - len(gruppe)]
+        zwoelf = praefix + gruppe + rumpf
+        pruef = str(-sum(int(z) * (3 if i % 2 else 1) for i, z in enumerate(zwoelf)) % 10)
+        t = zufall.choice(["-", " ", "–"])
+        gedruckt = t.join([praefix, gruppe, rumpf[:verlag], rumpf[verlag:], pruef])
+        for zeile in (gedruckt, f"ISBN {gedruckt}", f"ISBN{gedruckt}"):
+            if isbns_im_text([zeile]) != {zwoelf + pruef}:
+                falsch.append(zeile)
+    assert falsch == []
 
 
 LEER = np.zeros((1080, 1920), np.uint8)
