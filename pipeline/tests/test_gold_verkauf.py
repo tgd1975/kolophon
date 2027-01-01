@@ -758,19 +758,6 @@ def test_die_listen_folgen_dem_standort(welt):
         (buecher[t], *ort) for t, ort in zip(titel, orte)]
 
 
-def test_fruehere_merkmale_bleiben_wenn_die_neue_antwort_sie_nicht_nennt(welt):
-    welt.lege_ab()
-    titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
-    welt.modell.einordnungen[titel] = _antwort(merkmale=["sammlung", "buchclub"])
-    welt.lauf()
-    exemplar = _titel(welt)[titel]
-    welt.modell.einordnungen.clear()
-    _korrigieren(welt, exemplar, "verlag", "Ein anderer Verlag", 1)
-    welt.lauf()
-    silber, = (e for e in welt.zeilen("exemplare") if e["exemplar"] == exemplar)
-    assert silber["merkmale"] == ["sammlung"]
-
-
 def _neuer_prompt(welt):
     prompts = dict(welt.konfig.prompts)
     prompts["buch_einordnen"] = replace(prompts["buch_einordnen"], version="neu")

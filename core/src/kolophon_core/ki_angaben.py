@@ -1,18 +1,16 @@
 """Was Rücken, Katalog, Seiten und Einordnung über ein Exemplar sagen, und was davon vorgeht."""
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timezone
+from datetime import datetime
 
 from .ereignisse import _AUSGABE_FELDER
 from .isbn import isbn13
 from .korrekturen import KiAngabe
 from .vergleich import lesbar, sprachkuerzel
-from .vertragsfelder import _BLEIBENDE_MERKMALE, _JAHRE
+from .vertragsfelder import _JAHRE
 
 SEITEN = ("impressum", "vorderseite", "rueckseite", "ruecken")  # Vorrang beim Zusammenführen
 # Die Felder einer Ausgabe, die auch für das Exemplar gelten
 AUSGABEFELDER = (*_AUSGABE_FELDER, "originalschreibweise", "umschrift")
-# Frühere Antworten ordnen sich vor jede geltende: Sie ersetzen nichts
-_FRUEHER = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def seiten_zusammen(gelesen: Iterable[tuple[str, Mapping]]) -> tuple[dict, str | None]:
@@ -47,14 +45,12 @@ def ki_angaben(
     ausgabe: Mapping | None,
     seiten: Mapping,
     einordnung: Mapping | None = None,
-    fruehere: Iterable[Mapping] = (),
 ) -> list[KiAngabe]:
     """Später Genanntes gilt: Rücken, gewählte Ausgabe, Seiten, Einordnung.
 
     `ruecken`: die Lesung vom Rücken (titel, autor, verlag, sprache, schrift). `ausgabe`: die
     gewählte, None auch dann, wenn ein Mensch die Ausgabe bestätigt hat. `seiten`: aus
-    `seiten_zusammen`. `einordnung`: die geltende Antwort von `buch_einordnen`. `fruehere`:
-    die übrigen Antworten; von ihnen bleiben nur die Merkmale, die keine spätere streicht.
+    `seiten_zusammen`. `einordnung`: die geltende Antwort von `buch_einordnen`.
     """
     werte: dict = {}
     if ruecken.get("titel"):
@@ -78,15 +74,10 @@ def ki_angaben(
         werte["merkmale"] = _merkmale(einordnung)
 
     kennung = f"ki:{exemplar}"
-    ergebnis = [
+    return [
         KiAngabe(kennung, zeitpunkt, feld, tuple(wert) if isinstance(wert, list) else wert)
         for feld, wert in werte.items()
     ]
-    for nummer, antwort in enumerate(fruehere):
-        bleibend = tuple(m for m in _merkmale(antwort) if m in _BLEIBENDE_MERKMALE)
-        if bleibend:
-            ergebnis.append(KiAngabe(f"{kennung}/{nummer}", _FRUEHER, "merkmale", bleibend))
-    return ergebnis
 
 
 def _merkmale(antwort: Mapping) -> tuple:

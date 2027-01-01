@@ -1,5 +1,4 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
-from collections.abc import Iterable
 from dataclasses import replace
 
 from kolophon_core.hinweise import gruende_von_hand
@@ -45,8 +44,7 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         e.wahl = replace(e.wahl, treffer=0)
 
 
-def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
-                   fruehere: Iterable[dict] = ()) -> list[KiAngabe]:
+def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:
     """Was Lesung, Katalog, Seiten und Einordnung sagen (`core`).
 
     Hat ein Mensch die Ausgabe bestätigt, sagt die Wahl der KI nichts mehr.
@@ -55,7 +53,7 @@ def angaben_der_ki(e: Exemplar, einordnung: dict | None = None,
     gewaehlt = None if e.wahl.gewaehlt is None or bestaetigt else e.wahl.kandidaten[e.wahl.gewaehlt]
     return ki_angaben(
         e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
-        einordnung=einordnung, fruehere=fruehere)
+        einordnung=einordnung)
 
 
 def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -> None:

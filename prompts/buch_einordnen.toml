@@ -5,8 +5,6 @@ Du bekommst als JSON, was über ein Buch bekannt ist, und meist ein Bild seines 
 
 - gattung: belletristik, sachbuch, fachbuch, kunstband, lexikon oder sonstiges. Im Zweifel null.
 - merkmale: nur die, für die es im Bild oder in den Angaben einen Anhalt gibt:
-  - sammlung: Teil einer Werkausgabe oder einer geschlossenen Sammlung
-  - erstausgabe_moeglich: Die Angaben passen zu einer ersten Ausgabe; sicher ist das erst im Impressum
   - buchclub: Ausgabe eines Buchclubs
   - beschaedigt: am Rücken sichtbar beschädigt
 

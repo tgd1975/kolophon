@@ -10,19 +10,18 @@ from test_gold_verkauf import (
 
 
 def test_weder_regel_noch_ki_noch_katalog_merkt_vor(welt):
-    """Früher gesperrt: alt, „Erstausgabe möglich“, „Sammlung“, und jeder Titel mit nur einem Treffer."""
+    """Früher gesperrt: alte Bücher und jeder Titel mit nur einem Treffer."""
     titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})
-    welt.modell.einordnungen[titel[0]] = _antwort(merkmale=["erstausgabe_moeglich", "sammlung"])
     buecher = _regal(welt)
-    _korrigieren(welt, buecher[titel[1]], "druckjahr", 1790, 1)
+    _korrigieren(welt, buecher[titel[0]], "druckjahr", 1790, 1)
     _scannen(welt, buecher)
     welt.lauf()
     assert not welt.zeilen("besondere")
     assert not any(z["zurueckgehalten"] for z in _verkauf(welt).values())
-    # Der Verkaufsweg nutzt Merkmale und Jahr weiter: ansehen lassen, ohne Sperre
-    ansehen = {buecher[titel[0]], buecher[titel[1]]}
-    assert {_verkauf(welt)[x]["weg"] for x in ansehen} == {"antiquariat"}
-    assert _gelistet(welt) == set(buecher.values()) - ansehen
+    # Der Verkaufsweg nutzt das Jahr weiter: ansehen lassen, ohne Sperre
+    alt = buecher[titel[0]]
+    assert _verkauf(welt)[alt]["weg"] == "antiquariat"
+    assert _gelistet(welt) == set(buecher.values()) - {alt}
 
 
 def _alte_zeile(welt, exemplar, quelle, art, ausloeser) -> dict:
@@ -106,19 +105,30 @@ def test_eine_entscheidung_zu_einem_alten_grund_gilt_weiter(welt, entscheidung):
     assert x in _gelistet(welt)
 
 
+def _wie_von_frueher(welt, frueher: dict) -> None:
+    """Ersetzt die gespeicherten Antworten durch solche früherer Prompts: `{Aufgabe: (Version, mehr)}`.
+
+    Erst entfernen: Die Prompt-Version gehört zum Schlüssel, sonst blieben die heutigen daneben.
+    """
+    schema = welt.sammlung.replace("-", "_")
+    heutige = [z for z in welt.zeilen("ki_antworten") if z["aufgabe"] in frueher]
+    assert {z["aufgabe"] for z in heutige} == set(frueher)
+    welt.speicher.loeschen(schema, "ki_antworten", heutige)
+    welt.speicher.aendern(schema, "ki_antworten", [
+        z | {"prompt_version": frueher[z["aufgabe"]][0],
+             "rohantwort": json.dumps(json.loads(z["rohantwort"]) | frueher[z["aufgabe"]][1])}
+        for z in heutige])
+
+
 def test_alte_gespeicherte_antworten_gelten_weiter(welt):
     """Frühere Prompts nannten `hinweise` und `widmung_handschriftlich`: nicht noch einmal fragen."""
     welt.lege_ab()
     lege_buch_ab(welt, [("vorderseite", seitenbild("alte Antwort"), seite(titel="Von früher"))])
     welt.lauf()
-    mehr = {"buch_einordnen": ("3", {"hinweise": [{
-                "art": "selten", "grund": "Kleine Auflage", "beleg": "am Rücken", "sicherheit": 0.9}]}),
-            "seite_lesen": ("2", {"widmung_handschriftlich": True})}
-    alt = [z | {"prompt_version": mehr[z["aufgabe"]][0],
-                "rohantwort": json.dumps(json.loads(z["rohantwort"]) | mehr[z["aufgabe"]][1])}
-           for z in welt.zeilen("ki_antworten") if z["aufgabe"] in mehr]
-    assert {z["aufgabe"] for z in alt} == set(mehr)
-    welt.speicher.aendern(welt.sammlung.replace("-", "_"), "ki_antworten", alt)
+    _wie_von_frueher(welt, {
+        "buch_einordnen": ("3", {"hinweise": [{
+            "art": "selten", "grund": "Kleine Auflage", "beleg": "am Rücken", "sicherheit": 0.9}]}),
+        "seite_lesen": ("2", {"widmung_handschriftlich": True})})
     aufrufe = len(welt.modell.aufrufe)
     davor = {t: welt.zeilen(t) for t in ("ki_antworten", "exemplare", "verkauf")}
 
@@ -128,11 +138,29 @@ def test_alte_gespeicherte_antworten_gelten_weiter(welt):
     assert not welt.zeilen("besondere")
 
 
+def test_sammlung_und_erstausgabe_in_alten_antworten_wirken_nicht_mehr(welt):
+    """Die Antwort gilt weiter, die beiden Merkmale werden überlesen: Das Buch geht den gewöhnlichen Weg."""
+    buecher = _regal(welt)
+    _wie_von_frueher(welt, {"buch_einordnen": ("3", {"merkmale": ["sammlung", "erstausgabe_moeglich"]})})
+    aufrufe = len(welt.modell.aufrufe)
+    gespeichert = welt.zeilen("ki_antworten")
+
+    _scannen(welt, buecher)
+    welt.lauf()
+    assert len(welt.modell.aufrufe) == aufrufe and welt.zeilen("ki_antworten") == gespeichert
+    assert all(e["merkmale"] == [] for e in welt.zeilen("exemplare"))
+    assert {_verkauf(welt)[x]["weg"] for x in buecher.values()} == {"verkaufen"}
+    assert _gelistet(welt) == set(buecher.values())
+
+
 def test_eine_neue_antwort_darf_nicht_mehr_nennen(welt):
     """Überlesen wird nur in Gespeichertem: Was das Modell jetzt antwortet, prüft das Schema streng."""
     titel = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[0]
+    andere = sorted({r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]})[1]
     welt.modell.einordnungen[titel] = _antwort() | {"hinweise": []}
+    welt.modell.einordnungen[andere] = _antwort(merkmale=["sammlung"])
     welt.lege_ab()
     welt.lauf()
-    assert {z["gueltig"] for z in welt.zeilen("ki_antworten")
-            if z["aufgabe"] == "buch_einordnen" and '"hinweise"' in (z["rohantwort"] or "")} == {False}
+    for unbekannt in ('"hinweise"', '"sammlung"'):
+        assert {z["gueltig"] for z in welt.zeilen("ki_antworten")
+                if z["aufgabe"] == "buch_einordnen" and unbekannt in (z["rohantwort"] or "")} == {False}

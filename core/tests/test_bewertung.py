@@ -48,17 +48,10 @@ def test_leeres_bleibt_leer():
         None, (), None, frozenset(), False)
 
 
-@pytest.mark.parametrize("merkmal", ["sammlung", "erstausgabe_moeglich"])
-def test_ein_bleibendes_merkmal_wird_nie_vergessen(merkmal):
-    spaeter_leer = [ki("merkmale", (merkmal,), 0), ki("merkmale", None, 5)]
-    assert buch_aus_angaben("e1", spaeter_leer, []).merkmale == {merkmal}
-
-
 def test_listen_aus_der_ki_gehen_nicht_verloren():
     """Auch wenn die Pipeline Listen statt Tupel übergibt."""
-    buch = buch_aus_angaben("e1", [ki("merkmale", ["sammlung"]), ki("autoren", ["Erika Beispiel"]),
-                                   ki("merkmale", [], 5)], [])
-    assert buch.merkmale == {"sammlung"} and buch.autoren == ("Erika Beispiel",)
+    buch = buch_aus_angaben("e1", [ki("merkmale", ["buchclub"]), ki("autoren", ["Erika Beispiel"])], [])
+    assert buch.merkmale == {"buchclub"} and buch.autoren == ("Erika Beispiel",)
 
 
 def test_isbn_vom_barcode_geht_vor():
@@ -363,8 +356,8 @@ def test_eine_spaetere_ausgabe_holt_den_verworfenen_scan_nicht_zurueck(bewerte, 
 
 
 def test_unhashbare_merkmale_brechen_nichts_ab():
-    buch = buch_aus_angaben("e1", [ki("merkmale", [["x"], {"a": 1}, "sammlung"]), ki("merkmale", [], 5)], [])
-    assert buch.merkmale == {"sammlung"}
+    buch = buch_aus_angaben("e1", [ki("merkmale", [["x"], {"a": 1}, "buchclub"])], [])
+    assert buch.merkmale == {"buchclub"}
 
 
 def test_ereignisse_duerfen_ein_generator_sein():

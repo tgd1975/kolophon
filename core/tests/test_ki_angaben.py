@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 
 from kolophon_core.ki_angaben import SEITEN, ki_angaben, seiten_zusammen
 from kolophon_core.korrekturen import Ereignis, aktueller_stand
-from kolophon_core.vertragsfelder import buch_aus_angaben
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
 
@@ -63,31 +62,8 @@ def test_die_einordnung_nennt_gattung_und_merkmale_auch_eine_der_alten_form():
     assert set(werte) == {"gattung", "merkmale"}
 
 
-def test_fruehere_einordnungen_lassen_nur_bleibende_merkmale_zurueck():
-    fruehere = [{"gattung": "lexikon", "merkmale": ["sammlung", "buchclub"]},
-                {"gattung": "kunstband", "merkmale": "kein Feld"}, {}]
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
-                         einordnung={"gattung": None, "merkmale": []}, fruehere=fruehere)
-    buch = buch_aus_angaben("e1", angaben, ())
-    assert (buch.gattung, buch.merkmale) == (None, frozenset({"sammlung"}))
-    # ohne brauchbare neue Antwort bleibt nur das Bleibende, nie die alte Gattung
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
-                         fruehere=fruehere)
-    stand_ = aktueller_stand(angaben, ())
-    assert "gattung" not in stand_ and stand_["merkmale"].wert == ("sammlung",)
-
-
 def test_ein_mensch_schlaegt_die_einordnung():
     angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
                          einordnung={"gattung": "sachbuch", "merkmale": []})
     ereignis = Ereignis("v1", "g", T.replace(year=2029), "gattung", "fachbuch")
     assert aktueller_stand(angaben, [ereignis])["gattung"].wert == "fachbuch"
-
-
-def test_eine_fruehere_einordnung_ersetzt_die_geltende_nicht():
-    """Die frühere ordnet sich davor ein: Es gilt die neue, das Bleibende kommt dazu."""
-    angaben = ki_angaben("e1", T, ruecken={}, ausgabe=None, seiten={},
-                         einordnung={"gattung": None, "merkmale": ["buchclub"]},
-                         fruehere=[{"merkmale": ["sammlung"]}])
-    assert aktueller_stand(angaben, ())["merkmale"].wert == ("buchclub",)
-    assert buch_aus_angaben("e1", angaben, ()).merkmale == {"buchclub", "sammlung"}

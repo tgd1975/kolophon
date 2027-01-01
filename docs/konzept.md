@@ -89,7 +89,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
-- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN und möglichen Erstausgaben bittet die App darum. Auch Widmungen lassen sich so festhalten.
+- **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN bittet die App darum. Auch Widmungen lassen sich so festhalten.
 - **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
 
 ### Prüfen
@@ -312,7 +312,7 @@ Der Verkauf an momox (medimops) und andere läuft direkt über Databricks. Dort 
 | --- | --- |
 | ISBN wahrscheinlich, neueres Sach- oder Fachbuch | scannen, dann momox, rebuy oder Studibuch |
 | ISBN wahrscheinlich, Belletristik | scannen; bei schwachem Preis Bookbot |
-| Älter als etwa 1970, Kunstband, Sammlung, Erstausgabe möglich | Antiquariat ansehen lassen |
+| Älter als etwa 1970, Kunstband | Antiquariat ansehen lassen |
 | Altes Lexikon, Buchclub-Ausgabe, sichtbar beschädigt | spenden oder Altpapier |
 | Fremdsprachig mit ISBN | wie deutsche Bücher scannen; momox und Bookbot nehmen auch andere Sprachen |
 | Fremdsprachig ohne ISBN, etwa ältere sowjetische Ausgaben | Antiquariat mit passendem Schwerpunkt, sonst spenden |

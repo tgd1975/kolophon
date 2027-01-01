@@ -58,8 +58,8 @@ def _kopf(exemplar: str) -> str:
 
 
 def anfrage(e: Exemplar, grenzen: Mapping) -> tuple[str, str]:
-    """`(eingabe, text)`. Die Eingabe beginnt mit dem Exemplar, damit sich auch die Antworten
-    zu früheren Angaben finden: Ihre Merkmale bleiben."""
+    """`(eingabe, text)`. Die Eingabe beginnt mit dem Exemplar. Diese Form bleibt, sonst fänden
+    sich die gespeicherten Antworten nicht wieder."""
     text = _angaben(e, grenzen)
     inhalt = ids.sha256(ids.kanonisch([text, e.ruecken_sha256]))[:64 - _KOPF]
     return _kopf(e.kennung) + inhalt, text
@@ -74,7 +74,6 @@ def bewerten(k: Kontext, b) -> None:
     """Setzt bei jedem Exemplar des Bestands `bewertung`, Stand, Angaben und Verlauf."""
     if k.zweck == "bibliothek":
         return
-    eingaben = k.ki.eingaben(AUFGABE, _KOPF)
     angaben, eingeordnet, ungueltig = {}, set(), set()
     for n, e in b.exemplare.items():
         eingabe, text = anfrage(e, k.konfig.ki["aufgaben"][AUFGABE])
@@ -84,10 +83,7 @@ def bewerten(k: Kontext, b) -> None:
             ungueltig.add(n)
         if aktuell:
             eingeordnet.add(n)
-        gilt = aktuell.zeile["ki_antwort"] if aktuell else None
-        fruehere = [a.daten for x in eingaben.get(_kopf(n), ()) for a in k.ki.alle(AUFGABE, x)
-                    if a.zeile["ki_antwort"] != gilt]
-        angaben[n] = angaben_der_ki(e, aktuell.daten if aktuell else None, fruehere)
+        angaben[n] = angaben_der_ki(e, aktuell.daten if aktuell else None)
         e.buch = buch_aus_angaben(n, angaben[n], e.ereignisse)
 
     pruefungen = alle_gruende(

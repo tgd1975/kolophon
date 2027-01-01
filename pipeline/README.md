@@ -94,10 +94,11 @@ Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`),
   (`schritte/dateien.py`).
 - **Eingabe von `buch_einordnen`:** Titel, Personen, Verlag, Jahre, Sprache, Reihe, Themen, Orte und das Rückenbild.
   Ändern sie sich, wird neu gefragt. Die Spalte `eingabe` besteht aus zwei halben Prüfsummen: erst die des Exemplars,
-  dann die der Angaben. So finden sich auch die früheren Antworten, deren Merkmale bleiben.
+  dann die der Angaben. Diese Form bleibt, damit gespeicherte Antworten wiedergefunden werden.
 - **Gründe** kommen nur aus Vormerkungen und vom zweiten Exemplar und verschwinden nie. Zeilen, die Regeln und KI
   früher in `besondere` geschrieben haben, entfernt der nächste Lauf; Entscheidungen dazu gelten weiter
-  (contracts/). Was frühere Prompt-Versionen mehr nannten, wird in gespeicherten Antworten überlesen.
+  (contracts/). Was frühere Prompt-Versionen mehr nannten, auch die
+  Merkmale `sammlung` und `erstausgabe_moeglich`, wird in gespeicherten Antworten überlesen.
 - **Katalogtreffer** (`exemplare.katalogtreffer`) zählen nur bei der Suche nach Titel und Autor, und nur, wenn jeder
   befragte Katalog geantwortet hat. Ein Treffer zur ISBN nennt immer nur diese eine Ausgabe. Fand erst eine
   lockerere Suche etwas, zählen nur die Ausgaben desselben Buchs wie die gewählte, diese mitgezählt (`core`,
