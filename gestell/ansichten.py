@@ -190,7 +190,7 @@ leds = [
 ]
 aussen = H["WAND"] + 45
 ecken = [(s * H["ECKE_Y"], e) for s in (-1, 1) for e in H["ECKE_S"]]
-platinenschrauben = [stift(auf(e, y, 1.6), auf(e, y, 3.6), 2.5) for y, e in ecken]
+platinenschrauben = [stift(auf(e, y, 1.6), auf(e, y, 4), 3) for y, e in ecken]
 usb = H["usb"][0].copy()  # bei 030, von innen gesehen rechts
 usb.apply_translation([0, -2 * usb.centroid[1], 0])
 # Trimmpoti bei D15 bis F15, nur angedeutet
@@ -213,7 +213,7 @@ bild(
         ("5", (aussen, -40, H["LOCH_Z"][0]), (60, 50)),
         ("5", (aussen, -40, H["LOCH_Z"][1] + 6), (10, -70)),
         ("P", auf(-25, 0, 1.6), (-30, 80)),
-        ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 3.6), (40, 110)),
+        ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 4), (40, 110)),
         ("U", auf(24, -35, 9), (20, -150)),
     ],
     az=215,
@@ -234,13 +234,13 @@ def quer(x0, x1, y, z, r, ecken=40):  # Zylinder oder Mutter quer durch die Wand
     return c
 
 
-schrauben = []  # M4 x 20: Kopf und Beilagscheibe innen, Mutter in der Tasche außen
+schrauben = []  # M3 x 20: Kopf und Beilagscheibe innen, Mutter in der Tasche außen
 for y, z in [(y, z) for y in (-H["LOCH_Y"], H["LOCH_Y"]) for z in H["LOCH_Z"]]:
     schrauben += [
-        quer(wand - 3.4, wand - 0.8, y, z, 3.5),
-        quer(wand - 0.8, wand, y, z, 4.5),
-        quer(wand, wand + 19.2, y, z, 2),
-        quer(ab + 1.8, ab + 5, y, z, 7 / 3**0.5, 6),
+        quer(wand - 2.9, wand - 0.5, y, z, 3),
+        quer(wand - 0.5, wand, y, z, 3.5),
+        quer(wand, wand + 19.5, y, z, 1.5),
+        quer(ab + 2.4, ab + 4.8, y, z, 5.5 / 3**0.5, 6),
     ]
 ganz = [
     (halter, DRUCK),
@@ -260,10 +260,10 @@ bild(
         ("5", (ab + 2, -H["halb"], H["LOCH_Z"][0] - 5), (60, 30)),
         ("5", (ab + 2, 20, H["LOCH_Z"][1] + 8), (30, -70)),
         ("P", auf(-25, 0, 1.6), (-30, 110)),
-        ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 3.6), (30, 120)),
+        ("S", auf(H["ECKE_S"][0], -H["ECKE_Y"], 4), (30, 120)),
         ("U", auf(24, -35, 9), (90, -110)),
         ("R", auf(H["reihe"](5), 1.5, 11), (-60, -130)),
-        ("M", (wand - 3.4, -H["LOCH_Y"], H["LOCH_Z"][1]), (90, -10)),
+        ("M", (wand - 2.9, -H["LOCH_Y"], H["LOCH_Z"][1]), (90, -10)),
     ],
     az=215,
     el=30,

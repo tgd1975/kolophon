@@ -16,7 +16,7 @@ der [Anleitung](README.md#bauen).
 
 ![Köcher mit Kamera und zwei Gegenstreifen, auseinandergezogen](teile/koecher-eingebaut.svg)
 
-Zwischen Köcher (1) und Gegenstreifen (2) liegt die Kartonwand, sie ist hier weggelassen. Vier Schrauben M4 × 20 gehen von
+Zwischen Köcher (1) und Gegenstreifen (2) liegt die Kartonwand, sie ist hier weggelassen. Vier Schrauben M3 × 20 gehen von
 innen durch: in jedem Langloch zwei, eine je Gegenstreifen. Die Kamera (K) steht mit der Linse nach oben im Köcher.
 
 ### 1 – Köcher
@@ -34,7 +34,7 @@ innen durch: in jedem Langloch zwei, eine je Gegenstreifen. Die Kamera (K) steht
 ![Gegenstreifen für den Köcher](teile/gegenstreifen-kamera.svg)
 
 Kommt außen auf den Karton, einer oben und einer unten. Er verteilt den Druck, damit die Schrauben die Pappe nicht
-eindrücken. In den Taschen (**A**) sitzen die Muttern M4, sie zeigen vom Karton weg.
+eindrücken. In den Taschen (**A**) sitzen die Muttern M3, sie zeigen vom Karton weg.
 
 ### 3 – Abstandshalter
 
@@ -50,7 +50,7 @@ Kante **B**. So stimmt die Höhe ohne Messen. Das mittlere Feld **A** ist die Sc
 Von innen gesehen, die Kartonwand ist auch hier weggelassen. Der Lichthalter (4) trägt die Leuchtleiste (P), vier kleine
 Schrauben (S) halten sie an den Ecklöchern. Die USB-C-Platine (U) sitzt rechts.
 
-Fertig zusammengebaut sieht das so aus. Der Spalt von 7 mm ist die Kartonwand, M sind die vier Schrauben M4 × 20, innen mit
+Fertig zusammengebaut sieht das so aus. Der Spalt von 7 mm ist die Kartonwand, M sind die vier Schrauben M3 × 20, innen mit
 Beilagscheibe, außen mit Mutter. R ist das Trimmpoti:
 
 ![Lichthalter zusammengebaut, von innen](teile/halter-gesamt-innen.svg)
@@ -65,7 +65,7 @@ Von außen:
 
 - **A:** zwei schräge Rippen, auf denen die Platine aufliegt. Die Neigung richtet das Licht aufs Fenster.
 - **B:** vier Löcher für die Schrauben der Platine. Sie schneiden sich ihr Gewinde selbst.
-- **C:** Langloch, eines je Seite, für je zwei Schrauben M4 × 20. Damit lässt sich der Halter in der Höhe verschieben, wie der
+- **C:** Langloch, eines je Seite, für je zwei Schrauben M3 × 20. Damit lässt sich der Halter in der Höhe verschieben, wie der
   Köcher.
 - **D:** Ausschnitt, der nur Druckzeit spart.
 

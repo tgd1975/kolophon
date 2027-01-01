@@ -19,7 +19,8 @@ PB, PH = 90.0, 70.0  # Lochbrett 7 × 9 cm, quer eingebaut, unbeschnitten
 REIHEN, R = 24, 2.54  # Lochreihen A bis X von der Wand weg, LEDs zwischen L und M
 # Gemessen ab der Mitte des Bretts: Reihe X; die vier Ecklöcher, oben 2,3 mm über Reihe A, unten auf Höhe von X
 REIHE_X, ECKE_Y, ECKE_S = -30.7, 41.0, (-30.7, 30.0)
-SCHRAUBE, TIEF = 2.1, 9.0  # Kernloch: Schrauben mit 2,5 mm schneiden sich das Gewinde selbst
+SCHRAUBE, TIEF = 2.5, 9.0  # Kernloch: Schrauben M3 schneiden sich das Gewinde selbst
+DURCH = 3.4  # Langlöcher für M3
 STEG = 5.0  # so viel bleibt von der Rückenplatte zwischen den Rippen oben und unten stehen
 PLATTE, RIPPE, FLUEGEL, LUFT = 3.0, 7.0, 14.0, 4.0  # LUFT: Platz für Lötstellen zwischen Platine und Rückenplatte
 a = math.radians(NEIGUNG)
@@ -74,8 +75,8 @@ k = trimesh.boolean.union(
 k = trimesh.boolean.difference(
     [
         k,
-        *[zylinder([WAND - 2, s * LOCH_Y, z], [1, 0, 0], 4.3, 12) for s in (-1, 1) for z in LANGLOCH],
-        *[kiste(xi - 1, WAND + 1, s * LOCH_Y - 2.15, s * LOCH_Y + 2.15, *LANGLOCH) for s in (-1, 1)],
+        *[zylinder([WAND - 2, s * LOCH_Y, z], [1, 0, 0], DURCH, 12) for s in (-1, 1) for z in LANGLOCH],
+        *[kiste(xi - 1, WAND + 1, s * LOCH_Y - DURCH / 2, s * LOCH_Y + DURCH / 2, *LANGLOCH) for s in (-1, 1)],
         kiste(xi - 1, WAND + 1, -PB / 2 + RIPPE, PB / 2 - RIPPE, STEG, OK - STEG),
         *[
             zylinder([P(e, 0)[0], s * ECKE_Y, P(e, 0)[1]], [N[0], 0, N[1]], SCHRAUBE, 2 * TIEF)
@@ -101,15 +102,15 @@ usb = [
         (8.4, 2.6, 3.6, 11.6, PB / 2 + 1.5, PB / 2 + 37),
     )
 ]
-koepfe = [zylinder([xi - 2.5, s * LOCH_Y, z], [1, 0, 0], 9, 5) for s in (-1, 1) for z0 in LOCH_Z for z in (z0 - VERSTELLEN, z0, z0 + VERSTELLEN)]
+koepfe = [zylinder([xi - 2.5, s * LOCH_Y, z], [1, 0, 0], 7, 5) for s in (-1, 1) for z0 in LOCH_Z for z in (z0 - VERSTELLEN, z0, z0 + VERSTELLEN)]
 for u in usb:
     for s in koepfe:
         assert trimesh.boolean.intersection([s, u]).volume < 0.01, "Stecker stößt an eine Schraube in der Wand"
     assert trimesh.boolean.intersection([k, u]).volume < 0.01, "USB-C-Platine oder Stecker stößt an"
-# Köpfe der Schrauben in den Ecken: 5 mm breit, 2 mm hoch
+# Köpfe der Schrauben M3 in den Ecken, flach: 6 mm breit, 2,4 mm hoch
 for s in (-1, 1):
     for e in ECKE_S:
-        kopf = zylinder([P(e, 2.65)[0], s * ECKE_Y, P(e, 2.65)[1]], [N[0], 0, N[1]], 5, 2)
+        kopf = zylinder([P(e, 2.85)[0], s * ECKE_Y, P(e, 2.85)[1]], [N[0], 0, N[1]], 6, 2.4)
         for u in usb:
             assert trimesh.boolean.intersection([kopf, u]).volume < 0.01, "Schraube der Platine stößt an die USB-C-Platine"
 assert LOCH_Y - 4.5 > PB / 2 + 1, "Schraubenkopf an der Wand stößt an die Rippe"

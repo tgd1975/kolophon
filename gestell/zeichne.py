@@ -223,10 +223,10 @@ for q, v in ((16, hz[0]), (56, hz[1])):
 for i, (f, t) in enumerate(
     [
         (PAPPE, "1 Karton 350 × 250 × 205, umgedreht: der verklebte Boden ist oben, unten zuklappen"),
-        (DRUCK, "Köcher und Lichthalter, je 4 Schrauben M4 × 20, außen Gegenstreifen mit Muttern"),
+        (DRUCK, "Köcher und Lichthalter, je 4 Schrauben M3 × 20, außen Gegenstreifen mit Muttern"),
         (
             "#2f9e5b",
-            "1 Leuchtleiste mit 10 LEDs auf einem Lochbrett 90 × 70, 4 kleine Schrauben in den Ecklöchern",
+            "1 Leuchtleiste mit 10 LEDs auf einem Lochbrett 90 × 70, 4 Schrauben M3 × 8 in den Ecklöchern",
         ),
         (KAM, "StreamCam ohne Halterung, Linse nach oben"),
     ]
@@ -236,7 +236,7 @@ for i, (f, t) in enumerate(
 text(
     60,
     655,
-    f"Rote Kreuze: 8 Löcher für M4. Abstandshalter: {UK} hoch, vom Falz bis zum Köcher; sein Ausschnitt ist die Schablone fürs Kabelloch.",
+    f"Rote Kreuze: 8 Löcher für M3. Abstandshalter: {UK} hoch, vom Falz bis zum Köcher; sein Ausschnitt ist die Schablone fürs Kabelloch.",
     c=ROT,
     g=15,
 )

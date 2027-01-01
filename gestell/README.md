@@ -15,9 +15,8 @@ gerechnet.
 
 - Karton, innen 350 × 250 × 205 mm, zweiwellige Pappe (gerechnet mit 7 mm)
 - Druckteile aus [scan-karton.3mf](scan-karton.3mf), siehe unten
-- 8 Schrauben M4 × 20 mit Muttern für die Wände, 8 Beilagscheiben M4 für die Langlöcher
-- 4 Schrauben mit 2,5 mm für die Platine, 8 bis 10 mm lang, zum Beispiel M2,5 oder kleine Holzschrauben. Die Ecklöcher im
-  Brett haben rund 2,6 mm
+- 8 Schrauben M3 × 20 mit Muttern für die Wände, 8 Beilagscheiben M3 für die Langlöcher
+- 4 Schrauben M3 × 8 mit flachem Kopf für die Platine
 - Leuchtleiste mit 10 LEDs und Trimmpoti für die Helligkeit, selbst gelötet: [licht/LOETEN.md](licht/LOETEN.md)
 - USB-C-Kabel für die Leuchtleiste
 
@@ -40,11 +39,11 @@ Alles wird im offenen Karton gebaut, der verklebte Boden ist dabei unten. Umgedr
 Kante am offenen Rand, an der die Laschen umklappen.
 
 1. Nach der Zeichnung innen anzeichnen und ausschneiden: am Boden das Fenster 160 × 80 mm an einer langen Wand. An beiden
-   langen Wänden je vier Löcher für M4 stechen.
+   langen Wänden je vier Löcher für M3 stechen.
 2. Abstandshalter an der Kamerawand in der Mitte an den Falz halten, das Kabelloch durch seinen Ausschnitt anzeichnen und
    ausschneiden.
-3. Leuchtleiste am Tisch auf den Lichthalter schrauben: auf die schrägen Rippen legen, Reihe A oben, und durch die vier
-   Ecklöcher festschrauben. Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen.
+3. Leuchtleiste am Tisch auf den Lichthalter schrauben: die vier Ecklöcher im Brett auf 3 mm aufbohren, das Brett auf die
+   schrägen Rippen legen, Reihe A oben, und festschrauben. Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen.
 4. Lichthalter an die Vorderwand schrauben, **die Leiste zum offenen Rand**, bündig mit dem Falz. In jedem Langloch
    sitzen zwei Schrauben, unter jeder eine Beilagscheibe. Außen kommen oben und unten je ein Gegenstreifen hin, die Muttern
    liegen in seinen Taschen. Erst jetzt das USB-Kabel anstecken, sonst steht der Stecker dem Schraubendreher im Weg.

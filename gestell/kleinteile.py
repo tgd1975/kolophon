@@ -2,14 +2,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["trimesh", "manifold3d", "numpy", "scipy"]
 # ///
-"""Gegenstreifen für außen (mit Taschen für M4-Muttern), Abstandshalter für den Köcher und Scheibe für ein Drehpoti.
+"""Gegenstreifen für außen (mit Taschen für M3-Muttern), Abstandshalter für den Köcher und Scheibe für ein Drehpoti.
 Maße in mm, alles flach gedruckt."""
 
 import json
 from pathlib import Path
 import numpy as np, trimesh
 
-DICK, TASCHE, SW = 5.0, 3.2, 7.3  # Mutter M4: 7 Schlüsselweite, 3,2 hoch
+DICK, TASCHE, SW = 5.0, 2.6, 5.8  # Mutter M3: 5,5 Schlüsselweite, 2,4 hoch
 d = Path(__file__).parent
 
 
@@ -22,7 +22,7 @@ def kiste(x, y, z, m=(0, 0, 0)):
 def streifen(name, lang, loecher, hoch=16.0):
     weg = []
     for x in loecher:
-        c = trimesh.creation.cylinder(radius=2.15, height=20, sections=40)
+        c = trimesh.creation.cylinder(radius=1.7, height=20, sections=40)
         c.apply_translation([x, 0, 0])
         weg.append(c)
         m = trimesh.creation.cylinder(radius=SW / 3**0.5, height=TASCHE + 1, sections=6)
