@@ -43,7 +43,8 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    | zwei kurze mittlere | schon gescannt oder steht schon bei den Zweifeln |
 
    Passt keine ISBN im Kasten, fragt das Programm die Kataloge nach Titel und Autor. Der Ton kommt dann ein paar
-   Sekunden später, das nächste Buch kann sofort davor.
+   Sekunden später, das nächste Buch kann sofort davor. Ist dann schon ein anderer Kasten dran, bleiben Meldung und
+   Ton aus; zugeordnet oder bei den Zweifeln notiert wird im Kasten, in dem gescannt wurde.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
    - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,

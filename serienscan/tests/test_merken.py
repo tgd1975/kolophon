@@ -2,7 +2,7 @@
 import pytest
 
 import nachgestellt
-from nachgestellt import ANDERE, DRITTE, ISBN, Welt, ausgabe, exemplar, kasten, kennung, meldung
+from nachgestellt import DRITTE, ISBN, Welt, ausgabe, exemplar, kasten, kennung, meldung
 from kolophon_serienscan import abgleich
 from kolophon_serienscan.sitzung import SitzungsFehler
 from kolophon_serienscan.warteschlange import Warteschlange

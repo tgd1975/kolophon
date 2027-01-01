@@ -1,8 +1,7 @@
 """Senden und Abholen: Ablehnung, Störung, Neustart und fremde Bestände."""
 import pytest
 
-import nachgestellt
-from nachgestellt import ANDERE, DRITTE, ISBN, Welt, daten, exemplar, kasten, kennung
+from nachgestellt import DRITTE, ISBN, Welt, daten, kasten, kennung
 
 
 def test_ein_neustart_verliert_nichts_und_macht_dort_weiter(tmp_path):

@@ -144,14 +144,16 @@ class Sitzung:
             **(anzeige.buch(buch) if buch else {}),
         })
 
-    def _scan(self, eintrag: dict, isbn: str, exemplar: str, buch: Boxbuch) -> None:
+    def _scan(self, eintrag: dict, isbn: str, exemplar: str, buch: Boxbuch, laut: bool = True) -> None:
         """Der eindeutige Fall. Passt er nicht zum Vertrag, wird das gemeldet, nicht geworfen."""
         try:
             self._ereignis(eintrag, "isbn_gescannt", {"isbn": isbn, "exemplar": exemplar})
         except SitzungsFehler as fehler:
-            self._melde("zweifel", str(fehler), isbn)
+            ton, kopf, buch = "zweifel", str(fehler), None
         else:
-            self._melde("ok", "Gescannt", isbn, buch)
+            ton, kopf = "ok", "Gescannt"
+        if laut:
+            self._melde(ton, kopf, isbn, buch)
 
     def lies(self, isbn: str) -> None:
         """Eine ISBN ist vor der Kamera: zuordnen, vormerken oder fragen."""
@@ -207,11 +209,14 @@ class Sitzung:
             buecher = self._buecher((eintrag["kasten"], eintrag["raum"]))
             z = zuordnen(isbn, [b.buch for b in buecher.values()], angaben)
             eintrag["angaben"] = angaben
+            # Ist inzwischen ein anderer Kasten dran, bleibt es still: Meldung und Ton gälten dem falschen
+            hier = self._kasten is not None and abgleich.im_eintrag(eintrag, self._kasten)
             if z.art == Art.EINDEUTIG:
-                self._scan(eintrag, isbn, z.exemplar, buecher[z.exemplar])
+                self._scan(eintrag, isbn, z.exemplar, buecher[z.exemplar], laut=hier)
             else:
                 self._schlange.lege({**eintrag, "grund": "mehrere" if z.kandidaten else "keines"})
-                self._melde("zweifel", "Zweifel – Frage am Schluss", isbn, eintrag=eintrag)
+                if hier:
+                    self._melde("zweifel", "Zweifel – Frage am Schluss", isbn, eintrag=eintrag)
 
     # Am Schluss
 
