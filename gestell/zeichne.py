@@ -88,7 +88,7 @@ huelle(Y, Z, -B / 2, B / 2, -FY, FY)
 rect(Y(-115), Z(OBEN) - 38, 230 * k, 38, BUCH)
 text(Y(0), Z(OBEN) - 14, "← Buch frei verschieben →", "middle")
 rect(Y(-KB / 2), Z(KO["oben"]), KB * k, KH * k, DRUCK, 0.45)
-rect(Y(-KY), Z(KO["oben"]), 2 * KY * k, KH * k, DRUCK)
+rect(Y(-KY), Z(KO["koerper_oben"]), 2 * KY * k, (KO["koerper_oben"] - UK) * k, DRUCK)
 poly([(Y(a), Z(b)) for a, b in ((-27, LENS - 13), (27, LENS - 13), (29, LENS), (-29, LENS))], KAM)
 rect(Y(-11), Z(LENS), 22 * k, 3 * k, "#4f8f96")
 for c in YH:  # Lichthalter an der Vorderwand, liegt vor der Schnittebene
@@ -113,8 +113,8 @@ huelle(X, Z, 0, T, FX0, FX1)
 rect(X(-30), Z(OBEN) - 38, 215 * k, 38, BUCH)
 text(X(77), Z(OBEN) - 14, "Buch", "middle")
 rect(X(0), Z(KO["oben"]), 4 * k, KH * k, DRUCK)
-rect(X(4), Z(KO["oben"]), (KX0 - 4) * k, KH * k, DRUCK, 0.5)
-rect(X(KX0), Z(KO["oben"]), (KX1 - KX0) * k, KH * k, DRUCK)
+rect(X(4), Z(KO["koerper_oben"]), (KX0 - 4) * k, (KO["koerper_oben"] - UK) * k, DRUCK, 0.5)
+rect(X(KX0), Z(KO["koerper_oben"]), (KX1 - KX0) * k, (KO["koerper_oben"] - UK) * k, DRUCK)
 poly(
     [
         (X(AX + a), Z(LENS + b))
@@ -198,7 +198,7 @@ text(U(20), V(-H + 5) + 13, "Kabelloch 30 × 18", g=12)
 ly = [-HL["loch_y"], HL["loch_y"]]
 hz = [H - v for v in sorted(HL["loch_z"], reverse=True)]
 rect(U(-HL["halb"]), V(T + H - HL["ok"]), 2 * HL["halb"] * m, HL["ok"] * m, DRUCK, 0.4, DASH)
-text(U(0), V(T + H - HL["ok"] / 2) + 5, "Lichthalter, bündig am Falz", "middle", "#6b2f0c", 13)
+text(U(0), V(T + H - HL["ok"] / 2) + 5, "Lichthalter", "middle", "#6b2f0c", 13)
 for v in hz:
     for y in ly:
         kreuz(U(y), V(T + v), 7)
@@ -215,7 +215,7 @@ for i, (f, t) in enumerate(
     [
         (PAPPE, "1 Karton 350 × 250 × 205, umgedreht: der verklebte Boden ist oben, unten zuklappen"),
         (DRUCK, "Köcher und Lichthalter, je 4 Schrauben M4 × 20, außen Gegenstreifen mit Muttern"),
-        ("#2f9e5b", "1 Leuchtleiste mit 10 LEDs in der Mitte, 160 × 46, ohne Löcher, 2 × M4 × 12 klemmen sie"),
+        ("#2f9e5b", "1 Leuchtleiste mit 10 LEDs auf einem Lochbrett 90 × 70, 2 × M4 × 12 klemmen sie"),
         (KAM, "StreamCam ohne Halterung, Linse nach oben"),
     ]
 ):

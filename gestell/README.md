@@ -6,8 +6,8 @@ Abstand immer 120 mm, und die Schärfe muss nur einmal eingestellt werden. Im Bi
 
 ![Schnitte und Maße zum Anzeichnen](karton.svg)
 
-**Stand:** entworfen und am Modell geprüft, noch nicht gebaut. Die Form der Kamera ist zum Teil aus Produktbildern gemessen,
-die Helligkeit aus Datenblattwerten gerechnet.
+**Stand:** entworfen und am Modell geprüft, noch nicht gebaut. Die Kamera ist gemessen, die Helligkeit aus Datenblattwerten
+gerechnet.
 
 ## Teile
 
@@ -20,15 +20,13 @@ die Helligkeit aus Datenblattwerten gerechnet.
 
 ## Drucken
 
-**Vorher die Kamera hinten messen:** Bis 44 × 58 mm passt sie in den Köcher.
-
 [scan-karton.3mf](scan-karton.3mf) in Bambu Studio öffnen. Eingestellt sind P1P mit 0,4-mm-Düse, PLA Basic,
 0,28 mm Schichthöhe, 10 % Füllung, keine Stützen. Die Einstellungen stammen aus den Profilen von Bambu Studio.
 
 | Platte | Teile | Zeit | Filament |
 |---|---|---:|---:|
-| Kamera | Köcher, Gegenstreifen, Abstandshalter | 1 h 26 min | 64 g |
-| Licht | Halter, 2 Gegenstreifen | 1 h 27 min | 61 g |
+| Kamera | Köcher, Gegenstreifen, Abstandshalter | 1 h 20 min | 51 g |
+| Licht | Halter, 2 Gegenstreifen | 1 h 16 min | 49 g |
 
 Die einzelnen STL-Dateien liegen in [stl/](stl/), schon so gedreht, wie sie gedruckt werden.
 
@@ -42,7 +40,7 @@ Kante am offenen Rand, an der die Laschen umklappen.
 2. Abstandshalter an der Kamerawand in der Mitte an den Falz halten, das Kabelloch durch seinen Ausschnitt anzeichnen und
    ausschneiden.
 3. Leuchtleiste am Tisch in den Lichthalter klemmen: Der Halter steht so, dass die Leiste unten ist. Platine daraufstellen,
-   Reihe 1 oben. Links und rechts daneben je eine Schraube M4 × 12 mit Beilagscheibe eindrehen, die Scheibe klemmt den Rand.
+   Reihe A oben. Links und rechts daneben je eine Schraube M4 × 12 mit Beilagscheibe eindrehen, die Scheibe klemmt den Rand.
    Die Schrauben schneiden ihr Gewinde selbst in den Kunststoff, nur handfest anziehen. USB-Kabel anstecken.
 4. Lichthalter an die Vorderwand schrauben, **die Leiste zum offenen Rand**, bündig mit dem Falz. Außen kommen oben und
    unten je ein Gegenstreifen hin, die Muttern liegen in seinen Taschen.
@@ -59,7 +57,7 @@ Kante am offenen Rand, an der die Laschen umklappen.
 - **Kein Anschlag:** Die ISBN steht an vielen verschiedenen Stellen, das Buch muss frei beweglich sein.
 - **Kamera an der langen Wand:** Die Klebenaht des Bodens bleibt ganz, und links und rechts vom Fenster bleibt genug Pappe.
 - **Licht unten an der Gegenwand:** Die LEDs sitzen tiefer als die Linse, leuchten also nicht hinein. Ihr Spiegelbild auf
-  glänzenden Umschlägen liegt gut 30 mm außerhalb des Fensters. Gerechnet sind 143 bis 361 Lux im
+  glänzenden Umschlägen liegt knapp 30 mm außerhalb des Fensters. Gerechnet sind rund 130 bis 400 Lux im
   Fenster, an der Kante zu den LEDs wirft die Pappe einen schmalen Schatten.
 
 ## Ändern
@@ -74,7 +72,7 @@ for s in halter koecher kleinteile platine zeichne druckprojekt; do uv run --scr
 `scan-karton.3mf` nur so erzeugen und nicht aus Bambu Studio gespeichert einchecken: Dabei können persönliche Angaben
 hineinkommen, die kein Hook erkennt.
 
-`platine.py` schreibt nur den Lötplan als Daten. Die zwei Bilder macht danach `edakit perfboard` in `gestell/licht/`; aus
-`build/edakit/perfboard/main/` kommt `top.svg` nach `loetplan-oben.svg` und `bottom.svg` nach `loetplan-unten.svg`.
+`platine.py` schreibt nur den Lötplan als Daten. Für die zwei Bilder danach `edakit perfboard` in `gestell/licht/` ausführen
+und `platine.py --bilder` starten: Es übernimmt sie mit der Beschriftung, die auf dem Lochbrett steht.
 
 Die Skripte prüfen selbst, ob Kamera, Platine und Lötstellen Platz haben und ob alle Teile auf dem Druckbett liegen.
