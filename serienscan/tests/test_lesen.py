@@ -1,13 +1,13 @@
-"""Strichcode, gedruckte ISBN und die Regeln, wann eine Nummer zählt."""
+"""Strichcode und gedruckte ISBN in einem Bild. Was über mehrere Bilder gilt: test_leser.py."""
 import numpy as np
 import pytest
 
 import bilder
 from bilder import ANDERE, ISBN, ROT
+from nachgestellt import TEXT, TEXT_ANDERE, Texterkennung
+from kolophon_serienscan import strichcode
 from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
-from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.strichcode import Strichcodeleser
-from kolophon_serienscan.zaehler import Zaehler
 
 
 def gelesen(bild):
@@ -32,8 +32,20 @@ def test_zwei_verschiedene_strichcodes_werden_beide_gemeldet():
     assert gelesen(zwei) == {ISBN, ANDERE}
 
 
-def test_falsche_pruefziffer_und_anderer_strichcode_zaehlen_nicht():
+def test_ein_anderer_strichcode_zaehlt_nicht():
     assert gelesen(bilder.mittig(bilder.strichcode("4006381333931"))) == set()  # kein Buch
+
+
+def test_gemeldet_wird_nur_eine_isbn_mit_richtiger_pruefziffer(monkeypatch):
+    """Was ein Leser sonst noch liefert, Preiscode oder Verlesenes, zählt nicht."""
+
+    class Code:
+        def __init__(self, text):
+            self.text = text
+
+    falsch = [Code("9783000000004"), Code("4006381333931")]
+    monkeypatch.setattr(strichcode.zxingcpp, "read_barcodes", lambda *a, **k: [*falsch, Code(ISBN)])
+    assert gelesen(bilder.kamerabild()) == {ISBN}
 
 
 @pytest.mark.parametrize("zeilen,erwartet", [
@@ -49,24 +61,20 @@ def test_isbn_im_text(zeilen, erwartet):
     assert isbns_im_text(zeilen) == erwartet
 
 
-class Nachgestellt:
-    """Eine Texterkennung, die der Reihe nach vorgegebene Zeilen liefert."""
+def test_zehnstellig_nur_mit_isbn_davor():
+    assert isbns_im_text(["Tel. 3-00-000000-3"]) == set()
 
-    def __init__(self, *lesungen):
-        self.lesungen = list(lesungen)
 
-    def __call__(self, bild):
-        zeilen = self.lesungen.pop(0) if self.lesungen else []
-        return [([[10, 10], [200, 10], [200, 40], [10, 40]], z) for z in zeilen]
+@pytest.mark.parametrize("zeile", ["19783000000003", "97830000000031"])
+def test_dreizehn_ziffern_in_einer_laengeren_zahl_sind_keine_isbn(zeile):
+    assert isbns_im_text([zeile]) == set()
 
 
 LEER = np.zeros((1080, 1920), np.uint8)
-TEXT = "ISBN 978-3-00-000000-3"
-TEXT_ANDERE = "ISBN 978-3-00-000001-0"
 
 
 def lese(*lesungen, gleiche=2, leere=2):
-    leser = Textleser(Nachgestellt(*lesungen), gleiche, leere)
+    leser = Textleser(Texterkennung(*lesungen), gleiche, leere)
     for _ in lesungen:
         leser.lese(LEER)
     return leser
@@ -90,60 +98,29 @@ def test_nach_zwei_leeren_lesungen_ist_das_buch_weg():
     assert lese([TEXT], [TEXT], [], []).isbn is None
 
 
-def test_zaehler_eines_je_buch():
-    z = Zaehler(gleiche=2, weg=0.7)
-    assert [z.nimm(ISBN, t) for t in (0.0, 0.1, 0.2, 0.5)] == [False, True, False, False]
-    assert not z.nimm(None, 0.9)  # kurz weg: noch dasselbe
-    assert not z.nimm(ISBN, 1.0)
-    z.nimm(None, 2.0)  # lang weg
-    assert [z.nimm(ISBN, t) for t in (2.1, 2.2)] == [False, True]
+def test_zur_bestaetigung_wird_nur_die_zeile_von_vorhin_gelesen():
+    """Der Ausschnitt liegt um die Zeile, und seine Koordinaten gelten wieder im ganzen Bild."""
+    ausschnitte = []
+
+    def ocr(bild):
+        ausschnitte.append(bild.shape)
+        links, oben = (300, 500) if len(ausschnitte) == 1 else (100, 100)
+        ecken = [[links, oben], [links + 400, oben], [links + 400, oben + 40], [links, oben + 40]]
+        return [(ecken, TEXT)]
+
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser.lese(LEER)
+    ort = leser._ort
+    leser.lese(LEER)
+    assert ausschnitte[1][0] < 400 and leser._ort == ort
 
 
-class Fest:
-    """Schärfe, die nichts mehr sucht."""
-
-    sucht = vorlaeufig = False
-    wert = 60
-
-    def schritt(self, grau, isbn, jetzt):
-        pass
-
-
-def laeuft(konfig, ocr, folge):
-    """`folge`: Bilder im Abstand von 0,1 s. Zurück: die gezählten ISBNs."""
-    text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"])
-    leser = Leser(konfig["lesen"], Strichcodeleser(), text, Fest())
-    gezaehlt = []
-    for n, bild in enumerate(folge):
-        if isbn := leser.verarbeite(bild, n * 0.1):
-            gezaehlt.append(isbn)
-        text.abarbeiten()  # statt des eigenen Fadens
-    return gezaehlt, leser
-
-
-def test_leser_zaehlt_ein_gehaltenes_buch_einmal(konfig):
-    buch = bilder.mittig(bilder.strichcode())
-    leer = bilder.kamerabild()
-    gezaehlt, _ = laeuft(konfig, Nachgestellt(), [buch] * 6 + [leer] * 10 + [buch] * 4)
-    assert gezaehlt == [ISBN, ISBN]
-
-
-def test_leser_nimmt_bei_zwei_strichcodes_nichts(konfig):
-    zwei = bilder.kamerabild((bilder.strichcode(ISBN), 100, 100), (bilder.strichcode(ANDERE), 1000, 600))
-    gezaehlt, leser = laeuft(konfig, Nachgestellt(), [zwei] * 6)
-    assert gezaehlt == []
-    assert "Zwei" in leser.hinweis
-
-
-def test_leser_liest_den_aufdruck_wenn_kein_strichcode_da_ist(konfig):
-    buch = bilder.mittig(bilder.aufdruck(TEXT))
-    gezaehlt, _ = laeuft(konfig, Nachgestellt([TEXT], [TEXT]), [buch] * 30)
-    assert gezaehlt == [ISBN]
-
-
-def test_leser_sagt_wenn_es_zu_dunkel_ist(konfig):
-    _, leser = laeuft(konfig, Nachgestellt(), [bilder.kamerabild(grund=10)] * 3)
-    assert "dunkel" in leser.hinweis
+def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
+    ocr = Texterkennung([TEXT, TEXT_ANDERE])
+    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser.lese(LEER)
+    leser.lese(LEER)
+    assert [b.shape for b in ocr.bilder] == [(1080, 1920)] * 2
 
 
 @pytest.fixture(scope="module")
@@ -160,14 +137,6 @@ def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
     for _ in range(2):
         leser.lese(bilder.grau_rot(bild))
     assert leser.isbn == ISBN
-
-
-def test_zwei_im_bild_setzen_die_zaehlung_zurueck():
-    z = Zaehler(gleiche=2, weg=0.7)
-    assert not z.nimm(ISBN, 0.0)
-    z.verwirf()
-    assert not z.nimm(ISBN, 0.1)
-    assert z.nimm(ISBN, 0.2)
 
 
 def test_wie_oft_gelesen_werden_muss_steht_in_der_konfiguration():

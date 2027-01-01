@@ -34,7 +34,8 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
 2. **Buch vor die Kamera:** am besten ins Kernfenster („am besten hier“), der größere Rahmen geht auch. Aus der
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
-   scharfstellen“ antippen. Die Töne:
+   scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
+   Die Töne:
 
    | Ton | Bedeutet |
    | --- | --- |

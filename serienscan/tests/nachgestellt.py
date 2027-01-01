@@ -14,6 +14,7 @@ import kolophon_contracts as vertrag
 from kolophon_serienscan.server import NichtErreichbar
 from kolophon_serienscan.server import Server as Anschluss
 from kolophon_serienscan.sitzung import Sitzung
+from kolophon_serienscan.strichcode import Fund
 from kolophon_serienscan.warteschlange import Warteschlange
 
 SCHLUESSEL = "nur-fuer-tests-ohne-wert"
@@ -22,6 +23,8 @@ ISBN = "9783000000003"
 ANDERE = "9783000000010"
 DRITTE = "9783000000027"
 ZEIT = "2027-01-01T10:00:00Z"
+TEXT = "ISBN 978-3-00-000000-3"  # gedruckt: ISBN
+TEXT_ANDERE = "ISBN 978-3-00-000001-0"  # gedruckt: ANDERE
 
 
 def kennung(n: int) -> str:
@@ -167,6 +170,41 @@ def kasten():
     e4 = exemplar(4, kasten="K02", titel="Fern", position=1)
     return Server(
         [e1, e2, e3, e4], [a], [meldung(e2, vorschlaege=[b1, b2])])
+
+
+class Texterkennung:
+    """Liefert der Reihe nach vorgegebene Zeilen und hält fest, welche Bilder sie bekam."""
+
+    def __init__(self, *lesungen):
+        self.lesungen, self.bilder = list(lesungen), []
+
+    def __call__(self, bild):
+        self.bilder.append(bild)
+        zeilen = self.lesungen.pop(0) if self.lesungen else []
+        return [([[10, 10], [200, 10], [200, 40], [10, 40]], z) for z in zeilen]
+
+
+class Strichcodes:
+    """Ein Strichcodeleser, der je Bild Vorgegebenes findet, danach nichts mehr."""
+
+    def __init__(self, *funde, kasten=None):
+        self.funde, self.kasten, self.bilder = list(funde), kasten, 0
+
+    def lies(self, grau, gruendlich=True):
+        self.bilder += 1
+        return Fund(frozenset(self.funde.pop(0) if self.funde else ()), self.kasten)
+
+
+class Fest:
+    """Schärfe, die nichts sucht."""
+
+    vorlaeufig, wert = False, 60
+
+    def __init__(self, sucht=False):
+        self.sucht = sucht
+
+    def schritt(self, grau, isbn, jetzt):
+        pass
 
 
 class Welt:

@@ -1,0 +1,151 @@
+"""Bild für Bild: wann ein Buch zählt, wann gelesen wird und was die Seite dazu sagt."""
+import numpy as np
+import pytest
+
+import bilder
+from bilder import ANDERE, ISBN, ROT
+from nachgestellt import TEXT, TEXT_ANDERE, Fest, Strichcodes, Texterkennung
+from kolophon_serienscan.aufdruck import Textleser
+from kolophon_serienscan.leser import Leser
+from kolophon_serienscan.strichcode import Strichcodeleser
+from kolophon_serienscan.zaehler import Zaehler
+
+LEER = bilder.kamerabild()
+A, B, KEINER = {ISBN}, {ANDERE}, set()
+
+
+def laeuft(konfig, ocr, folge, strichcode=None, schaerfe=None):
+    """`folge`: Bilder im Abstand von 0,1 s. Zurück: die gezählten ISBNs und der Leser."""
+    text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"])
+    leser = Leser(konfig["lesen"], strichcode or Strichcodeleser(), text, schaerfe or Fest())
+    gezaehlt = []
+    for n, bild in enumerate(folge):
+        if isbn := leser.verarbeite(bild, n * 0.1):
+            gezaehlt.append(isbn)
+        text.abarbeiten()  # statt des eigenen Fadens
+    return gezaehlt, leser
+
+
+def grau(hell):
+    return np.full((1080, 1920, 3), hell, np.uint8)
+
+
+def test_zaehler_eines_je_buch():
+    z = Zaehler(gleiche=2, weg=0.7)
+    assert [z.nimm(ISBN, t) for t in (0.0, 0.1, 0.2, 0.5)] == [False, True, False, False]
+    assert not z.nimm(None, 0.9)  # kurz weg: noch dasselbe
+    assert not z.nimm(ISBN, 1.0)
+    z.nimm(None, 2.0)  # lang weg
+    assert [z.nimm(ISBN, t) for t in (2.1, 2.2)] == [False, True]
+
+
+def test_zwei_im_bild_setzen_die_zaehlung_zurueck():
+    z = Zaehler(gleiche=2, weg=0.7)
+    assert not z.nimm(ISBN, 0.0)
+    z.verwirf()
+    assert not z.nimm(ISBN, 0.1)
+    assert z.nimm(ISBN, 0.2)
+
+
+def test_leser_zaehlt_ein_gehaltenes_buch_einmal(konfig):
+    buch = bilder.mittig(bilder.strichcode())
+    leer = bilder.kamerabild()
+    gezaehlt, _ = laeuft(konfig, Texterkennung(), [buch] * 6 + [leer] * 10 + [buch] * 4)
+    assert gezaehlt == [ISBN, ISBN]
+
+
+def test_leser_nimmt_bei_zwei_strichcodes_nichts(konfig):
+    zwei = bilder.kamerabild((bilder.strichcode(ISBN), 100, 100), (bilder.strichcode(ANDERE), 1000, 600))
+    gezaehlt, leser = laeuft(konfig, Texterkennung(), [zwei] * 6)
+    assert gezaehlt == []
+    assert "Zwei" in leser.hinweis
+
+
+def test_leser_liest_den_aufdruck_wenn_kein_strichcode_da_ist(konfig):
+    buch = bilder.mittig(bilder.aufdruck(TEXT))
+    gezaehlt, _ = laeuft(konfig, Texterkennung([TEXT], [TEXT]), [buch] * 30)
+    assert gezaehlt == [ISBN]
+
+
+def test_leser_sagt_wenn_es_zu_dunkel_ist(konfig):
+    _, leser = laeuft(konfig, Texterkennung(), [bilder.kamerabild(grund=10)] * 3)
+    assert "dunkel" in leser.hinweis
+
+
+@pytest.mark.parametrize("funde,erwartet", [
+    ([A], []),
+    ([A, B] * 6, []),
+    ([A, A | B] * 6, []),
+    ([A, A, B, B], [ISBN, ANDERE]),
+], ids=["einmal_ist_keinmal", "abwechselnd", "mal_beide_mal_eine", "eine_dann_die_andere"])
+def test_welche_strichcodes_zaehlen(konfig, funde, erwartet):
+    bilder_ = [LEER] * max(len(funde), 4)
+    assert laeuft(konfig, Texterkennung(), bilder_, Strichcodes(*funde))[0] == erwartet
+
+
+def test_zwei_gedruckte_isbn_zaehlen_nie(konfig):
+    ocr = Texterkennung(*[[TEXT, TEXT_ANDERE]] * 40)
+    gezaehlt, leser = laeuft(konfig, ocr, [LEER] * 30, Strichcodes())
+    assert gezaehlt == [] and "Zwei" in leser.hinweis
+
+
+def test_steht_beides_im_bild_gilt_der_strichcode(konfig):
+    """Auch wenn der Aufdruck daneben eine andere ISBN nennt."""
+    beides = bilder.kamerabild((bilder.strichcode(ISBN), 400, 300), (bilder.aufdruck(TEXT_ANDERE), 400, 700))
+    ocr = Texterkennung(*[[TEXT_ANDERE]] * 30)
+    assert laeuft(konfig, ocr, [beides] * 30)[0] == [ISBN]
+
+
+def test_nach_dem_strichcode_gilt_der_alte_aufdruck_nicht_mehr(konfig):
+    """Erst ein Aufdruck, dann ein Buch mit Strichcode, dann nichts: Der Aufdruck zählt nicht noch einmal."""
+    funde = Strichcodes(*[KEINER] * 15, *[B] * 10)
+
+    def ocr(bild):
+        return Texterkennung([TEXT])(bild) if funde.bilder <= 15 else []
+
+    assert laeuft(konfig, ocr, [LEER] * 45, funde)[0] == [ISBN, ANDERE]
+
+
+def test_text_wird_erst_gelesen_wenn_der_strichcode_laenger_weg_ist(konfig):
+    ocr = Texterkennung()
+    laeuft(konfig, ocr, [LEER] * 14, Strichcodes(*[A] * 8))
+    assert ocr.bilder == []
+
+
+def test_beim_scharfstellen_wird_weder_gezaehlt_noch_gelesen(konfig):
+    ocr = Texterkennung()
+    gezaehlt, _ = laeuft(konfig, ocr, [LEER] * 25, Strichcodes(*[A] * 5), Fest(sucht=True))
+    assert gezaehlt == [] and ocr.bilder == []
+
+
+def test_am_ruhigen_bild_bleibt_es_bei_wenigen_versuchen(konfig):
+    ocr = Texterkennung()
+    laeuft(konfig, ocr, [LEER] * 60, Strichcodes())
+    assert len(ocr.bilder) == konfig["lesen"]["versuche_je_bild"]
+
+
+def test_bewegtes_wird_nicht_gelesen(konfig):
+    ocr = Texterkennung()
+    laeuft(konfig, ocr, [grau(60), grau(120)] * 10, Strichcodes())
+    assert ocr.bilder == []
+
+
+def test_nach_einer_bewegung_zaehlt_das_neue_bild_mit_neuen_versuchen(konfig):
+    ocr = Texterkennung()
+    laeuft(konfig, ocr, [grau(60)] * 30 + [grau(180)] * 30, Strichcodes())
+    assert len(ocr.bilder) == 2 * konfig["lesen"]["versuche_je_bild"]
+    assert abs(ocr.bilder[konfig["lesen"]["versuche_je_bild"]].mean() - 180) < 5
+
+
+def test_die_texterkennung_bekommt_den_rotkanal(konfig):
+    ocr = Texterkennung()
+    rot = np.full((1080, 1920, 3), ROT[::-1], np.uint8)
+    laeuft(konfig, ocr, [rot] * 12, Strichcodes())
+    assert ocr.bilder and abs(ocr.bilder[0].mean() - ROT[0]) < 3
+
+
+@pytest.mark.parametrize("breite,wort", [(200, "heran"), (1000, "weiter weg"), (500, "Still")])
+def test_bei_unlesbarem_strichcode_ein_hinweis_zum_abstand(konfig, breite, wort):
+    kasten = np.array([[0, 0], [breite, 0], [breite, 100], [0, 100]], np.float32)
+    _, leser = laeuft(konfig, Texterkennung(), [LEER] * 6, Strichcodes(kasten=kasten))
+    assert wort in leser.hinweis
