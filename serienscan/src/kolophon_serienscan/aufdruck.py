@@ -16,8 +16,11 @@ _DREIZEHN = re.compile(rf"(?<!\d)9{_TRENNER}7{_TRENNER}[89](?:{_TRENNER}\d){{10}
 _EINS = re.compile(r"(?<=[\d‐-―-])[Il|](?=[\d‐-―-])")
 # Auf älteren Umschlägen steht die Nummer allein, ohne „ISBN“: vier Teile, drei Striche, sonst nichts
 _ALLEIN = re.compile(r"\d{1,5}[-‐-―]\d{1,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
-# Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät
-_ZEHN = re.compile(rf"SBN\D{{0,8}}(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)")
+_ZEHNSTELLIG = rf"(\d(?:{_TRENNER}\d){{8}}{_TRENNER}[\dXx])(?!\d)"
+_ZEHN = re.compile(rf"SBN\W{{0,5}}{_ZEHNSTELLIG}")
+# Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät. Nur in
+# derselben Zeile: Darunter kann eine Telefonnummer stehen
+_ZEHN_GESTOERT = re.compile(rf"SBN\D{{0,8}}{_ZEHNSTELLIG}")
 
 
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
@@ -26,6 +29,7 @@ def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     zeilen = [_EINS.sub("1", zeile) for zeile in zeilen]
     text = "  ".join(zeilen)
     roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
+    roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]
     roh += [z for zeile in zeilen if _ALLEIN.fullmatch(z := zeile.strip())]
     return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
 

@@ -83,7 +83,12 @@ def test_zehnstellig_ohne_isbn_zaehlt_allein_in_der_zeile(zeile):
 
 
 def test_zehnstellig_ohne_isbn_auch_mit_x():
-    assert isbns_im_text(["3-00-000007-X"]) == isbns_im_text(["ISBN 3-00-000007-X"])
+    assert isbns_im_text(["3-00-000002-X"]) == {"9783000000027"}
+
+
+def test_eine_telefonnummer_unter_dem_wort_isbn_zaehlt_nicht():
+    assert isbns_im_text(["ISBN", "Tel. 3-00-000000-3"]) == set()
+    assert isbns_im_text(["ISBN", "3 00 000000 3"]) == {ISBN}  # die Nummer selbst darf darunter stehen
 
 
 @pytest.mark.parametrize("zeile", [
