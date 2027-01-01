@@ -13,6 +13,12 @@ class Fehlt(Exception):
     pass
 
 
+def daten_erlaubt(ordner: Path) -> bool:
+    """Im Repository nur unter data/: Das schließt Git aus."""
+    ordner = ordner.resolve()
+    return not ordner.is_relative_to(WURZEL) or ordner.is_relative_to(WURZEL / "data")
+
+
 def konfiguration(ordner: Path = WURZEL / "config") -> dict:
     """config/serienscan.toml, dazu die Kataloge unter `kataloge`."""
     werte = {}

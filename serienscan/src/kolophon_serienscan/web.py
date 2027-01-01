@@ -1,8 +1,9 @@
 """Die Seite, nur für den eigenen Rechner.
 
-Vor fremden Webseiten schützen drei Prüfungen: Der Name in `Host` muss der eigene Rechner sein,
-`Origin` die eigene Seite (bei Änderungen Pflicht), und alles außer `/start` braucht den Keks mit
-dem Zufallswert dieses Starts.
+Vor fremden Webseiten schützen: Der Name in `Host` muss der eigene Rechner sein, `Origin` die
+eigene Seite (bei Änderungen Pflicht), `Sec-Fetch-Site` darf keine andere Seite nennen, und alles
+braucht den Keks dieses Starts. Den bekommt, wer `/start` mit dem Startwert aufruft, und das geht
+nur einmal: Die Adresse steht in der Befehlszeile des Browsers, die andere Programme lesen können.
 """
 import re
 import secrets
@@ -27,14 +28,20 @@ _KOPFZEILEN = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
+    "Cross-Origin-Resource-Policy": "same-origin",
 }
+
+
+def _gleich(a: str, b: str) -> bool:
+    return secrets.compare_digest(a.encode(), b.encode())
 
 
 class _Wache:
     """Reines ASGI, damit der Bildstrom ungepuffert bleibt."""
 
-    def __init__(self, app, *, port: int, keks: str, zufall: str):
-        self._app, self._keks, self._zufall = app, keks, zufall
+    def __init__(self, app, *, port: int, keks: str, wert: str, zufall: str):
+        self._app, self._keks, self._wert, self._zufall = app, keks, wert, zufall
+        self._verbraucht = False
         self._namen = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     async def __call__(self, scope, receive, send):
@@ -53,7 +60,7 @@ class _Wache:
 
         if not self._darf(Request(scope)):
             return await JSONResponse(
-                {"meldung": "Nicht erlaubt. Die Adresse aus dem Programm öffnen."}, 403
+                {"meldung": "Nicht erlaubt. Die Adresse des Programms gilt einmal: neu starten."}, 403
             )(scope, receive, sende)
         return await self._app(scope, receive, sende)
 
@@ -64,11 +71,15 @@ class _Wache:
             return False
         if anfrage.method not in ("GET", "HEAD") and herkunft is None:
             return False
-        if anfrage.url.path == "/start":
-            wert = anfrage.query_params.get("zufall", "")
-        else:
-            wert = anfrage.cookies.get(self._keks, "")
-        return secrets.compare_digest(wert.encode(), self._zufall.encode())
+        if anfrage.headers.get("sec-fetch-site", "none") not in ("same-origin", "none"):
+            return False
+        if _gleich(anfrage.cookies.get(self._keks, ""), self._wert):
+            return True  # auch `/start` noch einmal im selben Browser
+        if (self._verbraucht or anfrage.method != "GET" or anfrage.url.path != "/start"
+                or not _gleich(anfrage.query_params.get("zufall", ""), self._zufall)):
+            return False
+        self._verbraucht = True
+        return True
 
 
 class _Start(BaseModel):
@@ -82,6 +93,10 @@ class _Klaerung(BaseModel):
     exemplar: str | None = None
 
 
+class _Vergessen(BaseModel):
+    kennung: str
+
+
 class _Ausgabe(BaseModel):
     exemplar: str
     ausgabe: str
@@ -89,8 +104,8 @@ class _Ausgabe(BaseModel):
 
 def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, zufall: str) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    keks = f"serienscan_{port}"
-    app.add_middleware(_Wache, port=port, keks=keks, zufall=zufall)
+    keks, wert = f"serienscan_{port}", secrets.token_urlsafe(32)
+    app.add_middleware(_Wache, port=port, keks=keks, wert=wert, zufall=zufall)
     kern, rahmen, kamera = konfig["fenster"]["kern"], konfig["fenster"]["rahmen"], konfig["kamera"]
     fenster = {"kern": [kern[0] / kamera["breite"], kern[1] / kamera["hoehe"]],
                "rahmen": [rahmen[0] / kamera["breite"], rahmen[1] / kamera["hoehe"]]}
@@ -102,7 +117,7 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     @app.get("/start")
     def start_der_seite():
         antwort = RedirectResponse("/", status_code=303)
-        antwort.set_cookie(keks, zufall, httponly=True, samesite="strict")
+        antwort.set_cookie(keks, wert, httponly=True, samesite="strict")
         return antwort
 
     @app.get("/")
@@ -165,6 +180,11 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     @app.post("/api/ausgabe")
     def ausgabe(a: _Ausgabe):
         sitzung.waehle_ausgabe(a.exemplar, a.ausgabe)
+        return {}
+
+    @app.post("/api/vergessen")
+    def vergessen(v: _Vergessen):
+        sitzung.vergiss(v.kennung)
         return {}
 
     @app.post("/api/spiegeln")

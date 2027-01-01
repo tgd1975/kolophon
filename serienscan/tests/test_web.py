@@ -205,6 +205,57 @@ def test_das_skript_ist_gueltiges_javascript():
 
 def test_kekse_anderer_programme_am_rechner_stoeren_nicht(aufbau):
     """Kekse gelten je Rechner, nicht je Port: Auch krumme fremde kommen mit."""
+    wert = aufbau.seite().cookies["serienscan_8765"]
     seite = aufbau.seite(angemeldet=False)
-    kopf = {"Cookie": f'fremd={{"a": 1}}; kaputt[0]=x y; serienscan_8765={ZUFALL}'}
+    kopf = {"Cookie": f'fremd={{"a": 1}}; kaputt[0]=x y; serienscan_8765={wert}'}
     assert seite.get("/api/stand", headers=kopf).status_code == 200
+
+
+def test_der_startwert_gilt_nur_einmal(aufbau):
+    """Er steht in der Befehlszeile des Browsers: Wer ihn dort liest, kommt damit nicht hinein."""
+    erster = aufbau.seite()
+    wert = erster.cookies["serienscan_8765"]
+    assert wert != ZUFALL and len(wert) >= 32
+    assert erster.get(f"/start?zufall={ZUFALL}").status_code == 303  # neu laden im selben Browser
+    assert erster.get("/api/stand").status_code == 200
+
+    zweiter = aufbau.seite(angemeldet=False)
+    assert zweiter.get(f"/start?zufall={ZUFALL}").status_code == 403
+    alt = zweiter.get("/api/stand", headers={"Cookie": f"serienscan_8765={ZUFALL}"})
+    assert alt.status_code == 403  # der Startwert ist kein Keks
+
+
+@pytest.mark.parametrize("herkunft,status", [
+    ("same-origin", 200), ("none", 200), ("cross-site", 403), ("same-site", 403)])
+def test_abrufe_anderer_seiten_werden_abgewiesen(aufbau, herkunft, status):
+    """Auch ohne `Origin`, etwa als Bild eingebunden: Der Browser nennt die Beziehung selbst."""
+    seite = aufbau.seite()
+    del seite.headers["Origin"]
+    antwort = seite.get("/api/stand", headers={"Sec-Fetch-Site": herkunft})
+    assert antwort.status_code == status
+    assert antwort.headers["cross-origin-resource-policy"] == "same-origin"
+
+
+def test_nicht_mehr_merken_ueber_die_seite(aufbau):
+    seite = aufbau.seite()
+    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    aufbau.sitzung.lies(ANDERE)
+    aufbau.betrieb.aus()
+    stand = seite.get("/api/stand").json()
+    seite.post("/api/klaeren", json={"kennung": stand["zweifel"][0]["kennung"], "wahl": "neu"})
+    aufbau.sitzung.sende()
+    aufbau.fern.stand = "2027-01-01T11:00:00Z"
+    aufbau.sitzung.verbinde()
+    seite.post("/api/fertig")
+    (wartet,) = seite.get("/api/stand").json()["wartet_am_server"]
+    assert seite.post("/api/vergessen", json={"kennung": "falsch"}).status_code == 409
+    assert seite.post("/api/vergessen", json={"kennung": wartet["kennung"]}).status_code == 200
+    assert seite.get("/api/stand").json()["wartet_am_server"] == []
+
+
+def test_stirbt_die_kamera_sagt_die_seite_was_zu_tun_ist(aufbau):
+    seite = aufbau.seite()
+    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    aufbau.kamera.release()
+    fehler = warte(lambda: seite.get("/api/stand").json()["kamera"]["fehler"])
+    assert "„Fertig“ antippen, dann „Weiter scannen“" in fehler

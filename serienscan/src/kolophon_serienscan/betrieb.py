@@ -16,6 +16,8 @@ from .schaerfe import Schaerfe
 from .strichcode import Strichcodeleser
 from .warteschlange import Warteschlange
 
+_NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
+
 
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
@@ -88,7 +90,7 @@ class Kamerabetrieb:
         while not halt.is_set():
             if strom.nummer == letzte:
                 if strom.aus:
-                    self.fehler = "Die Kamera liefert kein Bild mehr. Fertig und neu starten."
+                    self.fehler = f"Die Kamera liefert kein Bild mehr. {_NEU_OEFFNEN}"
                     return
                 time.sleep(0.005)
                 continue
@@ -97,7 +99,7 @@ class Kamerabetrieb:
                 if isbn := leser.verarbeite(strom.bild, time.monotonic()):
                     self._gelesen(isbn)
             except Exception as fehler:  # ein Fehler darf das Lesen nicht still beenden
-                self.fehler = f"Fehler beim Lesen: {type(fehler).__name__}"
+                self.fehler = f"Fehler beim Lesen ({type(fehler).__name__}). {_NEU_OEFFNEN}"
                 print(self.fehler, flush=True)
                 return
 

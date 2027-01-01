@@ -4,13 +4,35 @@
 in `gesendet/`, bis es in seinem Bestand zu sehen ist: Bis die Pipeline gelaufen ist, wüsste sonst
 ein neuer Lauf nichts davon. Endgültig Abgelehntes liegt in `abgelehnt/`.
 """
+import fcntl
 import json
 import os
 import threading
 import uuid
 from pathlib import Path
+from typing import IO
 
 _ORDNER = ("offen", "gesendet", "abgelehnt")
+
+
+class Belegt(Exception):
+    pass
+
+
+def sperre(ordner: Path) -> IO:
+    """Solange das Ergebnis offen ist, gehört der Ordner diesem Programm.
+
+    Eine Dateisperre des Systems: Sie endet mit dem Programm, auch nach einem Absturz.
+    """
+    ordner.mkdir(parents=True, exist_ok=True)
+    ordner.chmod(0o700)
+    datei = os.fdopen(os.open(ordner / "sperre", os.O_WRONLY | os.O_CREAT, 0o600), "w")
+    try:
+        fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        datei.close()
+        raise Belegt(f"Der Serien-Scan läuft schon mit dem Datenordner {ordner}.") from None
+    return datei
 
 
 def _schreibe(ziel: Path, inhalt: str) -> None:

@@ -17,7 +17,7 @@ from .betrieb import Kamerabetrieb
 from .katalog import Nachschlagen
 from .server import Server, ServerFehler, transport
 from .sitzung import Sitzung
-from .warteschlange import Warteschlange
+from .warteschlange import Belegt, Warteschlange, sperre
 from .web import create_app
 
 
@@ -52,12 +52,30 @@ def _geordnet_beenden(nummer, rahmen) -> None:
     raise SystemExit(0)
 
 
+def schlussmeldung(rest: dict) -> list[str]:
+    """Was beim Beenden noch liegt."""
+    saetze = (
+        ("wartend", "Scan wartet noch und geht beim nächsten Start hinaus.",
+         "Scans warten noch und gehen beim nächsten Start hinaus."),
+        ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
+         "Zweifel sind offen und stehen beim nächsten Start wieder da."),
+        ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
+                  "Datenordner und wird nicht gesendet.",
+         "Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im "
+         "Datenordner und werden nicht gesendet."),
+    )
+    return [f"{rest[art]} {eins if rest[art] == 1 else viele}" for art, eins, viele in saetze if rest[art]]
+
+
 def main(argumente: list[str] | None = None) -> int:
     args = parser().parse_args(argumente)
     if args.liste:
         for nummer, name in kamera.kameras():
             print(nummer, name)
         return 0
+    if not einstellungen.daten_erlaubt(args.daten):
+        print("Fehler: Im Repository darf --daten nur unter data/ liegen.", file=sys.stderr)
+        return 1
     try:
         konfig = einstellungen.konfiguration()
         schluessel = einstellungen.schluessel(args.schluesseldatei, os.environ)
@@ -74,6 +92,11 @@ def main(argumente: list[str] | None = None) -> int:
     except Exception:
         print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
 
+    try:
+        halter = sperre(args.daten)  # bis zum Ende offen halten
+    except Belegt as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
     stecker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     stecker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -113,8 +136,9 @@ def main(argumente: list[str] | None = None) -> int:
         betrieb.aus()
         ende.set()
         sitzung.sende()
-        if wartend := sitzung.ansicht()["wartend"]:
-            print(f"{wartend} Scans warten noch und gehen beim nächsten Start hinaus.")
+        for satz in schlussmeldung(sitzung.rest()):
+            print(satz)
+        halter.close()
     return 0
 
 
