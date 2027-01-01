@@ -10,8 +10,8 @@ der [Anleitung](README.md#bauen).
 | 3 | Abstandshalter | 1 | Kamera | 101,5 × 26 × 1 |
 | 4 | Lichthalter | 1 | Licht | 118 × 74 × 52 |
 | 5 | Gegenstreifen für das Licht | 2 | Licht | 118 × 16 × 5 |
-| 6 | Innere Scheibe für das Drehpoti, mit Aussparung | 1 | Licht | Ø 30 × 2 |
-| 7 | Äußere Scheibe für das Drehpoti | 1 | Licht | Ø 30 × 2 |
+| 6 | Innere Scheibe für das Drehpoti, mit Aussparung | 1 | Licht | Ø 30 × 1 |
+| 7 | Äußere Scheibe für das Drehpoti | 1 | Licht | Ø 30 × 1 |
 
 ## Kamerawand
 
@@ -88,7 +88,7 @@ Scheibe (7) deckt das Loch ab.
 
 ![Innere Scheibe](teile/scheibe-poti-innen.svg)
 
-Außen 30 mm, innen 7 mm, 2 mm dick. In der Aussparung (**A**) sitzt der Nippel (N im Bild oben), damit sich das Poti nicht
+Außen 30 mm, innen 7,3 mm, 1 mm dick. In der Aussparung (**A**) sitzt der Nippel (N im Bild oben), damit sich das Poti nicht
 mitdreht.
 
 ### 7 – Äußere Scheibe
