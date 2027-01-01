@@ -24,6 +24,8 @@ jpeg_guete = 75
 [lesen]
 gleiche_lesungen = 2        # so oft muss dasselbe hintereinander gelesen werden, Strichcode wie Aufdruck
 leere_lesungen = 2          # so oft nichts im Aufdruck, und das Gelesene gilt nicht mehr
+ohne_isbn_lesungen = 3      # Heft ohne ISBN: so oft dieselbe ISSN oder Reclam-Nummer und keine ISBN
+ohne_isbn_sekunden = 4.0    # ein ISSN-Strichcode zählt spätestens dann, auch ohne Blick auf den Aufdruck
 grau_jedes = 3              # jedes so vielte Bild grau statt im Rotkanal
 gruendlich_jedes = 6        # jedes so vielte Bild auch vergrößert nach einem Strichcode absuchen
 hinweis_bilder = 4          # so viele Bilder ein unlesbarer Strichcode, bevor ein Hinweis kommt

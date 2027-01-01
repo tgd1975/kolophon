@@ -6,8 +6,10 @@ verschiedene im Bild, bleibt es offen.
 import re
 import threading
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 import numpy as np
+from kolophon_core.hefte import Kennzeichen, kennzeichen_im_text
 from kolophon_core.isbn import isbn13
 
 _TRENNER = r"[-‐-―·.: ]{0,2}"
@@ -20,6 +22,14 @@ def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     text = "  ".join(zeilen)
     roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
     return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
+
+
+class Befund(NamedTuple):
+    """Was die letzte Lesung für ein Heft ohne ISBN ergab; `hefte` zählt mit."""
+
+    nummer: int = 0  # der Lesung, fortlaufend
+    isbn: bool = False  # eine ISBN stand im Bild: Dann zählt nur sie
+    kennzeichen: Kennzeichen | None = None
 
 
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
@@ -47,6 +57,7 @@ class Textleser:
         self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
         self._auftrag: np.ndarray | None = None
         self.isbn: str | None = None
+        self.befund = Befund()
         self.zwei = False  # zwei verschiedene im letzten Bild
         self.leerlauf = 0  # vergebliche Versuche am selben ruhigen Bild
         self._ort = None  # wo zuletzt etwas stand
@@ -91,7 +102,10 @@ class Textleser:
         # Zur Bestätigung genügt die Zeile von vorhin
         l, o, r, u = self._ort or (0, 0, b, h)
         zeilen = self._ocr(bild[o:u, l:r])
-        isbns = isbns_im_text([text for _, text in zeilen])
+        texte = [text for _, text in zeilen]
+        isbns = isbns_im_text(texte)
+        self.befund = Befund(self.befund.nummer + 1, bool(isbns),
+                             None if isbns else kennzeichen_im_text(texte))
         self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
         if len(isbns) > 1:
             self.vergiss()
