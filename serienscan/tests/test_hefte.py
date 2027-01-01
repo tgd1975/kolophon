@@ -207,6 +207,42 @@ def test_nach_gezaehlter_isbn_meldet_das_liegende_buch_nichts_mehr(konfig):
     assert (isbns, hefte) == ([ISBN], [])
 
 
+@pytest.mark.parametrize("zeile", [TEXT_ISSN, TEXT_RECLAM])
+def test_steht_die_isbn_im_selben_gedruckten_bild_zaehlt_nur_sie(konfig, zeile):
+    isbns, hefte, _, _ = laeuft(konfig, immer(TEXT, zeile), [LEER] * 100)
+    assert (isbns, hefte) == ([ISBN], [])
+
+
+def test_eine_unlesbare_isbn_schiebt_auch_das_heft_nur_auf(konfig):
+    ocr = immer(TEXT_RECLAM, "ISBN 978-3-00-000001-1")  # die Prüfziffer stimmt nicht
+    assert laeuft(konfig, ocr, [LEER] * 30)[1] == []
+    assert laeuft(konfig, ocr, [LEER] * 300)[1] == [RECLAM]
+
+
+class AbBild:
+    """Ein ISBN-Strichcode erst ab dem `von`-ten Bild und vor dem `bis`-ten, dazu immer dieselben ISSNs."""
+
+    def __init__(self, von, bis=10**9, issns=()):
+        self.n, self.von, self.bis, self.issns = 0, von, bis, frozenset(issns)
+
+    def lies(self, grau, gruendlich=True):
+        self.n += 1
+        return Fund(frozenset([ISBN] if self.von <= self.n < self.bis else []), None, self.issns)
+
+
+def test_der_strichcode_des_naechsten_buchs_nimmt_nichts_zurueck(konfig):
+    folge = [grau(90)] * 40 + [grau(150)] * 20
+    isbns, hefte, zurueck, _ = laeuft(konfig, immer(TEXT_RECLAM), folge, AbBild(42))
+    assert (isbns, hefte, zurueck) == ([ISBN], [RECLAM], [])
+
+
+def test_gezaehltes_buch_angestossen_zeigt_nur_die_issn(konfig):
+    """Der ISBN-Strichcode ist nach dem Verrutschen kurz nicht lesbar, der der Zeitschrift schon."""
+    folge = [grau(90)] * 50 + [grau(100)] * 5
+    isbns, hefte, _, _ = laeuft(konfig, Texterkennung(), folge, AbBild(1, 51, [NUMMER]))
+    assert (isbns, hefte) == ([ISBN], [])
+
+
 def mit_aussetzern(konfig, zeile):
     """Gelesen, dann Aussetzer bis zum Ende der Versuche, danach wäre es wieder lesbar."""
     lesen = konfig["lesen"]
@@ -506,6 +542,35 @@ def test_eine_spaete_antwort_nach_dem_abhaken_aendert_nichts(welt):
     assert liste(welt) == []
 
 
+def test_abgehakt_waehrend_der_katalog_antwortet_bleibt_abgehakt(welt):
+    welt.sitzung.heft(RECLAM)
+
+    def antwortet(isbn):
+        welt.sitzung.hake_ab(liste(welt)[0]["kennung"])
+        return [SATZ]
+
+    welt.katalog_fragt = antwortet
+    welt.nachschlagen_fertig()
+    assert welt.gefragt == [RECLAM_ISBN] and liste(welt) == []
+
+
+def test_der_vorschlag_steht_auch_nach_einem_neustart_da(welt):
+    vorher = reclam(welt)
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert liste(neu) == [vorher] and neu.gefragt == []
+    neu.sitzung.ordne_zu(vorher["kennung"], kennung(3))
+    assert len(neu.sende()) == 4
+
+
+def test_hefte_eines_anderen_datenbestands_erscheinen_nicht(welt):
+    welt.sitzung.heft(ISSN)
+    welt.fern.datenbestand = kennung(501)
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert liste(neu) == [] and neu.sitzung.ansicht()["hefte_offen"] == 0
+    welt.fern.datenbestand = kennung(500)
+    assert len(liste(Welt(welt.ordner, welt.fern).start())) == 1  # gelöscht ist nichts
+
+
 def test_ohne_antwort_fragt_das_naechste_mal_wieder(welt):
     def kaputt(isbn):
         raise OSError
@@ -536,3 +601,17 @@ def test_ueber_die_seite(aufbau):
     assert seite.get("/api/stand").json()["hefte"] == []
     aufbau.sitzung.sende()
     assert aufbau.fern.ereignisse == {}
+
+
+def test_die_kamera_nimmt_das_heft_zurueck_wenn_die_isbn_doch_noch_kommt(tmp_path, konfig):
+    """Vom Bild bis zur Liste: Der Betrieb reicht die späte ISBN an die Sitzung weiter."""
+    aufbau = nachgestellt.Aufbau(tmp_path / "daten", konfig)
+    zeilen = [TEXT_ISSN]
+    aufbau.betrieb._ocr = lambda bild: Texterkennung(list(zeilen))(bild)
+    try:
+        aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None})
+        warte(aufbau.schlange.hefte, 60)
+        zeilen[:] = [TEXT]
+        warte(lambda: not aufbau.schlange.hefte(), 60)
+    finally:
+        aufbau.betrieb.aus()
