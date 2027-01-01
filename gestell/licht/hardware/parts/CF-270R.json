@@ -1,5 +1,5 @@
 {
- "mpn": "CF-220R",
+ "mpn": "CF-270R",
  "manufacturer": "own",
  "own": {
   "what": "bin",
@@ -21,7 +21,7 @@
   }
  },
  "values": {
-  "value_ohm": 220,
+  "value_ohm": 270,
   "tolerance": 0.05
  },
  "limits": {
@@ -71,7 +71,7 @@
   "rohs": "not known"
  },
  "sources": [
-  "220 Ω, 1/8 W: Angabe zum Widerstandssatz",
+  "270 Ω, 1/8 W: Angabe zum Widerstandssatz",
   "Annahme: ±5 %, 150 V, Körper 3,5 × 1,8 mm (übliche Werte, vor dem Löten messen)"
  ],
  "notes": "Aus dem Bestand, kein Datenblatt."

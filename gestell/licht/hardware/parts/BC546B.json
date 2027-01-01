@@ -1,0 +1,101 @@
+{
+ "mpn": "BC546B",
+ "manufacturer": "own",
+ "own": {
+  "what": "bin",
+  "notes": "Aus dem Bestand, Aufdruck BC546B K9"
+ },
+ "kind": "npn",
+ "package": "TO-92",
+ "footprint": "TO-92_Dreieck-P2.54",
+ "pins": {
+  "1": {
+   "name": "C",
+   "type": "passive",
+   "role": "collector"
+  },
+  "2": {
+   "name": "B",
+   "type": "passive",
+   "role": "base"
+  },
+  "3": {
+   "name": "E",
+   "type": "passive",
+   "role": "emitter"
+  }
+ },
+ "values": {
+  "hfe_min": 100,
+  "hfe_max": 450,
+  "vce_sat_v": 0.6
+ },
+ "limits": {
+  "ic_max_a": 0.1,
+  "vce_max_v": 65,
+  "veb_max_v": 6,
+  "p_max_w": 0.5
+ },
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.5,
+   "tol_mm": 0.1,
+   "hole_rec_mm": null,
+   "source": "Annahme: übliches Maß bei TO-92"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": -2.54,
+    "y": 1.27,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 0,
+    "y": -1.27,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "3": {
+    "x": 2.54,
+    "y": 1.27,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": "not known"
+ },
+ "sources": [
+  "onsemi BC546/547/548 (https://www.onsemi.com/pdf/datasheet/bc546-d.pdf) und Händlerangaben, gelesen 2027-01-01 als Suchauszug: NPN, TO-92, 1 = C, 2 = B, 3 = E; UCEO 65 V, IC 100 mA dauernd, 500 mW, hFE Gruppe B 200 bis 450 bei 2 mA",
+  "Annahme: hFE mindestens 100 bei 100 mA (fällt bei hohem Strom), UEBO 6 V, UCE sat 0,6 V",
+  "SPICE: allgemeines Kleinsignal-NPN, kein Herstellermodell; BF setzt edakit je Ecke"
+ ],
+ "notes": "Von der flachen Seite gesehen, Beine nach unten: links Kollektor, Mitte Basis, rechts Emitter.",
+ "spice": {
+  "model": ".model BC546B NPN(IS=5f BF=200 VAF=100 IKF=0.4 ISE=10f NE=1.6 BR=5 RB=10 RC=0.4 RE=0.1 CJE=12p CJC=6p TF=0.6n TR=40n)"
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "mpn": "CF-47K",
+ "manufacturer": "own",
+ "own": {
+  "what": "bin",
+  "notes": "1/8-W-Kohleschichtsatz E12, aus dem Bestand"
+ },
+ "kind": "resistor",
+ "package": "THT axial 1/8 W",
+ "footprint": "RES-TH_BD1.8-L3.5-P7.62-D0.5",
+ "pins": {
+  "1": {
+   "name": "1",
+   "type": "passive",
+   "role": "1"
+  },
+  "2": {
+   "name": "2",
+   "type": "passive",
+   "role": "2"
+  }
+ },
+ "values": {
+  "value_ohm": 47000,
+  "tolerance": 0.05
+ },
+ "limits": {
+  "p_max_w": 0.125,
+  "v_max_v": 150
+ },
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.5,
+   "tol_mm": 0.1,
+   "hole_rec_mm": null,
+   "source": "Annahme: übliches Maß bei 1/8 W"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": -3.81,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 3.81,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": "not known"
+ },
+ "sources": [
+  "47 kΩ, 1/8 W: Angabe zum Widerstandssatz",
+  "Annahme: ±5 %, 150 V, Körper 3,5 × 1,8 mm (übliche Werte, vor dem Löten messen)"
+ ],
+ "notes": "Aus dem Bestand, kein Datenblatt."
+}

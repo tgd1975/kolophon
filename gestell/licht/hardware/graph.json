@@ -1,9 +1,9 @@
 {
  "graph": {
   "name": "scan-licht",
-  "version": "0.1",
+  "version": "0.2",
   "date": "2027-01-01",
-  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, auf einem Lochbrett 7 × 9 cm von Hand gelötet.",
+  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, mit Poti stufenlos dimmbar, auf einem Lochbrett 7 × 9 cm von Hand gelötet.",
   "purpose": {
    "use": "private",
    "market": "EU",
@@ -39,14 +39,14 @@
     "designator": "R1",
     "type": "resistor",
     "label": "Vorwiderstand D1",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D1",
@@ -66,14 +66,14 @@
     "designator": "R2",
     "type": "resistor",
     "label": "Vorwiderstand D2",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D2",
@@ -93,14 +93,14 @@
     "designator": "R3",
     "type": "resistor",
     "label": "Vorwiderstand D3",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D3",
@@ -120,14 +120,14 @@
     "designator": "R4",
     "type": "resistor",
     "label": "Vorwiderstand D4",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D4",
@@ -147,14 +147,14 @@
     "designator": "R5",
     "type": "resistor",
     "label": "Vorwiderstand D5",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D5",
@@ -174,14 +174,14 @@
     "designator": "R6",
     "type": "resistor",
     "label": "Vorwiderstand D6",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D6",
@@ -201,14 +201,14 @@
     "designator": "R7",
     "type": "resistor",
     "label": "Vorwiderstand D7",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D7",
@@ -228,14 +228,14 @@
     "designator": "R8",
     "type": "resistor",
     "label": "Vorwiderstand D8",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D8",
@@ -283,14 +283,14 @@
     "designator": "R11",
     "type": "resistor",
     "label": "Vorwiderstand D9",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D9",
@@ -310,14 +310,14 @@
     "designator": "R12",
     "type": "resistor",
     "label": "Vorwiderstand D10",
-    "part": "CF-220R",
-    "value": "220",
+    "part": "CF-270R",
+    "value": "270",
     "pins": {
      "1": "1",
      "2": "2"
     },
     "bom": false,
-    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+    "notes": "Volle Helligkeit: (5 V − 0,8 V am Transistor − 2,8 V) / 270 Ω ≈ 5 mA; damit bleibt der BC546B auch bei 5,5 V unter 80 % seiner 100 mA"
    },
    {
     "designator": "D10",
@@ -332,6 +332,59 @@
     },
     "bom": false,
     "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R13",
+    "type": "resistor",
+    "label": "Fußpunkt des Potis",
+    "part": "CF-47K",
+    "value": "47k",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Hebt das untere Ende auf 5 V × 47 / 57 = 4,1 V, unbelastet. Ohne ihn blieben die LEDs auf dem halben Drehweg finster; so bleiben unten rund 10 %."
+   },
+   {
+    "designator": "R14",
+    "type": "resistor",
+    "label": "Basiswiderstand",
+    "part": "CF-100R",
+    "value": "100",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Dämpft Schwingen des Transistors"
+   },
+   {
+    "designator": "Q1",
+    "type": "transistor",
+    "label": "NPN, liefert den LED-Strom",
+    "part": "BC546B",
+    "pins": {
+     "1": "C",
+     "2": "B",
+     "3": "E"
+    },
+    "bom": false,
+    "notes": "Emitterfolger: Spannung an den LEDs = Spannung am Schleifer − 0,7 V. Höchstens 77 mA von 100 mA."
+   },
+   {
+    "designator": "RV1",
+    "type": "potentiometer",
+    "label": "Helligkeit",
+    "part": "POTI-10K",
+    "value": "10k",
+    "pins": {
+     "1": "1",
+     "2": "2",
+     "3": "3"
+    },
+    "bom": false,
+    "notes": "In der Kartonwand, drei Drähte zur Platine."
    }
   ],
   "nets": [
@@ -339,16 +392,8 @@
     "name": "VBUS",
     "pins": [
      "J1.8",
-     "R1.1",
-     "R2.1",
-     "R3.1",
-     "R4.1",
-     "R5.1",
-     "R6.1",
-     "R7.1",
-     "R8.1",
-     "R11.1",
-     "R12.1"
+     "Q1.1",
+     "RV1.1"
     ],
     "v": [
      0,
@@ -370,7 +415,8 @@
      "R9.2",
      "R10.2",
      "D9.2",
-     "D10.2"
+     "D10.2",
+     "R13.2"
     ],
     "v": [
      0,
@@ -503,6 +549,59 @@
     "pins": [
      "R12.2",
      "D10.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "VLED",
+    "pins": [
+     "Q1.3",
+     "R1.1",
+     "R2.1",
+     "R3.1",
+     "R4.1",
+     "R5.1",
+     "R6.1",
+     "R7.1",
+     "R8.1",
+     "R11.1",
+     "R12.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "DIM",
+    "pins": [
+     "RV1.2",
+     "R14.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "BASIS",
+    "pins": [
+     "R14.2",
+     "Q1.2"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "FUSS",
+    "pins": [
+     "RV1.3",
+     "R13.1"
     ],
     "v": [
      0,

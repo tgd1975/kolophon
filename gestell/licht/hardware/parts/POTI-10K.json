@@ -1,0 +1,95 @@
+{
+ "mpn": "POTI-10K",
+ "manufacturer": "own",
+ "own": {
+  "what": "bin",
+  "notes": "Aus dem Bestand, Aufdruck 10K"
+ },
+ "kind": "potentiometer",
+ "package": "Trimmpoti zum Einlöten, Enden 5,08 mm auseinander",
+ "footprint": "Trimmpoti_3x_P2.54",
+ "pins": {
+  "1": {
+   "name": "1",
+   "type": "passive",
+   "role": "end_a"
+  },
+  "2": {
+   "name": "2",
+   "type": "passive",
+   "role": "wiper"
+  },
+  "3": {
+   "name": "3",
+   "type": "passive",
+   "role": "end_b"
+  }
+ },
+ "values": {
+  "value_ohm": 10000,
+  "tolerance": 0.2,
+  "adjust": "trimmer"
+ },
+ "limits": {
+  "p_max_w": 0.05,
+  "v_max_v": 50
+ },
+ "lead": {
+  "*": {
+   "shape": "round",
+   "a_mm": 0.6,
+   "tol_mm": 0.1,
+   "hole_rec_mm": null,
+   "source": "übliches Maß kleiner Trimmpotis"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": 0,
+    "y": 2.54,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 0,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "3": {
+    "x": 0,
+    "y": -2.54,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": "not known"
+ },
+ "sources": [
+  "Aufdruck 10K",
+  "Annahme: ±20 %, 50 mW, 50 V (untere übliche Werte kleiner Trimmpotis)"
+ ],
+ "notes": "Bauform nicht bekannt. Die Enden passen in D15 und F15, der Schleifer in E15, E14 oder E13 (unten verbunden)."
+}

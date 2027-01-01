@@ -22,8 +22,9 @@ KABEL = 16.0  # Schlitz: am Kabel sitzt ein Ring mit rund 13,5 mm
 Z0 = LINSE - KONUS - LANG  # hier steht die Kamera auf
 UNTEN, OBEN, KOERPER_OBEN = Z0 - BODEN, 80.0, Z0 + LANG - 1  # Flügel bis OBEN, der Köcher selbst bis unter die Naht
 VERSTELLEN, SCHRAUBE = 30.0, 4.3
-LOCH = (40.75, 60.75)  # 2 Langlöcher je Seite, ab der Mitte
-FLUEGEL = LOCH[1] + 10  # halbe Breite der Rückenplatte
+LOCH = 40.75  # 1 Langloch je Seite, ab der Mitte
+REIHEN = 20.0  # Abstand der zwei Schrauben in jedem Langloch, für je einen Gegenstreifen oben und unten
+FLUEGEL = LOCH + 10  # halbe Breite der Rückenplatte
 RUECKWAND = 0.0
 
 
@@ -66,8 +67,7 @@ weg = [
     quader(RINNE, rinne, Z0, OBEN + 1),
     kiste(ACHSE - KABEL / 2, ACHSE + b + 1, -KABEL / 2, KABEL / 2, UNTEN - 1, OBEN + 1),
 ]
-for s, a in [(s, a) for s in (-1, 1) for a in LOCH]:
-    y = s * a
+for y in (-LOCH, LOCH):
     l = VERSTELLEN / 2
     weg.append(kiste(RUECKWAND - 1, RUECKWAND + 5, y - SCHRAUBE / 2, y + SCHRAUBE / 2, mitte - l, mitte + l))
     for z in (mitte - l, mitte + l):
@@ -88,8 +88,8 @@ d = Path(__file__).parent
 # daraus entstehen Gegenstreifen, Abstandshalter und Zeichnung
 json.dump(
     dict(
-        loch_y=[-LOCH[1], -LOCH[0], *LOCH],
-        loch_z=mitte,
+        loch_y=[-LOCH, LOCH],
+        loch_z=[mitte - REIHEN / 2, mitte + REIHEN / 2],
         unten=UNTEN,
         oben=OBEN,
         koerper_oben=KOERPER_OBEN,
@@ -104,5 +104,5 @@ k.export(d / "stl/koecher.stl")
 print(
     "Köcher",
     np.round(k.extents, 1),
-    f"{k.volume / 1000 * 1.24:.0f} g (voll); Mitte Schrauben z = {mitte:.1f} über dem Falz, y ±{LOCH[0]:.2f} und ±{LOCH[1]:.2f}; Unterkante z = {UNTEN:.1f}",
+    f"{k.volume / 1000 * 1.24:.0f} g (voll); Schrauben z = {mitte - REIHEN / 2:.1f} und {mitte + REIHEN / 2:.1f} über dem Falz, y ±{LOCH:.2f}, Höhe ±{(VERSTELLEN - REIHEN) / 2:.0f} verstellbar; Unterkante z = {UNTEN:.1f}",
 )

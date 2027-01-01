@@ -35,10 +35,19 @@ def streifen(name, lang, loecher, hoch=16.0):
 
 HL, KO = (json.loads((d / f"{n}.json").read_text()) for n in ("halter", "koecher"))
 streifen("gegenstreifen-licht.stl", 2 * HL["halb"], (-HL["loch_y"], HL["loch_y"]))
+
 streifen("gegenstreifen-kamera.stl", KO["breit"], KO["loch_y"])
-# Abstandshalter: vom Falz bis zum Köcher, der Ausschnitt ist zugleich die Schablone fürs Kabelloch 30 x 18
-breit, hoch = KO["breit"], round(KO["unten"])
-k = trimesh.boolean.difference([kiste(breit, hoch, 4, (0, hoch / 2, 2)), kiste(30, 18, 20, (0, 14, 4))])
-assert k.is_watertight
+# Abstandshalter: nur beim Einbau gebraucht, darum ein dünner Rahmen. Vom Falz bis zum Köcher, das mittlere Feld ist
+# zugleich die Schablone fürs Kabelloch 30 x 18
+breit, hoch, steg, dick = KO["breit"], round(KO["unten"]), 5.0, 1.0
+feld = breit / 2 - steg - (15 + steg)
+k = trimesh.boolean.difference(
+    [
+        kiste(breit, hoch, dick, (0, hoch / 2, dick / 2)),
+        kiste(30, 18, 20, (0, 14, 0)),
+        *[kiste(feld, 18, 20, (s * (15 + steg + feld / 2), 14, 0)) for s in (-1, 1)],
+    ]
+)
+assert k.is_watertight and len(k.split()) == 1
 k.export(d / "stl/abstandshalter.stl")
 print("abstandshalter.stl", np.round(k.extents, 1), f"{k.volume / 1000 * 1.24:.0f} g")

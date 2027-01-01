@@ -28,6 +28,10 @@ R12 = { at = "AC18", rot = 90, span = 4 }
 D10 = { anode = "AC13", cathode = "AC12" }
 R9 = { at = "V3", rot = 270, span = 4 }
 R10 = { at = "X8", rot = 270, span = 4 }
+Q1 = { at = "S3", rot = 0 }
+RV1 = { at = "O4", rot = 0 }
+R14 = { at = "P5", rot = 0, span = 4 }
+R13 = { at = "O8", rot = 270, span = 4 }
 
 [[wire]]
 net = "LED1"
@@ -80,7 +84,7 @@ path = ["AC13", "AC14"]
 side = "bottom"
 
 [[wire]]
-net = "VBUS"
+net = "VLED"
 path = ["B18", "AC18"]
 side = "bottom"
 
@@ -96,13 +100,43 @@ side = "bottom"
 
 [[wire]]
 net = "VBUS"
-path = ["Z2", "U2"]
+path = ["Z2", "N2"]
 side = "bottom"
 
 [[wire]]
 net = "VBUS"
-path = ["U2", "U18"]
+path = ["S2", "S3"]
+side = "bottom"
+
+[[wire]]
+net = "VBUS"
+path = ["O2", "O4"]
+side = "bottom"
+
+[[wire]]
+net = "VLED"
+path = ["U3", "U5"]
+side = "bottom"
+
+[[wire]]
+net = "VLED"
+path = ["U5", "U18"]
 side = "top"
+
+[[wire]]
+net = "BASIS"
+path = ["T4", "T5"]
+side = "bottom"
+
+[[wire]]
+net = "DIM"
+path = ["M5", "P5"]
+side = "bottom"
+
+[[wire]]
+net = "FUSS"
+path = ["O6", "O8"]
+side = "bottom"
 
 [[wire]]
 net = "CC1"
