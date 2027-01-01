@@ -91,7 +91,8 @@ Tabellenprogramm öffnen (Trennzeichen Strichpunkt, Zeichensatz UTF-8) und wiede
 - Ein Kasten, von dem noch Fotos warten, bekommt keine Vorlage. Wartet bei einem Buch noch das Bestimmen, sagt
   `vorlage` das dazu; besser zuerst noch einmal `einlesen`.
 
-Bewertet wird der Titel, den das System für das Buch führt: der bestimmte, wenn es einen gibt, sonst der gelesene.
+Bewertet wird der Titel, den das System für das Buch führt: der laut Katalog (`bestimmter_titel`), wenn es einen gibt,
+sonst der am Rücken gelesene (`gelesener_titel`).
 Je Zeile genau ein Kreuz (`x`):
 
 | Spalte | Wann |
@@ -118,9 +119,9 @@ Je Zeile genau ein Kreuz (`x`):
 uv run --project pilot kolophon-pilot auswerten
 ```
 
-Je Sprache: richtig, falsch, erfunden, übersehen, bestimmt und das Urteil gegen `config/schwellen.toml`, dazu die
-KI-Kosten je Buch. Das Ergebnis steht auch in `data/echt/pilot/pilot/auswertung.md`. Eine Sprache mit weniger als
-20 Büchern bekommt kein Urteil; ein erfundener Titel führt auch dort zu „nicht bestanden“.
+Je Sprache: richtig, falsch, erfunden, übersehen, im Katalog gefunden und das Urteil gegen `config/schwellen.toml`,
+dazu die KI-Kosten je Buch. Das Ergebnis steht auch in `data/echt/pilot/pilot/auswertung.md`. Eine Sprache mit weniger
+als 20 Büchern bekommt kein Urteil; ein erfundener Titel führt auch dort zu „nicht bestanden“.
 
 Gelesen wird je Boden genau `<boden>.csv`; andere CSV-Dateien nennt der Bericht und zählt sie nicht. Kein Urteil
 gibt es, solange eine Zeile ohne Kreuz ist, ein Boden fehlt, ein Kasten wartet oder seit der letzten `vorlage` ein
