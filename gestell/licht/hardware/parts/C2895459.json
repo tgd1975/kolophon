@@ -1,0 +1,101 @@
+{
+ "lcsc": "C2895459",
+ "mpn": "XL-304UWC",
+ "manufacturer": "XINGLIGHT(成兴光)",
+ "kind": "led",
+ "package": "3 mm THT",
+ "footprint": "LED-TH_BD3.8-P2.54-FD_WHITE",
+ "jlc_class": "Extended Part",
+ "datasheet": {
+  "url": "https://datasheet.lcsc.com/datasheet/pdf/49cb12e1529a691833544945036818ca.pdf",
+  "pinout_page": 7
+ },
+ "pins": {
+  "1": {
+   "name": "1",
+   "type": "passive",
+   "role": "anode"
+  },
+  "2": {
+   "name": "2",
+   "type": "passive",
+   "role": "cathode"
+  }
+ },
+ "values": {
+  "color": "weiß",
+  "vf_typ_v": 3.0,
+  "vf_min_v": 2.8,
+  "vf_max_v": 3.4,
+  "vf_at_a": 0.02,
+  "rs_ohm": 15,
+  "iv_typ_mcd": 8000,
+  "view_angle_deg": 30
+ },
+ "limits": {
+  "if_max_a": 0.02,
+  "vr_max_v": 5,
+  "p_max_w": 0.07
+ },
+ "spice": {},
+ "sources": [
+  "XINGLIGHT XL-304UWC (PDF 2025-11-19, LCSC 49cb12e1…), S. 3: Pd 70 mW, IF 20 mA, IFp 80 mA, −20…+85 °C, VF 2,8/3,0/3,4 V bei 20 mA, IR ≤ 10 µA bei 5 V (VR nur Prüfbedingung, kein Grenzwert), Tc typisch 10 000 K (Bin 10 000–15 000 K); S. 7: Ø3,0 mit Kragen Ø3,8, Raster 2,54, Beine 0,5",
+  "DB nummeriert 1 = −, 2 = +; Bibliothek: Pad 1 rund mit + = Anode, Pad 2 eckig = Kathode",
+  "S. 3: Iv 6000/8000/10000 mcd bei 20 mA, Abstrahlwinkel 30° (gelesen 2027-01-01)"
+ ],
+ "notes": "Weiß, 3 mm, klar.",
+ "verified": {
+  "by": "Agent elektrotechniker (Claude, Datenblattprüfung)",
+  "date": "2026-10-25",
+  "datasheet": "XINGLIGHT XL-304UWC (PDF 2025-11-19)",
+  "checked": [
+   "Grenzwerte und Kennwerte S. 3",
+   "Gehäuse, Beine und Polarität S. 7"
+  ],
+  "open": []
+ },
+ "lead": {
+  "*": {
+   "shape": "square",
+   "a_mm": 0.5,
+   "b_mm": 0.5,
+   "tol_mm": null,
+   "hole_rec_mm": null,
+   "source": "DB S. 7: Bein 0,5 (beide Ansichten), allgemeine Toleranz ±0,5"
+  }
+ },
+ "footprint_data": {
+  "origin": [
+   0,
+   0
+  ],
+  "pads": {
+   "1": {
+    "x": -1.27,
+    "y": 0,
+    "shape": "ELLIPSE",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   },
+   "2": {
+    "x": 1.27,
+    "y": 0,
+    "shape": "RECT",
+    "w": 1.8,
+    "h": 1.8,
+    "hole": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "compliance": {
+  "rohs": true,
+  "source": "XINGLIGHT XL-304UWC S. 1: meets RoHS requirements"
+ }
+}

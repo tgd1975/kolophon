@@ -1,0 +1,95 @@
+# Lötplan: Europlatine 160 mm lang, auf 18 Lochreihen geschnitten, ein Lötauge je Loch.
+# Von oben gesehen, A1 links oben, Buchse rechts.
+[perfboard]
+kind = "pad-per-hole"
+holes = [63, 18]
+
+[place]
+J1 = { at = "BD10", rot = 270 }
+R1 = { at = "K3", rot = 270, span = 4 }
+D1 = { anode = "K9", cathode = "K10" }
+R2 = { at = "Q3", rot = 270, span = 4 }
+D2 = { anode = "Q9", cathode = "Q10" }
+R3 = { at = "W3", rot = 270, span = 4 }
+D3 = { anode = "W9", cathode = "W10" }
+R4 = { at = "AC3", rot = 270, span = 4 }
+D4 = { anode = "AC9", cathode = "AC10" }
+R5 = { at = "AI3", rot = 270, span = 4 }
+D5 = { anode = "AI9", cathode = "AI10" }
+R6 = { at = "AO3", rot = 270, span = 4 }
+D6 = { anode = "AO9", cathode = "AO10" }
+R7 = { at = "AU3", rot = 270, span = 4 }
+D7 = { anode = "AU9", cathode = "AU10" }
+R8 = { at = "BA3", rot = 270, span = 4 }
+D8 = { anode = "BA9", cathode = "BA10" }
+R11 = { at = "N3", rot = 270, span = 4 }
+D9 = { anode = "N9", cathode = "N10" }
+R12 = { at = "AX3", rot = 270, span = 4 }
+D10 = { anode = "AX9", cathode = "AX10" }
+R9 = { at = "BB4", rot = 270, span = 4 }
+R10 = { at = "BC9", rot = 270, span = 7 }
+
+[[wire]]
+net = "VBUS"
+path = ["K3", "BD3"]
+
+[[wire]]
+net = "GND"
+path = ["K10", "BD10"]
+
+[[wire]]
+net = "LED1"
+path = ["K7", "K9"]
+
+[[wire]]
+net = "LED2"
+path = ["Q7", "Q9"]
+
+[[wire]]
+net = "LED3"
+path = ["W7", "W9"]
+
+[[wire]]
+net = "LED4"
+path = ["AC7", "AC9"]
+
+[[wire]]
+net = "LED5"
+path = ["AI7", "AI9"]
+
+[[wire]]
+net = "LED6"
+path = ["AO7", "AO9"]
+
+[[wire]]
+net = "LED7"
+path = ["AU7", "AU9"]
+
+[[wire]]
+net = "LED8"
+path = ["BA7", "BA9"]
+
+[[wire]]
+net = "LED9"
+path = ["N7", "N9"]
+
+[[wire]]
+net = "LED10"
+path = ["AX7", "AX9"]
+
+[[wire]]
+net = "CC1"
+path = ["BD4", "BB4"]
+
+[[wire]]
+net = "GND"
+path = ["BB8", "BB10"]
+
+[[wire]]
+net = "CC2"
+path = ["BD9", "BC9"]
+
+[[wire]]
+net = "GND"
+path = ["BC16", "BC10"]
+
