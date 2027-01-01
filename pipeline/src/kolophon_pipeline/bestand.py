@@ -140,7 +140,9 @@ def _fotos(k: Kontext, b: Bestand) -> None:
             b.abgelegt_um[exemplar] = max(wann, b.abgelegt_um.get(exemplar, wann))
 
 
-def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
+def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> Bestand:
+    """`alle_bestimmen(k, [(exemplar, isbn)])` bestimmt die Ausgaben auf einmal statt mit `hole` und
+    `waehle` nacheinander; Scans am Regal nehmen immer die beiden."""
     hole = hole or k.kataloge.gespeichert
     waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
     b, fertige = _grundlage(k)
@@ -150,9 +152,14 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None) -> Bestand:
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
-    for kennung, e in b.exemplare.items():
-        isbn = gescannte_isbn([*vorab.get(kennung, ()), *e.barcodes])
-        ausgabe_bestimmen(k, e, isbn, hole, waehle)
+    exemplare = [(e, gescannte_isbn([*vorab.get(kennung, ()), *e.barcodes]))
+                 for kennung, e in b.exemplare.items()]
+    if alle_bestimmen:
+        alle_bestimmen(k, exemplare)
+    else:
+        for e, isbn in exemplare:
+            ausgabe_bestimmen(k, e, isbn, hole, waehle)
+    for e in b.exemplare.values():
         for z in e.wahl.kandidaten:
             b.ausgaben[z["ausgabe"]] = z
 

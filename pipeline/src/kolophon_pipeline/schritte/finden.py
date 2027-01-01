@@ -1,6 +1,8 @@
 """Buchrücken auf den Regalfotos finden und freistellen."""
+from collections import deque
+
 from .. import bilder, ids
-from ..ki import Offen
+from ..ki import Frage, Offen
 from ..kontext import Kontext
 from ..vorbereiten import bilddatei, foto_fuer_modell, fund_kennung
 from .dateien import protokoll
@@ -37,21 +39,27 @@ def pruefung(funde_hoechstens: int, ueberstand: float):
 def lauf(k: Kontext) -> None:
     da = {z["buchruecken"] for z in k.tabellen.lesen("buchruecken")}
     passt = pruefung(k.konfig.grenzen.funde_je_foto, k.konfig.pipeline["rahmen_ueberstand_hoechstens"])
-    for foto in sorted(  # Früher Abgelehntes hinten
-            regalfotos(k), key=lambda f: k.ki.blieb_ohne_antwort("buchruecken_finden", f["sha256"])):
-        bild, sha = foto["bild"], foto["sha256"]
-        vorhanden = k.ki.gespeichert("buchruecken_finden", sha)
-        if vorhanden is None or k.ki.neu:
-            eingabe = foto_fuer_modell(k, foto["datei"])
-            if eingabe is None:
-                k.unlesbar.add(bild)
-                continue
-            ergebnis = k.ki.frage("buchruecken_finden", sha, foto["aufnahme"], bild=eingabe,
-                                  pruefung=passt)
-            k.ki.spuelen()
-            if isinstance(ergebnis, Offen):
-                k.gruende[bild] = ergebnis.grund
-                protokoll.info("Aufnahme %s, Bild %s: %s", foto["aufnahme"], bild, ergebnis.grund)
+
+    def frage_zu(foto: dict) -> Frage | None:
+        sha = foto["sha256"]
+        if k.ki.gespeichert("buchruecken_finden", sha) is not None and not k.ki.neu:
+            return None
+        eingabe = foto_fuer_modell(k, foto["datei"])
+        if eingabe is None:
+            k.unlesbar.add(foto["bild"])
+            return None
+        return Frage("buchruecken_finden", sha, foto["aufnahme"], bild=eingabe, pruefung=passt)
+
+    reihe = deque(sorted(  # Früher Abgelehntes hinten
+        regalfotos(k), key=lambda f: k.ki.blieb_ohne_antwort("buchruecken_finden", f["sha256"])))
+    for foto, ergebnis in k.ki.der_reihe_nach(reihe, frage_zu):
+        bild = foto["bild"]
+        if bild in k.unlesbar:
+            continue
+        k.ki.spuelen()
+        if isinstance(ergebnis, Offen):
+            k.gruende[bild] = ergebnis.grund
+            protokoll.info("Aufnahme %s, Bild %s: %s", foto["aufnahme"], bild, ergebnis.grund)
         _ausschneiden(k, foto, da)
 
 
