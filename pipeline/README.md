@@ -180,9 +180,11 @@ Die Rückmeldungen leiten sie bei jedem Lauf aus den gespeicherten Antworten ab,
 (vor dem Doppelpunkt) und $q, 653 „(Produktform)“ und „(VLB-PF)“ sowie 300 $a und $c; BnF aus dem Zusatz hinter der
 ISBN und aus `dc:format`. Open Library liefert mit den abgefragten Feldern nichts davon. Die Wörter für den Einband
 stehen je Katalog in `config/kataloge.toml`, die Regeln in `core` (`ausstattung`): Nennen die Angaben zwei Einbände, zwei
-Seitenzahlen oder zwei Höhen, bleibt das Feld leer, ebenso bei mehreren Zahlen in einer Seitenangabe. Die Wahl der
-Ausgabe sieht nichts davon. Nennt der Katalog mehr Treffer, als abgerufen wurden (`numberOfRecords`, bei Open Library
-auch weitere passende Ausgaben eines Werks), steht `mehr_ausgaben` in der Rückmeldung. Die Felder der BnF sind nur an
+Seitenzahlen oder zwei Höhen, bleibt das Feld leer, ebenso bei mehreren Zahlen in einer Seitenangabe. Ein Einband neben
+einer fremden, unlesbaren oder gestrichenen ISBN zählt nicht. Nennt ein Satz zwei verschiedene ISBN (10 und 13 Stellen
+desselben Buchs sind eine), zählen Produktform, Seitenzahl und Höhe für keine. Die Wahl der Ausgabe sieht nichts davon.
+Nennt der Katalog mehr Treffer, als abgerufen wurden (`numberOfRecords`, bei Open Library auch weitere passende Ausgaben
+eines Werks), steht bei unbestätigten Büchern `mehr_ausgaben` in der Rückmeldung. Die Felder der BnF sind nur an
 künstlichen Antworten geprüft.
 
 ## Tests

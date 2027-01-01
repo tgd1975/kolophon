@@ -1,6 +1,7 @@
 """Kataloge fragen. Jede Rohantwort liegt in `katalogantworten`; dieselbe Abfrage geht nie zweimal
 hinaus, außer die frühere ist gescheitert.
 """
+import logging
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -15,6 +16,9 @@ from .bnf import Bnf
 from .dnb import Dnb
 from .netz import KatalogNichtErreichbar
 from .openlibrary import OpenLibrary
+
+protokoll = logging.getLogger("kolophon_pipeline")
+
 
 def vorhandene() -> dict[str, Katalog]:
     return {k.name: k for k in (Dnb(), Bnf(), OpenLibrary())}
@@ -74,10 +78,18 @@ class KatalogDienst:
                     continue
                 saetze = saetze[:self.konfig["treffer_hoechstens"]]  # Manche liefern mehr
                 self._treffer[schluessel] = Treffer(
-                    tuple(saetze), z["katalogantwort"],
-                    self.kataloge[quelle].weitere(z["rohantwort"] or "", self.konfig["treffer_hoechstens"]))
+                    tuple(saetze), z["katalogantwort"], self._weitere(quelle, z["rohantwort"] or ""))
                 return self._treffer[schluessel]
         return None
+
+    def _weitere(self, quelle: str, antwort: str) -> bool:
+        """Nur ein Hinweis für die App: Er bricht keinen Lauf ab, sonst scheiterte jeder weitere an
+        derselben gespeicherten Antwort."""
+        try:
+            return self.kataloge[quelle].weitere(antwort, self.konfig["treffer_hoechstens"])
+        except Exception as fehler:
+            protokoll.warning("%s: mehr Treffer nicht gezählt (%s)", quelle, type(fehler).__name__)
+            return False
 
     def gespeicherte_saetze(self) -> Iterator[dict]:
         """Alle Sätze aller gespeicherten Antworten, ohne Abfrage."""

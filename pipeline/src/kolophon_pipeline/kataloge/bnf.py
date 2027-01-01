@@ -64,12 +64,20 @@ class Bnf:
             sprache=next(iter(werte("language")), None),
             themen=werte("subject"),
         )
-        einband = []
-        for kennung in kennungen:
-            if kennung.startswith("ISBN"):
-                eigene = isbn13(_ZUSATZ.sub("", kennung.removeprefix("ISBN")).strip(" :"))
-                if eigene is None or ergebnis["isbn"] in (None, eigene):
-                    einband += _ZUSATZ.findall(kennung)
+        # Je ISBN-Angabe die Nummer und ihre Zusätze
+        angegeben = [(_ZUSATZ.sub("", k.removeprefix("ISBN")).strip(" :"), _ZUSATZ.findall(k))
+                     for k in kennungen if k.startswith("ISBN")]
+        isbns = {n for nummer, _ in angegeben if (n := isbn13(nummer))}
+        # Steht die einzige ISBN nur mit Zusatz da, hat der Satz selbst keine: Sie ist trotzdem seine
+        unsere = ergebnis["isbn"] or (min(isbns) if len(isbns) == 1 else None)
+        einband = [
+            zusatz for nummer, zusaetze in angegeben
+            if not any(z.isdigit() for z in nummer) or unsere and isbn13(nummer) == unsere
+            for zusatz in zusaetze
+        ]
+        # Bei zwei ISBN ist offen, welche Form die Angaben zum ganzen Satz beschreiben
+        if len(isbns) > 1:
+            return ergebnis | ausstattung(einband=einband)
         # Etwa „1 vol. (320 p.) : ill. ; 21 cm“: vorne der Umfang, hinter dem letzten Strichpunkt die Höhe
         formate = werte("format")
         masse = [f.rpartition(";")[2] for f in formate if ";" in f]

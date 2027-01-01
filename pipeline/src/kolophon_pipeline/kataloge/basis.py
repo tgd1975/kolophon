@@ -107,7 +107,11 @@ def ausstattung(**stellen) -> dict:
 
 def weitere_sru(antwort: str, treffer: str, hoechstens: int) -> bool:
     """`treffer`: das Element je Satz, wie `lies` es zählt."""
-    wurzel = xml(antwort)
+    try:
+        wurzel = xml(antwort)
+    except ValueError:
+        return False
     anzahl = (wurzel.findtext("{http://www.loc.gov/zing/srw/}numberOfRecords") or "").strip()
     genommen = min(sum(1 for _ in wurzel.iter(treffer)), hoechstens)
-    return anzahl.isdecimal() and int(anzahl) > genommen
+    # Länger ist Unsinn, und sehr lange Ziffernfolgen wandelt Python nicht um
+    return anzahl.isdecimal() and len(anzahl) <= 15 and int(anzahl) > genommen

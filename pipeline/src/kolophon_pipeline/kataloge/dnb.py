@@ -75,12 +75,17 @@ class Dnb:
         for name, code in (("bandzaehlung", "n"), ("teiltitel", "p"), ("untertitel", "b")):
             if da := [t for w in werte("245", code)[:5] if (t := text(w))]:
                 ergebnis[name] = da
-        # Ein Satz kann mehrere ISBN nennen, je mit ihrem Einband: Es zählt das Feld zu unserer
-        einband = []
+        # Ein Satz kann mehrere ISBN nennen, je mit ihrem Einband: Es zählt ein Feld mit unserer ISBN
+        # oder ganz ohne Nummer; eine unlesbare oder gestrichene ($z) ist nicht unsere
+        einband, isbns = [], set()
         for _, u in felder.get("020", []):
-            nummern = {n for w in u.get("a", []) if (n := isbn13(w))}
-            if not nummern or ergebnis["isbn"] in nummern:
+            eigene = {n for w in u.get("a", []) if (n := isbn13(w))}
+            isbns |= eigene
+            if ergebnis["isbn"] in eigene or not any(u.get(code) for code in ("a", "z", "9")):
                 # Vor dem Doppelpunkt der Einband, dahinter der Preis
                 einband += [w.split(":")[0] for w in u.get("c", [])] + u.get("q", [])
+        # Bei zwei ISBN ist offen, welche Form die Angaben zum ganzen Satz beschreiben
+        if len(isbns) > 1:
+            return ergebnis | ausstattung(einband=einband)
         einband += [w.partition(")")[2] for w in werte("653", "a") if w.startswith(_PRODUKTFORM)]
         return ergebnis | ausstattung(einband=einband, umfang=werte("300", "a"), masse=werte("300", "c"))

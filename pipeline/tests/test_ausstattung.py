@@ -8,6 +8,7 @@ import nachgestellt
 from hilfen import CONFIG, WURZEL, Speicher, Uhr, Welt
 from kolophon_pipeline import ausgaben, konfiguration
 from kolophon_pipeline.kataloge import KatalogDienst, vorhandene
+from kolophon_pipeline.kataloge.basis import Suche
 from kolophon_pipeline.tabellen import Tabellen
 
 LEER = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"/>'
@@ -97,6 +98,75 @@ def test_einband_aus_den_feldern_der_dnb(felder, einband):
     assert (next(iter(bekannt.values())) or {}).get("einband") == einband
 
 
+def _bekannt(*felder):
+    (bekannt,) = _je_isbn(_sru(_marc(1, *felder))).values()
+    return bekannt or {}
+
+
+@pytest.mark.parametrize("wert, einband", [
+    ("Klappenbroschur", "broschiert"), ("Klappenbr.", "broschiert"), ("kt.", "broschiert"), ("Pb.", "broschiert"),
+    ("Halbleder", "gebunden"), ("Hldr.", "gebunden"), ("Pp.", "gebunden"), ("Pb. und Pp.", None),
+])
+def test_die_woerter_fuer_den_einband(wert, einband):
+    assert _bekannt(_feld("020", a=ERSTE, q=wert)).get("einband") == einband
+
+
+# --- Angaben zu einer anderen ISBN ---
+
+FREMD = _feld("020", a="3-00-000000-0 falsch", c="br.")  # eine Nummer, aber keine gültige
+
+
+@pytest.mark.parametrize("felder, einband", [
+    ([_feld("020", a=ERSTE, c="geb."), FREMD], "gebunden"),
+    ([_feld("020", a=ERSTE), FREMD], None),
+    ([_feld("020", a=ERSTE), _feld("020", z=ZWEITE, c="br.")], None),
+    ([_feld("020", a=ERSTE), _feld("020", z="12345", q="Broschur")], None),
+    # Ganz ohne Nummer gilt er für das Buch
+    ([_feld("020", a=ERSTE), _feld("020", c="br.")], "broschiert"),
+])
+def test_der_einband_einer_fremden_nummer_zaehlt_nicht(felder, einband):
+    assert _bekannt(*felder).get("einband") == einband
+
+
+GANZER_SATZ = (_feld("653", a="(Produktform)Paperback"), _feld("300", a="320 Seiten", c="21 cm"))
+
+
+def test_bei_zwei_isbn_gilt_nichts_vom_ganzen_satz():
+    zwei = (_feld("020", a=ERSTE, c="geb."), _feld("020", a=ZWEITE, c="br."))
+    assert _bekannt(*zwei, *GANZER_SATZ) == {"einband": "gebunden"}
+    assert _bekannt(_feld("020", a=ERSTE), _feld("020", a=ZWEITE), *GANZER_SATZ) == {}
+
+
+def test_zehn_und_dreizehn_stellen_sind_dieselbe_isbn():
+    beide = (_feld("020", a=ERSTE), _feld("020", a="3000000013"))
+    assert _bekannt(*beide, *GANZER_SATZ) == {"einband": "broschiert", "seiten": 320, "hoehe_cm": 21}
+
+
+@pytest.mark.parametrize("kennungen, bekannt", [
+    # Zwei ISBN: nur der Zusatz hinter unserer, nichts aus dc:format
+    ([f"ISBN {ERSTE}", f"ISBN {ERSTE} (rel.)", f"ISBN {ZWEITE} (br.)"], {"einband": "gebunden"}),
+    # Eine Nummer, die keine ISBN ist, und eine ungültige
+    ([f"ISBN {ERSTE}", "ISBN 12345 (br.)"], {"seiten": 320, "hoehe_cm": 21}),
+    ([f"ISBN {ERSTE}", "ISBN 9783000000011 (br.)"], {"seiten": 320, "hoehe_cm": 21}),
+    # Ganz ohne Nummer
+    ([f"ISBN {ERSTE}", "ISBN (rel.)"], {"einband": "gebunden", "seiten": 320, "hoehe_cm": 21}),
+    # Die einzige ISBN steht nur mit Zusatz da
+    ([f"ISBN {ERSTE} (br.)"], {"einband": "broschiert", "seiten": 320, "hoehe_cm": 21}),
+    # Zwei, und keine ist als unsere zu erkennen
+    ([f"ISBN {ERSTE} (br.)", f"ISBN {ZWEITE} (rel.)"], {}),
+])
+def test_bnf_zaehlt_nur_was_zu_unserer_isbn_gehoert(kennungen, bekannt):
+    antwort = (
+        '<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:recordData>'
+        '<dc xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<dc:identifier>https://catalogue.bnf.fr/ark:/12148/cb1</dc:identifier>"
+        + "".join(f"<dc:identifier>{k}</dc:identifier>" for k in kennungen)
+        + "<dc:title>La marée</dc:title><dc:format>1 vol. (320 p.) ; 21 cm</dc:format>"
+        "</dc></srw:recordData></srw:searchRetrieveResponse>")
+    ergebnis = ausgaben.ausstattungen(vorhandene()["bnf"].lies(antwort), _konfig().kataloge)
+    assert (next(iter(ergebnis.values()), {})) == bekannt
+
+
 def test_fehlt_alles_ist_nichts_bekannt():
     assert _je_isbn(_sru(_marc(1, _feld("020", a=ERSTE)))) == {ERSTE: None}
 
@@ -107,7 +177,6 @@ def test_bnf_nennt_einband_seiten_und_hoehe():
         '<dc xmlns:dc="http://purl.org/dc/elements/1.1/">'
         "<dc:identifier>https://catalogue.bnf.fr/ark:/12148/cb1</dc:identifier>"
         f"<dc:identifier>ISBN {ERSTE}</dc:identifier><dc:identifier>ISBN {ERSTE} (rel.)</dc:identifier>"
-        "<dc:identifier>ISBN 9783000000027 (br.)</dc:identifier>"
         "<dc:title>La marée</dc:title><dc:format>1 vol. (320 p.) : ill. ; 21 cm</dc:format>"
         "</dc></srw:recordData></srw:searchRetrieveResponse>")
     (satz,) = vorhandene()["bnf"].lies(antwort)
@@ -131,6 +200,21 @@ def test_widersprechen_sich_zwei_antworten_bleibt_das_feld_leer():
     saetze = [s for a in (erste, zweite) for s in vorhandene()["dnb"].lies(a)]
     (bekannt,) = ausgaben.ausstattungen(saetze, _konfig().kataloge).values()
     assert bekannt == {"einband": "gebunden", "hoehe_cm": 21}
+
+
+def test_eine_unlesbare_antwort_bricht_nichts_ab():
+    """Etwa eine Wartungsseite mit Status 200: Sie ist gespeichert und käme in jedem Lauf wieder."""
+    dienst = _dienst(_dnb("<html>Wartung"))
+    assert dienst.frage("dnb", Suche(titel=TITEL)) is None
+    assert ausgaben.ausstattungen(dienst.gespeicherte_saetze(), _konfig().kataloge) == {}
+
+
+def test_nach_einem_fehlschlag_zaehlt_die_brauchbare_antwort():
+    antworten = iter([(503, "<html>"), (200, _sru(_marc(1, *GEBUNDEN)))])
+    dienst = _dienst(lambda url: next(antworten))
+    assert dienst.frage("dnb", Suche(titel=TITEL)).saetze
+    (bekannt,) = ausgaben.ausstattungen(dienst.gespeicherte_saetze(), _konfig().kataloge).values()
+    assert bekannt == {"einband": "gebunden", "seiten": 320, "hoehe_cm": 21}
 
 
 # --- mehr Treffer als abgerufen ---
@@ -157,14 +241,33 @@ def _bnf(anzahl, saetze):
     ("dnb", _sru(_marc(1), anzahl="viele"), False),
     ("bnf", _bnf(1, 1), False),
     ("bnf", _bnf(12, 5), True),
+    # Unsinnig lange Zahlen: Python wandelt ab rund 4300 Ziffern nicht mehr um
+    ("dnb", _sru(_marc(1), anzahl="9" * 5000), False),
+    ("bnf", _bnf("9" * 5000, 1), False),
+    ("openlibrary", '{"numFound": ' + "9" * 5000 + ', "docs": []}', False),
+    ("dnb", "<html>", False),
     ("openlibrary", _ol(1), False),
     ("openlibrary", _ol(9, werke=5), True),
+    ("openlibrary", _ol(7, werke=7), True),  # mehr Werke geliefert, als genommen werden
+    ("openlibrary", _ol("viele"), False),
     # Von jedem Werk nur eine Ausgabe: Kennt es weitere passende, fehlen sie
     ("openlibrary", _ol(1, ausgaben_je_werk=1), False),
     ("openlibrary", _ol(1, ausgaben_je_werk=4), True),
 ])
 def test_kennt_der_katalog_mehr(quelle, antwort, mehr):
     assert vorhandene()[quelle].weitere(antwort, 5) is mehr
+
+
+def test_eine_gescheiterte_zaehlung_bricht_keinen_lauf_ab():
+    """Die Antwort ist gespeichert: Sonst scheiterte jeder weitere Lauf an ihr."""
+    dienst = _dienst(_dnb(_sru(_marc(1), anzahl=12)))
+
+    def kaputt(antwort, hoechstens):
+        raise RuntimeError("erfunden")
+
+    dienst.kataloge["dnb"].weitere = kaputt
+    treffer = dienst.frage("dnb", Suche(titel=TITEL))
+    assert treffer.saetze and not treffer.weitere
 
 
 def test_die_wahl_merkt_sich_dass_es_mehr_gibt():
@@ -193,6 +296,12 @@ def test_die_wahl_sieht_nichts_davon(nummer):
     assert all(set(z) == {s["name"] for s in vertrag["spalten"]} for z in mit[0])
 
 
+def test_die_kennung_ohne_katalognummer_bleibt():
+    """Fester Wert vom Stand vor Issue 41: Gespeicherte Wahlen und Korrekturen zeigen auf ihn."""
+    (kandidat,), _ = _vergleich(GEBUNDEN, nummer=False)
+    assert kandidat["ausgabe"] == "f56d3801-619d-53b2-adf7-22d07985b02b"
+
+
 # --- im ganzen Lauf ---
 
 
@@ -212,10 +321,10 @@ class Dnb:
             (GEBUNDEN, BROSCHIERT, dritte), 1)], anzahl=12)
 
 
-def _welt_mit_ausgaben(welt):
+def _welt_mit_ausgaben(welt, katalog=Dnb):
     lesungen = [x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de"]
     titel = lesungen[0]["titel"]
-    welt.kataloge = Dnb(nachgestellt.Kataloge(welt.kasten), titel)
+    welt.kataloge = katalog(nachgestellt.Kataloge(welt.kasten), titel)
     welt.lege_ab()
     welt.lauf()
     return titel
@@ -239,11 +348,41 @@ def test_die_rueckmeldung_nennt_was_die_ausgaben_unterscheidet(welt: Welt):
               for v in daten["vorschlaege"]}
         assert je == {ERSTE: {"einband": "gebunden", "seiten": 320, "hoehe_cm": 21},
                       ZWEITE: {"einband": "broschiert", "seiten": 384, "hoehe_cm": 19}, DRITTE: {}}
+        # Auch die gewählte Ausgabe nennt es
+        gewaehlt = daten["ausgabe"]
+        assert (gewaehlt["einband"], gewaehlt["seiten"], gewaehlt["hoehe_cm"]) == ("gebunden", 320, 21)
     # Wo nichts bekannt ist, steht auch nichts: Solche Rückmeldungen bleiben, wie sie waren
-    assert andere
-    for daten in andere:
-        assert "mehr_ausgaben" not in daten
-        assert not any({"einband", "seiten", "hoehe_cm"} & set(v) for v in daten["vorschlaege"])
+    ohne = [a for d in andere for a in (d["ausgabe"], *d["vorschlaege"]) if a]
+    assert ohne
+    assert not any({"einband", "seiten", "hoehe_cm"} & set(a) for a in ohne)
+    assert not any("mehr_ausgaben" in d for d in andere)
+
+
+class EineVonVielen(Dnb):
+    """Nur eine Ausgabe abgerufen, zwölf genannt."""
+
+    def __call__(self, url):
+        abfrage = parse_qs(urlsplit(url).query).get("query", [""])[0]
+        if f'tit="{self.titel}"' not in abfrage:
+            return self.sonst(url)
+        return 200, _sru(_marc(1, *GEBUNDEN, titel=self.titel), anzahl=12)
+
+
+def test_auch_ein_sicheres_unbestaetigtes_buch_nennt_weitere_treffer(welt: Welt):
+    """Die App bietet auch dort die Ausgabe zum Bestätigen an."""
+    titel = _welt_mit_ausgaben(welt, EineVonVielen)
+    eigene, _ = _buchmeldungen(welt, titel)
+    sichere = [d for d in eigene if d["erkennung"] == "sicher"]
+    assert sichere
+    for daten in sichere:
+        assert daten["vorschlaege"] == [] and daten["ausgabe"] and daten["mehr_ausgaben"] is True
+
+    daten = sichere[0]
+    welt.ereignis("ausgabe_bestaetigt",
+                  {"exemplar": daten["exemplar"], "ausgabe": daten["ausgabe"]["ausgabe"]})
+    welt.lauf()
+    (nachher,) = [d for d in _buchmeldungen(welt, titel)[0] if d["exemplar"] == daten["exemplar"]]
+    assert nachher["bestaetigt"] and "mehr_ausgaben" not in nachher
 
 
 def test_ein_zweiter_lauf_fragt_nichts_und_aendert_nichts(welt: Welt):
