@@ -190,7 +190,7 @@ def nachfoto(welt, exemplar, abschliessen=True):
 
 
 def test_ein_unverarbeitetes_nachfoto_haelt_sein_buch_zurueck(welt, zwei):
-    """G5: Auf ihm kann stehen, was das Buch besonders macht."""
+    """G5: In ihm kann eine Vormerkung stecken."""
     aufnahme = nachfoto(welt, E1)
     assert in_listen(zwei) == [E2] == [e["exemplar"] for e in vorschlaege(zwei)["eintraege"]]
     # Verarbeitet, auch wenn es endgültig gescheitert ist: Dann gilt, was in den Tabellen steht

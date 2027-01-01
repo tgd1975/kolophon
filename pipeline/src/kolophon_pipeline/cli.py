@@ -19,7 +19,6 @@ import threading
 import traceback
 from pathlib import Path
 
-
 from . import einstellungen, konfiguration
 from .ablage import OrdnerAblage, Unvollstaendig, schema_name
 from .kataloge import netz
