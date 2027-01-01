@@ -48,11 +48,13 @@ function zeigeMeldung(text) {
   meldungBis = Date.now() + 5000;
 }
 
-// Töne: bestätigt (ein hoher), Zweifel (zwei tiefe, rau), schon gescannt (zwei kurze mittlere)
+// Töne: bestätigt (ein hoher), Zweifel (zwei tiefe, rau), schon gescannt (zwei kurze mittlere),
+// keine ISBN (drei weiche, abwärts)
 const TOENE = {
   ok: [[1760, 0, 0.13, "sine"]],
   zweifel: [[330, 0, 0.22, "square"], [220, 0.27, 0.35, "square"]],
   schon: [[880, 0, 0.06, "triangle"], [880, 0.11, 0.06, "triangle"]],
+  ohne: [[1047, 0, 0.12, "sine"], [784, 0.15, 0.12, "sine"], [523, 0.3, 0.28, "sine"]],
 };
 
 function tonAn() {
@@ -78,6 +80,7 @@ function spiele(art, ab) {
 }
 
 const buecherText = (n) => `${n} ${n === 1 ? "Buch" : "Bücher"}`;
+const hefteText = (n) => `${n} ${n === 1 ? "Heft" : "Hefte"} ohne ISBN`;
 const wartenText = (n) => `${n} ${n === 1 ? "Scan wartet" : "Scans warten"} auf den Server`;
 const fremdText = (n) => (n === 1
   ? "1 Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im Datenordner und wird nicht gesendet."
@@ -138,12 +141,55 @@ function wartetZeile(w) {
   return neu("li", {}, [`ISBN ${w.isbn}`, w.titel, w.autor].filter(Boolean).join(" · "), " ", knopf);
 }
 
-function wahlKnopf(z, b, passt) {
+function buchKnopf(b, passt, pfad, daten) {
   const knopf = neu("button", { type: "button", className: passt ? "buch passt" : "buch" },
     ruecken(b), ...angaben(b));
-  knopf.addEventListener("click", () =>
-    sende("/api/klaeren", { kennung: z.kennung, wahl: "exemplar", exemplar: b.exemplar }));
+  knopf.addEventListener("click", () => sende(pfad, { ...daten, exemplar: b.exemplar }));
   return knopf;
+}
+
+const wahlKnopf = (z, b, passt) =>
+  buchKnopf(b, passt, "/api/klaeren", { kennung: z.kennung, wahl: "exemplar" });
+const zuordnenKnopf = (h, b, passt) =>
+  buchKnopf(b, passt, "/api/heft/zuordnen", { kennung: h.kennung });
+
+// Passende Bücher zuerst, die übrigen zum Aufklappen
+function buecherWahl(x, passend, weitere, knopf, offen) {
+  const teile = [];
+  if (passend.length) {
+    teile.push(neu("div", { className: "buecher" }, ...passend.map((b) => knopf(x, b, true))));
+  }
+  if (weitere.length) {
+    const alle = neu("div", { className: "buecher" }, ...weitere.map((b) => knopf(x, b, false)));
+    const klapp = neu("details", { open: offen.has(x.kennung) || !passend.length },
+      neu("summary", {}, `Andere Bücher ohne Scan (${weitere.length})`), alle);
+    klapp.addEventListener("toggle", () => (klapp.open ? offen.add(x.kennung) : offen.delete(x.kennung)));
+    teile.push(klapp);
+  }
+  return teile;
+}
+
+function heft(h, offen) {
+  const teil = neu("div", { className: "heft" },
+    neu("h3", {}, h.nummer),
+    h.name ? neu("p", {}, h.name) : null);
+  if (h.vorschlag) {
+    teil.append(neu("p", {},
+      `Laut Katalog: ${[h.vorschlag.titel, h.vorschlag.autor].filter(Boolean).join(" – ")}`));
+    if (h.passend.length || h.weitere.length) {
+      teil.append(
+        neu("p", {}, "Welches Buch ist es? Antippen bestätigt Titel, Autor, Reihe und Nummer."),
+        ...buecherWahl(h, h.passend, h.weitere, zuordnenKnopf, offen),
+        neu("p", { className: "klein" }, "Nicht dabei? Dann muss das Heft erst fotografiert werden."));
+    } else {
+      teil.append(neu("p", { className: "klein" },
+        "Kein Buch dieses Kastens steht zur Wahl. Das Heft muss erst fotografiert werden."));
+    }
+  }
+  const knopf = neu("button", { type: "button" }, "Abhaken");
+  knopf.addEventListener("click", () => sende("/api/heft/abhaken", { kennung: h.kennung }));
+  teil.append(neu("p", { className: "knoepfe" }, knopf));
+  return teil;
 }
 
 function klaerKnopf(z, wahl, text) {
@@ -163,16 +209,7 @@ function frage(z, offen) {
     neu("h3", {}, `ISBN ${z.isbn}`),
     z.titel ? neu("p", {}, `Laut Katalog: ${[z.titel, z.autor].filter(Boolean).join(" – ")}`) : null,
     neu("p", {}, GRUND[z.grund] || GRUND.keines));
-  if (z.kandidaten.length) {
-    teil.append(neu("div", { className: "buecher" }, ...z.kandidaten.map((b) => wahlKnopf(z, b, true))));
-  }
-  if (z.weitere.length) {
-    const alle = neu("div", { className: "buecher" }, ...z.weitere.map((b) => wahlKnopf(z, b, false)));
-    const klapp = neu("details", { open: offen.has(z.kennung) || !z.kandidaten.length },
-      neu("summary", {}, `Andere Bücher ohne Scan (${z.weitere.length})`), alle);
-    klapp.addEventListener("toggle", () => (klapp.open ? offen.add(z.kennung) : offen.delete(z.kennung)));
-    teil.append(klapp);
-  }
+  teil.append(...buecherWahl(z, z.kandidaten, z.weitere, wahlKnopf, offen));
   if (!z.neu) {
     teil.append(neu("p", { className: "klein" },
       "„Neues Buch“ gibt es hier nicht: Ein Buch ohne Scan hat diese ISBN, der Server ordnet den Scan ihm zu."));
@@ -197,7 +234,8 @@ function wahl(stand) {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
       neu("span", {}, `${buecherText(k.buecher)}, ${k.ohne_scan} ohne Scan`),
-      k.zweifel ? neu("span", {}, `, ${k.zweifel} Zweifel offen`) : null);
+      k.zweifel ? neu("span", {}, `, ${k.zweifel} Zweifel offen`) : null,
+      k.hefte ? neu("span", {}, `, ${hefteText(k.hefte)}`) : null);
     const [kasten, raum] = stand.gemerkter_kasten || [];
     if (kasten === k.kasten && raum === k.raum) knopf.className = "haupt";
     knopf.addEventListener("click", () => {
@@ -237,7 +275,7 @@ function scannen(stand) {
       m.autor ? neu("p", {}, m.autor) : null,
       m.exemplar ? neu("p", {}, platz(m)) : null,
       m.katalog ? neu("p", {}, `Laut Katalog: ${m.katalog}`) : null,
-      neu("p", { className: "klein" }, `ISBN ${m.isbn}`));
+      neu("p", { className: m.heft ? "titel" : "klein" }, m.heft || `ISBN ${m.isbn}`));
     return [neu("div", { className: "treffer" }, m.exemplar && m.bild ? ruecken(m) : null, text)];
   });
 
@@ -247,6 +285,7 @@ function scannen(stand) {
   $("zweifel-zahl").textContent = z.zweifel ? `${z.zweifel} Zweifel – am Schluss klären` : "";
   zeichne("zweifel-liste", stand.zweifel.map((x) => [x.isbn, x.titel]), () =>
     stand.zweifel.map((x) => neu("li", {}, x.titel ? `${x.isbn} · ${x.titel}` : x.isbn)));
+  $("hefte-zahl").textContent = stand.hefte_offen ? `${hefteText(stand.hefte_offen)} – Liste am Schluss` : "";
   $("wartend").textContent = z.wartend ? wartenText(z.wartend) : "";
 }
 
@@ -258,6 +297,9 @@ function abschluss(stand) {
   zeichne("zweifel", stand.zweifel, () => stand.zweifel.length
     ? stand.zweifel.map((x) => frage(x, aufgeklappt))
     : [neu("p", {}, "Keine Zweifel offen.")]);
+  $("hefte-teil").hidden = !stand.hefte.length;
+  $("hefte-titel").textContent = `Hefte ohne ISBN (${stand.hefte.length})`;
+  zeichne("hefte", stand.hefte, () => stand.hefte.map((x) => heft(x, aufgeklappt)));
   zeichne("ohne", stand.ohne_scan, () => stand.ohne_scan.length
     ? stand.ohne_scan.map(ohneScan)
     : [neu("p", {}, "Alle Bücher dieses Kastens haben einen Scan.")]);
@@ -265,7 +307,7 @@ function abschluss(stand) {
   zeichne("wartet", stand.wartet_am_server, () => stand.wartet_am_server.map(wartetZeile));
   $("abgelehnt-teil").hidden = !stand.abgelehnt.length;
   zeichne("abgelehnt", stand.abgelehnt, () => stand.abgelehnt.map((a) =>
-    neu("li", {}, `${a.isbn ? `ISBN ${a.isbn}` : "Ausgabe"}: ${a.meldung}`)));
+    neu("li", {}, `${a.isbn ? `ISBN ${a.isbn}` : a.art === "angabe_korrigiert" ? "Angabe" : "Ausgabe"}: ${a.meldung}`)));
 }
 
 function toene(stand) {

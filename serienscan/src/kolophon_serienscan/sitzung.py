@@ -400,7 +400,7 @@ class Sitzung:
                 "server_hinweis": self._versand.hinweis, "meldungen": list(self._meldungen),
                 "kaesten": [], "kasten": None, "zaehler": None, "zweifel": [], "ohne_scan": [],
                 "wartet_am_server": [], "hefte": [], "hefte_offen": 0, "gemerkter_kasten": self._schlange.gemerkt("kasten"),
-                "abgelehnt": [{"isbn": e["isbn"], "meldung": e["fehler"]}
+                "abgelehnt": [{"isbn": e["isbn"], "meldung": e["fehler"], "art": e["ereignis"]["art"]}
                               for e in self._versand.hiesig(self._schlange.abgelehnt())],
                 "wartend": rest["wartend"], "zweifel_offen": rest["zweifel"], "fremd": rest["fremd"],
             }
