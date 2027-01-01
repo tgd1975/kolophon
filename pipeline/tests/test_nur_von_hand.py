@@ -105,6 +105,21 @@ def test_eine_entscheidung_zu_einem_alten_grund_gilt_weiter(welt, entscheidung):
     assert x in _gelistet(welt)
 
 
+def test_gruende_von_menschen_bleiben_auch_zu_unbekannten_exemplaren(welt):
+    """„Verschwindet nie“ gilt auch für Exemplare, die der Lauf nicht kennt."""
+    buecher = _regal(welt)
+    vorlage = _alte_zeile(welt, sorted(buecher.values())[0], "ki", "persoenlich", "persoenlich/ki")
+    fort, zweites = "00000000-0000-4000-8000-0000000000f1", "00000000-0000-4000-8000-0000000000f2"
+    von_hand = vorlage | {"exemplar": fort, "quelle": "hand", "ausloeser": "eine-vormerkung"}
+    uebernommen = vorlage | {
+        "exemplar": zweites, "quelle": "regel", "ausloeser": f"persoenlich/zweitexemplar/{fort}"}
+    welt.speicher.einfuegen(welt.sammlung.replace("-", "_"), "besondere",
+                            [von_hand, uebernommen, vorlage | {"exemplar": zweites}])
+    for _ in range(2):
+        welt.lauf()
+        assert sorted(welt.zeilen("besondere"), key=lambda z: z["exemplar"]) == [von_hand, uebernommen]
+
+
 def _wie_von_frueher(welt, frueher: dict) -> None:
     """Ersetzt die gespeicherten Antworten durch solche früherer Prompts: `{Aufgabe: (Version, mehr)}`.
 

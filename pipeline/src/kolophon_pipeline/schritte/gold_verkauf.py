@@ -10,7 +10,7 @@ auch nicht nach einem Abbruch:
 3. `besondere`, `verkauf`, danach `isbn_listen`, `pakete`, `kennzahlen` (contracts/).
 
 `besondere` hält nur noch Gründe von Menschen. Was Regeln und KI früher geschrieben haben, geht
-beim Abgleich; die Vormerkungen von Hand bleiben auch bei Exemplaren, die der Lauf nicht kennt.
+beim Abgleich; der Rest bleibt, auch bei Exemplaren, die der Lauf nicht kennt.
 
 `verarbeitet` und `stand.json` schreiben die folgenden Schritte.
 """
@@ -22,6 +22,7 @@ from kolophon_core.verkauf import ankaufsgruppe
 from .. import bestand, kennzahlen
 from ..auswerten import geltende_isbn
 from ..bestand import Bestand
+from ..bewerten import von_menschen
 from ..exemplar import ORTSFELDER, Exemplar
 from ..kontext import Kontext
 from . import angaben
@@ -93,6 +94,13 @@ def _besondere(b: Bestand, e: Exemplar) -> list[dict]:
     return zeilen
 
 
+def _zu_unbekannten(k: Kontext, je: dict[str, Exemplar]) -> list[dict]:
+    """Die Zeilen zu Exemplaren, die der Lauf nicht kennt: Was von Menschen stammt, verschwindet nie."""
+    bleiben = {(n, g.quelle, g.ausloeser) for n, gruende in von_menschen(k).items() for g in gruende}
+    return [z for z in k.tabellen.lesen("besondere")
+            if z["exemplar"] not in je and (z["exemplar"], z["quelle"], z["ausloeser"]) in bleiben]
+
+
 def _zuerst_sperren(k: Kontext, verkauf: dict[str, dict], listen: list[dict],
                     pakete: list[dict]) -> None:
     for tabelle, neu in (("isbn_listen", listen), ("pakete", pakete)):
@@ -130,8 +138,8 @@ def lauf(k: Kontext) -> set[str]:
     pakete = _pakete(list(je.values()))
 
     _zuerst_sperren(k, verkauf, listen, pakete)
-    k.tabellen.abgleichen("besondere", [z for e in je.values() for z in _besondere(b, e)] + [
-        z for z in k.tabellen.lesen("besondere") if z["exemplar"] not in je and z["quelle"] == "hand"])
+    k.tabellen.abgleichen(
+        "besondere", [z for e in je.values() for z in _besondere(b, e)] + _zu_unbekannten(k, je))
     k.tabellen.abgleichen("verkauf", verkauf.values())
     k.tabellen.abgleichen("isbn_listen", listen)
     k.tabellen.abgleichen("pakete", pakete)

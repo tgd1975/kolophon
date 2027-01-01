@@ -52,6 +52,9 @@ def nur_von_menschen(bisher: Mapping[str, Collection[Grund]]) -> dict[str, tuple
 
     Es bleiben die von Hand und die eines zweiten Exemplars, deren Art ein Mensch genannt hat:
     `unbestimmt` nannten Regeln und KI nie, jede andere zählt, wenn sie beim Gegenstück von Hand steht.
+
+    Kann wegfallen, sobald die Pipeline jeden Bestand einmal gelaufen ist und keine ältere Sicherung
+    mehr einzuspielen ist.
     """
     von_hand = {(n, g.art) for n, gruende in bisher.items() for g in gruende if g.quelle == "hand"}
 

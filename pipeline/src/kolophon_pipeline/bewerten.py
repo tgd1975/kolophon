@@ -88,7 +88,7 @@ def bewerten(k: Kontext, b) -> None:
 
     pruefungen = alle_gruende(
         [e.buch for e in b.exemplare.values()],
-        {n: e.ereignisse for n, e in b.exemplare.items()}, bisher=_bisher(k),
+        {n: e.ereignisse for n, e in b.exemplare.items()}, bisher=von_menschen(k),
         katalog_offen=b.katalog_offen(), nachfotos_offen=b.nachfotos_offen,
         foto_gescheitert=b.fotos_gescheitert, eingeordnet=eingeordnet, ungueltig=ungueltig)
 
@@ -130,7 +130,8 @@ def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
     return buecher
 
 
-def _bisher(k: Kontext) -> dict[str, tuple[Grund, ...]]:
+def von_menschen(k: Kontext) -> dict[str, tuple[Grund, ...]]:
+    """Die Gründe, die schon in `besondere` stehen und bleiben, je Exemplar."""
     bisher: dict[str, list[Grund]] = {}
     for z in k.tabellen.lesen("besondere"):
         bisher.setdefault(z["exemplar"], []).append(Grund(
