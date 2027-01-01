@@ -118,10 +118,50 @@ def test_beim_scharfstellen_wird_weder_gezaehlt_noch_gelesen(konfig):
     assert gezaehlt == [] and ocr.bilder == []
 
 
-def test_am_ruhigen_bild_bleibt_es_bei_wenigen_versuchen(konfig):
+def test_am_ruhigen_bild_folgen_nach_einigen_versuchen_nur_noch_wenige(konfig):
     ocr = Texterkennung()
-    laeuft(konfig, ocr, [LEER] * 60, Strichcodes())
-    assert len(ocr.bilder) == konfig["lesen"]["versuche_je_bild"]
+    laeuft(konfig, ocr, [LEER] * 120, Strichcodes())
+    versuche, erneut = konfig["lesen"]["versuche_je_bild"], konfig["lesen"]["erneut_sekunden"]
+    assert versuche < len(ocr.bilder) <= versuche + 12 / erneut
+
+
+def test_ein_liegendes_buch_wird_auch_spaet_noch_gelesen(konfig):
+    """Die ersten Versuche gehen daneben, und nichts bewegt sich: Trotzdem wird weiter gelesen."""
+    leere = konfig["lesen"]["versuche_je_bild"] + 1
+    ocr = Texterkennung(*[[]] * leere, *[[TEXT]] * 20)
+    assert laeuft(konfig, ocr, [LEER] * 120, Strichcodes())[0] == [ISBN]
+
+
+def _mit_aussetzern(konfig):
+    """Gelesen, dann Aussetzer bis zum Ende der Versuche, danach wäre es wieder lesbar."""
+    gleiche, versuche = konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["versuche_je_bild"]
+    return Texterkennung(*[[TEXT]] * (gleiche + 2), *[[]] * versuche, *[[TEXT]] * 40)
+
+
+def test_ein_gezaehltes_buch_das_liegen_bleibt_zaehlt_nicht_noch_einmal(konfig):
+    assert laeuft(konfig, _mit_aussetzern(konfig), [LEER] * 200, Strichcodes())[0] == [ISBN]
+
+
+def test_nach_einer_bewegung_zaehlt_dieselbe_isbn_wieder(konfig):
+    """Das zweite Exemplar desselben Buchs."""
+    folge = [grau(60)] * 60 + [grau(180)] * 60
+    assert laeuft(konfig, _mit_aussetzern(konfig), folge, Strichcodes())[0] == [ISBN, ISBN]
+
+
+def test_nach_dem_scharfstellen_gibt_es_sofort_neue_versuche(konfig):
+    """Auch ohne Bewegung: Das Bild ist ein anderes."""
+    konfig = {**konfig, "lesen": {**konfig["lesen"], "erneut_sekunden": 1e9}}
+    schaerfe = Fest()
+    versuche = konfig["lesen"]["versuche_je_bild"]
+    ocr = Texterkennung()
+
+    def folge():
+        for n in range(90):
+            schaerfe.sucht = 30 <= n < 50
+            yield LEER
+
+    laeuft(konfig, ocr, folge(), Strichcodes(), schaerfe)
+    assert len(ocr.bilder) == 2 * versuche
 
 
 def test_bewegtes_wird_nicht_gelesen(konfig):

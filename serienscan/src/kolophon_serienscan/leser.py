@@ -18,6 +18,8 @@ class Leser:
         self._nummer = 0
         self._code_zuletzt = float("-inf")
         self._bewegt = 0.0
+        self._gegeben = float("-inf")
+        self._erledigt = False  # dieses ruhige Bild hat schon ein Buch gezählt
         self._winzig = self._ruhig = None
         self._hell = 0.0
         self._kasten_bilder = 0
@@ -36,6 +38,10 @@ class Leser:
         fund = self._strichcode.lies(grau, self._nummer % self._konfig["gruendlich_jedes"] == 0)
         self._beobachte(bild, grau, jetzt, mitteln)
 
+        if self.schaerfe.sucht:  # danach ist es ein neues Bild, auch wenn sich nichts bewegt hat
+            self.text.leerlauf = 0
+        if self.schaerfe.sucht or self._bewegt == jetzt:
+            self._erledigt = False
         isbn = None
         zwei = len(fund.isbns) > 1
         if fund.isbns:
@@ -45,11 +51,16 @@ class Leser:
                 isbn = next(iter(fund.isbns))
         elif jetzt - self._code_zuletzt > self._konfig["weg_sekunden"] and not self.schaerfe.sucht:
             # Text lesen kostet viel Rechenzeit: erst, wenn das Buch kurz still und ohne Strichcode
-            # da ist, und nach einigen Versuchen am selben Bild erst wieder, wenn sich etwas bewegt
+            # da ist, und nach einigen Versuchen am selben Bild nur noch ab und zu. Nie ganz aufhören:
+            # Wird das Bild langsam heller oder rückt das Buch ein wenig, gilt das nicht als Bewegung.
+            # Ein gezähltes Buch, das liegen bleibt, zählte dabei aber noch einmal
             if jetzt - self._bewegt <= self._konfig["still_sekunden"]:
                 self.text.leerlauf = 0
-            elif mitteln and self.text.leerlauf < self._konfig["versuche_je_bild"]:
+            elif mitteln and (self.text.leerlauf < self._konfig["versuche_je_bild"]
+                              or not self._erledigt
+                              and jetzt - self._gegeben >= self._konfig["erneut_sekunden"]):
                 self.text.gib(self._ruhig.astype(np.uint8))
+                self._gegeben = jetzt
             isbn = self.text.isbn
             zwei = self.text.zwei
 
@@ -57,6 +68,7 @@ class Leser:
         if zwei:
             self._zaehler.verwirf()
         neu = not self.schaerfe.sucht and self._zaehler.nimm(isbn, jetzt)
+        self._erledigt = self._erledigt or neu
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
         lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
         self.hinweis = self._sage(zwei, fund.kasten if lange else None)
@@ -80,7 +92,7 @@ class Leser:
         if self.schaerfe.sucht:
             return "Einmal einstellen: Buch vor die Kamera, still halten"
         if zwei:
-            return "Zwei verschiedene ISBN im Bild"
+            return "Zwei verschiedene ISBN im Bild: die falsche zuhalten"
         if self.liegt:
             return "Gelesen – nächstes Buch"
         if self.schaerfe.vorlaeufig:

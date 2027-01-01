@@ -32,6 +32,7 @@ dunkel = 45                 # mittlere Helligkeit (0 bis 255), darunter kommt de
 ruhig = 4.0                 # so wenig ändert sich das Bild, wenn das Buch still gehalten wird
 still_sekunden = 0.4        # so lange still, bevor der Aufdruck gelesen wird
 versuche_je_bild = 3        # vergebliche Versuche am selben ruhigen Bild
+erneut_sekunden = 4.0       # danach nur noch so oft, solange das Buch liegen bleibt
 code_breite = [270, 900]    # so breit darf ein Strichcode sein
 faeden_opencv = 2
 faeden_ocr = 3
