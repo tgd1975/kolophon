@@ -155,6 +155,22 @@ def test_das_zweite_bleibt_gesperrt_wenn_das_ohne_angabe_vorgemerkte_freigegeben
     assert _besondere(welt, b) == [grund] and _verkauf(welt)[b]["zurueckgehalten"]
 
 
+def test_das_zweite_bleibt_gesperrt_auch_wenn_das_gegenstueck_nur_entschieden_war(welt):
+    """Am Gegenstück steht kein Grund, an dem sich „unbestimmt“ festhalten könnte."""
+    titel = _titel(welt)
+    a = _regal(welt)[titel]
+    _ereignis(welt, "entscheidung_besonders", {"exemplar": a, "entscheidung": "behalten"}, 0)
+    b = _scan_am_regal(welt, titel, 1)
+    welt.lauf()
+    (grund,) = _besondere(welt, b)
+    assert grund["art_des_werts"] == "unbestimmt" and not _besondere(welt, a)
+
+    _doch(welt, a, 2)
+    welt.lauf()
+    assert not _verkauf(welt)[a]["zurueckgehalten"]
+    assert _besondere(welt, b) == [grund] and _verkauf(welt)[b]["zurueckgehalten"]
+
+
 def test_ausnahme_ein_freigegebenes_zweites_exemplar_wird_wieder_gesperrt(welt):
     """Am Gegenstück hält nur noch die Entscheidung zu einem alten Grund der KI: Dessen Art ist nicht
     mehr bekannt, und die alte Freigabe am zweiten deckt „unbestimmt“ nicht (contracts/)."""

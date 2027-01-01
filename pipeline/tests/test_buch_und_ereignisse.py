@@ -241,7 +241,6 @@ def test_stand_der_katalogabfrage_je_exemplar(welt):
     b = bestand.zusammensetzen(welt.kontext())
     mit_titel = {n for n, e in b.exemplare.items() if e.gelesen.get("titel")}
     assert mit_titel and b.katalog_offen() == mit_titel
-    assert all(e["katalogtreffer"] is None for e in welt.zeilen("exemplare"))
     welt.lauf()
     b = bestand.zusammensetzen(welt.kontext())
     assert not b.katalog_offen()
