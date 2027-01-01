@@ -188,7 +188,11 @@ function kastenName(k) {
 }
 
 function wahl(stand) {
-  $("wahl-wartend").textContent = stand.wartend ? wartenText(stand.wartend) : "";
+  const offen = stand.zweifel_offen;
+  $("wahl-wartend").textContent = [
+    stand.wartend ? wartenText(stand.wartend) : null,
+    offen ? `${offen} Zweifel ${offen === 1 ? "ist" : "sind"} offen` : null,
+  ].filter(Boolean).join(" · ");
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),

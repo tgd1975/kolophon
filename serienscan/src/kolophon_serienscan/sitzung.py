@@ -32,11 +32,11 @@ class Sitzung:
                  uhr: Callable[[], datetime] = lambda: datetime.now(UTC),
                  neue_kennung: Callable[[], str] = lambda: str(uuid.uuid4())):
         self.server = server
+        self._nachschlagen, self._uhr, self._neue_kennung = nachschlagen, uhr, neue_kennung
         self._sperre = threading.RLock()
-        self._versand = Versand(server, warteschlange, self._sperre)
+        self._versand = Versand(server, warteschlange, self._sperre, self._jetzt)
         self._schlange = warteschlange
         self.neues = self._versand.neues
-        self._nachschlagen, self._uhr, self._neue_kennung = nachschlagen, uhr, neue_kennung
         self._hintergrund = hintergrund or ThreadPoolExecutor(max_workers=1).submit
         self.phase = "wahl"
         self._kasten: abgleich.Kasten | None = None
@@ -291,7 +291,7 @@ class Sitzung:
                 "wartet_am_server": [], "gemerkter_kasten": self._schlange.gemerkt("kasten"),
                 "abgelehnt": [{"isbn": e["isbn"], "meldung": e["fehler"]}
                               for e in self._versand.hiesig(self._schlange.abgelehnt())],
-                "wartend": rest["wartend"], "fremd": rest["fremd"],
+                "wartend": rest["wartend"], "zweifel_offen": rest["zweifel"], "fremd": rest["fremd"],
             }
             if self._versand.bestand is None:
                 return ergebnis

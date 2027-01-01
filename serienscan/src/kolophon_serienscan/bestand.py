@@ -58,18 +58,21 @@ class Bestand:
             for a in (*(m.get("vorschlaege") or ()), m.get("ausgabe")):
                 if a:
                     self._ausgaben.setdefault(a["ausgabe"], a)
-        self._buecher = sorted(
-            (_buch(e, meldungen.get(kennung, {}), ausgaben) for kennung, e in self.exemplare.items()
-             if e["status"] != "abgegeben"),  # nicht mehr im Kasten
-            key=lambda b: regalfolge(b.buch.standort, b.buch.exemplar))
+        alle = (_buch(e, meldungen.get(kennung, {}), ausgaben) for kennung, e in self.exemplare.items()
+                if e["status"] != "abgegeben")  # nicht mehr im Kasten
+        # Je Kasten, weil die Seite mehrmals je Sekunde fragt
+        self._je_kasten: dict[str, list[Boxbuch]] = {}
+        for b in sorted(alle, key=lambda b: regalfolge(b.buch.standort, b.buch.exemplar)):
+            self._je_kasten.setdefault(b.buch.standort["kasten"], []).append(b)
 
     def orte(self) -> list[tuple[str, str | None]]:
         """Kasten und Raum je Buch."""
-        return [(b.buch.standort["kasten"], b.buch.standort.get("raum")) for b in self._buecher]
+        return [(kasten, b.buch.standort.get("raum"))
+                for kasten, buecher in self._je_kasten.items() for b in buecher]
 
     def buecher(self, kasten: str, raum: str | None) -> list[Boxbuch]:
         genannt = {"kasten": kasten, "raum": raum}
-        return [b for b in self._buecher if im_kasten(b.buch.standort, genannt)]
+        return [b for b in self._je_kasten.get(kasten, ()) if im_kasten(b.buch.standort, genannt)]
 
     def gescannte(self, isbn: str, standort: Mapping) -> set[str]:
         """Alle Exemplare dort mit diesem Scan, auch abgegebene: Gezählt wird, was angelegt wurde."""

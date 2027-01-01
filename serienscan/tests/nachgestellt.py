@@ -101,7 +101,7 @@ class Server:
 
     def _json(self, status, schema, daten):
         vertrag.pruefe(schema, daten)
-        datum = format_datetime(self.uhr, usegmt=True)
+        datum = self.uhr and format_datetime(self.uhr, usegmt=True)
         return status, "application/json", json.dumps(daten).encode(), datum
 
     def _info(self):

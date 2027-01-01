@@ -23,9 +23,10 @@ def _meldung(fehler: Exception) -> str:
 
 
 class Versand:
-    def __init__(self, server: Server, schlange: Warteschlange, sperre):
-        """`sperre`: dieselbe wie im Ablauf, denn beide schreiben in die Warteschlange."""
-        self.server, self.schlange, self._sperre = server, schlange, sperre
+    def __init__(self, server: Server, schlange: Warteschlange, sperre, jetzt):
+        """`sperre`: dieselbe wie im Ablauf, denn beide schreiben in die Warteschlange.
+        `jetzt`: die eigene Zeit, falls dem Server einmal der Kopf `Date` fehlt."""
+        self.server, self.schlange, self._sperre, self._jetzt = server, schlange, sperre, jetzt
         self._sendesperre = threading.Lock()
         self.neues = threading.Event()  # es gibt etwas zu senden
         self.info: dict | None = None
@@ -98,7 +99,7 @@ class Versand:
     def _ergebnis(self, eintrag: dict, r: dict, annahme: str | None) -> str | None:
         """Zurück: die Ursache, wenn das Ereignis später noch einmal gesendet wird."""
         if r["ergebnis"] in ("angenommen", "bekannt"):
-            self.schlange.lege({**eintrag, "angenommen": annahme, "fehler": None})
+            self.schlange.lege({**eintrag, "angenommen": annahme or self._jetzt(), "fehler": None})
             self.schlange.erledigt(eintrag["kennung"])
             return None
         meldung = r.get("meldung") or f"Abgelehnt: {r.get('grund')}"

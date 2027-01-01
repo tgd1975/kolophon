@@ -515,3 +515,22 @@ def test_ein_ereignis_gegen_den_vertrag_verraet_nichts(welt, capsys):
         welt.sitzung.waehle_ausgabe(kennung(2), buch["vorschlaege"][0]["ausgabe"])
     assert fehler.value.__suppress_context__ and fehler.value.__cause__ is None
     assert "keine-kennung" not in str(fehler.value) and kennung(2) not in str(fehler.value)
+
+
+def test_ohne_kopf_date_zaehlt_die_eigene_uhr(welt):
+    welt.fern.uhr = None
+    welt.lies(ISBN)
+    welt.sende()
+    (eintrag,) = gesendet(welt)
+    assert eintrag["angenommen"].startswith("2027-01-01T10:00:")
+    lauf(welt)
+    assert gesendet(welt) == []
+
+
+def test_ohne_server_sind_auch_die_zweifel_gezaehlt(tmp_path):
+    fern = kasten()
+    Welt(tmp_path, fern).start().lies(DRITTE)
+    fern.weg = True
+    welt = Welt(tmp_path, fern)
+    welt.sitzung.verbinde()
+    assert welt.sitzung.ansicht()["zweifel_offen"] == 1
