@@ -9,7 +9,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der ersten Regalböden sind da. Es fehlen noch Böden mit fremdsprachigen Büchern, je Hauptsprache (Englisch, Französisch, Italienisch, Russisch, Spanisch) mindestens 20 Bücher – sonst gibt es für die Sprache kein Urteil. Und ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
-- [ ] TD-24 - **Scan-Karton bauen:** nach [gestell/README.md](gestell/README.md) – damit die Webcam ISBN scannt, ohne dass sie wer hält.
 - [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
 
 ## Phase 1 (lokal)
@@ -19,6 +18,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-24 - **Scan-Karton bauen:** gebaut nach [gestell/README.md](gestell/README.md), die Webcam steht jetzt von selbst. [2027-01-01]
 - [x] TD-26 - **Katalogsuche schreibt getrennt gelesene Wörter zusammen:** passt zu einem deutschen Titel aus zwei Wörtern kein Treffer, folgt eine Suche nach dem einen Wort – [#42](https://github.com/tgd1975/kolophon/issues/42). [2027-01-01]
 - [x] TD-25 - **Mögliche Ausgaben zeigen, was sie unterscheidet:** die App nennt Einband, Seiten, Höhe und Auflage, soweit der Katalog sie kennt – [#41](https://github.com/tgd1975/kolophon/issues/41). [2027-01-01]
 - [x] TD-27 - **Serien-Scan mit der Webcam:** ein Buch nach dem anderen vor die Kamera halten, ohne zu tippen; Zweifelsfälle am Schluss – [#43](https://github.com/tgd1975/kolophon/issues/43). [2027-01-01]
