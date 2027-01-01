@@ -272,6 +272,22 @@ def test_eine_alte_sicherung_mit_eigenen_listen_laesst_sich_einspielen(quelle, n
     assert any("besondere.toml" in m for m in meldungen), meldungen
 
 
+def test_eine_unbekannte_eigene_datei_wird_abgewiesen(quelle):
+    """Nur die eine alte Liste wird geduldet, nichts anderes unter `eigene/`."""
+    echt = archiv.Schreiber.abschliessen
+
+    def mit_fremder(schreiber, verzeichnis):
+        schreiber.eintrag("eigene/anderes.toml", b"")
+        echt(schreiber, verzeichnis)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(archiv.Schreiber, "abschliessen", mit_fremder)
+        # Das Sichern liest die Datei mit derselben Prüfung zurück wie das Einspielen
+        with pytest.raises(Abgelehnt, match="unbekannte eigene Datei"):
+            quelle.sichere()
+    assert not list(quelle.ziel.iterdir())
+
+
 def test_eingespielte_dateien_liest_nur_der_besitzer(quelle, neu):
     datei = quelle.sichere()
     vorher = os.umask(0)
