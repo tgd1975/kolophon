@@ -1,0 +1,535 @@
+{
+ "graph": {
+  "name": "scan-licht",
+  "version": "0.1",
+  "date": "2027-01-01",
+  "description": "Leuchtleiste für den Scan-Karton: zehn weiße LEDs an USB-C, auf einer Europlatine von Hand gelötet.",
+  "purpose": {
+   "use": "private",
+   "market": "EU",
+   "country": "AT",
+   "notes": "Beleuchtung im eigenen Scan-Karton, ein Stück, nicht zum Verkauf."
+  },
+  "components": [
+   {
+    "designator": "J1",
+    "type": "connector",
+    "label": "USB-C-Buchsenplatine",
+    "part": "333011",
+    "pins": {
+     "1": "GND",
+     "2": "CC2",
+     "3": "SBU2",
+     "4": "D-",
+     "5": "D+",
+     "6": "SBU1",
+     "7": "CC1",
+     "8": "VUSB"
+    },
+    "nc": [
+     "3",
+     "4",
+     "5",
+     "6"
+    ],
+    "bom": false,
+    "notes": "Soldered 333011 ohne eigene CC-Widerstände; D± und SBU bleiben frei, es ist nur eine Stromversorgung."
+   },
+   {
+    "designator": "R1",
+    "type": "resistor",
+    "label": "Vorwiderstand D1",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D1",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R2",
+    "type": "resistor",
+    "label": "Vorwiderstand D2",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D2",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R3",
+    "type": "resistor",
+    "label": "Vorwiderstand D3",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D3",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R4",
+    "type": "resistor",
+    "label": "Vorwiderstand D4",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D4",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R5",
+    "type": "resistor",
+    "label": "Vorwiderstand D5",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D5",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R6",
+    "type": "resistor",
+    "label": "Vorwiderstand D6",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D6",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R7",
+    "type": "resistor",
+    "label": "Vorwiderstand D7",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D7",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R8",
+    "type": "resistor",
+    "label": "Vorwiderstand D8",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D8",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R9",
+    "type": "resistor",
+    "label": "CC1 nach GND",
+    "part": "MFR-25FTE52-5K1",
+    "lcsc": "C173033",
+    "value": "5.1k",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "USB-C: ohne Rd 5,1 kΩ schaltet ein Netzteil am C-C-Kabel keine 5 V ein."
+   },
+   {
+    "designator": "R10",
+    "type": "resistor",
+    "label": "CC2 nach GND",
+    "part": "MFR-25FTE52-5K1",
+    "lcsc": "C173033",
+    "value": "5.1k",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "USB-C: ohne Rd 5,1 kΩ schaltet ein Netzteil am C-C-Kabel keine 5 V ein."
+   },
+   {
+    "designator": "R11",
+    "type": "resistor",
+    "label": "Vorwiderstand D9",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D9",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   },
+   {
+    "designator": "R12",
+    "type": "resistor",
+    "label": "Vorwiderstand D10",
+    "part": "CF-220R",
+    "value": "220",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "R = (5 V − 3,0 V) / 9 mA = 222 Ω → 220 Ω; mit 180 Ω läge die LED bei 5,5 V über 50 % ihrer 70 mW"
+   },
+   {
+    "designator": "D10",
+    "type": "led",
+    "label": "LED weiß 3 mm",
+    "part": "XL-304UWC",
+    "lcsc": "C2895459",
+    "value": "weiß",
+    "pins": {
+     "1": "1",
+     "2": "2"
+    },
+    "bom": false,
+    "notes": "Langes Bein = Anode (+)."
+   }
+  ],
+  "nets": [
+   {
+    "name": "VBUS",
+    "pins": [
+     "J1.8",
+     "R1.1",
+     "R2.1",
+     "R3.1",
+     "R4.1",
+     "R5.1",
+     "R6.1",
+     "R7.1",
+     "R8.1",
+     "R11.1",
+     "R12.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "GND",
+    "pins": [
+     "J1.1",
+     "D1.2",
+     "D2.2",
+     "D3.2",
+     "D4.2",
+     "D5.2",
+     "D6.2",
+     "D7.2",
+     "D8.2",
+     "R9.2",
+     "R10.2",
+     "D9.2",
+     "D10.2"
+    ],
+    "v": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "CC1",
+    "pins": [
+     "J1.7",
+     "R9.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "CC2",
+    "pins": [
+     "J1.2",
+     "R10.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED1",
+    "pins": [
+     "R1.2",
+     "D1.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED2",
+    "pins": [
+     "R2.2",
+     "D2.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED3",
+    "pins": [
+     "R3.2",
+     "D3.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED4",
+    "pins": [
+     "R4.2",
+     "D4.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED5",
+    "pins": [
+     "R5.2",
+     "D5.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED6",
+    "pins": [
+     "R6.2",
+     "D6.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED7",
+    "pins": [
+     "R7.2",
+     "D7.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED8",
+    "pins": [
+     "R8.2",
+     "D8.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED9",
+    "pins": [
+     "R11.2",
+     "D9.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   },
+   {
+    "name": "LED10",
+    "pins": [
+     "R12.2",
+     "D10.1"
+    ],
+    "v": [
+     0,
+     5.5
+    ]
+   }
+  ],
+  "cables": [],
+  "layout": {
+   "edge": [
+    "J1"
+   ],
+   "fixed": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10"
+   ],
+   "notes": [
+    "D1 bis D10 in einer Reihe, symmetrisch zur Mitte, senkrecht zur Platine"
+   ]
+  }
+ }
+}

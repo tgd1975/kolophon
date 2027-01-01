@@ -1,0 +1,8 @@
+# Leuchtleiste für den Scan-Karton. Braucht edakit ab 1.2.1 (Lochraster).
+[project]
+name = "scan-licht"
+quantity = 1
+
+[boards.main]
+title = "Scan-Licht"
+wired = true

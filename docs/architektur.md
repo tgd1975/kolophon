@@ -67,6 +67,7 @@ kolophon/
   prompts/      je Aufgabe eine Datei mit Version
   config/       Schwellenwerte, Verkaufsregeln, Kataloge
   evals/        Auswertung der KI, ohne Fotos
+  gestell/      Scan-Karton für die Webcam: Druckteile, Leuchtleiste, Anleitung
   docs/         Konzept, Entscheidungen, Betrieb
   .claude/      Regeln, Skills, Agents
   .githooks/    Schutz vor Fotos und Zugangsdaten

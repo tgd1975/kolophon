@@ -30,6 +30,7 @@ synology/     DSM-Paket (Go, SQLite)
 lokal/        lokale Umgebung für Phase 1
 pilot/        Werkzeug für den Pilot
 sicherung/    Export und Import einer Sammlung
+gestell/      Scan-Karton für die Webcam: Druckteile, Licht, Anleitung
 apps/         Android: erfassung, bibliothek, gemeinsam
 prompts/      je Aufgabe eine Datei mit Version
 config/       Schwellenwerte, Verkaufsregeln, Kataloge
