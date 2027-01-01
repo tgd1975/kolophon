@@ -5,6 +5,8 @@ verschiedene im Bild, bleibt es offen.
 """
 import re
 import threading
+import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
@@ -25,6 +27,10 @@ _ZEHN = re.compile(rf"{_WORT}\W{{0,5}}{_ZEHNSTELLIG}")
 # Unter Preisaufklebern scheint oft Altes durch, das zwischen „ISBN“ und die Nummer gerät. Nur in
 # derselben Zeile: Darunter kann eine Telefonnummer stehen
 _ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
+
+# Sieht nach einer ISBN aus, auch wenn sie nicht stimmt
+_NACH_ISBN = re.compile(rf"{_WORT}\W{{0,5}}\d|97[89][-‐-―\s]?\d{{1,5}}[-‐-―\s]?\d{{3}}|"
+                        r"(?<!\d)\d{1,5}[-‐-―]\d{2,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
 
 
 def _alte_ziffern(zeilen: Sequence[str]) -> list[str]:
@@ -50,6 +56,27 @@ class Befund(NamedTuple):
     kennzeichen: Kennzeichen | None = None
 
 
+class Lesung(NamedTuple):
+    """Eine Textlesung für die Messung (messung.py)."""
+
+    gegeben: float  # wann das Bild kam
+    beginn: float
+    ende: float
+    befund: str  # „gelesen“ oder ein Schlüssel aus gruende.GRUENDE
+    isbn: str | None
+    roh: str  # Zeilen mit vielen Ziffern, gekürzt
+
+
+def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeichen | None) -> str:
+    if isbns:
+        return "gelesen" if len(isbns) == 1 else "zwei_isbn"
+    if kennzeichen:
+        return kennzeichen.art
+    if not texte:
+        return "kein_text"
+    return "nummer_ungueltig" if any(map(_NACH_ISBN.search, _alte_ziffern(texte))) else "keine_nummer"
+
+
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
     """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
     from rapidocr_onnxruntime import RapidOCR
@@ -71,9 +98,12 @@ class Textleser:
     `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
     """
 
-    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int):
+    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int,
+                 uhr: Callable[[], float] = time.monotonic):
         self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
-        self._auftrag: np.ndarray | None = None
+        self._uhr = uhr
+        self._auftrag: tuple[np.ndarray, float] | None = None
+        self.lesungen: deque[Lesung] = deque(maxlen=50)  # für die Messung, sie holt sie ab
         self.isbn: str | None = None
         self.befund = Befund()
         self.zwei = False  # zwei verschiedene im letzten Bild
@@ -96,7 +126,7 @@ class Textleser:
             self._faden.join(5)
 
     def gib(self, bild: np.ndarray) -> None:
-        self._auftrag = bild
+        self._auftrag = bild, self._uhr()
         self._neu.set()
 
     def vergiss(self) -> None:
@@ -104,9 +134,9 @@ class Textleser:
         self.zwei, self._male = False, 0
 
     def abarbeiten(self) -> None:
-        if (bild := self._auftrag) is not None:
+        if (auftrag := self._auftrag) is not None:
             self._auftrag = None
-            self.lese(bild)
+            self.lese(*auftrag)
 
     def _lauf(self) -> None:
         while not self._aus:
@@ -115,7 +145,8 @@ class Textleser:
             if not self._aus:
                 self.abarbeiten()
 
-    def lese(self, bild: np.ndarray) -> None:
+    def lese(self, bild: np.ndarray, gegeben: float | None = None) -> None:
+        beginn = self._uhr()
         h, b = bild.shape
         # Zur Bestätigung genügt die Zeile von vorhin
         l, o, r, u = self._ort or (0, 0, b, h)
@@ -124,6 +155,10 @@ class Textleser:
         isbns = isbns_im_text(texte)
         self.befund = Befund(self.befund.nummer + 1, bool(isbns),
                              None if isbns else kennzeichen_im_text(_alte_ziffern(texte)))
+        self.lesungen.append(Lesung(
+            beginn if gegeben is None else gegeben, beginn, self._uhr(),
+            befund_im_text(texte, isbns, self.befund.kennzeichen), next(iter(isbns)) if len(isbns) == 1 else None,
+            " | ".join(t for t in texte if sum(map(str.isdigit, t)) > 5)[:80]))
         self._ort = self._zeile(zeilen, isbns, (l, o), (b, h))
         if len(isbns) > 1:
             self.vergiss()

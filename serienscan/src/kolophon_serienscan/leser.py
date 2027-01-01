@@ -3,19 +3,24 @@ ohne ISBN.
 
 Kein Bild wird gespeichert. Gehalten wird nur das gemittelte Bild für die Texterkennung.
 """
+import time
+
 import cv2
 import numpy as np
 
 from .aufdruck import Textleser
 from .hefte import Heftzaehler
+from .messung import Blick, Messung
 from .strichcode import Strichcodeleser, breite
 from .zaehler import Zaehler
 
 
 class Leser:
-    def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe):
+    def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe,
+                 messung: Messung | None = None):
         self._konfig, self._strichcode, self.text, self.schaerfe = konfig, strichcode, text, schaerfe
         self._zaehler = Zaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
+        self._messung = messung
         self._hefte = Heftzaehler(konfig["ohne_isbn_lesungen"], konfig["ohne_isbn_sekunden"],
                                   konfig["leere_lesungen"], konfig["weg_sekunden"])
         self.heft = None  # das in diesem Bild gemeldete Heft ohne ISBN
@@ -39,6 +44,7 @@ class Leser:
     def verarbeite(self, bild: np.ndarray, jetzt: float) -> str | None:
         """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None. Dazu `heft` und
         `ueberholt`."""
+        beginn = time.perf_counter()
         self.heft = self.ueberholt = None
         self._nummer += 1
         # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
@@ -97,7 +103,32 @@ class Leser:
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
         lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
         self.hinweis = self._sage(zwei, fund.kasten if lange else None)
+        if self._messung:
+            self._miss(fund, grau, isbn if neu else None, jetzt, time.perf_counter() - beginn)
         return isbn if neu else None
+
+    def _miss(self, fund, grau: np.ndarray, gezaehlt: str | None, jetzt: float, rechenzeit: float) -> None:
+        """Ein Fehler hier beendet nur das Messen, nie das Scannen."""
+        try:
+            lesungen = []
+            while self.text.lesungen:
+                lesungen.append(self.text.lesungen.popleft())
+            code = next(iter(fund.isbns)) if len(fund.isbns) == 1 else None
+            self._messung.bild(
+                Blick(self._winzig, grau, self._bewegt == jetzt, self.liegt, self.schaerfe.sucht,
+                      breite(fund.kasten), code, rechenzeit), lesungen, jetzt)
+            if gezaehlt:
+                self._messung.erkannt(gezaehlt, "strichcode" if code else "aufdruck", jetzt)
+            elif self.heft:
+                self._messung.heft(self.heft.art, jetzt)
+        except Exception as fehler:
+            self._messung = None
+            print(f"Die Zeitmessung ist ausgefallen ({type(fehler).__name__}), gescannt wird weiter.", flush=True)
+
+    def ende(self, jetzt: float) -> None:
+        """Das Buch, das beim Abschalten noch daliegt, zählt auch."""
+        if self._messung:
+            self._messung.ende(jetzt)
 
     def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
         """Helligkeit, Bewegung und das gemittelte Bild."""

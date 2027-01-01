@@ -60,3 +60,22 @@ zeitlimit_sekunden = 4.0
 [server]
 zeitlimit_sekunden = 20.0
 erneut_senden_sekunden = 15.0   # so oft wird Liegengebliebenes wieder versucht
+
+[messung]
+# Zeit vom Auflegen bis zum Erkennen, läuft immer mit. Abstand zum leeren Karton: mittlere Abweichung im
+# verkleinerten Bild, ohne die Gesamthelligkeit. Bücher lagen in der Probe bei 0,26 bis 0,83, der leere Karton unter 0,01
+belegt = 0.16               # darüber liegt etwas da
+frei = 0.10                 # darunter nicht mehr
+belegt_sekunden = 0.1       # so lange, damit ein gestörtes Bild nicht zählt
+frei_sekunden = 0.3
+hand_sekunden = 0.5         # kürzer und nichts erkannt: nur die Hand
+leer_bilder = 15            # so viele ruhige Bilder am Anfang gelten als leerer Karton
+leer_neu_sekunden = 20.0    # so lange ruhig und ohne jeden Text: das ist jetzt der leere Karton
+guete_sekunden = 1.0        # so oft werden Schärfe, Lichtflecken und Helligkeit gemessen
+langsam_sekunden = 3.0      # ab dann steht ein Grund dabei
+unscharf = 1.5              # darunter gilt das Bild als unscharf; unscharfe Proben lagen bei höchstens 1,43, lesbare ab 1,66
+lichtfleck = 0.02           # Anteil überstrahlter Bildpunkte
+code_bilder = 5             # so viele Bilder mit unlesbarem Strichcode, bis er als Grund gilt
+bildzeit_hoechstens = 0.1   # Sekunden je Kamerabild, darüber ist der Rechner ausgelastet
+lesung_hoechstens = 2.0     # Sekunden je Textlesung, ebenso
+erste_lesung_hoechstens = 1.5  # so bald nach dem Auflegen soll die erste Textlesung beginnen

@@ -14,6 +14,7 @@ import uvicorn
 
 from . import einstellungen, kamera
 from .betrieb import Kamerabetrieb
+from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
 from .server import Server, ServerFehler, transport
 from .sitzung import Sitzung
@@ -33,6 +34,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8765, help="der Seite, immer nur auf 127.0.0.1")
     p.add_argument("--kamera", type=int, help="Nummer aus --liste")
     p.add_argument("--liste", action="store_true", help="Kameras zeigen und aufhören")
+    p.add_argument("--auswertung", action="store_true",
+                   help="zeigen, wie lange das Erkennen gedauert hat und woran es lag, und aufhören")
     p.add_argument("--kein-browser", action="store_true", help="die Seite nicht selbst öffnen")
     return p
 
@@ -76,6 +79,9 @@ def main(argumente: list[str] | None = None) -> int:
     if not einstellungen.daten_erlaubt(args.daten):
         print("Fehler: Im Repository darf --daten nur unter data/ liegen.", file=sys.stderr)
         return 1
+    if args.auswertung:
+        print(bericht(args.daten / "messung"))
+        return 0
     try:
         konfig = einstellungen.konfiguration()
         schluessel = einstellungen.schluessel(args.schluesseldatei, os.environ)
@@ -113,7 +119,7 @@ def main(argumente: list[str] | None = None) -> int:
     sitzung.verbinde()
     betrieb = Kamerabetrieb(
         konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies,
-        hefte=sitzung)
+        hefte=sitzung, miss=Messprotokoll(args.daten / "messung"))
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
                      args=(sitzung, konfig["server"]["erneut_senden_sekunden"], ende)).start()
