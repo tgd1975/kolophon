@@ -12,6 +12,8 @@ Stand: Phase 1 (lokal) ist gebaut. Es fehlen der Test mit echtem Handy und Regal
 - Pipeline testen, ohne Dienste: `uv run --directory pipeline pytest 2>&1 | cat`
 - Pipeline gegen die lokale Testumgebung: `uv run --directory pipeline pytest -m dienste 2>&1 | cat` – rund 15 Minuten
 - Pilot-Werkzeug testen: `uv run --directory pilot pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen die lokale Testumgebung, rund 3 Minuten
+- Serien-Scan testen: `uv run --directory serienscan pytest 2>&1 | cat` (ohne Kamera, Netz und Dienste)
+- Serien-Scan starten (Geräteschlüssel davor, `serienscan/README.md`): `uv run --project serienscan kolophon-serienscan`
 - Server testen: `uv run --directory server pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen PostgreSQL und Spark, einige Minuten
 - Server starten (Schritte davor in `server/README.md`): `uv run --project server kolophon-server start --anmeldung geraeteschluessel`
 - Sicherung testen: `uv run --directory sicherung pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` rund 10 Minuten, die Testumgebung muss gestoppt sein

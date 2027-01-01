@@ -92,6 +92,14 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 - **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN bittet die App darum. Auch Widmungen lassen sich so festhalten.
 - **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
 
+### Scannen am Rechner: Serien-Scan
+
+Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Das Handy kann später mit derselben Zuordnung dazukommen.
+
+- **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert wird nur die ISBN, kein Bild.
+- **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel.
+- **Am Schluss:** die Zweifel mit Rückenbild zum Antippen, dann die Bücher ohne Scan mit Platz im Regal. Bücher ohne lesbare ISBN lassen sich dort durch Wahl der Ausgabe klären; als gescannt gelten sie damit nicht.
+
 ### Prüfen
 
 Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer Reihenfolge als fotografiert. Während des Fotografierens zeigt nur ein Zähler neue Rückmeldungen an.

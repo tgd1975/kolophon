@@ -22,6 +22,9 @@ flowchart TB
   pipeline --> core
   server --> core
   synology --> contracts
+  serienscan --> contracts
+  serienscan --> core
+  serienscan -- "Kataloganschlüsse" --> pipeline
   core --> contracts
 ```
 
@@ -33,6 +36,9 @@ flowchart TB
 | `server` | API der Databricks App für Erfassung und Verkauf | FastAPI, PostgreSQL |
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
+| `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
+
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
 
 ### Austauschbare Anschlüsse
 
