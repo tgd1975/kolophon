@@ -387,7 +387,7 @@ def test_protokoll_ist_vor_dem_aufbau_der_sitzung_aus(monkeypatch):
 
 @pytest.mark.parametrize("pfad, ausgeschlossen", [
     ("besondere.toml", True), ("besondere.eigene.toml", True), ("config/besondere-kopie.toml", True),
-    ("pipeline/besondere.toml", True), ("config/besondere.toml", False),
+    ("pipeline/besondere.toml", True), ("config/besondere.toml", True),
 ])
 def test_eigene_listen_landen_nicht_im_repository(pfad, ausgeschlossen):
     """S4: auch nicht, wenn eine Kopie außerhalb von data/ liegt."""
