@@ -691,7 +691,7 @@
       }
     },
     "BesonderesBuch": {
-      "description": "Ohne Geldwert: Die KI schätzt keinen (Entscheidung 0013)",
+      "description": "Ohne Geldwert: Die KI schätzt keinen",
       "type": "object",
       "required": [
         "exemplar",

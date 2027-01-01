@@ -1,4 +1,4 @@
-"""Besondere Bücher (Entscheidung 0013). Nur ein Mensch merkt vor, ein Geldwert kommt nie vor."""
+"""Besondere Bücher. Nur ein Mensch merkt vor (Entscheidung 0013). Ein Geldwert kommt nie vor."""
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum

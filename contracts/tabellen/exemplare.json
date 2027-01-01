@@ -28,7 +28,7 @@
     {"name": "signiert", "typ": "BOOLEAN", "pflicht": false, "beschreibung": "signiert"},
     {"name": "widmung", "typ": "STRING", "pflicht": false, "beschreibung": "Widmung"},
     {"name": "gattung", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Gattung"},
-    {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal und weitere Namen aus config/"},
+    {"name": "merkmale", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "gemeinsam/Merkmal"},
     {"name": "katalogtreffer", "typ": "INT", "pflicht": false, "beschreibung": "Wird nicht mehr gefüllt. Die Spalte bleibt, damit sich ältere Sicherungen einspielen lassen"}
   ]
 }
