@@ -28,7 +28,7 @@ gerechnet.
 | Platte | Teile | Zeit | Filament |
 |---|---|---:|---:|
 | Kamera | Köcher, 2 Gegenstreifen, Abstandshalter | 1 h 10 min | 42 g |
-| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für das Drehpoti | 1 h 10 min | 36 g |
+| Licht | Halter, 2 Gegenstreifen, 2 Scheiben für das Drehpoti | 1 h 10 min | 35 g |
 
 Ansichten und Erklärung aller Teile: [TEILE.md](TEILE.md). Die einzelnen STL-Dateien liegen in [stl/](stl/), schon so
 gedreht, wie sie gedruckt werden.
@@ -54,7 +54,7 @@ Kante am offenen Rand, an der die Laschen umklappen.
    - Ein Loch mit 20 mm in die Pappe schneiden.
    - Die Achse des Potis am Tisch von hinten durch die innere Scheibe stecken, sodass der Nippel in der Aussparung sitzt. Die
      Scheibe mit der Mutter des Potis festschrauben.
-   - Diese Scheibe innen über das Loch kleben, die Mutter liegt im Loch. Außen die zweite Scheibe daraufkleben.
+   - Diese Scheibe innen mittig über das Loch kleben, Mutter und Nippel liegen im Loch. Außen die zweite Scheibe daraufkleben.
    - Die Drähte auf die Stiftleiste der Leuchtleiste stecken: **Schwarz auf P15, Weiß auf Q15, Grau auf R15.** P15 ist der
      Stift, der den LEDs am nächsten ist. Schwarz ist hier Plus.
 6. Köcher an die Kamerawand schrauben, die offene Seite zum Kartonboden, außen oben und unten je ein Gegenstreifen mit

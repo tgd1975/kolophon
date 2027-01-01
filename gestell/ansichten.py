@@ -283,7 +283,7 @@ bild(
 g = trimesh.load(d / "stl/gegenstreifen-licht.stl")
 bild("gegenstreifen-licht", [(g, DRUCK)], [("A", (H["LOCH_Y"], 0, 2), (60, -50))], az=-65, el=40, px=2.8)
 g, h = trimesh.load(d / "stl/scheibe-poti-innen.stl"), trimesh.load(d / "stl/scheibe-poti-aussen.stl")
-bild("scheibe-poti-innen", [(g, DRUCK)], [("A", (-8.3, 0, 2), (-50, -40))], az=-65, el=40)
+bild("scheibe-poti-innen", [(g, DRUCK)], [("A", (-8.3, 0, 1), (-50, -40))], az=-65, el=40)
 bild("scheibe-poti-aussen", [(h, DRUCK)], [], az=-65, el=40)
 
 
@@ -319,10 +319,10 @@ bild(
     [
         ("R", (-6, -8, 2), (-40, -50)),
         ("N", (1.5, -9, 0), (-20, 90)),
-        ("6", (25, -11, 8), (-10, -60)),
+        ("6", (24, -11, 8), (-10, -60)),
         ("M", (43, -3, 4), (-10, -85)),
         ("K", (71, -15, 15), (-10, -70)),
-        ("7", (91, 0, 11), (40, -60)),
+        ("7", (90, 0, 11), (40, -60)),
     ],
     az=-58,
     el=20,
