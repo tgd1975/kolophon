@@ -1,14 +1,15 @@
 # TODO
 
-Nächste Kennung: TD-30
+Nächste Kennung: TD-32
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
-- [ ] TD-2 - **Fotos für den Pilot:** Die normalen Fotos der ersten Regalböden sind da. Es fehlen noch Böden mit fremdsprachigen Büchern, je Hauptsprache (Englisch, Französisch, Italienisch, Russisch, Spanisch) mindestens 20 Bücher – sonst gibt es für die Sprache kein Urteil. Und ein Kasten mit überlappenden Bildern, siehe [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen.
+- [ ] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** nach [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen. Die normalen Fotos sind vollständig, auch für Englisch, Französisch und Russisch; andere Sprachen werden vorerst nicht getestet.
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
+- [ ] TD-31 - **Titel der Böden nach Sprachen prüfen:** die Prüfblätter der Sammlung `pilot-sprachen` ausfüllen, nach [pilot/README.md](pilot/README.md), „2. Prüfen“, mit `--sammlung pilot-sprachen` – erst damit gibt es ein Urteil für Französisch und Russisch.
 - [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
 
 ## Phase 1 (lokal)
