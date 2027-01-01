@@ -16,10 +16,10 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 - [ ] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander** – [#31](https://github.com/tgd1975/kolophon/issues/31), nicht nötig für den Funktionstest, sinnvoll vor dem ersten großen Bestand
-- [ ] TD-26 - **Katalogsuche schreibt getrennt gelesene Wörter zusammen** – [#42](https://github.com/tgd1975/kolophon/issues/42), für Titel, die am Rücken auf mehreren Zeilen stehen
 
 ## Erledigt
 
+- [x] TD-26 - **Katalogsuche schreibt getrennt gelesene Wörter zusammen:** passt zu einem deutschen Titel aus zwei Wörtern kein Treffer, folgt eine Suche nach dem einen Wort – [#42](https://github.com/tgd1975/kolophon/issues/42). [2027-01-01]
 - [x] TD-25 - **Mögliche Ausgaben zeigen, was sie unterscheidet:** die App nennt Einband, Seiten, Höhe und Auflage, soweit der Katalog sie kennt – [#41](https://github.com/tgd1975/kolophon/issues/41). [2027-01-01]
 - [x] TD-27 - **Serien-Scan mit der Webcam:** ein Buch nach dem anderen vor die Kamera halten, ohne zu tippen; Zweifelsfälle am Schluss – [#43](https://github.com/tgd1975/kolophon/issues/43). [2027-01-01]
 - [x] TD-28 - **Webcam als Strichcode-Leser ausprobiert:** Strichcode und gedruckte ISBN werden gelesen, der Serien-Scan wird für die Webcam gebaut – [#43](https://github.com/tgd1975/kolophon/issues/43). [2027-01-01]
