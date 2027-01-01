@@ -13,17 +13,14 @@ from pathlib import Path
 import numpy as np, trimesh
 from shapely.geometry import Polygon
 
-WAND, UK, FUSS, OK = 250.0, 27.0, 0.0, 80.0  # Innenseite Vorderwand; Platine ab UK; Halter vom Falz bis OK
+WAND, UK, FUSS, OK = 250.0, 10.0, 0.0, 74.0  # Innenseite Vorderwand; Platine ab UK; Halter vom Falz bis OK
 NEIGUNG = 50.0  # LED-Achse gegen die Senkrechte
-REIHEN, SPALTEN, R = 18, 63, 2.54  # Lochraster der Platine, LEDs in der Mitte
-KLEMM_REIHE = 14  # auf dieser Höhe klemmen 2 Schrauben M4 die Platine, unter der USB-C-Platine (bis Reihe 11)
-SCHULTER, STUFE, SPIEL = (
-    7.0,
-    1.4,
-    0.3,
-)  # Rippe neben der Platine, um STUFE höher als die Auflage: knapp unter 1,6 mm Platine
+PB, PH = 90.0, 70.0  # Lochbrett 7 × 9 cm, quer eingebaut, unbeschnitten
+REIHEN, R = 24, 2.54  # Lochreihen A bis X von der Wand weg, LEDs in der Mitte
+KLEMM_REIHE = 18  # auf dieser Höhe klemmen 2 Schrauben M4 die Platine, unter der USB-C-Platine (bis Reihe J)
+# Rippe neben der Platine, um STUFE höher als die Auflage: sicher unter der Dicke der Platine (1,2 bis 1,6 mm)
+SCHULTER, STUFE, SPIEL = 7.0, 1.0, 0.5
 PLATTE, RIPPE, FLUEGEL, LUFT = 3.0, 7.0, 20.0, 4.0  # LUFT: Platz für Lötstellen zwischen Platine und Rückenplatte
-PB, PH = SPALTEN * R, REIHEN * R
 a = math.radians(NEIGUNG)
 N = np.array([-math.sin(a), math.cos(a)])
 AUF = np.array([math.cos(a), math.sin(a)])
@@ -107,13 +104,19 @@ loet = prisma(
     PB / 2 - RIPPE - 0.01,
 )
 assert trimesh.boolean.intersection([k, loet]).volume < 0.01, "Lötstellen stoßen an"
-# USB-C-Platine (Reihe 2 bis 11, 2,5 mm über der Platine) und Stecker samt Griff, 35 mm lang, müssen frei bleiben
+# USB-C-Platine (Stifte in Reihe B bis I, 2,5 mm über der Platine) und Stecker samt Griff, 35 mm lang, müssen frei bleiben
 reihe = lambda r: ((REIHEN + 1) / 2 - r) * R
 usb = [
     prisma([P(reihe(b), n0), P(reihe(t), n0), P(reihe(t), n1), P(reihe(b), n1)], y0, y1)
-    for b, t, n0, n1, y0, y1 in ((10.9, 2.1, 4.1, 9.5, 60, PB / 2 + 1.5), (9, 4, 3.6, 11.6, PB / 2 + 1.5, PB / 2 + 37))
+    for b, t, n0, n1, y0, y1 in (
+        (9.9, 1.1, 4.1, 9.5, 25, PB / 2 + 3),
+        (8.4, 2.6, 3.6, 11.6, PB / 2 + 1.5, PB / 2 + 37),
+    )
 ]
+koepfe = [zylinder([xi - 2.5, s * LOCH_Y, z], [1, 0, 0], 9, 5) for s in (-1, 1) for z in LOCH_Z]
 for u in usb:
+    for s in koepfe:
+        assert trimesh.boolean.intersection([s, u]).volume < 0.01, "Stecker stößt an eine Schraube in der Wand"
     assert trimesh.boolean.intersection([k, u]).volume < 0.01, "USB-C-Platine oder Stecker stößt an"
 # Beilagscheibe 9 mm liegt auf der Platine auf, die Schraube geht daneben vorbei
 assert M_Y - 4.5 < PB / 2 - 1 and M_Y - 4.3 / 2 > PB / 2, "Klemmung trifft die Platine nicht oder die Schraube stößt an"

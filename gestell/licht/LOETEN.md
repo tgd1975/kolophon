@@ -12,48 +12,51 @@ Drähte mit Längen nach `build/`.
 | 10 | 220 Ω, 1/8 W (R1–R8, R11, R12) | notfalls 330 Ω, dann rund ein Drittel dunkler |
 | 2 | 5,1 kΩ, 1/4 W (R9, R10) | ohne sie gibt ein USB-C-Netzteil keine 5 V aus |
 | 1 | USB-C-Platine Soldered 333011 mit Stiftleiste 8-polig | – |
-| 1 | Europlatine, auf 160 × 46 mm = 63 × 18 Löcher geschnitten, ein Lötauge je Loch | – |
-| 35 cm | blanker Draht, etwa 0,6 mm | – |
+| 1 | Lochbrett 7 × 9 cm, 24 × 30 Löcher (A–X, 001–030), ein Lötauge je Loch | nicht zuschneiden |
+| 20 cm | blanker Draht, etwa 0,6 mm | für unten |
+| 7 cm | isolierter Draht | für oben |
 
 ## Oberseite
 
+Das ist die Seite mit dem Aufdruck. Das Brett quer legen: **Reihe A oben, 030 rechts.**
+
 ![Oberseite](loetplan-oben.svg)
 
-## Unterseite, durch die Platine gesehen
+## Unterseite, durch das Brett gesehen
 
-Das Bild ist nicht gespiegelt: A1 liegt auch hier links oben. Drehst du die Platine um, ist links und rechts vertauscht.
+Das Bild ist nicht gespiegelt: 001 ist auch hier links. Drehst du das Brett um, sind links und rechts vertauscht.
 
 ![Unterseite](loetplan-unten.svg)
 
 ## Schritte
 
-1. Europlatine auf 18 Lochreihen schneiden. Bohren musst du nichts, der Halter klemmt sie am Rand.
-2. Widerstände flach einlöten:
-   - 10 × 220 Ω von Reihe 3 nach Reihe 7, in den Spalten K, N, Q, W, AC, AI, AO, AU, AX, BA
-   - R9 (5,1 kΩ) von BB4 nach BB8
-   - R10 (5,1 kΩ) von BC9 nach BC16
-3. Stiftleiste in BD3 bis BD10, USB-C-Platine darauf. Die Buchse schaut rechts über den Rand. **VUSB muss in BD3
-   liegen, GND in BD10:** Aufdruck ansehen, bevor du lötest.
-4. LEDs senkrecht einlöten, in denselben Spalten wie die 220-Ω-Widerstände: langes Bein (+) in Reihe 9, kurzes in
-   Reihe 10. Mindestens 2 mm Bein zwischen Lötstelle und LED-Körper lassen und je Bein höchstens 3 Sekunden löten.
+Löcher heißen wie auf dem Brett: B26 ist Reihe B, Nummer 026.
+
+1. Widerstände flach einlöten:
+   - 10 × 220 Ω von Reihe N nach Reihe R, bei den Nummern 2, 5, 8, 11, 14, 17, 20, 23, 26 und 29
+   - R9 (5,1 kΩ) von C22 nach G22
+   - R10 (5,1 kΩ) von H24 nach L24
+2. Isolierten Draht oben vom Loch B21 zum Loch R21 legen. Er führt Plus über die Minusleitung.
+3. Stiftleiste in B26 bis I26, USB-C-Platine darauf. Die Buchse schaut rechts über den Rand. **VUSB muss in B26 liegen,
+   GND in I26:** Aufdruck ansehen, bevor du lötest.
+4. LEDs senkrecht einlöten, bei denselben Nummern wie die 220-Ω-Widerstände: langes Bein (+) in Reihe M, kurzes in
+   Reihe L. Mindestens 2 mm Bein zwischen Lötstelle und LED-Körper lassen und je Bein höchstens 3 Sekunden löten.
 5. Unten verbinden, alle Drähte liegen gerade:
-   - Plus: Draht von K3 bis BD3
-   - Minus: Draht von K10 bis BD10, dazu BB8 bis BB10 und BC16 bis BC10
-   - je LED Reihe 7 mit Reihe 9
-   - BD4 mit BB4, BD9 mit BC9
+   - Plus: Reihe R von 2 bis 29, dazu B26 bis B21
+   - Minus: Reihe L von 2 bis 29, dazu I26 bis L26 und G22 bis L22
+   - je LED Reihe M mit Reihe N, dafür reicht das umgebogene lange Bein
+   - C26 mit C22, H26 mit H24
 
 ## Messen, bevor Strom drankommt
 
 | Zwischen | Soll |
 |---|---|
-| K3 (Plus) und BD10 (Minus) | kein Piepsen |
-| BD4 (CC1) und BD10 (Minus) | rund 5,1 kΩ |
-| BD9 (CC2) und BD10 (Minus) | rund 5,1 kΩ |
-| BD3 (Plus) und BD4 (CC1) | kein Piepsen |
+| B26 (Plus) und I26 (Minus) | kein Piepsen |
+| C26 (CC1) und I26 (Minus) | rund 5,1 kΩ |
+| H26 (CC2) und I26 (Minus) | rund 5,1 kΩ |
+| B26 (Plus) und C26 (CC1) | kein Piepsen |
 
 Danach USB-C anstecken: Alle zehn LEDs leuchten, zusammen brauchen sie rund 0,1 A.
-
-Ist es zu dunkel, passen in die Spalten T, Z, AF, AL und AR noch fünf weitere LEDs, jede mit 220 Ω und derselben Brücke.
 
 ## Einbauen
 
