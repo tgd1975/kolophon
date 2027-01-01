@@ -192,7 +192,7 @@ def test_ohne_lesbare_isbn_die_ausgabe_waehlen(welt):
     welt.sitzung.waehle_ausgabe(kennung(2), wahl)
     assert daten(welt.sende()) == [("ausgabe_bestaetigt", {"exemplar": kennung(2), "ausgabe": wahl})]
     buch = next(b for b in welt.sitzung.ansicht()["ohne_scan"] if b["exemplar"] == kennung(2))
-    assert buch["gewaehlt"] == wahl and buch["vorschlaege"] == []  # gescannt ist es trotzdem nicht
+    assert buch["gewaehlt"] == wahl and buch["bestaetigt"]  # gescannt ist es trotzdem nicht
     with pytest.raises(SitzungsFehler):
         welt.sitzung.waehle_ausgabe(kennung(3), wahl)
 
@@ -220,14 +220,6 @@ def test_ein_neustart_verliert_nichts_und_macht_dort_weiter(tmp_path):
     assert dritter.lies(ISBN)["ton"] == "schon"
 
 
-def test_was_der_server_schon_zeigt_wird_vergessen(tmp_path):
-    fern = kasten()
-    welt = Welt(tmp_path, fern).start()
-    welt.lies(ISBN)
-    welt.sende()
-    fern.exemplare[0]["isbn_gescannt"] = ISBN
-    welt.sitzung.verbinde()
-    assert Warteschlange(tmp_path).gesendet() == []
 
 
 @pytest.mark.parametrize("grund,bleibt", [
@@ -273,3 +265,253 @@ def test_abgegebene_buecher_zaehlen_nicht(tmp_path):
     fern = nachgestellt.Server([exemplar(1), exemplar(2, status="abgegeben")])
     welt = Welt(tmp_path, fern).start()
     assert welt.sitzung.ansicht()["zaehler"]["buecher"] == 1
+
+
+# Merken und Vergessen (contracts/README.md, „Stand“)
+
+SPAETER = "2027-01-01T10:01:00Z"  # ein Lauf, der nach der Annahme begonnen hat
+
+
+def gesendet(welt):
+    return Warteschlange(welt.ordner).gesendet()
+
+
+def lauf(welt, stand=SPAETER):
+    welt.fern.stand = stand
+    assert welt.sitzung.verbinde()
+
+
+def zaehler(welt):
+    z = welt.sitzung.ansicht()["zaehler"]
+    return z["gescannt"], z["buecher"]
+
+
+def test_angenommenes_gilt_bis_der_stand_juenger_ist_als_die_annahme(welt):
+    welt.lies(ISBN)
+    welt.sende()
+    welt.fern.exemplare[0]["isbn_gescannt"] = ISBN  # schon sichtbar, aber der Stand ist noch alt
+    lauf(welt, nachgestellt.ZEIT)
+    assert len(gesendet(welt)) == 1
+    welt.fern.stand = None  # nie gelaufen
+    welt.sitzung.verbinde()
+    assert len(gesendet(welt)) == 1
+    lauf(welt)
+    assert gesendet(welt) == []
+
+
+def test_am_handy_geleert_laesst_sich_das_buch_wieder_scannen(welt):
+    welt.lies(ISBN)
+    welt.sende()
+    lauf(welt)  # verarbeitet und am Handy wieder geleert, bevor neu geladen wird
+    assert gesendet(welt) == []
+    assert welt.lies(ISBN)["ton"] == "ok"
+    assert len(welt.sende()) == 2
+
+
+def test_am_handy_geaendert_gilt_der_server(welt):
+    welt.lies(ISBN)
+    welt.sende()
+    welt.fern.exemplare[0]["isbn_gescannt"] = DRITTE
+    lauf(welt)
+    assert gesendet(welt) == []
+    assert welt.lies(ISBN)["ton"] == "zweifel"
+
+
+def test_eine_gewaehlte_ausgabe_weicht_der_spaeteren_korrektur(welt):
+    welt.sitzung.fertig()
+    buch = next(b for b in welt.sitzung.ansicht()["ohne_scan"] if b["exemplar"] == kennung(2))
+    welt.sitzung.waehle_ausgabe(kennung(2), buch["vorschlaege"][0]["ausgabe"])
+    welt.sende()
+    welt.fern.exemplare[1].update(ausgabe=kennung(1001), bestaetigt=True)  # anders korrigiert
+    lauf(welt)
+    assert gesendet(welt) == []
+    buch = next(b for b in welt.sitzung.ansicht()["ohne_scan"] if b["exemplar"] == kennung(2))
+    assert (buch["gewaehlt"], buch["bestaetigt"]) == (None, True)
+
+
+def neues_buch(tmp_path):
+    welt = Welt(tmp_path, kasten()).start()
+    welt.lies(DRITTE)
+    welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
+    welt.sende()
+    return welt
+
+
+def test_ein_neues_buch_bleibt_gemerkt_solange_der_server_es_nicht_zeigt(tmp_path):
+    welt = neues_buch(tmp_path)
+    lauf(welt)  # der Lauf hat den Scan offen gelassen
+    welt.sitzung.zur_wahl()
+    welt.sitzung.waehle("K02", None)
+    welt.sitzung.zur_wahl()
+    welt.sitzung.waehle("K01", None)
+    assert welt.lies(DRITTE)["ton"] == "schon"
+    assert zaehler(welt) == (1, 3)
+
+    neu = Welt(tmp_path, welt.fern).start()
+    welt.fern.weg = True
+    neu.sitzung.verbinde()
+    welt.fern.weg = False
+    assert neu.lies(DRITTE)["ton"] == "schon"
+    assert zaehler(neu) == (1, 3)
+    assert len(neu.sende()) == 1 and neu.zweifel == []
+    neu.sitzung.fertig()
+    assert [w["isbn"] for w in neu.sitzung.ansicht()["wartet_am_server"]] == [DRITTE]
+
+    welt.fern.exemplare.append(exemplar(5, gescannt=DRITTE, position=9))
+    lauf(neu)
+    assert gesendet(neu) == [] and neu.sitzung.ansicht()["wartet_am_server"] == []
+    assert zaehler(neu) == (1, 4)
+
+
+def test_vor_dem_lauf_wartet_noch_nichts_am_server(tmp_path):
+    welt = neues_buch(tmp_path)
+    welt.sitzung.fertig()
+    assert welt.sitzung.ansicht()["wartet_am_server"] == []
+
+
+def test_nicht_mehr_merken(tmp_path):
+    welt = neues_buch(tmp_path)
+    (eintrag,) = gesendet(welt)
+    with pytest.raises(SitzungsFehler):
+        welt.sitzung.vergiss(eintrag["kennung"])  # noch kein Lauf seit der Annahme
+    welt.sitzung.fertig()
+    lauf(welt)
+    (wartet,) = welt.sitzung.ansicht()["wartet_am_server"]
+    welt.sitzung.vergiss(wartet["kennung"])
+    assert gesendet(welt) == [] and zaehler(welt) == (0, 3)
+
+
+def test_zwei_neue_buecher_derselben_isbn_werden_einzeln_vergessen(tmp_path):
+    zwei = [ausgabe(n, ISBN, "Zwei Auflagen") for n in (1, 2)]
+    buecher = [exemplar(n, position=n) for n in (1, 2)]
+    fern = nachgestellt.Server(buecher, [], [meldung(e, vorschlaege=zwei) for e in buecher])
+    welt = Welt(tmp_path, fern).start()
+    for grund in ("mehrere", "zweites"):
+        welt.lies(ISBN)
+        (zweifel,) = welt.zweifel
+        assert (zweifel["grund"], zweifel["neu"]) == (grund, True)
+        welt.sitzung.klaere(zweifel["kennung"], "neu")
+    assert len(welt.sende()) == 2
+    fern.exemplare.append(exemplar(5, gescannt=ISBN, position=8))
+    lauf(welt)
+    assert len(gesendet(welt)) == 1 and zaehler(welt) == (2, 3)
+    fern.exemplare.append(exemplar(6, gescannt=ISBN, position=9))
+    lauf(welt)
+    assert gesendet(welt) == [] and zaehler(welt) == (2, 4)
+
+
+def test_kein_neues_buch_wenn_ein_buch_ohne_scan_die_isbn_hat(tmp_path):
+    a = ausgabe(1, ISBN, "Doppelt")
+    fern = nachgestellt.Server([exemplar(1, ausgabe=a), exemplar(2, ausgabe=a, position=2)], [a])
+    welt = Welt(tmp_path, fern).start()
+    welt.lies(ISBN)
+    (zweifel,) = welt.zweifel
+    assert zweifel["neu"] is False
+    with pytest.raises(SitzungsFehler, match="ordnet den Scan"):
+        welt.sitzung.klaere(zweifel["kennung"], "neu")
+    assert welt.sende() == []
+
+
+# Nichts Wartendes ist unsichtbar
+
+
+def test_ein_kasten_mit_wartendem_steht_immer_zur_wahl(tmp_path):
+    welt = Welt(tmp_path, kasten()).start("K02")
+    welt.lies(DRITTE)
+    del welt.fern.exemplare[3]  # der Bestand nennt den Kasten nicht mehr
+    welt.sitzung.zur_wahl()
+    welt.sitzung.verbinde()
+    assert [(k["kasten"], k["buecher"], k["zweifel"]) for k in welt.sitzung.ansicht()["kaesten"]] == [
+        ("K01", 3, 0), ("K02", 0, 1)]
+    welt.sitzung.waehle("K02", None)
+    assert [z["isbn"] for z in welt.zweifel] == [DRITTE]
+
+
+def test_eintraege_anderer_sammlungen_werden_gezaehlt(tmp_path):
+    erster = Welt(tmp_path, kasten()).start()
+    erster.lies(ISBN)
+    erster.lies(DRITTE)
+    erster.fern.weg = True
+    ohne_server = Welt(tmp_path, erster.fern)
+    ohne_server.sitzung.verbinde()
+    assert ohne_server.sitzung.ansicht()["wartend"] == 1  # auch ohne Server sichtbar
+    assert ohne_server.sitzung.rest() == {"wartend": 1, "zweifel": 1, "fremd": 0}
+
+    anderer = kasten()
+    anderer.datenbestand = kennung(501)
+    zweiter = Welt(tmp_path, anderer).start()
+    assert zweiter.sitzung.ansicht()["fremd"] == 2
+    assert zweiter.sitzung.rest() == {"wartend": 0, "zweifel": 0, "fremd": 2}
+
+
+def test_ein_fehlender_raum_passt(tmp_path):
+    a = ausgabe(1, ISBN, "Ohne Raum")
+    fern = nachgestellt.Server(
+        [exemplar(1, raum="Keller", titel="Mit Raum"), exemplar(2, ausgabe=a, position=2)], [a])
+    welt = Welt(tmp_path, fern)
+    welt.sitzung.verbinde()
+    assert [(k["kasten"], k["raum"], k["buecher"]) for k in welt.sitzung.ansicht()["kaesten"]] == [
+        ("K01", "Keller", 2)]
+    welt.sitzung.waehle("K01", "Keller")
+    assert welt.lies(ISBN)["ton"] == "ok"
+    welt.lies(DRITTE)
+    welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
+    assert welt.sende()[1]["daten"]["standort"] == {"kasten": "K01", "raum": "Keller"}
+
+
+def test_ein_zweifel_ohne_raum_bleibt_sichtbar_wenn_der_raum_bekannt_wird(tmp_path):
+    fern = nachgestellt.Server([exemplar(1)])
+    welt = Welt(tmp_path, fern).start()
+    welt.lies(DRITTE)
+    fern.exemplare[0]["standort"]["raum"] = "Keller"
+    welt.sitzung.zur_wahl()
+    welt.sitzung.verbinde()
+    welt.sitzung.waehle("K01", "Keller")
+    assert [z["isbn"] for z in welt.zweifel] == [DRITTE]
+
+
+def test_die_ausgabe_laesst_sich_aendern(welt):
+    welt.sitzung.fertig()
+
+    def buch():
+        return next(b for b in welt.sitzung.ansicht()["ohne_scan"] if b["exemplar"] == kennung(2))
+
+    erste, zweite = (v["ausgabe"] for v in buch()["vorschlaege"])
+    for wahl in (erste, zweite, zweite):
+        welt.sitzung.waehle_ausgabe(kennung(2), wahl)
+    assert buch()["gewaehlt"] == zweite and len(buch()["vorschlaege"]) == 2
+    assert [e["daten"]["ausgabe"] for e in welt.sende()] == [erste, zweite]
+
+
+def test_ueber_den_titel_nicht_an_eine_bestaetigte_ausgabe(tmp_path):
+    a = ausgabe(1, ANDERE)
+    buch = exemplar(1, ausgabe=a, titel=GARTEN["titel"], autor="Vera Muster")
+    buch["bestaetigt"] = True
+    welt = Welt(tmp_path, nachgestellt.Server([buch], [a]), {DRITTE: [GARTEN]}).start()
+    welt.lies(DRITTE)
+    welt.nachschlagen_fertig()
+    (zweifel,) = welt.zweifel
+    assert [b["exemplar"] for b in zweifel["kandidaten"]] == [kennung(1)]
+    assert welt.sende() == []
+
+
+def test_der_titel_laut_katalog_steht_beim_spaeten_zweifel(welt):
+    welt.katalog[DRITTE] = [{"titel": "Ein fremdes Werk", "autoren": ["Karl Fremd"], "sprache": "de"}]
+    assert welt.lies(DRITTE)["katalog"] is None
+    welt.nachschlagen_fertig()
+    assert welt.sitzung.ansicht()["meldungen"][-1]["katalog"] == "Ein fremdes Werk – Karl Fremd"
+    assert (welt.zweifel[0]["titel"], welt.zweifel[0]["autor"]) == ("Ein fremdes Werk", "Karl Fremd")
+
+
+def test_ein_ereignis_gegen_den_vertrag_verraet_nichts(welt, capsys):
+    welt.sitzung._neue_kennung = lambda: "keine-kennung"
+    meldung_ = welt.lies(ISBN)
+    assert meldung_["ton"] == "zweifel" and "Vertrag" in meldung_["kopf"]
+    assert welt.sende() == [] and capsys.readouterr() == ("", "")
+
+    welt.sitzung.fertig()
+    buch = next(b for b in welt.sitzung.ansicht()["ohne_scan"] if b["exemplar"] == kennung(2))
+    with pytest.raises(SitzungsFehler) as fehler:
+        welt.sitzung.waehle_ausgabe(kennung(2), buch["vorschlaege"][0]["ausgabe"])
+    assert fehler.value.__suppress_context__ and fehler.value.__cause__ is None
+    assert "keine-kennung" not in str(fehler.value) and kennung(2) not in str(fehler.value)

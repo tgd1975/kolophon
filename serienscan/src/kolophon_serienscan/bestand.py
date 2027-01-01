@@ -2,6 +2,7 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from kolophon_core.scans import im_kasten
 from kolophon_core.serienscan import Kastenbuch, regalfolge
 
 
@@ -40,7 +41,8 @@ def _buch(e: Mapping, meldung: Mapping, ausgaben: Mapping[str, Mapping]) -> Boxb
             e["exemplar"], e["standort"], isbn=geltend.get("isbn"), gescannt=e["isbn_gescannt"],
             ausgaben=frozenset(v["isbn"] for v in vorschlaege if v["isbn"]),
             titel=titel, autoren=tuple(a.strip() for a in (autor or "").split(";") if a.strip()),
-            sprache=gelesen["sprache"], reihe=geltend.get("reihe"), band=geltend.get("band")),
+            sprache=gelesen["sprache"], reihe=geltend.get("reihe"), band=geltend.get("band"),
+            bestaetigt=bool(e["bestaetigt"] and e["ausgabe"])),
         titel=titel or geltend.get("titel"), autor=autor,
         bild=e["ruecken_bild"] or meldung.get("ruecken_bild"), vorschlaege=vorschlaege)
 
@@ -56,22 +58,23 @@ class Bestand:
             for a in (*(m.get("vorschlaege") or ()), m.get("ausgabe")):
                 if a:
                     self._ausgaben.setdefault(a["ausgabe"], a)
-        je_kasten: dict[tuple[str, str | None], list[Boxbuch]] = {}
-        for kennung, e in self.exemplare.items():
-            if e["status"] == "abgegeben":  # nicht mehr im Kasten
-                continue
-            ort = e["standort"]
-            je_kasten.setdefault((ort["kasten"], ort.get("raum")), []).append(
-                _buch(e, meldungen.get(kennung, {}), ausgaben))
-        self._je_kasten = {
-            k: tuple(sorted(v, key=lambda b: regalfolge(b.buch.standort, b.buch.exemplar)))
-            for k, v in je_kasten.items()}
+        self._buecher = sorted(
+            (_buch(e, meldungen.get(kennung, {}), ausgaben) for kennung, e in self.exemplare.items()
+             if e["status"] != "abgegeben"),  # nicht mehr im Kasten
+            key=lambda b: regalfolge(b.buch.standort, b.buch.exemplar))
 
-    def kaesten(self) -> list[tuple[str, str | None]]:
-        return sorted(self._je_kasten, key=lambda k: (regalfolge({"boden": k[0]}, ""), k[1] or ""))
+    def orte(self) -> list[tuple[str, str | None]]:
+        """Kasten und Raum je Buch."""
+        return [(b.buch.standort["kasten"], b.buch.standort.get("raum")) for b in self._buecher]
 
-    def buecher(self, kasten: str, raum: str | None) -> tuple[Boxbuch, ...]:
-        return self._je_kasten.get((kasten, raum), ())
+    def buecher(self, kasten: str, raum: str | None) -> list[Boxbuch]:
+        genannt = {"kasten": kasten, "raum": raum}
+        return [b for b in self._buecher if im_kasten(b.buch.standort, genannt)]
+
+    def gescannte(self, isbn: str, standort: Mapping) -> set[str]:
+        """Alle Exemplare dort mit diesem Scan, auch abgegebene: Gezählt wird, was angelegt wurde."""
+        return {k for k, e in self.exemplare.items()
+                if e["isbn_gescannt"] == isbn and im_kasten(e["standort"], standort)}
 
     def isbn_der_ausgabe(self, ausgabe: str) -> str | None:
         return (self._ausgaben.get(ausgabe) or {}).get("isbn")

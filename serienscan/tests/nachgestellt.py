@@ -4,6 +4,8 @@ Alle Titel, Namen, ISBNs und Kennungen sind erfunden.
 """
 import json
 import uuid
+from datetime import UTC, datetime
+from email.utils import format_datetime
 from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
@@ -68,6 +70,8 @@ class Server:
         self.exemplare, self.ausgaben, self.meldungen = list(exemplare), list(ausgaben), list(meldungen)
         self.zweck, self.sammlung = "aufloesen", "probe"
         self.datenbestand = kennung(500)
+        self.stand: str | None = ZEIT  # Beginn des letzten Laufs
+        self.uhr = datetime(2027, 1, 1, 10, 0, 10, tzinfo=UTC)  # Kopf `Date` seiner Antworten
         self.weg = False  # nicht erreichbar
         self.ablehnen: str | None = None  # Grund für jedes neue Ereignis
         self.ereignisse: dict[str, dict] = {}
@@ -89,22 +93,23 @@ class Server:
             return self._seite(pfad, int(frage.get("since", ["0"])[0]))
         if pfad.startswith("/v1/images/"):
             if pfad.rsplit("/", 1)[1] != BILD:
-                return 404, "application/json", b"{}"
-            return 200, "image/jpeg", b"\xff\xd8\xff\xe0kein-echtes-bild"
+                return 404, "application/json", b"{}", None
+            return 200, "image/jpeg", b"\xff\xd8\xff\xe0kein-echtes-bild", None
         if pfad == "/v1/events" and methode == "POST":
             return self._nimm(json.loads(koerper))
         raise AssertionError(f"unerwartet: {methode} {pfad}")
 
     def _json(self, status, schema, daten):
         vertrag.pruefe(schema, daten)
-        return status, "application/json", json.dumps(daten).encode()
+        datum = format_datetime(self.uhr, usegmt=True)
+        return status, "application/json", json.dumps(daten).encode(), datum
 
     def _info(self):
         return {
             "backend": "lokal", "version": "1.0.0", "api": "v1", "mindestversion_app": "0.1.0",
             "faehigkeiten": ["captures", "results", "changes", "events", "images"],
             "sammlung": {"kennung": self.sammlung, "name": "Probe", "zweck": self.zweck},
-            "stand": ZEIT, "datenbestand": self.datenbestand, "letzte_aenderung": 100,
+            "stand": self.stand, "datenbestand": self.datenbestand, "letzte_aenderung": 100,
             "letzte_rueckmeldung": 100,
             "grenzen": {"bild_bytes": 1, "bild_pixel": 1, "bilder_je_aufnahme": 1, "json_bytes": 1_000_000},
         }
