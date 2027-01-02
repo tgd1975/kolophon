@@ -40,8 +40,7 @@ class Mistral:
         self._oeffner = urllib.request.build_opener(_KeineWeiterleitung)
         self._geduld, self._uhr, self._schlaf = geduld, uhr, schlaf
         self._frei_ab = float("-inf")  # bis dahin fragt niemand
-        # Da kam zuletzt eine Antwort und da zuletzt „zu viele Anfragen“, gleich auf welchen Aufruf
-        self._erfolg = self._absage = float("-inf")
+        self._erfolg = float("-inf")  # da kam zuletzt eine Antwort, gleich auf welchen Aufruf
         self._gemeldet = False
 
     def koerper(self, anfrage: Anfrage) -> dict:
@@ -73,7 +72,7 @@ class Mistral:
         Aufgegeben wird erst, wenn die ganze Geduld lang keiner durchkommt: Bekommen andere Antwort,
         ist das Modell erreichbar, und auch der Aufruf, der bisher Pech hatte, kommt noch dran.
         """
-        pause, seit = _PAUSE, None
+        pause = seit = absage = None  # die nächste Pause, die erste und die letzte Absage
         while True:
             while (rest := self._frei_ab - self._uhr()) > 0:
                 self._schlaf(rest)
@@ -83,11 +82,10 @@ class Mistral:
                 return antwort
             except _ZuVieleAnfragen:
                 jetzt = self._uhr()
-                seit = jetzt if seit is None else seit
-                if self._erfolg > self._absage:
-                    pause = _PAUSE  # Seither kam etwas durch, es ist nur kurz zu viel
-                self._absage = jetzt
-                if jetzt + pause - max(seit, self._erfolg) > self._geduld:
+                if absage is None or self._erfolg > absage:
+                    pause, seit = _PAUSE, jetzt  # Seither kam etwas durch: Das Zählen beginnt neu
+                absage = jetzt
+                if jetzt + pause - seit > self._geduld:
                     raise ModellNichtErreichbar("HTTP 429") from None
                 if not self._gemeldet:
                     self._gemeldet = True
