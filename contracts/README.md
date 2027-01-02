@@ -241,7 +241,7 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
     Trennen oder wenn das Buch wieder am alten Platz steht. Bei `unklar` zeigt die App ihn im Posteingang.
 14. **Tabelle** `sichtungen`: je Sichtung, welchem Exemplar sie gehört und wie entschieden wurde, samt Frage, Umstellen
     und wer für die Sperre als gleich zählt. Sie führt; `exemplare.buchruecken` und `korrekturen` folgen ihr. Was beim
-    Einführen schon ein Exemplar hat, wird ohne Suche als `platz` übernommen.
+    Einführen schon ein Exemplar hat, wird ohne Suche als `platz` übernommen; Regel 9 gilt dafür nicht.
 
 ## Besondere Bücher und Sperre
 
