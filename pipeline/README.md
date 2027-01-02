@@ -46,6 +46,14 @@ Erst mit `--ausfuehren` ergänzt der Befehl sie. Vorher wird gesichert, mit
 [`kolophon-sicherung sichern`](../sicherung/README.md); diese Sicherung lässt sich auch danach zurückspielen. Im echten
 Bestand ist das eine Migration und braucht eine Freigabe. Pflichtspalten ergänzt auch er nicht.
 
+Mit `--json` gibt der Befehl zusätzlich `{"fehlt": {…}, "unbekannt": {…}}` auf die Standardausgabe; `unbekannt` sind
+Spalten, die dieser Stand nicht kennt. Lesen stören sie nicht, aber jedes Schreiben scheitert daran, etwa nach einem
+Wechsel auf einen älteren Stand. Ohne `--ausfuehren` wartet er dabei auf keinen laufenden Lauf.
+
+Läuft der [Dauerbetrieb](../betrieb/README.md), nimm die Programme seiner Kopie
+(`~/.local/share/kolophon/betrieb/aktuell/pipeline/.venv/bin/kolophon-pipeline`, `…/sicherung/.venv/bin/kolophon-sicherung`):
+Der Arbeitsordner kann auf einem anderen Stand sein.
+
 ## Schritte
 
 In dieser Reihenfolge, jeder wiederholbar:

@@ -34,6 +34,10 @@ class SpeicherImSpeicher:
     def ausstehende(self):
         return list(self.offen)
 
+    def migrationsstand(self):
+        return {"offen": self.ausstehende(), "zu_neu": [],
+                "sammlungen": [s.kennung for s in self.sammlungen()], "daten": self.hat_daten()}
+
     def migriere(self, nur_ohne_daten=False):
         if self.offen and nur_ohne_daten and self.hat_daten():
             raise DatenVorhanden

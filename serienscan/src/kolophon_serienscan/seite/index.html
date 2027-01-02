@@ -6,11 +6,13 @@
   <meta name="color-scheme" content="light dark">
   <title>Serien-Scan</title>
   <link rel="stylesheet" href="seite.css">
+  <script src="regal.js" defer></script>
   <script src="seite.js" defer></script>
 </head>
 <body>
   <header>
     <h1>Serien-Scan</h1>
+    <strong id="sammlung" class="sammlung"></strong>
     <span id="ort"></span>
     <button id="ton" type="button" hidden>Ton einschalten</button>
   </header>
@@ -20,13 +22,25 @@
 
   <main>
     <section id="wahl" hidden>
-      <h2>Welchen Kasten scannst du?</h2>
-      <div id="kaesten" class="kaesten"></div>
-      <p id="wahl-wartend" class="klein"></p>
-      <p><button id="neu-laden" type="button">Bestand neu laden</button></p>
+      <div id="sammlungen" class="knoepfe sammlungen" hidden></div>
+      <div id="wahl-teil">
+        <h2 id="wahl-titel">Welchen Kasten scannst du?</h2>
+        <div id="plan"></div>
+        <p><button id="regal-neu" type="button" hidden>Regal anlegen</button></p>
+        <h3 id="ohne-regal" hidden>Kästen ohne Regal</h3>
+        <div id="kaesten" class="kaesten"></div>
+        <p id="wahl-wartend" class="klein"></p>
+        <ul id="wahl-abgelehnt" class="liste warnung" hidden></ul>
+        <p><button id="neu-laden" type="button">Bestand neu laden</button></p>
+      </div>
+      <form id="editor" hidden></form>
     </section>
 
     <section id="scannen" hidden>
+      <div id="fach-gross" class="fach-gross" hidden>
+        <p id="fach-name" class="fach-name"></p>
+        <p id="fach-weg"></p>
+      </div>
       <div class="spalte-bild">
         <div class="kamera">
           <img id="bild" alt="Kamerabild">
@@ -46,12 +60,13 @@
           <div id="treffer"></div>
         </div>
         <div id="auswahl"></div>
-        <p class="zaehler"><strong id="gescannt">0</strong> von <span id="buecher">0</span> gescannt</p>
+        <p class="zaehler"><strong id="gescannt">0</strong> von <span id="buecher">0</span> gescannt<span id="im-fach"></span></p>
         <button id="zweifel-zahl" type="button" class="zweifel-zahl" hidden></button>
         <ul id="zweifel-liste" class="liste"></ul>
         <p id="hefte-zahl" class="hefte-zahl"></p>
         <p id="wartend" class="klein"></p>
       </div>
+      <div id="regal-klein" class="regal-klein"></div>
     </section>
 
     <section id="abschluss" hidden>
@@ -62,6 +77,7 @@
       <p id="stand-kurz" class="zaehler"></p>
       <h2 id="zweifel-titel">Offene Fragen</h2>
       <div id="zweifel"></div>
+      <div id="andere-fragen" class="knoepfe andere-fragen" hidden></div>
       <div id="hefte-teil" hidden>
         <h2 id="hefte-titel">Hefte ohne ISBN</h2>
         <p class="klein">Sie gelten nicht als gescannt und kommen in keine ISBN-Liste. „Abhaken“ nimmt ein Heft aus dieser Liste.</p>

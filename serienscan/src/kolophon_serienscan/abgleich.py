@@ -5,6 +5,7 @@ contracts/README.md, „Stand“: Eigene angenommene Eingaben gelten über dem S
 offen sein („Scan am Regal“): Vergessen ist es erst, wenn der Server ein Exemplar mehr mit dieser
 ISBN nennt als beim Anlegen.
 """
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -86,6 +87,22 @@ def buecher(bestand: Bestand, eintraege: Sequence[Mapping], kasten: Kasten) -> d
                 Kastenbuch(kennung, daten["standort"], gescannt=daten["isbn"]),
                 titel=titel, autor=autor, neu=True)
     return ergebnis
+
+
+def ohne_scan_je_kasten(bestand: Bestand, eintraege: Sequence[Mapping]) -> Counter:
+    """Erfasste Bücher ohne Scan, auch ohne den noch wartenden."""
+    gescannt = {e["ereignis"]["daten"].get("exemplar") for e in eintraege
+                if e["ereignis"] and e["ereignis"]["art"] == "isbn_gescannt"}
+    return Counter(b.buch.standort["kasten"] for b in bestand.alle()
+                   if b.buch.gescannt is None and b.buch.exemplar not in gescannt)
+
+
+def je_fach(bestand: Bestand, eintraege: Sequence[Mapping]) -> Counter:
+    """Bücher je Kasten und Fach: die des Servers und die neu gescannten, die er noch nicht kennt."""
+    je = Counter((ort["kasten"], ort.get("boden")) for ort in bestand.im_regal())
+    je.update((ort["kasten"], ort.get("boden")) for e in eintraege if ist_neues_buch(e)
+              for ort in (e["ereignis"]["daten"]["standort"],))
+    return je
 
 
 def erwartet(bestand: Bestand, eintraege: Sequence[Mapping], isbn: str, standort: Mapping) -> int:

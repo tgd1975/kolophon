@@ -48,7 +48,7 @@ def test_die_schaerfe_wird_auf_der_platte_gemerkt(aufbau):
 
 def test_scharfstellen_weiter_und_anderer_kasten_ueber_die_seite(aufbau):
     seite = aufbau.seite()
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     seite.post("/api/schaerfe")
     assert aufbau.betrieb._leser.schaerfe.sucht
 
@@ -65,5 +65,5 @@ def test_scharfstellen_weiter_und_anderer_kasten_ueber_die_seite(aufbau):
 
 def test_der_aufdruck_kommt_ueber_den_eigenen_faden_an(aufbau):
     aufbau.betrieb._ocr = lambda bild: [([[10, 10], [200, 10], [200, 40], [10, 40]], TEXT)]
-    aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None})
+    aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     assert warte(lambda: aufbau.sitzung.ansicht()["meldungen"])[-1]["isbn"] == ISBN

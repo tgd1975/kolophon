@@ -25,6 +25,9 @@ flowchart TB
   serienscan --> contracts
   serienscan --> core
   serienscan -- "Kataloganschlüsse" --> pipeline
+  betrieb --> lokal
+  betrieb -. "ruft nur Programme auf" .-> server
+  betrieb -. "ruft nur Programme auf" .-> pipeline
   core --> contracts
 ```
 
@@ -37,8 +40,11 @@ flowchart TB
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
+| `betrieb` | Umgebung und Server am eigenen Rechner als Dienste, Wechsel des Programmstands | Python, systemd |
 
-`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
+`betrieb` importiert nur `lokal`. Server, Pipeline und Sicherung kennt es allein über ihre Befehle in der Programmkopie, und kein Baustein kennt `betrieb`.
+
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`. Mit `--alles` startet es `lokal` und `server` über deren Befehle; es bindet sie nicht ein.
 
 ### Austauschbare Anschlüsse
 
@@ -69,6 +75,7 @@ kolophon/
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
   sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
+  betrieb/      Dauerbetrieb am eigenen Rechner: Dienste aus eigener Programmkopie
   serienscan/   Serien-Scan am Rechner: Bücher mit der Webcam nacheinander
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
@@ -223,6 +230,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 ### Betrieb
 
+- **Dauerbetrieb am eigenen Rechner (Phase 1):** Umgebung und Server sind Benutzerdienste von systemd und starten nach dem Anmelden. Sie laufen aus einer eigenen Programmkopie eines festen Commits von `main`, nicht aus dem Arbeitsordner; die Daten bleiben unter `data/`. Den Stand wechselt nur `kolophon-betrieb aktualisieren` oder `zurueck`, und nicht, solange eine Migration ansteht. Bedienung: [betrieb/README.md](../betrieb/README.md), Begründung: [Entscheidung 0019](entscheidungen/0019-dauerbetrieb-mit-benutzerdiensten.md).
 - **Eine Kennung durchgehend:** Jede Aufnahme trägt vom Handy bis zum Report dieselbe Kennung. So ist auffindbar, wo ein Buch hängt.
 - **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, eigenes Tageslimit fast erreicht (falls gesetzt). Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
 - **Sicherung:** Das NAS sichert Originale und Tabellen der Bibliothek. Eine Verkaufssammlung wird regelmäßig mit dem [Werkzeug für Export und Import](../sicherung/README.md) exportiert und auf einem eigenen Datenträger gesichert, nie auf dem NAS. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
@@ -257,6 +265,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 16 | Sicherung je Sammlung als eine verschlüsselte `tar`-Datei mit GnuPG | als Ganzes sicher und übertragbar, Veränderungen fallen vor dem Einspielen auf | `age`, ZIP mit Passwort, eigene Kryptografie |
 | 17 | Serien-Scan als eigenes Programm am Rechner mit Webcam | sofort mit der vorhandenen Webcam, ohne App-Entwicklung | zuerst in der Erfassungs-App, ein Teil des Servers |
 | 18 | Regalplan neben dem Standort: Beim Buch stehen Kasten und Fach, der Plan sagt, wo der Kasten steht | umbenennen und umstellen ändert kein Buch, alte Daten bleiben gültig | Wohnung und Regal im Standort, Plan ohne Bestätigung aus dem Foto, Plan als Tabelle der Pipeline |
+| 19 | Dauerbetrieb am eigenen Rechner mit Benutzerdiensten aus eigener Programmkopie | läuft ohne Chat, und ein Zweigwechsel ändert am Betrieb nichts | aus dem Arbeitsordner starten, `uv run` im Dienst, Container, Systemdienste |
 | 20 | Im Zweifel umgestellt: ein gleiches Buch an anderem Platz derselben Wohnung ist kein zweites | keine falschen Doppel nach dem Umräumen, Irrtümer lassen sich berichtigen | im Zweifel doppelt, immer fragen, Bildvergleich ohne Modell |
 
 ## Risiken
