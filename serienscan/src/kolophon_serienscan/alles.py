@@ -1,12 +1,14 @@
 """Ein Befehl für alles (`--alles`): lokale Umgebung und Server starten, falls sie nicht laufen.
 
-Beendet wird nur, was hier gestartet wurde. Was schon läuft, von Hand oder als Dienst des
-Dauerbetriebs (betrieb/), wird nur benützt. Umgebung und Server werden über ihre Befehle bedient,
-nicht eingebunden: Mit dem Server spricht der Serien-Scan weiter nur über den Vertrag.
+Beendet wird nur, was hier gestartet wurde. Was schon läuft, von Hand oder als Benutzerdienst
+`kolophon-umgebung` und `kolophon-server` (Dauerbetrieb), wird nur benützt. Umgebung und Server
+werden über ihre Befehle bedient, nicht eingebunden: Mit dem Server spricht der Serien-Scan weiter
+nur über den Vertrag.
 """
 import contextlib
 import os
 import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -23,6 +25,10 @@ _SERVER = ('zeilen=$(uv run --project lokal --frozen kolophon-lokal status --env
 # Eine Zeile je Dienst in `kolophon-lokal status`
 _ZUSTAND = re.compile(r"^ +\S+ +127\.0\.0\.1:\d+ +(.+)$", re.MULTILINE)
 _STEHT = {"gestoppt", "Container angehalten"}  # angehalten: Rest eines früheren Laufs
+# Was bei einem Server den Bestand nennt; nichts davon ist geheim
+_NACHWEIS = ("KOLOPHON_KATALOG", "KOLOPHON_BILDER", "PGHOST", "PGPORT", "PGDATABASE", "SPARK_REMOTE")
+# /proc/net/tcp*: die Adressen, unter denen 127.0.0.1 erreicht wird
+_LAUSCHT_AN = (("/proc/net/tcp", ("0100007F", "00000000")), ("/proc/net/tcp6", ("0" * 32,)))
 _WARTEN_SEKUNDEN = 600  # der erste Start lädt Pakete
 _ENDE = ((signal.SIGINT, 90), (signal.SIGTERM, 15), (signal.SIGKILL, 5))  # der Server hält Bezahltes noch fest
 
@@ -37,6 +43,31 @@ def _lauscht(port: int) -> bool:
             return True
     except OSError:
         return False
+
+
+def _umgebung_am_port(port: int) -> list[dict]:
+    """Je eigenem Prozess, der an 127.0.0.1:port lauscht, die Variablen, die seinen Bestand nennen."""
+    sockets = set()
+    for tabelle, adressen in _LAUSCHT_AN:
+        try:
+            zeilen = Path(tabelle).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for felder in (zeile.split() for zeile in zeilen):
+            adresse, _, nummer = felder[1].partition(":")
+            if felder[3] == "0A" and int(nummer, 16) == port and adresse in adressen:  # 0A: lauscht
+                sockets.add(f"socket:[{felder[9]}]")
+    gefunden = []
+    for prozess in Path("/proc").glob("[0-9]*") if sockets else ():
+        try:
+            if not any(os.readlink(griff) in sockets for griff in (prozess / "fd").iterdir()):
+                continue
+            variablen = (prozess / "environ").read_bytes().decode(errors="replace")
+        except OSError:  # fremd oder schon weg
+            continue
+        paare = (zeile.partition("=") for zeile in variablen.split("\0"))
+        gefunden.append({name: wert for name, _, wert in paare if name in _NACHWEIS})
+    return gefunden
 
 
 def _dienst_aktiv(name: str) -> bool:
@@ -55,10 +86,14 @@ def _fremde_umgebung() -> dict:
 
 
 class Dienste:
-    def __init__(self, umgebung: str, port: int, protokoll: Path, *, lauf=subprocess.run,
-                 starte=subprocess.Popen, lauscht=_lauscht, aktiv=_dienst_aktiv, gruppe=os.killpg,
-                 schlafe=time.sleep, uhr=time.monotonic, melde=lambda text: print(text, flush=True)):
+    def __init__(self, umgebung: str, port: int, protokoll: Path, *, genannt: bool = False,
+                 lauf=subprocess.run, starte=subprocess.Popen, lauscht=_lauscht, aktiv=_dienst_aktiv,
+                 umgebung_am_port=_umgebung_am_port, gruppe=os.killpg, schlafe=time.sleep,
+                 uhr=time.monotonic, melde=lambda text: print(text, flush=True)):
+        """`genannt`: Die Umgebung wurde ausdrücklich verlangt. Dann wird ein laufender Server nur
+        benützt, wenn er nachweislich zu ihr gehört."""
         self._umgebung, self._port, self._protokoll = umgebung, port, protokoll
+        self._genannt, self._am_port = genannt, umgebung_am_port
         self._lauf, self._starte, self._lauscht, self._aktiv = lauf, starte, lauscht, aktiv
         self._gruppe, self._schlafe, self._uhr, self._melde = gruppe, schlafe, uhr, melde
         self._server = None  # nur der hier gestartete
@@ -69,16 +104,37 @@ class Dienste:
         with contextlib.suppress(OSError):
             self._melde(text)
 
-    def _lokal(self, befehl: str, **kw):
-        return self._lauf([*_LOKAL, befehl, "--umgebung", self._umgebung], cwd=WURZEL,
+    def _lokal(self, *befehl: str, **kw):
+        return self._lauf([*_LOKAL, *befehl, "--umgebung", self._umgebung], cwd=WURZEL,
                           env=_fremde_umgebung(), **kw)
+
+    def _gehoert_zur_umgebung(self) -> bool:
+        """Ob jeder Prozess am Port dieselben Angaben zum Bestand hat wie die genannte Umgebung."""
+        zeilen = self._lokal("status", "--env", capture_output=True, text=True)
+        soll = {}
+        for zeile in zeilen.stdout.splitlines():
+            name, _, wert = zeile.removeprefix("export ").partition("=")
+            if name in _NACHWEIS:
+                soll[name] = " ".join(shlex.split(wert))
+        am_port = self._am_port(self._port)
+        return len(soll) == len(_NACHWEIS) and bool(am_port) and all(ist == soll for ist in am_port)
 
     def starte(self) -> None:
         if self._lauscht(self._port):
-            self._melde(f"An Port {self._port} läuft schon ein Server. Er wird nur benützt, nicht beendet.")
+            if self._genannt and not self._gehoert_zur_umgebung():
+                raise StartFehler(
+                    f"An Port {self._port} läuft schon ein Server, und er gehört nicht nachweislich zur "
+                    f"Umgebung {self._umgebung}. Nichts wird gestartet. Ihn beenden, oder --umgebung "
+                    "weglassen, um ihn zu benützen.")
+            self._sage(f"An Port {self._port} läuft schon ein Server. Er wird nur benützt, nicht beendet.")
             return
         if self._aktiv("kolophon-server"):
-            self._melde("Der Dienst kolophon-server ist da. Warte auf ihn; beendet wird er nicht.")
+            if self._genannt:
+                raise StartFehler(
+                    "Der Dienst kolophon-server ist da, antwortet aber noch nicht: Ob er zur Umgebung "
+                    f"{self._umgebung} gehört, lässt sich nicht prüfen. Später noch einmal, oder --umgebung "
+                    "weglassen.")
+            self._sage("Der Dienst kolophon-server ist da. Warte auf ihn; beendet wird er nicht.")
             self._warte(lambda: self._lauscht(self._port),
                         "Er antwortet nicht: journalctl --user -u kolophon-server")
             return
@@ -87,23 +143,23 @@ class Dienste:
 
     def _starte_umgebung(self) -> None:
         if self._aktiv("kolophon-umgebung"):
-            self._melde("Die Umgebung führt der Dienst kolophon-umgebung. Warte auf ihn.")
+            self._sage("Die Umgebung führt der Dienst kolophon-umgebung. Warte auf ihn.")
             self._warte(lambda: self._lokal("status", capture_output=True, text=True).returncode == 0,
                         "Er wird nicht fertig: journalctl --user -u kolophon-umgebung")
             return
         status = self._lokal("status", capture_output=True, text=True)
         if status.returncode == 0:
-            self._melde("Die Umgebung läuft schon und bleibt danach laufen.")
+            self._sage("Die Umgebung läuft schon und bleibt danach laufen.")
             return
         zustaende = _ZUSTAND.findall(status.stdout)
         # Vor dem Start gemerkt, damit auch ein halber Start aufgeräumt wird. Im Zweifel bleibt sie
         self._eigene_umgebung = bool(zustaende) and set(zustaende) <= _STEHT
-        self._melde(f"Starte die Umgebung {self._umgebung} …")
+        self._sage(f"Starte die Umgebung {self._umgebung} …")
         if self._lokal("start").returncode != 0:
             raise StartFehler(f"Die Umgebung {self._umgebung} ist nicht gestartet, die Ursache steht oben.")
 
     def _starte_server(self) -> None:
-        self._melde(f"Starte den Server. Er schreibt nach {self._protokoll} …")
+        self._sage(f"Starte den Server. Er schreibt nach {self._protokoll} …")
         with open(os.open(self._protokoll, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as log:
             # Eigene Gruppe: Strg+C im Terminal trifft ihn nicht, beendet wird er geordnet danach
             self._server = self._starte(

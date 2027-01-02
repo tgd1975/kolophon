@@ -45,8 +45,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--alles", action="store_true",
                    help="lokale Umgebung und Server mitstarten, falls sie nicht laufen, und nur das "
                         "selbst Gestartete beenden")
-    p.add_argument("--umgebung", choices=("test", "echt"), default="echt",
-                   help="mit --alles: welcher Datenbestand gestartet wird")
+    p.add_argument("--umgebung", choices=("test", "echt"),
+                   help="mit --alles: welcher Datenbestand (ohne Angabe: echt). Genannt wird ein schon "
+                        "laufender Server nur benützt, wenn er nachweislich zu ihm gehört")
     return p
 
 
@@ -220,7 +221,8 @@ def _befehl(args) -> int:
 
     dienste = None
     if args.alles:
-        dienste = alles.Dienste(args.umgebung, urlsplit(args.server).port, args.daten / "server.log")
+        dienste = alles.Dienste(args.umgebung or "echt", urlsplit(args.server).port,
+                                args.daten / "server.log", genannt=args.umgebung is not None)
         # Auch beim Schließen des Terminals aufräumen
         signal.signal(signal.SIGTERM, _geordnet_beenden)
         signal.signal(signal.SIGHUP, _geordnet_beenden)
