@@ -123,7 +123,7 @@ fun Posteingang(modell: AppModell, stand: Stand) {
         val offeneFragen = p.vormerkungen.isNotEmpty() || p.unsicher.isNotEmpty() || hindernisse.isNotEmpty() ||
             p.fragen.isNotEmpty()
         if (offeneFragen || stand.vorschlaegeGekuerzt) item { Ueberschrift("Offene Fragen") }
-        items(p.fragen, key = { "umstellfrage-${it.kennung}" }) { UmstellfrageKarte(modell, it) }
+        items(p.fragen, key = { "umstellfrage-${it.kennung}" }) { UmstellfrageKarte(modell, it, stand.buecher) }
         items(p.vormerkungen) { v ->
             val bild = stand.bilder.firstOrNull { it.id == v.bild }
             Karte {
@@ -150,7 +150,7 @@ fun Posteingang(modell: AppModell, stand: Stand) {
             Karte(beiKlick = { modell.oeffne(Seite.Buch(buch.exemplar)) }) {
                 Text(buch.titel ?: "Titel unlesbar", style = MaterialTheme.typography.titleMedium)
                 buch.autor?.let { Text(it) }
-                buch.umgestellt?.let { UmstellungInhalt(modell, it) }
+                UmstellungInhalt(modell, buch)
             }
         }
         if (p.boeden.isNotEmpty() || p.kaesten.isNotEmpty()) item { Ueberschrift("Gelesen") }
@@ -314,10 +314,10 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             if (buch.getrennt) {
                 Hinweis("Als zwei Bücher gemeldet. Das zweite erscheint nach dem nächsten Lauf am Server.")
             }
-            buch.umgestellt?.let {
+            if (buch.umgestellt != null) {
                 Karte {
                     Text("Umgestellt", style = MaterialTheme.typography.titleMedium)
-                    UmstellungInhalt(modell, it)
+                    UmstellungInhalt(modell, buch)
                 }
             }
 

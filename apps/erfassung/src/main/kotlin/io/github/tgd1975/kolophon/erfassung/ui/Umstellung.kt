@@ -19,6 +19,7 @@ import io.github.tgd1975.kolophon.api.Eingabe
 import io.github.tgd1975.kolophon.api.Standort
 import io.github.tgd1975.kolophon.api.Umstellkandidat
 import io.github.tgd1975.kolophon.api.Umstellung
+import io.github.tgd1975.kolophon.erfassung.fach.Buch
 import io.github.tgd1975.kolophon.erfassung.fach.Umstellfrage
 
 /** Das Ergebnis des Rückenvergleichs. Was nicht „passt“ ist, gilt als unklar. */
@@ -55,15 +56,25 @@ private fun Platz(
     }
 }
 
+/** Wie in der BuchKarte, damit ein gesperrtes Buch auch hier auffällt. */
+@Composable
+private fun Vorgemerkt(buch: Buch?) {
+    if (buch?.vorgemerkt == true) Warnung("vorgemerkt")
+}
+
 /** Alter und neuer Platz samt Rücken, und der Weg zurück, wenn es doch zwei Bücher sind. */
 @Composable
-fun UmstellungInhalt(modell: AppModell, u: Umstellung) {
+fun UmstellungInhalt(modell: AppModell, buch: Buch) {
+    val u = buch.umgestellt ?: return
     var fragt by rememberSaveable { mutableStateOf(false) }
+    Vorgemerkt(buch)
     Text(vergleichText(u))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Platz(modell, "Vorher", u.von, u.ruecken_bild_vorher, "Rücken vorher", Modifier.weight(1f))
-        Platz(modell, "Jetzt", u.nach, u.ruecken_bild_nachher, "Rücken jetzt", Modifier.weight(1f))
+        Platz(modell, "Nachher", u.nach, u.ruecken_bild_nachher, "Rücken nachher", Modifier.weight(1f))
     }
+    // Das Buch kann schon weitergewandert sein, während dieses Umstellen noch unbestätigt ist.
+    if (buch.standort != u.nach) Text("Jetzt: ${ortText(buch.standort)}")
     OutlinedButton({ fragt = true }) { Text("Doch zwei Bücher") }
     if (fragt) {
         Frage(
@@ -88,11 +99,12 @@ private fun grundText(grund: String) = when (grund) {
 }
 
 @Composable
-private fun Kandidat(modell: AppModell, k: Umstellkandidat, beiWahl: () -> Unit) {
+private fun Kandidat(modell: AppModell, k: Umstellkandidat, buch: Buch?, beiWahl: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Ruecken(modell, k.ruecken_bild, "Rücken eines möglichen Buchs")
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Bisher: ${ortText(k.standort)}")
+            Vorgemerkt(buch)
             OutlinedButton(beiWahl) { Text("Das ist es") }
         }
     }
@@ -100,7 +112,7 @@ private fun Kandidat(modell: AppModell, k: Umstellkandidat, beiWahl: () -> Unit)
 
 /** Eine offene Sichtung: Welches erfasste Buch ist es, oder keines davon? */
 @Composable
-fun UmstellfrageKarte(modell: AppModell, frage: Umstellfrage) {
+fun UmstellfrageKarte(modell: AppModell, frage: Umstellfrage, buecher: Map<String, Buch>) {
     var keines by rememberSaveable { mutableStateOf(false) }
     val m = frage.meldung
     fun antworte(gemeint: String?) = modell.gib(Eingabe.UmstellungGeklaert(frage.kennung, gemeint))
@@ -116,7 +128,7 @@ fun UmstellfrageKarte(modell: AppModell, frage: Umstellfrage) {
             }
         }
         grundText(m.grund)?.let { Hinweis(it) }
-        for (k in m.kandidaten) Kandidat(modell, k) { antworte(k.exemplar) }
+        for (k in m.kandidaten) Kandidat(modell, k, buecher[k.exemplar]) { antworte(k.exemplar) }
         OutlinedButton({ keines = true }) { Text("Keines davon") }
     }
     if (keines) {

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,7 +23,11 @@ import io.github.tgd1975.kolophon.erfassung.ui.Rahmen
 import io.github.tgd1975.kolophon.erfassung.ui.Seite
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,9 +58,10 @@ class UmstellungOberflaecheTest {
     }
 
     /** Nur diese Einträge des Beispiels, samt ihren Rückenbildern. */
-    private fun modell(vararg kennungen: String): AppModell {
+    private fun modell(vararg kennungen: String, zusaetzlich: List<JsonObject> = emptyList()): AppModell {
         runBlocking {
             Umstellbeispiel.zeilen.filter { it.kennung in kennungen }.forEach { db.zugriff().setze(it) }
+            zusaetzlich.forEach { db.zugriff().setze(Umstellbeispiel.zeile(it)) }
         }
         for (summe in listOf(Umstellbeispiel.BILD_VORHER, Umstellbeispiel.BILD_SICHTUNG, Umstellbeispiel.BILD_NACHHER)) {
             val datei = app.behaelter.dateien(sammlung).vomServer(summe, "klein")
@@ -99,8 +105,52 @@ class UmstellungOberflaecheTest {
         zeige("Nicht sicher, ob die Rücken zusammenpassen.")
         zeige("Kasten R1-A · Boden B1 · Reihe 1 · Platz 4")
         zeige("Kasten R1-B · Boden B2 · Reihe 1 · Platz 2")
+        zeige("Nachher")
         zeigeBild("Rücken vorher")
-        zeigeBild("Rücken jetzt")
+        zeigeBild("Rücken nachher")
+        // Das Buch steht noch dort, wohin es umgestellt wurde.
+        regel.onAllNodesWithText("Jetzt:", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** Regel 13: Das unbestätigte „unklar“ bleibt stehen, auch wenn das Buch inzwischen weitergewandert ist. */
+    @Test
+    fun stehtDasBuchInzwischenWoandersNenntDieKarteAuchDas() {
+        val woanders = Json.parseToJsonElement("""{"kasten":"R1-C","boden":"B3"}""")
+        val modell = modell(
+            zusaetzlich = listOf(Umstellbeispiel.meldung(Umstellbeispiel.UNKLAR, "standort" to woanders)),
+        )
+        oeffne(modell, Seite.Posteingang)
+        zeige("Kasten R1-B · Boden B2 · Reihe 1 · Platz 2")
+        zeige("Jetzt: Kasten R1-C · Boden B3")
+    }
+
+    private fun marken(anzahl: Int) {
+        regel.waitUntil(5_000) {
+            regel.onAllNodesWithText("vorgemerkt", useUnmergedTree = true).fetchSemanticsNodes().size >= anzahl
+        }
+        regel.onAllNodesWithText("vorgemerkt", useUnmergedTree = true).assertCountEquals(anzahl)
+    }
+
+    @Test
+    fun dieKarteUmgestelltNenntDieVormerkung() {
+        val gesperrt = Umstellbeispiel.meldung(Umstellbeispiel.UNKLAR, "vorgemerkt" to JsonPrimitive(true))
+        val modell = modell(zusaetzlich = listOf(gesperrt))
+        oeffne(modell, Seite.Posteingang)
+        zeige("Nicht sicher")
+        // Einmal an der Zeile unter den offenen Fragen, einmal an der Karte „Umgestellt“.
+        marken(2)
+    }
+
+    @Test
+    fun einVorgemerkterKandidatIstAlsSolcherZuSehen() {
+        val modell = modell(
+            Umstellbeispiel.FRAGE,
+            zusaetzlich = listOf(Umstellbeispiel.buch(25, "R1-A", vorgemerkt = true)),
+        )
+        oeffne(modell, Seite.Posteingang)
+        zeige("Welches Buch ist das?")
+        // Einmal am Buch unter den offenen Fragen, einmal am Kandidaten.
+        marken(2)
     }
 
     @Test
@@ -110,7 +160,7 @@ class UmstellungOberflaecheTest {
         zeige("Nicht vergleichbar: Ein Foto vom Rücken fehlt.")
         zeige("Kein Foto")
         zeigeBild("Rücken vorher")
-        regel.onAllNodesWithContentDescription("Rücken jetzt", useUnmergedTree = true).assertCountEquals(0)
+        regel.onAllNodesWithContentDescription("Rücken nachher", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -122,6 +172,7 @@ class UmstellungOberflaecheTest {
         regel.onNodeWithText("Ja, zwei").performClick()
         warteAufEingabe()
         assertEquals("doch_zwei_buecher", gesendet().single().art)
+        assertEquals("""{"umstellung":"${Umstellbeispiel.UMSTELLUNG_UNKLAR}"}""", gesendet().single().daten)
         regel.waitUntil(5_000) {
             regel.onAllNodesWithText("Doch zwei Bücher").fetchSemanticsNodes().isEmpty()
         }
@@ -159,6 +210,50 @@ class UmstellungOberflaecheTest {
             gesendet().single().daten,
         )
         regel.waitUntil(5_000) { regel.onAllNodesWithText("Das ist es").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun derZweiteKandidatSendetSeineKennung() {
+        val modell = modell(Umstellbeispiel.FRAGE)
+        oeffne(modell, Seite.Posteingang)
+        zeige("Kasten R1-C · Boden B1")
+        regel.onAllNodesWithText("Das ist es")[1].performScrollTo().performClick()
+        warteAufEingabe()
+        assertEquals(
+            """{"frage":"${Umstellbeispiel.FRAGE}","gemeint":"${Umstellbeispiel.ZWEITER_KANDIDAT}"}""",
+            gesendet().single().daten,
+        )
+    }
+
+    @Test
+    fun abbrechenSendetInBeidenRueckfragenNichts() {
+        val modell = modell(Umstellbeispiel.UNKLAR, Umstellbeispiel.FRAGE_WOHNUNG)
+        oeffne(modell, Seite.Posteingang)
+        for ((knopf, ja) in listOf("Doch zwei Bücher" to "Ja, zwei", "Keines davon" to "Ja, ein eigenes Buch")) {
+            tippe(knopf)
+            zeige(ja)
+            regel.onNodeWithText("Abbrechen").performClick()
+            regel.waitForIdle()
+            regel.onAllNodesWithText(ja).assertCountEquals(0)
+            regel.onNodeWithText(knopf).assertExists()
+        }
+        // Gespeichert würde im Hintergrund: dafür Zeit lassen.
+        repeat(5) {
+            Thread.sleep(100)
+            regel.waitForIdle()
+        }
+        assertEquals(0, gesendet().size)
+    }
+
+    @Test
+    fun jedeSpalteNenntIhrenPlatz() {
+        val modell = modell(Umstellbeispiel.UNKLAR)
+        oeffne(modell, Seite.Posteingang)
+        zeige("Nachher")
+        fun links(text: String) = regel.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertEquals(links("Vorher"), links("Kasten R1-A · Boden B1 · Reihe 1 · Platz 4"))
+        assertEquals(links("Nachher"), links("Kasten R1-B · Boden B2 · Reihe 1 · Platz 2"))
+        assertTrue(links("Vorher") < links("Nachher"))
     }
 
     @Test
