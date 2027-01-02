@@ -108,6 +108,10 @@ class Dienste:
         return self._lauf([*_LOKAL, *befehl, "--umgebung", self._umgebung], cwd=WURZEL,
                           env=_fremde_umgebung(), **kw)
 
+    def _dienst(self, name: str) -> bool:
+        """Ob der Dauerbetrieb das führt. Er hat den echten Bestand, für die Testumgebung zählt er nicht."""
+        return self._umgebung == "echt" and self._aktiv(name)
+
     def _gehoert_zur_umgebung(self) -> bool:
         """Ob jeder Prozess am Port dieselben Angaben zum Bestand hat wie die genannte Umgebung."""
         zeilen = self._lokal("status", "--env", capture_output=True, text=True)
@@ -124,11 +128,11 @@ class Dienste:
             if self._genannt and not self._gehoert_zur_umgebung():
                 raise StartFehler(
                     f"An Port {self._port} läuft schon ein Server, und er gehört nicht nachweislich zur "
-                    f"Umgebung {self._umgebung}. Nichts wird gestartet. Ihn beenden, oder --umgebung "
-                    "weglassen, um ihn zu benützen.")
+                    f"Umgebung {self._umgebung}. Nichts wird gestartet. Mit --server einen anderen Port "
+                    "nennen, oder --umgebung weglassen, um ihn zu benützen.")
             self._sage(f"An Port {self._port} läuft schon ein Server. Er wird nur benützt, nicht beendet.")
             return
-        if self._aktiv("kolophon-server"):
+        if self._dienst("kolophon-server"):
             if self._genannt:
                 raise StartFehler(
                     "Der Dienst kolophon-server ist da, antwortet aber noch nicht: Ob er zur Umgebung "
@@ -142,7 +146,7 @@ class Dienste:
         self._starte_server()
 
     def _starte_umgebung(self) -> None:
-        if self._aktiv("kolophon-umgebung"):
+        if self._dienst("kolophon-umgebung"):
             self._sage("Die Umgebung führt der Dienst kolophon-umgebung. Warte auf ihn.")
             self._warte(lambda: self._lokal("status", capture_output=True, text=True).returncode == 0,
                         "Er wird nicht fertig: journalctl --user -u kolophon-umgebung")

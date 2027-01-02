@@ -1,6 +1,7 @@
 """Befehlszeile: Migrationen, Sammlungen, Geräteschlüssel und der Start des Servers."""
 import argparse
 import ipaddress
+import json
 import os
 import signal
 import sys
@@ -34,6 +35,7 @@ def parser() -> argparse.ArgumentParser:
     befehle = haupt.add_subparsers(dest="befehl", required=True)
 
     befehle.add_parser("migrieren", help="Datenbank auf den Stand dieses Programms bringen")
+    befehle.add_parser("migrationsstand", help="nur lesen: was ansteht und welche Sammlungen es gibt, als JSON")
     neu = befehle.add_parser("sammlung-anlegen", help="wiederholbar")
     neu.add_argument("kennung", help="Kleinbuchstaben, Ziffern und Bindestriche")
     neu.add_argument("--name", required=True)
@@ -171,7 +173,9 @@ def _ausfuehren(args: argparse.Namespace) -> int:
     if args.befehl == "sammlung-anlegen":
         return _sammlung_anlegen(args)
     speicher = baue_speicher()
-    if args.befehl == "migrieren":
+    if args.befehl == "migrationsstand":
+        print(json.dumps(speicher.migrationsstand()))
+    elif args.befehl == "migrieren":
         try:
             angewendet = speicher.migriere(nur_ohne_daten=True)
         except DatenVorhanden:

@@ -64,6 +64,23 @@ class SpeicherInPostgres:
         with self._verbinde() as db:
             return ausstehende_migrationen(db)
 
+    def migrationsstand(self) -> dict:
+        """Nur lesend: was ansteht, was die Datenbank schon weiter ist als dieses Programm, welche
+        Sammlungen es gibt und ob Daten da sind."""
+        with self._neu() as db:
+            db.read_only = True
+            angewendet = _angewendete_migrationen(db)
+            sammlungen = []
+            if db.execute("SELECT to_regclass('sammlungen') IS NOT NULL AS da").fetchone()["da"]:
+                sammlungen = [z["kennung"] for z in db.execute(
+                    'SELECT kennung FROM sammlungen ORDER BY kennung COLLATE "C"').fetchall()]
+            return {
+                "offen": ausstehende_migrationen(db),
+                "zu_neu": sorted(angewendet - {p.name for p in MIGRATIONEN.glob("*.sql")}),
+                "sammlungen": sammlungen,
+                "daten": hat_daten(db),
+            }
+
     def migriere(self, nur_ohne_daten: bool = False) -> list[str]:
         """Wendet an, was fehlt, alles in einer Transaktion. Ein zweiter Lauf tut nichts."""
         with self._verbinde() as db:
@@ -196,10 +213,14 @@ def hat_daten(db, sperren: bool = False) -> bool:
     return any(db.execute(f"SELECT EXISTS (SELECT 1 FROM {t}) AS da").fetchone()["da"] for t in tabellen)
 
 
-def ausstehende_migrationen(db) -> list[str]:
-    angewendet = set()
+def _angewendete_migrationen(db) -> set[str]:
     if db.execute("SELECT to_regclass('migrationen') IS NOT NULL AS da").fetchone()["da"]:
-        angewendet = {z["name"] for z in db.execute("SELECT name FROM migrationen").fetchall()}
+        return {z["name"] for z in db.execute("SELECT name FROM migrationen").fetchall()}
+    return set()
+
+
+def ausstehende_migrationen(db) -> list[str]:
+    angewendet = _angewendete_migrationen(db)
     return sorted(p.name for p in MIGRATIONEN.glob("*.sql") if p.name not in angewendet)
 
 

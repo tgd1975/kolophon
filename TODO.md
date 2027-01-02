@@ -1,11 +1,12 @@
 # TODO
 
-Nächste Kennung: TD-48
+Nächste Kennung: TD-51
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
+- [ ] TD-50 - **Dauerbetrieb nach dem Einrichten ausprobieren:** einmal den Rechner neu starten, anmelden, kurz warten, dann `uv run --project betrieb kolophon-betrieb status` – ob nach dem Anmelden alles von selbst läuft, zeigt sich nur am echten Rechner. Erst dran, wenn der Chat meldet, dass der Dauerbetrieb eingerichtet ist. *(Dauerbetrieb)*
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
@@ -22,9 +23,15 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
+## Betrieb ohne Chat
+
+- [ ] TD-48 - **Foto-Ordner:** Fotos ablegen genügt, der Rest läuft von selbst – [#81](https://github.com/tgd1975/kolophon/issues/81).
+- [ ] TD-49 - **Statusseite:** was läuft, was wartet, was hängt – [#82](https://github.com/tgd1975/kolophon/issues/82).
+
 ## Erledigt
 
 - [x] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen:** die Suche nimmt das Jahr, sonst den Verlag, K10plus ist dazugekommen, und was nichts Gelesenes unterscheidet, entscheidet ein Mensch – [#71](https://github.com/tgd1975/kolophon/issues/71). [2027-01-02]
+- [x] TD-43 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
 - [x] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen:** Regale von Hand anlegen, Fach antippen, mehrere Sammlungen, ein Befehl startet alles – [#69](https://github.com/tgd1975/kolophon/issues/69). [2027-01-02]
 - [x] TD-44 - **Vertrag: umgestellt statt doppelt:** ein Buch an einem anderen Platz derselben Wohnung gilt als umgestellt, mit Hinweis, Frage und „Doch zwei Bücher“ – [#75](https://github.com/tgd1975/kolophon/issues/75). [2027-01-02]
 - [x] TD-41 - **Abgeschnittene Bücher am Bildrand zählen nicht mehr doppelt:** sie gehen in dem Buch auf, das ein anderes Foto derselben Aufnahme ganz zeigt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]

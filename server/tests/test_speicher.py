@@ -46,6 +46,32 @@ def speicher(request):
     return neu
 
 
+def test_migrationsstand_liest_nur(speicher):
+    assert speicher.migrationsstand() == {
+        "offen": [], "zu_neu": [], "sammlungen": ["probe-a", "probe-b"], "daten": False}
+
+
+@pytest.mark.dienste
+def test_migrationsstand_einer_leeren_und_einer_neueren_datenbank(postgres_schema):
+    """So fragt der Dauerbetrieb vor einem Wechsel des Stands: nichts anlegen, nichts ändern."""
+    import psycopg
+
+    from kolophon_server.speicher.postgres import SpeicherInPostgres
+
+    speicher = SpeicherInPostgres(postgres_schema)
+    stand = speicher.migrationsstand()
+    assert stand["offen"] and stand["offen"] == speicher.ausstehende()
+    assert (stand["zu_neu"], stand["sammlungen"], stand["daten"]) == ([], [], False)
+    with psycopg.connect(postgres_schema) as db:
+        assert db.execute("SELECT to_regclass('migrationen')").fetchone()[0] is None
+
+    speicher.migriere()
+    with psycopg.connect(postgres_schema) as db:
+        db.execute("INSERT INTO migrationen (name) VALUES ('9999_spaeter.sql')")
+    stand = speicher.migrationsstand()
+    assert (stand["offen"], stand["zu_neu"]) == ([], ["9999_spaeter.sql"])
+
+
 def test_sammlungen(speicher):
     assert not speicher.sammlung_anlegen(replace(A, name="anders"))
     assert speicher.sammlung("probe-a") == A and speicher.sammlung("fehlt") is None

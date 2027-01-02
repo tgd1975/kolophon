@@ -61,6 +61,9 @@ class DatenVorhanden(Exception):
 
 
 class Speicher(Protocol):
+    def migrationsstand(self) -> dict:
+        """Nur lesend: {"offen": [...], "zu_neu": [...], "sammlungen": [...], "daten": bool}."""
+
     def ausstehende(self) -> list[str]:
         """Noch nicht angewendete Migrationen."""
 

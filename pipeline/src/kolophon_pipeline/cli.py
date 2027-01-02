@@ -3,14 +3,19 @@
     kolophon-pipeline lauf --sammlung <kennung> --zweck <aufloesen|bibliothek>
                            [--schema <schema>] [--wurzel <ordner>] [--neu-lesen]
     kolophon-pipeline anpassen --sammlung <kennung> [--schema <schema>] [--wurzel <ordner>] [--ausfuehren]
+                               [--json]
 
 `anpassen` nennt die fehlenden freiwilligen Spalten vorhandener Tabellen; erst `--ausfuehren` ergänzt
-sie. Ein Lauf tut das nie selbst.
+sie. Ein Lauf tut das nie selbst. Mit `--json` steht auf der Standardausgabe
+`{"fehlt": {Tabelle: [Spalten]}, "unbekannt": {Tabelle: [Spalten]}}` (unbekannt: dieser Stand kennt sie
+nicht); ohne `--ausfuehren` wartet das auf keinen laufenden Lauf.
 
 Ein Lauf legt fehlende Ordner, Tabellen und `stand.json` an. Exit 0 bei Erfolg, 130 nach Strg+C. Protokolliert werden
 Kennungen, Codes und Stellen im Programm, nie Werte: keine Titel, ISBNs oder Schlüssel.
 """
 import argparse
+import contextlib
+import json
 import logging
 import os
 import signal
@@ -48,6 +53,8 @@ def _argumente(argumente):
         befehl.add_argument("--wurzel", type=Path, help="Wurzel der Bilder (auch: KOLOPHON_BILDER)")
     anpassen.add_argument("--ausfuehren", action="store_true",
                           help="die Spalten ergänzen; im echten Bestand eine Migration")
+    anpassen.add_argument("--json", action="store_true",
+                          help="zusätzlich maschinenlesbar auf die Standardausgabe")
     start.add_argument("--zweck", required=True, choices=["aufloesen", "bibliothek"])
     start.add_argument("--neu-lesen", action="store_true",
                        help="mit aktuellem Prompt und Modell neu fragen, auch Gelesenes (kostet)")
@@ -93,8 +100,13 @@ def _ausfuehren(args) -> int:
         return 2
     ablage = OrdnerAblage(umgebung.bilder)
     if args.befehl == "anpassen":
-        with ablage.lauf_sperre(args.sammlung):  # kein Lauf daneben
-            fehlende = _speicher(umgebung.katalog).anpassen(ordner, args.ausfuehren)
+        # Zum Ändern kein Lauf daneben. Nur lesen darf man auch währenddessen (`--json`, für den Dauerbetrieb)
+        nur_lesen = args.json and not args.ausfuehren
+        with contextlib.nullcontext() if nur_lesen else ablage.lauf_sperre(args.sammlung):
+            speicher = _speicher(umgebung.katalog)
+            fehlende = speicher.anpassen(ordner, args.ausfuehren)
+            if args.json:
+                print(json.dumps({"fehlt": fehlende, "unbekannt": speicher.unbekannte(ordner)}), flush=True)
         for tabelle, spalten in fehlende.items():
             protokoll.info("Katalog %s, Tabelle %s: %s %s", umgebung.katalog, tabelle, ", ".join(spalten),
                            "ergänzt" if args.ausfuehren else "fehlt")

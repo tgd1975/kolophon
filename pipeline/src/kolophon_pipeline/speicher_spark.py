@@ -60,13 +60,34 @@ class SparkSpeicher:
 
         Fehlt irgendwo eine Pflichtspalte, ändert sich nichts.
         """
-        fehlende = self._fehlende(schema, self._vorhandene(schema))
+        fehlende = self._fehlende(schema, self._vorhandene_falls_schema_da(schema))
         if pflicht := {t: s for t, s in fehlende.items() if any(x["pflicht"] for x in s)}:
             raise SchemaVeraltet(pflicht)
         for tabelle, spalten in fehlende.items() if ausfuehren else ():
             neu = ", ".join(f"{_sicher(s['name'])} {s['typ']}" for s in spalten)
             self.spark.sql(f"ALTER TABLE {self._voll(schema, tabelle)} ADD COLUMNS ({neu})").collect()
         return {tabelle: [s["name"] for s in spalten] for tabelle, spalten in fehlende.items()}
+
+    def unbekannte(self, schema: str) -> dict[str, list[str]]:
+        """Spalten, die der Vertrag dieses Stands nicht kennt, etwa nach einem Wechsel zurück. Nur lesend.
+
+        Lesen stören sie nicht, aber jedes Schreiben scheitert: `UPDATE SET *` und `INSERT *` finden sie nicht.
+        """
+        da = self._vorhandene_falls_schema_da(schema)
+        ergebnis = {}
+        for name in vertrag.tabellen():
+            if name not in da:
+                continue
+            bekannt = {s["name"] for s in vertrag.tabelle(name)["spalten"]}
+            if mehr := [s for s in self.spark.table(self._voll(schema, name)).columns if s.lower() not in bekannt]:
+                ergebnis[name] = mehr
+        return ergebnis
+
+    def _vorhandene_falls_schema_da(self, schema: str) -> set[str]:
+        """Für eine Sammlung, deren erster Lauf noch nie durchging: nichts."""
+        if not self.spark.catalog.databaseExists(f"{_sicher(self.katalog)}.{_sicher(schema)}"):
+            return set()
+        return self._vorhandene(schema)
 
     def _vorhandene(self, schema: str) -> set[str]:
         ziel = f"{_sicher(self.katalog)}.{_sicher(schema)}"
