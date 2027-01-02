@@ -18,6 +18,8 @@ from .zaehler import Zaehler
 
 
 class Leser:
+    rat = staticmethod(lambda: "")  # von außen: was hilft, wenn sonst nichts zu sagen ist
+
     def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe,
                  messung: Messung | None = None, *, wechsel: Buchwechsel, zuletzt: str | None = None):
         """`zuletzt`: die ISBN, die ein Leser davor zuletzt gezählt hat und deren Buch noch daliegen
@@ -117,7 +119,9 @@ class Leser:
             zwei = self.text.zwei
             sicht, menge = self.text.menge, self.text.mehrere
 
-        self.schaerfe.schritt(grau, isbn or menge or self._hefte.kandidat(jetzt), jetzt)
+        # Rot und grau sind verschieden scharf: Scharfgestellt wird an immer gleich gemachten Bildern
+        gleich = cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY) if mitteln and self.schaerfe.sucht else grau
+        self.schaerfe.schritt(gleich, isbn or menge or self._hefte.kandidat(jetzt), jetzt)
         if zwei:
             self._zaehler.verwirf()
         zaehlbar = isbn if isbn and self._auswahl.darf(isbn, bool(fund.isbns), jetzt) else None
@@ -248,4 +252,4 @@ class Leser:
             return "Etwas weiter weg" if breite(kasten) > lang else "Still halten oder etwas verschieben"
         if self._hell < self._konfig["dunkel"]:
             return "Zu dunkel, Licht aufs Buch"
-        return "Strichcode oder ISBN ins Kernfenster"
+        return self.rat() or "Strichcode oder ISBN ins Kernfenster"
