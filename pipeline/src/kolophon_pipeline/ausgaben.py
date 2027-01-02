@@ -2,7 +2,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
-from kolophon_core.ausgabenvergleich import passende, verlag_passt, verlag_suchworte
+from kolophon_core.ausgabenvergleich import gleichwertige, passende, verlag_passt, verlag_suchworte
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten as seitenzahl
 from kolophon_core.bandvergleich import anderer_band
 from kolophon_core.suchfassungen import derselbe_titel
@@ -25,6 +25,8 @@ class Wahl:
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
     weitere: bool = False  # der Katalog nennt mehr Treffer als die `kandidaten`
+    # Die Wahl des Modells gilt nicht: Ein Mensch wählt, auch bei sicher gelesenem Buch
+    zu_fragen: bool = False
 
 
 def zeile(saetze: dict) -> dict:
@@ -141,7 +143,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
 
     Ohne ISBN engt das gelesene Jahr die Suche nach dem Titel ein, ohne Jahr der Verlag; findet das
     nichts, folgt sie ohne beides. Unter den Treffern entscheidet der Verlag, dann Auflage und
-    Seiten (`core`, `ausgabenvergleich`): Wählt das Modell gegen sie, ist nichts gewählt.
+    Seiten (`core`, `ausgabenvergleich`). Wählt das Modell gegen sie, oder unterscheidet nichts
+    Gelesenes seinen Treffer von einer anderen Ausgabe, ist nichts gewählt.
 
     Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
     noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
@@ -220,9 +223,12 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
     if fassung and index is not None and anderer_band(titel, kandidaten[index] | zusaetze[index]):
         index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
+    zu_fragen = False
     if not isbn and index is not None:
-        gelesen = {"verlag": verlag, "auflage": auflage, "seiten": seiten}
-        mit_umfang = [k | {"seiten": u} for k, u in zip(kandidaten, umfaenge)]
-        if index not in passende(gelesen, mit_umfang):
-            index = begruendung = None  # Gegen das Gelesene wird nichts bestimmt: Ein Mensch wird gefragt
-    return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)
+        gelesen = {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache,
+                   "jahr": jahr, "auflage": auflage, "seiten": seiten}
+        ganz = [k | zusatz for k, zusatz in zip(kandidaten, zusaetze)]
+        # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet
+        if index not in passende(gelesen, ganz) or gleichwertige(gelesen, ganz, index):
+            index, begruendung, zu_fragen = None, None, True
+    return Wahl(**wahl, gewaehlt=index, begruendung=begruendung, zu_fragen=zu_fragen)

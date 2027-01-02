@@ -339,13 +339,21 @@ class Dnb:
         if f'tit="{self.titel}"' not in abfrage:
             return self.sonst(url)
         dritte = (_feld("020", a=DRITTE),)
+        # Am Verlag ist die erste von den anderen zu unterscheiden, sofern er gelesen ist
+        erste = (*GEBUNDEN, _feld("260", b=VERLAG))
         return 200, _sru(*[_marc(n, *f, titel=self.titel) for n, f in enumerate(
-            (GEBUNDEN, BROSCHIERT, dritte), 1)], anzahl=12)
+            (erste, BROSCHIERT, dritte), 1)], anzahl=12)
 
 
-def _welt_mit_ausgaben(welt, katalog=Dnb):
+VERLAG = "Musterhaus"
+
+
+def _welt_mit_ausgaben(welt, katalog=Dnb, verlag=None):
     lesungen = [x for x in welt.modell.ruecken.values() if x["titel"] and x["sprache"] == "de"]
     titel = lesungen[0]["titel"]
+    for lesung in lesungen:
+        if verlag and lesung["titel"] == titel:
+            lesung["verlag"] = verlag
     welt.kataloge = katalog(nachgestellt.Kataloge(welt.kasten), titel)
     welt.lege_ab()
     welt.lauf()
@@ -361,7 +369,7 @@ def _buchmeldungen(welt, titel):
 
 
 def test_die_rueckmeldung_nennt_was_die_ausgaben_unterscheidet(welt: Welt):
-    titel = _welt_mit_ausgaben(welt)
+    titel = _welt_mit_ausgaben(welt, verlag=VERLAG)
     eigene, andere = _buchmeldungen(welt, titel)
     assert eigene
     for daten in eigene:

@@ -1,7 +1,9 @@
 """Welche von mehreren Ausgaben zum Gelesenen passen (Issue 71). Alles ist erfunden oder allgemein bekannt."""
 import pytest
 
-from kolophon_core.ausgabenvergleich import auflagennummer, passende, verlag_passt, verlag_suchworte
+from kolophon_core.ausgabenvergleich import (
+    auflagennummer, gleichwertige, passende, verlag_passt, verlag_suchworte,
+)
 
 
 def _a(verlag=None, auflage=None, reihe=None, seiten=None):
@@ -105,3 +107,66 @@ def test_suchworte_fuer_den_katalog(verlag, worte):
 ])
 def test_nennt_die_ausgabe_den_gelesenen_verlag(gelesen, ausgabe, passt):
     assert verlag_passt(gelesen, ausgabe) is passt
+
+
+# --- gleichwertig: dann wird gefragt ---
+
+def _e(**anders):
+    return {"titel": "Der Nebel", "autoren": ["Erfunden, Erna"], "verlag": "Beispiel", "reihe": None,
+            "band": None, "auflage": None, "erscheinungsjahr": 1958, "isbn": None, "seiten": None} | anders
+
+
+GELESEN = {"titel": "Der Nebel", "autor": "Erfunden", "verlag": "Beispiel Verlag"}
+ZWEI = [_e(auflage="1. Aufl.", erscheinungsjahr=1958), _e(auflage="5. Aufl.", erscheinungsjahr=1972)]
+
+
+def test_zwei_auflagen_ohne_gelesenes_jahr_sind_gleichwertig():
+    assert gleichwertige(GELESEN, ZWEI, 1) == (0,)
+    assert gleichwertige(GELESEN, ZWEI, 0) == (1,)
+
+
+@pytest.mark.parametrize("mehr", [{"jahr": 1972}, {"auflage": "5. Auflage"}], ids=["jahr", "auflage"])
+def test_das_gelesene_jahr_oder_die_auflage_unterscheidet(mehr):
+    assert gleichwertige(GELESEN | mehr, ZWEI, 1) == ()
+
+
+def test_die_seitenzahl_unterscheidet():
+    ausgaben = [_e(seiten=200), _e(auflage="2. Aufl.", seiten=300)]
+    assert gleichwertige(GELESEN | {"seiten": 300}, ausgaben, 1) == ()
+
+
+@pytest.mark.parametrize("zweite", [
+    _e(),
+    # Zwei Kataloge schreiben dieselben Angaben verschieden
+    _e(titel="Nebel", verlag="Beispiel-Verlag", auflage=None, reihe=None),
+    _e(verlag="Anderer", erscheinungsjahr=1990, auflage="7. Aufl.", isbn="9783000000010"),
+], ids=["zweimal", "zwei-kataloge", "gleiche-isbn"])
+def test_dieselbe_ausgabe_zweimal_ist_kein_widerspruch(zweite):
+    erste = _e(isbn="9783000000010") if zweite["isbn"] else _e()
+    assert gleichwertige(GELESEN, [erste, zweite], 0) == ()
+
+
+@pytest.mark.parametrize("zweite", [
+    _e(auflage="5. Aufl."), _e(erscheinungsjahr=None), _e(verlag=None), _e(reihe="Taschenbuch"),
+    _e(seiten=300), _e(isbn="9783000000027"),
+], ids=["auflage", "ohne-jahr", "ohne-verlag", "reihe", "seiten", "andere-isbn"])
+def test_unterschiedliche_angaben_sind_eine_andere_ausgabe(zweite):
+    erste = _e(reihe="Bibliothek", seiten=200, isbn="9783000000010")
+    gelesen = {"titel": "Der Nebel"}
+    assert gleichwertige(gelesen, [erste, erste | {"isbn": None} | zweite], 0) == (1,)
+
+
+@pytest.mark.parametrize("zweite, gelesen", [
+    (_e(titel="Nebel über dem See"), GELESEN),
+    (_e(autoren=["Anders, Anton"], erscheinungsjahr=1990), GELESEN),
+    (_e(verlag="Anderer", erscheinungsjahr=1990), GELESEN),
+    (_e(bandzaehlung=["2"], erscheinungsjahr=1990), GELESEN | {"titel": "Der Nebel Band 1"}),
+], ids=["titel", "autor", "verlag", "band"])
+def test_was_gelesen_ist_unterscheidet(zweite, gelesen):
+    erste = _e(bandzaehlung=["1"]) if "bandzaehlung" in zweite else _e()
+    assert gleichwertige(gelesen, [erste, zweite], 0) == ()
+
+
+def test_ohne_gelesenen_verlag_sind_zwei_verlage_gleichwertig():
+    ausgaben = [_e(), _e(verlag="Anderer", erscheinungsjahr=1990)]
+    assert gleichwertige({"titel": "Der Nebel", "autor": "Erfunden"}, ausgaben, 0) == (1,)

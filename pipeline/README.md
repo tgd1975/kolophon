@@ -196,7 +196,14 @@ ISBN sind die Abfragen die bisherigen.
 Unter den Treffern zählen der Verlag, dann Auflage und Seiten (`core`, `ausgabenvergleich`): Schreibweisen wie
 „Rowohlt-Taschenbuch-Verl.“ gelten als gleich, ebenso „dtv“ und „Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf
 keinen Treffer passt, schließt keinen aus. Das Modell sieht Gelesenes und Treffer; wählt es gegen den Vergleich, ist nichts
-gewählt. Fand erst die eingeengte Suche etwas, das weder Verlag noch Jahr sichtbar nennt, ersetzt es keine zweite Lesung.
+gewählt.
+
+Nichts gewählt ist auch, wenn eine andere Ausgabe mit demselben Titel sich in nichts Gelesenem unterscheidet (Autor,
+Sprache, Verlag, Jahr, Auflage, Seiten, Band): etwa zwei Auflagen desselben Verlags ohne gelesenes Jahr. Sätze mit
+gleicher ISBN, oder ohne zwei ISBN mit denselben Angaben, sind dieselbe Ausgabe. In beiden Fällen bekommt die App die
+Treffer als Vorschläge, auch wenn Titel und Autor sicher gelesen sind.
+
+Fand erst die eingeengte Suche etwas, das weder Verlag noch Jahr sichtbar nennt, ersetzt es keine zweite Lesung.
 Seitenzahlen liest noch kein Schritt.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch

@@ -112,7 +112,7 @@ def _buch(b: Bestand, e: Exemplar, ausstattung: dict) -> tuple:
     w = e.wahl
     begruendung = {w.kandidaten[w.gewaehlt]["ausgabe"]: w.begruendung} if w.gewaehlt is not None else {}
     vorschlaege = []
-    if e.erkennung != "sicher" and not e.bestaetigt:
+    if (e.erkennung != "sicher" or w.zu_fragen) and not e.bestaetigt:
         reihenfolge = sorted(range(len(w.kandidaten)), key=lambda i: (i != w.gewaehlt, i))
         vorschlaege = [_kandidat(w.kandidaten[i], begruendung.get(w.kandidaten[i]["ausgabe"]), ausstattung)
                        for i in reihenfolge]

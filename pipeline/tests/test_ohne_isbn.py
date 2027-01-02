@@ -262,15 +262,17 @@ def _drei(wahl, **gelesen):
 
 @pytest.mark.parametrize("gelesen, index, gewaehlt", [
     ({"verlag": "Beispiel Taschenbuch Verlag"}, 0, None),  # ein anderer Verlag als gelesen
-    ({"verlag": "Beispiel Taschenbuch Verlag"}, 1, 1),
-    ({"verlag": "Beispiel"}, 2, 2),
+    # Zwei Auflagen desselben Verlags, sonst nichts gelesen: Das Modell darf keine davon nehmen
+    ({"verlag": "Beispiel Taschenbuch Verlag"}, 1, None),
+    ({"verlag": "Beispiel"}, 2, None),
+    ({"verlag": "Anderer"}, 0, 0),
     ({"verlag": "Beispiel", "auflage": "3. Auflage"}, 1, None),
     ({"verlag": "Beispiel", "auflage": "3. Auflage"}, 2, 2),
     ({"verlag": "Beispiel", "seiten": 200}, 2, None),
     ({"verlag": "Beispiel", "seiten": 200}, 1, 1),
-    # Eine Reihe am Rücken, die kein Satz kennt: Sie schließt nichts aus
-    ({"verlag": "folio"}, 0, 0),
-    ({}, 0, 0),
+    # Eine Reihe am Rücken, die kein Satz kennt: Sie schließt nichts aus, unterscheidet aber auch nichts
+    ({"verlag": "folio"}, 0, None),
+    ({}, 0, None),
     # Das Modell zweifelt: Auch ein einziger passender Verlag wird dann nicht genommen
     ({"verlag": "Anderer"}, None, None),
 ])
@@ -279,6 +281,58 @@ def test_wahl_gegen_den_verlag_gilt_nicht(gelesen, index, gewaehlt):
     assert (len(ergebnis.kandidaten), ergebnis.gewaehlt) == (3, gewaehlt)
     # Verworfen wird auch die Begründung; sagt das Modell selbst „keine“, bleibt seine stehen
     assert (ergebnis.begruendung is None) == (gewaehlt is None and index is not None)
+
+
+@pytest.mark.parametrize("da, gelesen, gewaehlt", [
+    (["1958", "1972"], {}, None),
+    (["1958", "1972"], {"jahr": 1972}, 1),
+], ids=["ohne-jahr", "mit-jahr"])
+def test_zwei_auflagen_entscheidet_erst_das_jahr(da, gelesen, gewaehlt):
+    saetze = [_marc(n, "Beispiel", jahr) for n, jahr in enumerate(da)]
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): saetze}), Wahl(1), verlag="Beispiel", **gelesen)
+    assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (gewaehlt, gewaehlt is None)
+    assert (ergebnis.begruendung is None) == (gewaehlt is None)
+
+
+def test_dieselbe_ausgabe_zweimal_ist_gewaehlt():
+    saetze = [_marc(1, "Beispiel", "1958"), _marc(2, "Beispiel", "1958")]
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): saetze}), Wahl(1), verlag="Beispiel")
+    assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
+
+
+def test_mit_isbn_waehlt_das_modell_wie_bisher():
+    saetze = [_marc(1, "Beispiel", "1958"), _marc(2, "Beispiel", "1972")]
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): saetze}), Wahl(1), isbn="9783000000010")
+    assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
+
+
+def test_auch_ein_sicher_gelesenes_buch_bekommt_dann_die_vorschlaege(welt):
+    """Sonst stünde keine Ausgabe da und auch keine zur Wahl."""
+    # Ein Rücken auf zwei Fotos: Zwei gleiche Lesungen machen ihn auch ohne eindeutigen Treffer sicher
+    doppelt = [x for x in welt.modell.ruecken.values() if x["titel"] == "Paper Harbours"]
+    assert len(doppelt) == 2
+    for lesung in doppelt:
+        lesung["sprache"] = "de"  # Die gestellte DNB antwortet hier für das Buch
+    zwei = [_marc(n, "Beispiel", jahr, titel=lesung["titel"]) for n, jahr in enumerate(["1958", "1972"])]
+    anderes, antworte = welt.kataloge, welt.modell.antworte
+
+    def abruf(url):
+        if "services.dnb.de" in url and _werte(url)["query"].split('"')[1] == lesung["titel"]:
+            anderes.abrufe.append(url)
+            return 200, _sru(zwei)
+        return anderes(url)
+
+    def waehlt_den_ersten(anfrage):
+        if anfrage.aufgabe == "ausgabe_waehlen" and lesung["titel"] in anfrage.text:
+            return {"index": 0, "begruendung": "die neueste"}
+        return antworte(anfrage)
+
+    welt.modell.antworte = waehlt_den_ersten
+    welt.lege_ab()
+    welt.lauf(abruf=abruf)
+    meldungen = [json.loads(z["daten"]) for z in welt.zeilen("rueckmeldungen") if z["art"] == "buch"]
+    eigene = [m for m in meldungen if m["titel"] == lesung["titel"]]
+    assert [(m["erkennung"], m["ausgabe"], len(m["vorschlaege"])) for m in eigene] == [("sicher", None, 2)]
 
 
 def test_das_modell_sieht_was_gelesen_ist():

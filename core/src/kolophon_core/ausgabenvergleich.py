@@ -3,11 +3,16 @@
 Ein Merkmal, das auf keine Ausgabe passt, schließt keine aus: Am Rücken steht oft eine Reihe oder
 Marke statt des Verlags, und gelesen wird nicht fehlerfrei. Ein weiteres Merkmal ist eine weitere
 Funktion in `_MERKMALE`.
+
+Gleichwertig sind zwei Ausgaben, die nichts am Buch Gelesene unterscheidet: Dann wählt niemand
+zwischen ihnen, sondern ein Mensch wird gefragt.
 """
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 
+from .bandvergleich import anderer_band
+from .suchfassungen import nachname, titel_bereinigt
 from .titelteile import ORDNUNG, ORDNUNGSWOERTER
 from .vergleich import vergleichsform
 
@@ -133,3 +138,64 @@ def passende(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[int, ...]:
         if bester := max(raenge.values(), default=0):
             uebrig = [i for i in uebrig if raenge[i] == bester]
     return tuple(uebrig)
+
+
+def _rang_jahr(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(gelesen.get("jahr") is not None and gelesen["jahr"] == ausgabe.get("erscheinungsjahr"))
+
+
+def _rang_autor(gelesen: Mapping, ausgabe: Mapping) -> int:
+    name = set(vergleichsform(nachname(gelesen.get("autor")) or "").split())
+    return int(bool(name) and any(name <= set(vergleichsform(a).split()) for a in ausgabe.get("autoren") or ()))
+
+
+def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
+    """Nur eine genannte andere Sprache spricht gegen eine Ausgabe, eine fehlende nicht."""
+    genannt = gelesen.get("sprache"), ausgabe.get("sprache")
+    return int(all(genannt) and genannt[0] != genannt[1])
+
+
+def _rang_band(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(anderer_band(gelesen.get("titel"), ausgabe))
+
+
+# Was am Buch gelesen sein kann und zwei Ausgaben unterscheidet
+_GELESENES = (*_MERKMALE, _rang_jahr, _rang_autor, _rang_sprache, _rang_band)
+
+
+def _titelform(ausgabe: Mapping) -> str:
+    return vergleichsform(titel_bereinigt(ausgabe.get("titel")) or "", "de").replace(" ", "")
+
+
+def _auflage(ausgabe: Mapping) -> int | str:
+    return auflagennummer(ausgabe.get("auflage")) or vergleichsform(ausgabe.get("auflage") or "")
+
+
+# Fehlt eine dieser Angaben auf einer Seite, widersprechen sich zwei Sätze darin nicht
+_NUR_WENN_BEIDE = ("reihe", "band", "seiten", "bandzaehlung", "teiltitel", "untertitel")
+
+
+def _dieselbe_ausgabe(a: Mapping, b: Mapping) -> bool:
+    """Gleiche ISBN, oder ohne zwei ISBN dieselben Angaben, auch aus zwei Katalogen."""
+    if a.get("isbn") and b.get("isbn"):
+        return a["isbn"] == b["isbn"]
+    return (_worte(a.get("verlag")) == _worte(b.get("verlag"))
+            and a.get("erscheinungsjahr") == b.get("erscheinungsjahr")
+            and _auflage(a) == _auflage(b)
+            and all(a[n] == b[n] for n in _NUR_WENN_BEIDE if a.get(n) and b.get(n)))
+
+
+def gleichwertige(gelesen: Mapping, ausgaben: Sequence[Mapping], gewaehlt: int) -> tuple[int, ...]:
+    """Die Plätze anderer Ausgaben, die nichts Gelesenes von der gewählten unterscheidet.
+
+    `gelesen` nennt, was es hat, unter `titel`, `autor`, `verlag`, `jahr`, `auflage`, `seiten` und
+    `sprache`, eine Ausgabe ihre Angaben wie in `passende` und `bandvergleich`. Ausgaben mit
+    anderem Titel unterscheidet schon der Titel.
+    """
+    wahl = ausgaben[gewaehlt]
+    titel, raenge = _titelform(wahl), [rang(gelesen, wahl) for rang in _GELESENES]
+    return tuple(
+        i for i, andere in enumerate(ausgaben)
+        if i != gewaehlt and _titelform(andere) == titel
+        and [rang(gelesen, andere) for rang in _GELESENES] == raenge
+        and not _dieselbe_ausgabe(wahl, andere))
