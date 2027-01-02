@@ -130,6 +130,12 @@ def test_das_gelesene_jahr_oder_die_auflage_unterscheidet(mehr):
     assert gleichwertige(GELESEN | mehr, ZWEI, 1) == ()
 
 
+def test_auch_die_gelesenen_tausender_unterscheiden():
+    ausgaben = [_e(auflage="1. - 5. Tsd."), _e(auflage="6.-8. Tsd.")]
+    assert gleichwertige(GELESEN, ausgaben, 1) == (0,)
+    assert gleichwertige(GELESEN | {"auflage": "6. - 8. Tsd."}, ausgaben, 1) == ()
+
+
 def test_die_seitenzahl_unterscheidet():
     ausgaben = [_e(seiten=200), _e(auflage="2. Aufl.", seiten=300)]
     assert gleichwertige(GELESEN | {"seiten": 300}, ausgaben, 1) == ()

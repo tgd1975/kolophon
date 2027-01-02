@@ -155,12 +155,18 @@ def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
     return int(all(genannt) and genannt[0] != genannt[1])
 
 
+def _rang_wortlaut(gelesen: Mapping, ausgabe: Mapping) -> int:
+    """Die Auflage wörtlich wie gelesen: „6.-8. Tsd.“ nennt keine Auflagennummer."""
+    auflage = vergleichsform(gelesen.get("auflage") or "")
+    return int(bool(auflage) and auflage == vergleichsform(ausgabe.get("auflage") or ""))
+
+
 def _rang_band(gelesen: Mapping, ausgabe: Mapping) -> int:
     return int(anderer_band(gelesen.get("titel"), ausgabe))
 
 
 # Was am Buch gelesen sein kann und zwei Ausgaben unterscheidet
-_GELESENES = (*_MERKMALE, _rang_jahr, _rang_autor, _rang_sprache, _rang_band)
+_GELESENES = (*_MERKMALE, _rang_wortlaut, _rang_jahr, _rang_autor, _rang_sprache, _rang_band)
 
 
 def _titelform(ausgabe: Mapping) -> str:
