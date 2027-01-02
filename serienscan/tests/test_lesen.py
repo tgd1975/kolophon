@@ -278,7 +278,7 @@ def test_dieselbe_ausgabe_sperrt_nichts(zeilen):
 
 @pytest.fixture(scope="module")
 def ocr():
-    return rapidocr({"faeden_ocr": 2, "ocr_seite": 960})
+    return rapidocr({"faeden_ocr": 2, "ocr_seite": 1280})
 
 
 @pytest.mark.parametrize("bild", [
@@ -290,6 +290,23 @@ def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
     for _ in range(2):
         leser.lese(bilder.grau_rot(bild))
     assert leser.isbn == ISBN
+
+
+@pytest.mark.parametrize("seite", [640, 1280])
+def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
+    """Die Bibliothek übergeht ihre eigene Einstellung dafür."""
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+    breiten, vorbereiten = [], DetPreProcess.__call__
+
+    def gemerkt(selbst, bild):
+        ergebnis = vorbereiten(selbst, bild)
+        breiten.append(ergebnis.shape[-1])
+        return ergebnis
+
+    monkeypatch.setattr(DetPreProcess, "__call__", gemerkt)
+    rapidocr({"faeden_ocr": 2, "ocr_seite": seite})(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
+    assert breiten == [seite]
 
 
 def test_wie_oft_gelesen_werden_muss_steht_in_der_konfiguration():

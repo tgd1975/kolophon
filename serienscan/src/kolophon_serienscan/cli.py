@@ -16,6 +16,7 @@ from . import einstellungen, kamera
 from .betrieb import Kamerabetrieb
 from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
+from .leistung import Leistung
 from .server import Server, ServerFehler, transport
 from .sitzung import Sitzung
 from .warteschlange import Belegt, Warteschlange, sperre
@@ -119,7 +120,8 @@ def main(argumente: list[str] | None = None) -> int:
     sitzung.verbinde()
     betrieb = Kamerabetrieb(
         konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies,
-        hefte=sitzung, miss=Messprotokoll(args.daten / "messung"))
+        hefte=sitzung, miss=Messprotokoll(args.daten / "messung"),
+        leistung=Leistung(konfig["rechner"]["energieprofil"]))
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
                      args=(sitzung, konfig["server"]["erneut_senden_sekunden"], ende)).start()

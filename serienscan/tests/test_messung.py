@@ -437,6 +437,7 @@ def test_das_programm_schliesst_die_messung_an(tmp_path, monkeypatch):
     monkeypatch.setenv(einstellungen.SCHLUESSEL_VARIABLE, "nur-fuer-den-test")
     with pytest.raises(Halt):
         cli.main(["--daten", str(tmp_path), "--port", "0", "--kein-browser"])
+    assert gesehen["leistung"]._profil == "performance"
     gesehen["miss"](eintrag())
     assert "1 aufgelegt" in bericht(tmp_path / "messung")
 

@@ -21,6 +21,9 @@ hoehe = 720
 bilder_je_sekunde = 12
 jpeg_guete = 75
 
+[rechner]
+energieprofil = "performance"  # solange die Kamera läuft, sonst drosselt das Notebook; auch "power-saver", "" lässt alles, wie es ist
+
 [lesen]
 gleiche_lesungen = 2        # so oft muss dasselbe hintereinander gelesen werden, Strichcode wie Aufdruck
 leere_lesungen = 2          # so oft nichts im Aufdruck, und das Gelesene gilt nicht mehr
@@ -38,7 +41,7 @@ erneut_sekunden = 4.0       # danach nur noch so oft, solange das Buch liegen bl
 code_breite = [270, 900]    # so breit darf ein Strichcode sein
 faeden_opencv = 2
 faeden_ocr = 3
-ocr_seite = 960             # längste Seite, auf die die Texterkennung verkleinert
+ocr_seite = 1280            # so breit ist das Bild, in dem die Texterkennung Zeilen sucht; 1120 fand in den Probebildern noch alles, 960 nicht mehr
 
 [schaerfe]
 stufen_von = 180            # Objektiv von rund 10 cm bis fern, 15 cm etwa bei 60; die 12 cm im Karton liegen dazwischen

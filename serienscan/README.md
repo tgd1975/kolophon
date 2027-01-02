@@ -3,7 +3,9 @@
 Ein Buch nach dem anderen vor die Webcam halten, ohne dazwischen etwas anzutippen. Das Programm liest den
 Strichcode oder die gedruckte ISBN, ordnet sie dem schon erfassten Buch im Kasten zu und meldet das an den Server.
 Hefte ohne ISBN erkennt es an der ISSN oder der Reclam-Nummer und sammelt sie für den Schluss.
-Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über den [Vertrag](../contracts/README.md).
+Läuft unter Linux. Solange die Kamera läuft, schaltet es das Notebook auf das Energieprofil „performance“, der Lüfter
+wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/serienscan.toml`. Mit dem
+[Server](../server/README.md) spricht es nur über den [Vertrag](../contracts/README.md).
 
 ## Starten
 

@@ -282,7 +282,7 @@ def test_ziffern_in_alter_schrift_wie_bei_der_isbn(zeile, erwartet):
 
 @pytest.fixture(scope="module")
 def ocr():
-    return rapidocr({"faeden_ocr": 2, "ocr_seite": 960})
+    return rapidocr({"faeden_ocr": 2, "ocr_seite": 1280})
 
 
 @pytest.mark.parametrize("zeile,erwartet", [
