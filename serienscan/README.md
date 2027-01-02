@@ -187,8 +187,12 @@ eine Katalogabfrage oder die Wahl der Ausgabe aussteht. Bis dahin bleibt der Sca
 Stehen zwei gleiche Bücher ohne Scan im Kasten, fragt das Programm am Schluss, welches es war. Das andere danach mit
 „Weiter scannen“ noch einmal hinhalten und am Schluss ebenso antippen.
 
-„Spiegeln“ dreht nur die Anzeige. Die Schärfe wird beim ersten Buch einmal eingestellt und gemerkt; „Neu
-scharfstellen“ sucht noch einmal. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton einschalten“.
+„Spiegeln“ dreht nur die Anzeige. Die Schärfe wird beim ersten Buch einmal eingestellt: dafür das Buch rund zehn
+Sekunden still liegen lassen oder halten. Passen die Messungen zusammen, ist der Wert gemerkt, auch ohne gelesene
+ISBN, und gesucht wird nie mehr von selbst. Sonst gilt er vorläufig: gemerkt erst nach einer gelesenen Nummer, ohne
+die wird nach kurzer Zeit noch einmal gesucht. „Neu scharfstellen“ stellt neu ein; dazu rät das Programm, wenn
+mehrere Bücher hintereinander unscharf waren. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton
+einschalten“.
 
 Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“, mit Regalplan „Anderes Fach“, den
 Bestand neu.
