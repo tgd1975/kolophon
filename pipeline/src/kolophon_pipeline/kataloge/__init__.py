@@ -14,6 +14,7 @@ from ..tabellen import Tabellen
 from .basis import Katalog, Suche
 from .bnf import Bnf
 from .dnb import Dnb
+from .fantlab import FantLab
 from .netz import KatalogNichtErreichbar
 from .openlibrary import OpenLibrary
 
@@ -21,7 +22,7 @@ protokoll = logging.getLogger("kolophon_pipeline")
 
 
 def vorhandene() -> dict[str, Katalog]:
-    return {k.name: k for k in (Dnb(), Bnf(), OpenLibrary())}
+    return {k.name: k for k in (Dnb(), Bnf(), FantLab(), OpenLibrary())}
 
 
 @dataclass(frozen=True)

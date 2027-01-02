@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import io
+import json
 import subprocess
 import tarfile
 
@@ -10,6 +11,7 @@ import pytest
 
 from conftest import PASSWORT, fuelle, schreibe
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, Unvollstaendig
+from kolophon_server.fachlogik import REGAL_ARTEN, regalplan
 from kolophon_sicherung import archiv, wiederherstellen
 from kolophon_sicherung.fehler import Abgelehnt
 from kolophon_sicherung.sicherung import pruefe
@@ -356,3 +358,26 @@ def test_scheitert_das_schreiben_bleibt_keine_zwischendatei(tmp_path, monkeypatc
     with pytest.raises(OSError, match="kein Platz"):
         wiederherstellen._lege_ab(tmp_path / "ordner" / "stand.json", b"geheim")
     assert list((tmp_path / "ordner").iterdir()) == []
+
+
+def test_der_regalplan_kommt_mit(quelle, neu):
+    """Er folgt aus den Ereignissen in der Datenbank (contracts/, „Regalplan“)."""
+    kasten = {"kasten": "K01", "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False,
+              "faecher": [{"boden": "OBEN"}, {"boden": "B1"}]}
+    ereignis = {
+        "kennung": "00000000-0000-4000-8000-0000000000f2",
+        "geraet": "00000000-0000-4000-8000-0000000000d1", "zeitpunkt": "2026-11-03T12:00:00Z",
+        "sammlung": "probe-a", "art": "regal_beschrieben",
+        "daten": {"regal": "00000000-0000-4000-8000-0000000000f1", "wohnung": "Nordwohnung",
+                  "zimmer": "Lesezimmer", "name": "Fensterregal", "kaesten": [kasten]},
+    }
+    vertrag.pruefe("ereignisse/ereignis", ereignis)
+    quelle.datenbank.zeilen["ereignisse"].append({
+        "sammlung": "probe-a", "kennung": ereignis["kennung"], "art": ereignis["art"],
+        "inhalt": json.dumps(ereignis), "empfangen": "2026-11-03T12:00:01Z"})
+    zurueck(neu, quelle.sichere())
+    angenommene = [json.loads(z["inhalt"]) for z in neu.datenbank.zeilen["ereignisse"]
+                   if z["art"] in REGAL_ARTEN]
+    assert regalplan(angenommene) == {
+        "regale": [ereignis["daten"] | {"zeitpunkt": ereignis["zeitpunkt"]}],
+        "vergeben": [{"kasten": "K01", "boeden": ["B1", "OBEN"]}]}

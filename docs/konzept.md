@@ -58,6 +58,17 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 | Regalfoto | Nachfotos, kleine Regale | Pipeline, Foto für Foto | je Boden |
 | Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text in der Pipeline | je Buch |
 
+### Standorte und Regalplan
+
+Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fach**. Ein Regal ist eine Einheit aus einem oder mehreren Kästen neben- und übereinander. Ein Aufsatz gehört zu seinem Kasten, ein daraufgestellter Kasten ist ein eigener. Bücher oben auf einem Kasten stehen „obenauf“. Was wo steht, hält der Regalplan fest; beim Buch steht nur die Kennung von Kasten und Fach; das Fach ist der `boden` im Standort ([Entscheidung 0018](entscheidungen/0018-regalplan-neben-dem-standort.md)).
+
+1. **Fotografieren:** das ganze Regal. Lesbar müssen die Buchrücken dafür nicht sein.
+2. **Vorschlag:** Die KI erkennt Kästen und Fächer. Der Plan liegt mit Kennungen (Kasten A, Fach 3) über dem Foto.
+3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlten jedes Mal einige Fächer. Ohne deine Bestätigung gilt kein Plan.
+4. **Anstückeln:** Passt das Regal nicht auf ein Foto, überlappen sich mehrere um etwa einen halben Kasten. Gleiche Bücher und Bretter geben den Anschluss vor; ist er nicht eindeutig, wird gefragt. Annahme, geprüft wird sie an echten Fotos.
+
+Ohne Foto lässt sich ein Regal von Hand anlegen: Zimmer, Name, Zahl der Kästen und Fächer. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
+
 ### Erfassen: Regalfoto
 
 1. **Standort setzen:** QR-Etikett am Regalboden scannen, zum Beispiel `sammlung-a/K03/B2`. Alle folgenden Fotos gehören zu diesem Boden.
@@ -96,6 +107,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
+- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede ISBN legt dann ein neues Buch an, Regalfotos können später dazukommen.
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
 - **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel. Passt im Kasten keines, zählt die ganze Wohnung: Das Buch gilt dann als umgestellt ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
@@ -224,10 +236,10 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
 | Spanisch | noch offen | 978-84 für Spanien |
-| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
+| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858); Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
-- **Stand:** Gebaut sind DNB, BnF und Open Library; SBN, FantLab und Google Books folgen später.
+- **Stand:** Gebaut sind DNB, BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.
@@ -441,6 +453,7 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 | `POST /v1/events` | Änderungen aus der App: Notiz, Lesestatus, Korrektur, Status |
 | `POST /v1/captures` | Aufnahmen hochladen: Kasten, Regalfoto oder Buch; Bilder einzeln, dann Abschluss |
 | `GET /v1/results?since=…` | Rückmeldungen für den Posteingang |
+| `GET /v1/shelves` | Regalplan: welche Kästen und Fächer es gibt und wo sie stehen |
 | `GET /v1/images/{hash}` | Thumbnail in gewünschter Größe |
 | `GET /v1/verkauf/vorschlaege` | Verkaufsweg je Buch; nur Databricks |
 | `GET /v1/verkauf/listen` | ISBN-Listen; nur Databricks |
@@ -540,6 +553,8 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 
 ### Danach: Bibliothek
 
+Vorgezogen sind der Regalplan und das Scannen in eine leere Bibliothek, damit der Katalog schon während des MVP entsteht.
+
 Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
 Die Regel für umgestellte Bücher kommt früher, sobald es den Regalplan gibt: Sie ist fertig, wenn ein Kasten, der nach dem Umstellen einiger Bücher noch einmal fotografiert wird, kein Buch doppelt anlegt und zwei echte gleiche Exemplare zwei bleiben.
@@ -547,7 +562,7 @@ Die Regel für umgestellte Bücher kommt früher, sobald es den Regalplan gibt: 
 ## Offene Fragen
 
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
-2. Welche Kataloge eignen sich für Russisch und Spanisch?
+2. Welcher Katalog eignet sich für Spanisch?
 3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
 4. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
 5. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?

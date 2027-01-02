@@ -52,3 +52,20 @@ def ereignis(art, name=None, sammlung="probe-a", zeitpunkt=ZEIT, geraet=GERAET, 
     }
     vertrag.pruefe("ereignisse/ereignis", wert)
     return wert
+
+
+def regal_kasten(code="R1-A", buchstabe="A", spalte=1, boeden=("OBEN", "B1")):
+    return {"kasten": code, "buchstabe": buchstabe, "spalte": spalte, "ebene": 1, "aufsatz": True,
+            "faecher": [{"boden": b} for b in boeden]}
+
+
+def regal_beschrieben(regal, *kaesten, sammlung="probe-a", zeitpunkt=ZEIT, **anders):
+    """Eigene Funktion: Ein Regal hat selbst ein Feld `name`, das `ereignis` für sich braucht."""
+    werte = {"regal": regal, "wohnung": "Nordwohnung", "zimmer": "Lesezimmer",
+             "name": "Fensterregal", "kaesten": list(kaesten or [regal_kasten()])} | anders
+    wert = {
+        "kennung": kennung(f"{sammlung}-{sorted(werte.items())}-{zeitpunkt}"), "geraet": GERAET,
+        "zeitpunkt": zeitpunkt, "sammlung": sammlung, "art": "regal_beschrieben", "daten": werte,
+    }
+    vertrag.pruefe("ereignisse/ereignis", wert)
+    return wert

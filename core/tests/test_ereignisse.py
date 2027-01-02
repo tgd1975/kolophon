@@ -154,8 +154,15 @@ def test_arten_wie_im_vertrag():
     assert [a.value for a in Ereignisart] == [
         "ausgabe_bestaetigt", "angabe_korrigiert", "isbn_gescannt", "freigegeben", "vorgemerkt",
         "entscheidung_besonders", "status_geaendert", "standort_geaendert", "ankauf_gemeldet",
-        "paket_zugeordnet",
+        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt",
     ]
+
+
+@pytest.mark.parametrize("art", ["regal_beschrieben", "regal_entfernt"])
+def test_der_regalplan_betrifft_kein_buch(art):
+    """Weder offen noch abgelehnt: Er gilt als berücksichtigt und ändert nichts."""
+    zuordnung = verteile([app("a", art, regal="r1", kaesten=[{"kasten": "K01"}])])
+    assert not zuordnung.je_exemplar and not zuordnung.offen and not zuordnung.abgelehnt
 
 
 def fehlerhaft(kennung, art="status_geaendert", zeitpunkt=T, **daten):
