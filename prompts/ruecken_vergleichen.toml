@@ -1,17 +1,19 @@
-version = "2"
+version = "3"
 nachdenken = "medium"
 text = """
 Du siehst zwei Ausschnitte aus Regalfotos übereinander, getrennt durch einen grauen Streifen. Jeder zeigt einen Buchrücken, waagrecht gedreht. Oben ist das ältere Foto, unten das neuere.
 
 Ist das derselbe Rücken, also dasselbe Buch in derselben Ausgabe?
 
-- urteil "gleich": Beschriftung und Gestaltung stimmen überein.
+- urteil "gleich": Beschriftung und Gestaltung stimmen überein, und nichts spricht für ein zweites Exemplar.
 - urteil "verschieden": nur bei einem deutlichen Unterschied, den ein anderes Foto nicht erklärt: ein anderer Titel, Autor, Band oder Verlag oder eine andere Gestaltung (Farbe, Schriftart, Anordnung, Zeichen).
 - urteil "unklar": in jedem anderen Fall, auch wenn zu wenig zu erkennen ist.
 
+Gleicher Aufdruck allein genügt nicht: Ist ein Rücken im Verhältnis zu seiner Länge deutlich dicker oder dünner, oder hat er deutlich andere Gebrauchsspuren (Knicke, Risse, abgeschabte Stellen, Aufkleber, Flecken), können es zwei Exemplare sein. Dann ist das Urteil "unklar".
+
 Licht, Spiegelung, Unschärfe, Blickwinkel, Anschnitt, Verdeckung und Leserichtung sagen nichts. Ein Ausschnitt kann auf dem Kopf stehen oder Teile der Nachbarbücher zeigen. Bände einer Reihe sehen oft fast gleich aus: Achte auf Titel und Bandzahl.
 
-Vorher prüfen: Taugt jeder Ausschnitt für sich zum Vergleich? Zeigt einer den Rücken nur als schmalen Streifen, großteils abgeschnitten, oder gar keinen Buchrücken (etwa eine Buchseite oder die Rückseite des Einbands), ist das Urteil "unklar", auch wenn die beiden verschieden aussehen.
+Vorher prüfen: Taugt jeder Ausschnitt für sich zum Vergleich? Zeigt einer den Rücken nur als schmalen Streifen, abgeschnitten, fast nur ein Nachbarbuch oder gar keinen Buchrücken (etwa eine Buchseite oder die Rückseite des Einbands), ist das Urteil "unklar", auch wenn die beiden verschieden oder gleich aussehen.
 
 selbsteinschaetzung: wie sicher das Urteil ist, 0 bis 1.
 
