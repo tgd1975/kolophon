@@ -11,12 +11,14 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import NamedTuple
 
 import numpy as np
 from kolophon_core.hefte import Kennzeichen, kennzeichen_im_text
 from kolophon_core.isbn import isbn13
 
+from . import rechenwege
 from .beschriftung import isbns_dieser_ausgabe
 
 _TRENNER = r"[-‐-―·.: ]{0,3}"
@@ -36,9 +38,10 @@ _ZEHN_GESTOERT = re.compile(rf"{_WORT}\D{{0,8}}{_ZEHNSTELLIG}")
 _ETIKETT = re.compile(rf"({_WORT})(?: ?[-‐-―] ?1[0Oo3](?![\d‐-―-])| ?1[0Oo3] ?:)")
 _AEHNLICH = re.compile(r"[\dIl|SsOoXx]")
 _HALB = 8  # so viele Ziffern oder Ähnliches hinter „ISBN“ sollten eine Nummer sein
-# In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer
-_PRAEFIX = re.compile(rf"9{_TRENNER}7{_TRENNER}[89]")
-_ES_GEHT_WEITER = re.compile(rf"{_TRENNER}\d")
+# In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer, auch wenn die Zeile
+# genau danach abbricht. Zehnstellige, die so beginnen, zählen daher nie. Das trifft auch echte ISBN-10 aus
+# Nigeria (Gruppe 978) und Indonesien (Gruppe 979), in Kauf genommen
+_PRAEFIXE = ("978", "979")
 
 _BUCHSTABEN = re.compile(rf"([Ii1]?{_WORT}|[Ii1]?[Ss][Ss][Nn])|[^\W\d_]{{2,}}")
 # Sieht nach einer ISBN aus, auch wenn sie nicht stimmt
@@ -54,10 +57,13 @@ def _bereinigt(zeilen: Sequence[str]) -> list[str]:
     return [_ETIKETT.sub(r"\1", zeile) for zeile in _alte_ziffern(zeilen)]
 
 
-def _zehnstellige(muster: re.Pattern, text: str) -> list[str]:
-    """Ohne den Anfang einer 13-stelligen, auch wenn die selbst falsch gelesen ist."""
-    return [t[1] for t in muster.finditer(text)
-            if not (_PRAEFIX.match(t[1]) and _ES_GEHT_WEITER.match(text, t.end()))]
+def _nur_ziffern(nummer: str) -> str:
+    return re.sub(r"[^\dXx]", "", nummer)
+
+
+def _angefangene(ziffern: str) -> bool:
+    """Zehn Stellen, die der Anfang einer 13-stelligen sind, auch einer selbst falsch gelesenen."""
+    return len(ziffern) == 10 and ziffern.startswith(_PRAEFIXE)
 
 
 def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
@@ -65,21 +71,26 @@ def isbns_im_text(zeilen: Sequence[str]) -> set[str]:
     einer Zeile, sonst ginge auch eine Telefonnummer durch."""
     zeilen = _bereinigt(zeilen)
     text = "  ".join(zeilen)
-    roh = [t[0] for t in _DREIZEHN.finditer(text)] + _zehnstellige(_ZEHN, text)
-    roh += [z for zeile in zeilen for z in _zehnstellige(_ZEHN_GESTOERT, zeile)]
+    roh = [t[0] for t in _DREIZEHN.finditer(text)] + [t[1] for t in _ZEHN.finditer(text)]
+    roh += [t[1] for zeile in zeilen for t in _ZEHN_GESTOERT.finditer(zeile)]
     roh += [z for zeile in zeilen if _ALLEIN.fullmatch(z := zeile.strip())]
-    return set(filter(None, (isbn13(re.sub(r"[^\dXx]", "", z)) for z in roh)))
+    return set(filter(None, (isbn13(z) for z in map(_nur_ziffern, roh) if not _angefangene(z))))
 
 
 def halbe_isbn(zeilen: Sequence[str]) -> bool:
     """Eine Zeile nennt „ISBN“ und viele Ziffern, ergibt aber keine Nummer: Da steht eine, die sich
-    nicht lesen ließ."""
+    nicht lesen ließ. Ebenso eine allein stehende, nach zehn Stellen abgeschnittene 13-stellige."""
     zeilen = _bereinigt(zeilen)
     for n, zeile in enumerate(zeilen):
-        if not (wort := re.search(_WORT, zeile)) or isbns_im_text([zeile]):
+        if wort := re.search(_WORT, zeile):
+            rest = zeile[wort.end():]
+        elif _ALLEIN.fullmatch(zeile.strip()) and _angefangene(_nur_ziffern(zeile)):
+            rest = zeile
+        else:
             continue
-        ziffern = sum(len(_AEHNLICH.findall(teil))
-                      for teil in zeile[wort.end():].split() if re.search(r"\d", teil))
+        if isbns_im_text([zeile]):
+            continue
+        ziffern = sum(len(_AEHNLICH.findall(teil)) for teil in rest.split() if re.search(r"\d", teil))
         # Geht die Nummer in der nächsten Zeile weiter, ist sie nicht halb
         weiter = isbns_im_text(zeilen[n:n + 2]) - isbns_im_text(zeilen[n + 1:n + 2])
         if ziffern >= _HALB and not weiter:
@@ -132,18 +143,29 @@ def nur_nummern(texte: Sequence[str]) -> str:
 
 
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
-    """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
-    from rapidocr_onnxruntime import RapidOCR
-    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+    """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`. Gerechnet wird auf dem ersten Weg aus `ocr_wege`,
+    der geht (rechenwege.py); ohne Angabe mit onnxruntime."""
 
-    leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1)
-    # Die Zeilen im kleineren Bild suchen, gelesen wird im großen. Die Einstellung `det_limit_side_len`
-    # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
-    suche = leser.text_det
-    suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
+    def baue(weg: str):
+        from rapidocr_onnxruntime import RapidOCR
+        from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+        leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1)
+        # Die Zeilen im kleineren Bild suchen, gelesen wird im großen. Die Einstellung `det_limit_side_len`
+        # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
+        suche = leser.text_det
+        suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
+        if weg == "openvino":
+            from .ocr_openvino import ersetze
+
+            ersetze(leser, konfig["faeden_ocr"])
+        return leser
+
+    wege = rechenwege.pruefe(konfig.get("ocr_wege", ["onnxruntime"]))
+    rechne = rechenwege.Rueckfall([(rechenwege.WEGE[weg], partial(baue, weg)) for weg in wege])
 
     def lies(grau: np.ndarray) -> list:
-        ergebnis = leser(np.dstack([grau] * 3))[0] or ()
+        ergebnis = rechne(np.dstack([grau] * 3))[0] or ()
         return [(ecken, text) for ecken, text, *_ in ergebnis]
 
     return lies
@@ -213,7 +235,11 @@ class Textleser:
     def abarbeiten(self) -> None:
         if (auftrag := self._auftrag) is not None:
             self._auftrag = None
-            self.lese(*auftrag)
+            try:
+                self.lese(*auftrag)
+            except Exception as fehler:  # der Faden darf nicht still enden: Das nächste Bild geht vielleicht wieder
+                self.leerlauf += 1  # ein vergeblicher Versuch, sonst käme dasselbe Bild ohne Ende
+                print(f"Texterkennung: Ein Bild ließ sich nicht lesen ({type(fehler).__name__}).", flush=True)
 
     def _lauf(self) -> None:
         while not self._aus:

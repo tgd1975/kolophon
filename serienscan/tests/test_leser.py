@@ -70,6 +70,25 @@ def test_leser_liest_den_aufdruck_wenn_kein_strichcode_da_ist(konfig):
     assert gezaehlt == [ISBN]
 
 
+def test_scheitert_die_texterkennung_immer_hoert_es_beim_selben_bild_auf(konfig, capsys):
+    """Sonst liefe dieselbe Lesung ohne Ende und füllte die Ausgabe. Ein neues Bild wird wieder versucht."""
+    versuche = konfig["lesen"]["versuche_je_bild"]
+    gegeben = []
+
+    def kaputt(bild):
+        gegeben.append(1)
+        raise MemoryError
+
+    buch = bilder.mittig(bilder.aufdruck(TEXT))
+    anderes = bilder.kamerabild((bilder.aufdruck(TEXT_ANDERE), 600, 400), grund=150)  # deutlich anders
+    laeuft(konfig, kaputt, [buch] * 30)  # 3 s, kürzer als `erneut_sekunden`
+    assert len(gegeben) == versuche
+    gegeben.clear()
+    laeuft(konfig, kaputt, [buch] * 30 + [anderes] * 30)
+    assert len(gegeben) == 2 * versuche
+    assert "Ein Bild ließ sich nicht lesen (MemoryError)" in capsys.readouterr().out
+
+
 def test_leser_sagt_wenn_es_zu_dunkel_ist(konfig):
     _, leser = laeuft(konfig, Texterkennung(), [bilder.kamerabild(grund=10)] * 3)
     assert "dunkel" in leser.hinweis

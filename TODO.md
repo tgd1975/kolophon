@@ -27,7 +27,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-56 - **Steht das Werk fest und nur die Ausgabe ist offen, die gemeinsamen Angaben übernehmen** – [#101](https://github.com/tgd1975/kolophon/issues/101).
 - [ ] TD-57 - **Gewählte Ausgabe bis zum Scan als „wahrscheinlich“ zeigen** – [#102](https://github.com/tgd1975/kolophon/issues/102).
 - [ ] TD-58 - **Serien-Scan: Scan über die Reihenfolge im Regal zuordnen** – [#103](https://github.com/tgd1975/kolophon/issues/103).
-- [ ] TD-59 - **Serien-Scan: Texterkennung mit OpenVINO:** schneller und mit Rückfall – [#104](https://github.com/tgd1975/kolophon/issues/104).
 - [ ] TD-60 - **Serien-Scan: Ziffern neben einem unlesbaren Strichcode lesen:** Fehlbilder nur am eigenen Rechner aufheben – [#105](https://github.com/tgd1975/kolophon/issues/105).
 
 ## Betrieb ohne Chat
@@ -42,6 +41,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-59 - **Serien-Scan liest die gedruckte ISBN mit OpenVINO:** dieselben Ergebnisse mit weniger als der halben Rechenarbeit, fällt es aus, liest der bisherige Weg weiter – [#104](https://github.com/tgd1975/kolophon/issues/104). [2027-01-02]
 - [x] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern:** alter und neuer Platz mit beiden Rückenbildern, Fragen zur Wahl und „Doch zwei Bücher“, auch ohne Verbindung – [#78](https://github.com/tgd1975/kolophon/issues/78). [2027-01-02]
 - [x] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen:** ein Buch an einem anderen Platz derselben Wohnung wird umgestellt, und ein Fach lässt sich noch einmal fotografieren, ohne dass etwas doppelt wird – [#76](https://github.com/tgd1975/kolophon/issues/76). [2027-01-02]
 - [x] TD-67 - **Digitaler Zwilling, Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand werden bei jedem Lauf aufgehoben – [#111](https://github.com/tgd1975/kolophon/issues/111). [2027-01-02]

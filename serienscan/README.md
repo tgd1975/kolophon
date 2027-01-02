@@ -197,6 +197,19 @@ unscharf waren. Verlangt der Browser noch einen Klick für den Ton, steht oben �
 Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“, mit Regalplan „Anderes Fach“, den
 Bestand neu.
 
+## Womit die Texterkennung rechnet
+
+Die gedruckte ISBN liest das Programm mit OpenVINO; geht das nicht, mit onnxruntime, beides mit denselben Modellen.
+Die eingebaute Grafikeinheit wäre schneller, blieb beim Messen aber mehrmals hängen, auch ohne Fehlermeldung; deshalb
+rechnet nur der Prozessor. Fällt OpenVINO während des Scannens aus, übernimmt onnxruntime, bis zum Beenden. Welcher
+Weg liest, steht in der Ausgabe. Ändern oder abschalten lässt sich das mit `ocr_wege` in `config/serienscan.toml`. Mit
+OpenVINO belegt das Programm rund 700 MB Arbeitsspeicher, mit onnxruntime rund 270.
+
+Die übersetzten Modelle liegen in `~/.cache/kolophon/openvino` (oder unter `KOLOPHON_CACHE`); der Ordner darf jederzeit
+gelöscht werden, danach dauert der nächste Start einmal länger. Liest das Programm auf einmal keinen Aufdruck mehr,
+hilft ebenfalls, ihn zu löschen: Ein beschädigter Zwischenspeicher fällt OpenVINO nicht immer auf. Die Meldungen, die
+OpenVINO sonst beim Laden an Google Analytics schickt, sind abgeschaltet.
+
 ## Wie zugeordnet wird
 
 Die Regel steht in [`core/serienscan.py`](../core/src/kolophon_core/serienscan.py): Fachlogik, ohne Kamera und
@@ -291,7 +304,8 @@ Aufrufe anderer Webseiten weist sie ab.
 | opencv-python | Kamera, Strichcode, Bilder | Apache-2.0; bringt unter anderem FFmpeg (LGPL) mit |
 | zxing-cpp | Strichcode | Apache-2.0 |
 | rapidocr-onnxruntime | gedruckte ISBN; Modelle aus PaddleOCR | Apache-2.0 |
-| onnxruntime | rechnet die Modelle | MIT |
+| openvino, openvino-telemetry | rechnet die Modelle; Telemetrie abgeschaltet | Apache-2.0 |
+| onnxruntime | rechnet die Modelle, wenn OpenVINO nicht geht | MIT |
 | numpy | Bilddaten | BSD-3-Clause |
 | FastAPI, uvicorn | die Seite | MIT, BSD-3-Clause |
 

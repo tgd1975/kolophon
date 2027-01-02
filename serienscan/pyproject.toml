@@ -14,6 +14,9 @@ dependencies = [
     "opencv-python>=4.10,<5",
     "zxing-cpp>=2.2,<4",
     "rapidocr-onnxruntime>=1.4,<2",
+    "openvino>=2025.0,<2027",
+    # OPENVINO_TELEMETRY_OPTOUT wirkt ab 2026.5, nachgelesen in 2026.5.1; openvino selbst verlangt nur 2023.2.1
+    "openvino-telemetry>=2026.5.1",
 ]
 
 [project.scripts]

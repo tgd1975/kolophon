@@ -3,6 +3,7 @@ import cv2
 
 import bilder
 from nachgestellt import ISBN, TEXT, exemplar, warte
+from kolophon_serienscan import betrieb
 
 
 def test_eine_abgezogene_kamera_laesst_sich_neu_oeffnen(aufbau):
@@ -90,3 +91,34 @@ def test_der_aufdruck_kommt_ueber_den_eigenen_faden_an(aufbau):
     aufbau.betrieb._ocr = lambda bild: [([[10, 10], [200, 10], [200, 40], [10, 40]], TEXT)]
     aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     assert warte(lambda: aufbau.sitzung.ansicht()["meldungen"])[-1]["isbn"] == ISBN
+
+
+def test_weiter_scannen_laedt_die_texterkennung_nicht_noch_einmal(aufbau, monkeypatch):
+    """Nach einem Ausfall bliebe es sonst nicht beim zweiten Rechenweg, und jedes Mal dauerte das Laden."""
+    geladen, gelesen = [], []
+    monkeypatch.setattr(betrieb, "rapidocr", lambda konfig: geladen.append(konfig) or (
+        lambda bild: gelesen.append(bild.shape) or []))
+    aufbau.betrieb._ocr = None  # wie im Programm: erst beim ersten Bild
+    for _ in range(2):
+        gelesen.clear()
+        aufbau.betrieb.an()
+        warte(lambda: gelesen)
+        aufbau.betrieb.aus()
+    assert geladen == [aufbau.betrieb._konfig["lesen"]]  # samt `ocr_wege`
+
+
+def test_ein_bild_das_niemand_lesen_kann_beendet_das_lesen_nicht(aufbau, capsys):
+    """Scheitert auch der letzte Rechenweg, etwa weil der Speicher kurz voll ist, geht es mit dem nächsten
+    Bild weiter. Sonst läse bis zu „Weiter scannen“ niemand mehr einen Aufdruck, und die Seite sagte nichts."""
+    male = []
+
+    def einmal_kaputt(bild):
+        male.append(1)
+        if len(male) == 1:
+            raise MemoryError
+        return [([[10, 10], [200, 10], [200, 40], [10, 40]], TEXT)]
+
+    aufbau.betrieb._ocr = einmal_kaputt
+    aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
+    assert warte(lambda: aufbau.sitzung.ansicht()["meldungen"])[-1]["isbn"] == ISBN
+    assert "MemoryError" in capsys.readouterr().out

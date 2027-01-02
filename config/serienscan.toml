@@ -41,6 +41,10 @@ erneut_sekunden = 4.0       # danach nur noch so oft, solange das Buch liegen bl
 code_breite = [270, 900]    # so breit darf ein Strichcode sein
 faeden_opencv = 2
 faeden_ocr = 3
+# Womit die Texterkennung rechnet: der erste Weg, der geht; fällt er aus, der nächste. Beide lesen dieselben Modelle,
+# beide auf dem Prozessor. Die eingebaute Grafikeinheit wäre schneller, blieb beim Messen aber mehrmals hängen, auch
+# ohne Fehlermeldung
+ocr_wege = ["openvino", "onnxruntime"]
 ocr_seite = 1280            # so breit ist das Bild, in dem die Texterkennung Zeilen sucht; 1120 fand in den Probebildern noch alles, 960 nicht mehr
 
 [schaerfe]

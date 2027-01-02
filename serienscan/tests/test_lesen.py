@@ -8,7 +8,7 @@ import bilder
 from bilder import ANDERE, ISBN, ROT
 from nachgestellt import TEXT, TEXT_ANDERE, Texterkennung
 from kolophon_serienscan import strichcode
-from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
+from kolophon_serienscan.aufdruck import Textleser, halbe_isbn, isbns_im_text, rapidocr
 from kolophon_serienscan.strichcode import Strichcodeleser
 
 
@@ -126,6 +126,25 @@ def test_in_der_dreizehnstelligen_steckt_keine_zweite(zeile):
 @pytest.mark.parametrize("zeile", ["ISBN 978-3-000004-00-2", "978-3-000004-00-2", "ISBN 978-3-000004-0?-1"])
 def test_auch_aus_einer_falsch_gelesenen_dreizehnstelligen_wird_keine_zehnstellige(zeile):
     assert isbns_im_text([zeile]) == set()
+
+
+@pytest.mark.parametrize("zeile", [
+    "ISBN 978-3-00000-4", "ISBN978-3-00000-4", "ISBN 978 3 00000 4", "ISBN: 9783000004", "978-3-00000-4",
+    " 978–3–00000–4 ",
+])
+def test_eine_nach_zehn_ziffern_abgeschnittene_ist_keine_zehnstellige(zeile):
+    """Die Zeile bricht dort ab, wo die ersten zehn Ziffern zufällig eine gültige Prüfziffer haben."""
+    assert isbns_im_text(["Ein Verlag", zeile]) == set()
+    assert halbe_isbn(["Ein Verlag", zeile])  # da wird weitergelesen
+
+
+def test_eine_andere_nummer_allein_in_der_zeile_ist_keine_halbe():
+    """Sonst schöbe jede Bestellnummer das Zählen auf."""
+    assert not halbe_isbn(["Ein Verlag", "3-00-000000-4"])
+
+
+def test_die_abgeschnittene_gilt_auch_beim_lesen_nicht():
+    assert lese(["978-3-00000-4"], ["978-3-00000-4"]).isbn is None
 
 
 def test_eine_zehnstellige_mit_preis_dahinter_zaehlt_weiter():
@@ -292,9 +311,10 @@ def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
     assert leser.isbn == ISBN
 
 
-@pytest.mark.parametrize("seite", [640, 1280])
-def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
+@pytest.mark.parametrize("seite,weg", [(640, "onnxruntime"), (1280, "onnxruntime"), (640, "openvino")])
+def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, tmp_path, seite, weg):
     """Die Bibliothek übergeht ihre eigene Einstellung dafür."""
+    monkeypatch.setenv("KOLOPHON_CACHE", str(tmp_path))
     from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
 
     breiten, vorbereiten = [], DetPreProcess.__call__
@@ -305,7 +325,8 @@ def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
         return ergebnis
 
     monkeypatch.setattr(DetPreProcess, "__call__", gemerkt)
-    rapidocr({"faeden_ocr": 2, "ocr_seite": seite})(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
+    ocr = rapidocr({"faeden_ocr": 2, "ocr_seite": seite, "ocr_wege": [weg]})
+    ocr(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
     assert breiten == [seite]
 
 
