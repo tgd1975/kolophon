@@ -56,6 +56,9 @@ class Sammlungen:
     def lies(self, isbn: str) -> None:
         self.aktiv.lies(isbn)
 
+    def liegt_noch(self, isbn: str) -> None:
+        self.aktiv.liegt_noch(isbn)
+
     def auswahl(self, isbns: frozenset[str], buch: object = None, ersetzt: frozenset[str] = frozenset()) -> None:
         self.aktiv.auswahl(isbns, buch, ersetzt)
 

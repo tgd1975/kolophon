@@ -19,7 +19,12 @@ from .zaehler import Zaehler
 
 class Leser:
     def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe,
-                 messung: Messung | None = None, *, wechsel: Buchwechsel):
+                 messung: Messung | None = None, *, wechsel: Buchwechsel, zuletzt: str | None = None):
+        """`zuletzt`: die ISBN, die ein Leser davor zuletzt gezählt hat und deren Buch noch daliegen
+        kann. Mit `wechsel` von damals zeigt sich, ob inzwischen etwas anderes zu sehen ist."""
+        self.zuletzt = zuletzt  # gilt, solange danach nichts anderes zu sehen war
+        self._vorher = zuletzt  # noch aus dem Lauf davor: Sie zählt nicht noch einmal
+        self.noch: str | None = None  # in diesem Bild: Das schon gezählte Buch liegt noch da
         self._wechsel = wechsel
         self._konfig, self._strichcode, self.text, self.schaerfe = konfig, strichcode, text, schaerfe
         self._zaehler = Zaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
@@ -61,7 +66,7 @@ class Leser:
         """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None. Dazu `heft`,
         `ueberholt`, `auswahl` und `ersetzt`."""
         beginn = time.perf_counter()
-        self.heft = self.ueberholt = self.auswahl = None
+        self.heft = self.ueberholt = self.auswahl = self.noch = None
         self._nummer += 1
         # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
         mitteln = self._nummer % self._konfig["grau_jedes"] != 0
@@ -129,12 +134,29 @@ class Leser:
             self.heft = self._hefte.nimm(jetzt, self._bewegt, self._zaehler.liegt is not None)
             if self.heft:
                 self._auswahl.anderes_buch()
+        neu = self._merke_zuletzt(isbn if neu else None)
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
         lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
         self.hinweis = self._sage(sicht, isbn, fund.kasten if lange else None)
         if self._messung:
             self._miss(fund, grau, isbn if neu else None, jetzt, time.perf_counter() - beginn)
         return isbn if neu else None
+
+    def _merke_zuletzt(self, gezaehlt: str | None) -> bool:
+        """Zurück: ob wirklich ein Buch zu zählen ist."""
+        vorher = self._vorher
+        if vorher and (gezaehlt == vorher or self.auswahl and vorher in self.auswahl):
+            self.noch, self.auswahl, self._vorher = vorher, None, None
+            return False
+        if gezaehlt:
+            self.zuletzt, self._vorher = gezaehlt, None
+        elif self.auswahl or self.heft:
+            self._nichts_mehr_davon()
+        return bool(gezaehlt)
+
+    def _nichts_mehr_davon(self) -> None:
+        """Etwas anderes ist zu sehen: Dieselbe ISBN ist danach ein neues Buch."""
+        self.zuletzt = self._vorher = None
 
     def _pruefe_wechsel(self, befund) -> None:
         """Eine neue Lesung: ob sie ein anderes Buch zeigt, und welche Nummern dazu gehören."""
@@ -147,6 +169,8 @@ class Leser:
             anderes = self._wechsel.nummer(um, bewegt, winzig)
         else:
             anderes = self._wechsel.nichts(um, bewegt, winzig, self._zeigt_leer)
+            if anderes:
+                self._nichts_mehr_davon()
         if anderes:
             self._auswahl.anderes_buch()
         self._auswahl.gedruckt(befund.nummern, um, bewegt)

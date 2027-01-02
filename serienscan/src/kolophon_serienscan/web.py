@@ -211,6 +211,7 @@ def create_app(sammlungen: Sammlungen, betrieb: Kamerabetrieb, konfig, *, port: 
     @app.post("/api/sammlung")
     def sammlung(wahl: _Sammlung):
         betrieb.aus()
+        betrieb.vergiss_zuletzt()
         sammlungen.wechsle(wahl.nummer)
         ruecken.cache_clear()
         sammlungen.aktiv.verbinde()
@@ -272,7 +273,7 @@ def create_app(sammlungen: Sammlungen, betrieb: Kamerabetrieb, konfig, *, port: 
 
     @app.post("/api/isbn")
     def isbn(w: _Isbn):
-        betrieb.beantwortet(sammlungen.aktiv.waehle_isbn(w.kennung, w.isbn))
+        betrieb.beantwortet(sammlungen.aktiv.waehle_isbn(w.kennung, w.isbn), w.isbn)
         return {}
 
     @app.post("/api/ausgabe")

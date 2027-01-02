@@ -271,7 +271,7 @@ class Aufbau:
         self.kamera = kamera or Kunstkamera([LEER])
         self.betrieb = Kamerabetrieb(
             konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [],
-            hefte=self.sitzung, fragen=self.sitzung)
+            hefte=self.sitzung, fragen=self.sitzung, noch=self.sitzung.liegt_noch)
         self.sammlungen = Sammlungen([self.sitzung], self.schlange)
         self.app = create_app(self.sammlungen, self.betrieb, konfig, port=8765, zufall=ZUFALL)
 

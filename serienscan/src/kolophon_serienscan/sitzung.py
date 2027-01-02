@@ -341,6 +341,15 @@ class Sitzung:
             self._ordne_ein(isbn, self._hier())
             self._doch_kein_heft(isbn)  # erst danach, damit bei einem Abbruch nichts verloren geht
 
+    def liegt_noch(self, isbn: str) -> None:
+        """Nach einem Neustart der Kamera: Das zuletzt gezählte Buch liegt noch da."""
+        with self._sperre:
+            if self.phase != "scannen":
+                return
+            self._auswahl_jetzt = None
+            offen = any(z["isbn"] == isbn for z in self._zweifel(self._kasten))
+            self._melde("schon", "Steht schon bei den offenen Fragen" if offen else "Schon gescannt", isbn)
+
     # Mehrere ISBN an einem Buch
 
     def auswahl(self, isbns: frozenset[str], buch: object = None,

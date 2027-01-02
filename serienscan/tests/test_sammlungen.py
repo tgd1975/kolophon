@@ -160,7 +160,7 @@ def seite(zwei, konfig):
 
     betrieb = Kamerabetrieb(
         konfig, lambda: Kunstkamera([nachgestellt.LEER]), zwei.schlange, zwei.sammlungen.lies,
-        ocr=lambda bild: [], hefte=zwei.sammlungen, fragen=zwei.sammlungen)
+        ocr=lambda bild: [], hefte=zwei.sammlungen, fragen=zwei.sammlungen, noch=zwei.sammlungen.liegt_noch)
     app = create_app(zwei.sammlungen, betrieb, konfig, port=8765, zufall=ZUFALL)
     client = TestClient(app, base_url=ADRESSE)
     client.get(f"/start?zufall={ZUFALL}")

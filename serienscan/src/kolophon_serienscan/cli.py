@@ -143,7 +143,8 @@ def _scanne(args, konfig: dict, server: list[Server], dateien: list[Path], steck
     sammlungen = Sammlungen(_sitzungen(server, schlange, nachschlagen), schlange)
     betrieb = Kamerabetrieb(
         konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sammlungen.lies,
-        hefte=sammlungen, fragen=sammlungen, miss=Messprotokoll(args.daten / "messung"),
+        hefte=sammlungen, fragen=sammlungen, noch=sammlungen.liegt_noch,
+        miss=Messprotokoll(args.daten / "messung"),
         leistung=Leistung(konfig["rechner"]["energieprofil"]))
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
