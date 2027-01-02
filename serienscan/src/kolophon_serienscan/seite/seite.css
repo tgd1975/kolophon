@@ -66,7 +66,9 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .treffer p { margin: 0 0 .3rem; overflow-wrap: anywhere; }
 .zaehler { font-size: 2rem; margin: 1rem 0 0; }
 .zaehler strong { font-size: 3.5rem; }
-.zweifel-zahl { font-size: 1.8rem; margin: .25rem 0; color: var(--frage); }
+button.zweifel-zahl { display: block; font-size: 1.8rem; font-weight: 600; margin: .5rem 0;
+  color: var(--frage); background: var(--frage-grund); border-color: var(--frage); }
+button.zweifel-zahl:hover, button.zweifel-zahl:focus-visible { border-color: var(--haupt); }
 .hefte-zahl { font-size: 1.4rem; margin: .25rem 0; color: var(--ohne); }
 .liste { padding-left: 1.2rem; margin: .25rem 0; }
 .liste button { margin: .2rem 0; }
@@ -74,6 +76,12 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .frage { border: 2px solid var(--frage); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem 1rem; margin-bottom: 1rem; }
 .frage h3 { margin: .25rem 0; font-size: 1.3rem; }
+.wahl-isbn { display: flex; flex-direction: column; gap: .6rem; margin: .75rem 0 .25rem; }
+button.isbn { display: flex; gap: 1rem; align-items: center; text-align: left; overflow-wrap: anywhere; }
+button.isbn span { display: block; min-width: 0; }
+button.isbn .gescannt { color: var(--gut); font-weight: 700; }
+button.isbn kbd { font: 700 2rem/1 system-ui, sans-serif; border: 2px solid var(--rand); border-radius: .4rem;
+  padding: .35rem .7rem; }
 .heft { border: 2px solid var(--ohne); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .heft h3 { margin: .25rem 0; font-size: 1.3rem; }

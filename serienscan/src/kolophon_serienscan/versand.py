@@ -76,7 +76,10 @@ class Versand:
         alle = self.schlange.offen()
         hier = alle if self.info is None else self.offen()
         senden = sum(bool(e["ereignis"]) for e in hier)
-        return {"wartend": senden, "zweifel": len(hier) - senden, "fremd": len(alle) - len(hier)}
+        rest = {"wartend": senden, "zweifel": len(hier) - senden, "fremd": len(alle) - len(hier)}
+        if auswahl := sum(not e["ereignis"] and bool(e.get("isbns")) for e in hier):
+            rest["auswahl"] = auswahl  # sie zählen bei den Zweifeln mit
+        return rest
 
     # Senden
 

@@ -1,7 +1,8 @@
 """Die gedruckte ISBN: Texterkennung am eigenen Rechner, nebenher, solange kein Strichcode da ist.
 
-Es gilt nur, was zweimal gleich gelesen wurde und eine richtige Prüfziffer hat. Stehen zwei
-verschiedene im Bild, bleibt es offen. Steht neben einer eine halb gelesene, wird erst noch einige
+Es gilt nur, was zweimal gleich gelesen wurde und eine richtige Prüfziffer hat. Nennt sich eine von
+mehreren ausdrücklich die einer anderen Ausgabe (beschriftung.py), fällt sie weg. Stehen danach noch
+mehrere verschiedene im Bild, wird gefragt. Steht neben einer eine halb gelesene, wird erst noch einige
 Male gelesen. Bestätigt wird am ganzen Bild: Auf derselben Seite stehen oft die ISBN der
 Originalausgabe und die des Taschenbuchs.
 """
@@ -15,6 +16,8 @@ from typing import NamedTuple
 import numpy as np
 from kolophon_core.hefte import Kennzeichen, kennzeichen_im_text
 from kolophon_core.isbn import isbn13
+
+from .beschriftung import isbns_dieser_ausgabe
 
 _TRENNER = r"[-‐-―·.: ]{0,3}"
 _DREIZEHN = re.compile(rf"(?<!\d)9{_TRENNER}7{_TRENNER}[89](?:{_TRENNER}\d){{10}}(?!\d)")
@@ -85,11 +88,13 @@ def halbe_isbn(zeilen: Sequence[str]) -> bool:
 
 
 class Befund(NamedTuple):
-    """Was die letzte Lesung für ein Heft ohne ISBN ergab; `hefte` zählt mit."""
+    """Was die letzte Lesung ergab; `hefte` und `auswahl` zählen mit."""
 
     nummer: int = 0  # der Lesung, fortlaufend
     isbn: bool = False  # eine ISBN stand im Bild: Dann zählt nur sie
     kennzeichen: Kennzeichen | None = None
+    nummern: frozenset[str] = frozenset()  # die ISBN der Lesung, ohne die anderer Ausgaben
+    merkmal: tuple | None = None  # was `gib` zum Bild mitgegeben hat
 
 
 class Lesung(NamedTuple):
@@ -146,7 +151,8 @@ def rapidocr(konfig) -> Callable[[np.ndarray], list]:
 
 class Textleser:
     """`gib` reicht ein Bild an den eigenen Faden; `isbn` steht erst nach `gleiche` gleichen Lesungen
-    und fällt nach `leere` Lesungen ohne eine.
+    und fällt nach `leere` Lesungen ohne eine. `menge` sind die mehreren Nummern der letzten Lesung,
+    `mehrere` dieselben, sobald sie `gleiche` Male hintereinander da waren.
 
     Zu jedem Bild darf derselbe Ausschnitt im Grünkanal kommen. Er ist dran, wenn die Lesung davor im
     anderen Kanal nichts brachte (`gruen`): Zarte rote Schrift hat im Rotkanal kaum Kontrast.
@@ -168,6 +174,9 @@ class Textleser:
         self.isbn: str | None = None
         self.befund = Befund()
         self.zwei = False  # zwei verschiedene im letzten Bild
+        self.menge: frozenset[str] = frozenset()
+        self.mehrere: frozenset[str] = frozenset()
+        self._menge_male = 0
         self.leerlauf = 0  # vergebliche Versuche am selben ruhigen Bild
         self._ort = None  # wo zuletzt etwas stand
         self._vorher: str | None = None
@@ -186,8 +195,9 @@ class Textleser:
         if self._faden:
             self._faden.join(5)
 
-    def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None) -> None:
-        self._auftrag = (bild, gruen, self._uhr())
+    def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None, merkmal: tuple | None = None) -> None:
+        """`merkmal` kommt mit dem Befund dieses Bilds zurück."""
+        self._auftrag = (bild, gruen, self._uhr(), merkmal)
         self._neu.set()
 
     def neues_bild(self) -> None:
@@ -197,6 +207,8 @@ class Textleser:
     def vergiss(self) -> None:
         self.isbn = self._vorher = self._ort = None
         self.zwei, self._male = False, 0
+        self.menge = self.mehrere = frozenset()
+        self._menge_male = 0
 
     def abarbeiten(self) -> None:
         if (auftrag := self._auftrag) is not None:
@@ -210,7 +222,8 @@ class Textleser:
             if not self._aus:
                 self.abarbeiten()
 
-    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None) -> None:
+    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None,
+             merkmal: tuple | None = None) -> None:
         beginn = self._uhr()
         war_gruen = self.gruen and gruen is not None
         if war_gruen:
@@ -220,14 +233,17 @@ class Textleser:
         l, o, r, u = self._ort or (0, 0, b, h)
         zeilen = self._ocr(bild[o:u, l:r])
         texte = [text for _, text in zeilen]
-        isbns, halb = isbns_im_text(texte), halbe_isbn(texte)
+        isbns, halb = isbns_dieser_ausgabe(texte, isbns_im_text), halbe_isbn(texte)
+        ausgeschlossen = len(isbns) < len(isbns_im_text(texte))
         self._halbe += halb
         halb = halb and self._halbe <= self._versuche
         da = bool(isbns) or halb  # Auch eine unlesbare ISBN heißt: kein Heft ohne ISBN
         kennzeichen = None if da else kennzeichen_im_text(_alte_ziffern(texte))
-        self.befund = Befund(self.befund.nummer + 1, da, kennzeichen)
+        self.befund = Befund(self.befund.nummer + 1, da, kennzeichen, frozenset(isbns), merkmal)
         self._halte_fest(beginn if gegeben is None else gegeben, beginn, texte, isbns, halb)
         zwei = len(isbns) > 1
+        menge = frozenset(isbns if zwei else ())
+        male = self._menge_male + 1 if menge and menge == self.menge else int(zwei)
         if zwei:
             self.vergiss()
         elif halb and (self.isbn is None or isbns - {self.isbn}):
@@ -235,7 +251,8 @@ class Textleser:
             isbns = set()
         if gruen is not None:
             self.gruen = war_gruen != (not isbns and not kennzeichen)
-        self.zwei = zwei
+        self.zwei, self.menge, self._menge_male = zwei, menge, male
+        self.mehrere = menge if male >= self._gleiche else frozenset()
         if zwei:
             return
         if not isbns:
@@ -253,7 +270,9 @@ class Textleser:
             self.isbn = isbn
         elif self.isbn != isbn:
             self.isbn = None
-        self._ort = self._zeile(zeilen, {isbn}, (l, o), (b, h)) if self.isbn == isbn else None
+        # Nach einem Ausschluss bleibt es beim ganzen Bild: Im Ausschnitt fehlte die Beschriftung
+        genuegt = self.isbn == isbn and not ausgeschlossen
+        self._ort = self._zeile(zeilen, {isbn}, (l, o), (b, h)) if genuegt else None
 
     def _halte_fest(self, gegeben: float, beginn: float, texte: list[str], isbns: set[str], halb: bool) -> None:
         try:
