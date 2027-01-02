@@ -28,7 +28,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-56 - **Steht das Werk fest und nur die Ausgabe ist offen, die gemeinsamen Angaben übernehmen** – [#101](https://github.com/tgd1975/kolophon/issues/101).
 - [ ] TD-57 - **Gewählte Ausgabe bis zum Scan als „wahrscheinlich“ zeigen** – [#102](https://github.com/tgd1975/kolophon/issues/102).
 - [ ] TD-58 - **Serien-Scan: Scan über die Reihenfolge im Regal zuordnen** – [#103](https://github.com/tgd1975/kolophon/issues/103).
-- [ ] TD-59 - **Serien-Scan: Texterkennung mit OpenVINO:** schneller und mit Rückfall – [#104](https://github.com/tgd1975/kolophon/issues/104).
 - [ ] TD-60 - **Serien-Scan: Ziffern neben einem unlesbaren Strichcode lesen:** Fehlbilder nur am eigenen Rechner aufheben – [#105](https://github.com/tgd1975/kolophon/issues/105).
 - [ ] TD-61 - **Serien-Scan im Karton: Schärfe einmal einstellen, dann fest lassen** – [#106](https://github.com/tgd1975/kolophon/issues/106).
 
@@ -39,6 +38,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-59 - **Serien-Scan liest die gedruckte ISBN mit OpenVINO:** dieselben Ergebnisse mit weniger als der halben Rechenarbeit, fällt es aus, liest der bisherige Weg weiter – [#104](https://github.com/tgd1975/kolophon/issues/104). [2027-01-02]
 - [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-62 - **Scan-Karton: Fensterkante schräg in Anleitung und Zeichnung**, damit kein Schatten auf dem Strichcode liegt – [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
