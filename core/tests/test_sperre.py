@@ -618,6 +618,7 @@ def _urteil(getroffen, empfangen):
     (1.5, 1.6, True),   # vor dem Zuordnen
     (1.5, 2.5, True),   # ohne Verbindung getroffen, erst danach angekommen
     (2.5, 2.6, False),  # danach entschieden
+    (2.5, 1.5, True),   # die Uhr des Geräts geht vor
 ])
 def test_erst_eine_entscheidung_nach_dem_zuordnen_hebt_die_sperre_auf(getroffen, empfangen, offen):
     offene = neu_zu_entscheiden([_urteil(getroffen, empfangen)], {"vormerkung-1": ZUGEORDNET})
