@@ -41,6 +41,7 @@ SOLL = {
         None,
         {"200": BILDTYPEN, "404": "NichtGefunden"},
     ),
+    ("get", "/v1/shelves"): ([], None, {"200": "Regale"}),
     ("get", "/v1/verkauf/vorschlaege"): (
         [("ab", "query", False, None), LIMIT],
         None,

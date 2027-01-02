@@ -17,6 +17,7 @@ _MELDUNGEN = {
     "zweck_falsch": "Das passt nicht zum Zweck der Sammlung.",
     "vorgemerkt": "Dieses Buch ist vorgemerkt.",
     "isbn_ungueltig": "Die Prüfziffer der ISBN stimmt nicht.",
+    "plan_widerspruechlich": "Der Regalplan widerspricht sich.",
     "sammlung_falsch": "Das Ereignis gehört zu einer anderen Sammlung.",
     "zeit_falsch": fehler.meldung("zeit_falsch"),
     "geraet_falsch": fehler.meldung("geraet_falsch"),
@@ -108,6 +109,8 @@ def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt,
     isbn = _isbn(art, daten)
     if isbn is not None and not fachlogik.isbn_gueltig(isbn):
         return "isbn_ungueltig"
+    if art == "regal_beschrieben" and not fachlogik.plan_stimmig(daten):
+        return "plan_widerspruechlich"
     if wer.sammlung.zweck == "aufloesen" and art in _VERKAUFSARTEN:
         return _sperre(dienste, wer, ereignis, lage())
     return None

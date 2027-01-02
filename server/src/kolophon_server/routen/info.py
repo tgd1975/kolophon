@@ -11,7 +11,7 @@ router = APIRouter()
 @router.get("/v1/info")
 def info(request: Request, wer: Zugang = Depends(zugang)):
     dienste = request.app.state.dienste
-    faehigkeiten = ["captures", "results", "changes", "events", "images"]
+    faehigkeiten = ["captures", "results", "changes", "events", "images", "shelves"]
     if wer.sammlung.zweck == "aufloesen":
         faehigkeiten.append("verkauf")
     return {
