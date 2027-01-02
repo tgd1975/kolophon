@@ -11,7 +11,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
 - [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
-- [ ] TD-63 - **Anfragen je Minute bei Mistral erhöhen:** im Admin-Bereich von Mistral unter API › Rate limits nachsehen, ob sich die Grenze des Schlüssels anheben lässt – erlaubt sind derzeit 18 Anfragen je Minute, ein Lauf könnte rund 30 brauchen. Ohne das geht alles, nur langsamer. *(Auswertung der Scans)*
 
 ## Phase 1 (lokal)
 
@@ -42,6 +41,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Erledigt
 
 - [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
+- [x] TD-63 - **Anfragen je Minute bei Mistral erhöhen:** entfällt – Mistral nennt zwar 18 je Minute, nahm in einer Messung aber 72 in zwei Minuten an, ohne eine abzulehnen. [2027-01-02]
 - [x] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen:** die Suche nimmt das Jahr, sonst den Verlag, K10plus ist dazugekommen, und was nichts Gelesenes unterscheidet, entscheidet ein Mensch – [#71](https://github.com/tgd1975/kolophon/issues/71). [2027-01-02]
 - [x] TD-43 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
 - [x] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen:** Regale von Hand anlegen, Fach antippen, mehrere Sammlungen, ein Befehl startet alles – [#69](https://github.com/tgd1975/kolophon/issues/69). [2027-01-02]

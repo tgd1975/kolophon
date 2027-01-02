@@ -18,10 +18,11 @@ tageslimit_usd = inf
 # erlaubt. Ein Aufruf dauert im Mittel rund 15 Sekunden, 8 zugleich sind also rund 30 je Minute.
 gleichzeitige_aufrufe = 8
 
-# Wie viele Anfragen je Minute der Anbieter annimmt, hängt vom Schlüssel ab, von 18 bis mindestens 65.
-# Sind es zu viele (HTTP 429), warten alle Aufrufe gemeinsam, zuerst 5 Sekunden, dann jedes Mal doppelt
-# so lang bis höchstens 40, und fragen noch einmal. Kommt so viele Sekunden lang kein einziger durch,
-# gilt das Modell als nicht erreichbar, und der Rest wartet auf den nächsten Lauf. Von 0 bis 900.
+# Mistral nennt je nach Schlüssel eine Grenze, etwa 18 Anfragen je Minute. Gemessen am 2.1.2027 nahm es
+# trotzdem 72 in zwei Minuten an, ohne eine abzulehnen. Sind es doch einmal zu viele (HTTP 429), warten
+# alle Aufrufe gemeinsam, zuerst 5 Sekunden, dann jedes Mal doppelt so lang bis höchstens 40, und fragen
+# noch einmal. Kommt so viele Sekunden lang kein einziger durch, gilt das Modell als nicht erreichbar,
+# und der Rest wartet auf den nächsten Lauf. Von 0 bis 900.
 zu_viele_anfragen_geduld_sekunden = 180
 
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
