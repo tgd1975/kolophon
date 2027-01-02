@@ -222,3 +222,28 @@ def test_gewartet_wird_auf_den_pruefstand_nie_auf_ein_warten():
 def test_der_zeitpunkt_ist_der_juengere():
     (grund,) = _gruende(_buch("alt", gruende=[VORGEMERKT], minuten=9), _neu())["neu"]
     assert grund.zeitpunkt == T + timedelta(minutes=9)
+
+
+# --- Paare, die „Umgestellt oder doppelt“ für die Sperre als gleich führt
+
+
+def test_ein_gleich_gefuehrtes_paar_wird_gesperrt_auch_ohne_scan_und_isbn():
+    buecher = _bestand(
+        [_buch("alt", gruende=[VORGEMERKT], isbn=None), _neu(isbn=None)], vom_scan=())
+    assert zweitexemplar_gruende(buecher) == {}
+    (grund,) = zweitexemplar_gruende(buecher, [("neu", "alt")])["neu"]
+    assert grund.ausloeser == "persoenlich/zweitexemplar/alt" and grund.beleg
+    # Die Reihenfolge im Paar sagt nichts
+    assert list(zweitexemplar_gruende(buecher, [("alt", "neu")])) == ["neu"]
+    assert zweitexemplar_gruende(buecher, [("neu", "gibt-es-nicht")]) == {}
+
+
+def test_ein_gleich_gefuehrtes_paar_wartet_auf_die_pruefung_des_anderen():
+    buecher = _bestand([_buch("alt", offen=True, isbn=None), _neu(isbn=None)], vom_scan=())
+    assert wartende_zweitexemplare(buecher, [("neu", "alt")]) == {"neu"}
+
+
+def test_wer_nur_zurueckgestellt_ist_sperrt_kein_zweites():
+    alt = _buch("alt")
+    alt = replace(alt, angaben=replace(alt.angaben, zurueckgestellt=True))
+    assert _gruende(alt, _neu()) == {}

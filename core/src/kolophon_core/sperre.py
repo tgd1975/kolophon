@@ -19,6 +19,7 @@ from .vormerkung import (
 
 
 PRUEFUNG_AUSSTEHT = "Einordnung steht aus"
+WELCHES_OFFEN = "Vorgemerkt: Welches Buch gemeint ist, ist noch offen"
 # Was ein Mensch in diesen Feldern ändert, ändert nichts daran, was über das Buch bekannt ist
 _NICHT_AM_BUCH = frozenset(
     {"entscheidung", "vorgemerkt", "status", "standort", "paket", "angenommen", "freigegeben"})
@@ -39,6 +40,11 @@ class Sperrangaben:
     entscheidung: Entscheidung | None = None
     vorgemerkt_art: str = Art.UNBESTIMMT
     ankauf_gemeldet: bool = False  # ein Ankäufer hat ja oder nein gesagt
+    # Auslöser von Vormerkungen, die erst mit einer Sichtung zu diesem Buch kamen und noch niemand
+    # seither entschieden hat (`neu_zu_entscheiden`)
+    offene: frozenset[str] = frozenset()
+    # Zu diesem Buch oder einem anderen Kandidaten ist vorgemerkt, welches gemeint ist, ist offen
+    zurueckgestellt: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,6 +68,8 @@ def sperrgrund(angaben: Sperrangaben) -> str | None:
         return f"Entschieden: {entscheidung.art}"
     if not _unentschieden(angaben):
         return None
+    if angaben.zurueckgestellt:
+        return WELCHES_OFFEN
     arten = {g.art for g in angaben.gruende if not deckt(entscheidung, g.art)}
     if arten:
         return f"Vorgemerkt ({', '.join(sorted(arten))}), noch nicht entschieden"
@@ -95,7 +103,7 @@ def geltende_entscheidung(angaben: Sperrangaben) -> Entscheidungsart | None:
 def urteil_zum_grund(grund: Grund, angaben: Sperrangaben) -> Entscheidung | None:
     """Die Entscheidung, wenn sie diesen Grund trägt: was bei ihm in `besondere` steht."""
     entscheidung = angaben.entscheidung
-    if not deckt(entscheidung, grund.art):
+    if grund.ausloeser in angaben.offene or not deckt(entscheidung, grund.art):
         return None
     # Wer danach noch einmal vormerkt, hat noch etwas gesehen
     if grund.quelle == "hand" and grund.zeitpunkt >= entscheidung.zeitpunkt:
@@ -202,7 +210,26 @@ def will_doch_verkaufen(stand: Mapping[str, Angabe], *, seit: datetime | None) -
     return entscheidung is not None and entscheidung.art == Entscheidungsart.DOCH_VERKAUFEN
 
 
+def neu_zu_entscheiden(
+    ereignisse: Iterable[Ereignis], vorgemerkt: Mapping[str, datetime]
+) -> frozenset[str]:
+    """Die Auslöser aus `vorgemerkt`, zu denen seit dem Zuordnen niemand entschieden hat.
+
+    `vorgemerkt`: je Auslöser, wann die Sichtung zugeordnet wurde. „Seither“ heißt beim Server
+    angekommen und am Gerät getroffen: Was ohne Verbindung davor entschieden wurde, kannte die
+    Vormerkung bei diesem Buch nicht.
+    """
+    urteile = [
+        e for e in ereignisse
+        if e.feld == "entscheidung" and entscheidung_aus(e.wert, e.zeitpunkt)]
+    return frozenset(
+        ausloeser for ausloeser, um in vorgemerkt.items()
+        if not any(e.zeitpunkt > um and (e.empfangen or e.zeitpunkt) > um for e in urteile))
+
+
 def _unentschieden(angaben: Sperrangaben) -> bool:
+    if angaben.offene or angaben.zurueckgestellt:
+        return True
     return unentschieden(
         {g.art for g in angaben.gruende},
         angaben.vorgemerkt_um, angaben.vorgemerkt_art, angaben.entscheidung,
