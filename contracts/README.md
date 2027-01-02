@@ -100,7 +100,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 
 - **Jüngste gewinnt:** je Angabe die jüngste eines Menschen nach `zeitpunkt`, bei Gleichstand die größere Kennung. `ausgabe_bestaetigt` setzt alle Angaben der Ausgabe zu seinem Zeitpunkt; eine jüngere Korrektur gilt darüber.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt die Korrektur Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die Ausgabe `hand` nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer deren ISBN ist die gescannte. Steht nur das Werk fest („Werk und Ausgabe“), übernimmt sie dessen Angaben, außer die Korrektur nennt Titel oder Autor. Die gescannte ISBN bleibt stehen, außer ein Mensch nennt selbst eine ISBN: Dann steht diese in der Ausgabe `hand`. `isbn` auf `null` heißt: Das Buch hat keine.
-- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`), aber nur, wenn diese Ausgabe auch ohne sie belegt ist („Werk und Ausgabe“); sonst wirkt sie wie mit `null`, auch eine frühere. Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
+- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`), aber nur, wenn diese Ausgabe auch ohne jede Freigabe belegt ist („Werk und Ausgabe“); sonst wirkt sie wie mit `null`, auch eine frühere. Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
 - **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
 
@@ -236,10 +236,10 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
      fertige Aufnahme des Durchgangs (eine des ganzen Kastens für alle seine Fächer), Scans zählen nie,
    - außer bei Regel 3: wessen Rücken deutlich verschieden ist.
 
-   Wer nur wegen des Durchgangs oder des Rückens ausscheidet, zählt für die Sperre als das gleiche Buch („Zweites
-   Exemplar“). Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung: umgestellt. Sonst Frage. Ein Buch in einer
-   anderen Wohnung ist kein Kandidat. Ist die Sichtung älter als die letzte des Kandidaten, gehört sie zu ihm, stellt
-   aber nichts um und trennt nichts; das gilt auch in den Regeln 3, 6 und 8.
+   Wer nur wegen des Durchgangs, des Rückens oder einer Angabe aus Werk oder wahrscheinlicher Ausgabe ausscheidet, zählt
+   für die Sperre als das gleiche Buch („Zweites Exemplar“). Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung:
+   umgestellt. Sonst Frage. Ein Buch in einer anderen Wohnung ist kein Kandidat. Ist die Sichtung älter als die letzte
+   des Kandidaten, gehört sie zu ihm, stellt aber nichts um und trennt nichts; das gilt auch in den Regeln 3, 6 und 8.
 5. **Rückenvergleich** `passt` oder `unklar`. Fehlt an einem Platz das Rückenbild, etwa beim Scan, ist er `unklar`; das
    `null` beim Bild sagt, wo. Ergebnis und beide Bilder stehen dann fest; ein späteres Foto ändert den Hinweis nicht.
    Solange die Antwort des Modells fehlt, bleibt die Sichtung offen; ist der Aufruf aufgegeben (Regel 12), ist er
@@ -351,7 +351,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben. Ein Autor nur aus Initialen gilt als unbekannt.
   - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
   - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
-  - Was nur aus dem Werk oder einer wahrscheinlichen Ausgabe stammt („Werk und Ausgabe“), kann hier eine Übereinstimmung schaffen, aber keine aufheben: Ein falsches höbe sonst eine Sperre auf. Beim Suchen nach umgestellten Büchern zählt es wie jede Angabe.
+  - Was nur aus dem Werk oder einer wahrscheinlichen Ausgabe stammt („Werk und Ausgabe“), kann hier eine Übereinstimmung schaffen, aber keine aufheben, auch wenn es inzwischen in einer Ausgabe `hand` steht: Ein falsches höbe sonst eine Sperre auf. Beim Suchen nach umgestellten Büchern zählt es wie jede Angabe.
 - **Getrenntes Paar, Durchgang und Rücken:** Dafür gelten zusätzlich die Regeln 7 und 4 unter „Umgestellt oder doppelt“.
 - **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
 - **Ausnahme nach dem Entfernen alter Gründe:** Hält am Gegenstück nur noch die Entscheidung zu einem früheren Grund
