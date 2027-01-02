@@ -9,8 +9,9 @@ from collections.abc import Callable, Sequence
 
 Finde = Callable[[Sequence[str]], set[str]]  # die ISBN in diesen Zeilen, als ISBN-13
 
-# Die Texterkennung liest in Wörtern o als Null und l als Eins: „E-B00k“
-_NULL = re.compile(r"(?<=[^\W\d_])0+(?=[^\W\d_])")
+# Die Texterkennung liest in Wörtern o als Null und l als Eins: „E-B00k“, „0riginalausgabe“. Nach einem
+# Strich ist die Null die letzte Ziffer einer Nummer, an der das nächste Wort klebt
+_NULL = re.compile(r"(?<=[^\W\d_])0+(?=[^\W\d_])|(?<![\w\-‐-―])0(?=[^\W\d_]{3})")
 _EINS = re.compile(r"(?<=[a-zäöü])1(?=[a-zäöü])")
 _ZAHL = re.compile(r"\d(?:[\d\s\-‐-―.:]*[\dXx])?")
 _ANDERS = (  # eines davon sagt: eine andere Ausgabe

@@ -74,8 +74,8 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
      „schon gescannt“. Ein einzelner Strichcode zählt weiterhin sofort.
    - **Beim nächsten Buch gilt alles neu.** Erkannt wird es daran, dass sich etwas bewegt hat und danach das Bild
      deutlich andere Farben hat, der leere Karton zu sehen ist oder keine der bisher gesehenen Nummern mehr dasteht.
-     Nur zurechtgerückt gibt keine zweite Frage. Bei einem Buch mit drei ISBN kann deshalb die dritte, erst nach dem
-     Umdrehen gelesene, von selbst zählen.
+     Nur zurechtgerückt gibt keine zweite Frage. Bei einem Buch mit drei ISBN kann deshalb die dritte, erst nach
+     einer Bewegung gelesene, von selbst zählen.
    - **Gleich aussehende Bücher**, etwa zwei weiße Impressumseiten, die direkt getauscht werden, hält das Programm
      für eines, solange eine Nummer gleich bleibt: Dieselben Nummern geben keine zweite Frage und keinen Ton, und
      nach der Wahl zählt eine schon gesehene Nummer am nächsten Blatt nicht. Dazwischen den leeren Karton zeigen.

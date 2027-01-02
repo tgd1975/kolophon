@@ -31,7 +31,8 @@ def uebrig(*zeilen):
     f"ISBN {B} (E-Book) € 4,99",
     f"ISBN des Gesamtwerks: {B}", f"ISBN Gesamtwerk {B}", f"ISBN {B} (Gesamtwerk)",
     f"Gesamtwerk: ISBN-13: {B}",
-    f"ISBN {B} (E-B00k)", f"ISBN der Origina1ausgabe: {B}",  # wie die Texterkennung sie liest
+    f"ISBN {B} (E-B00k)", f"ISBN der Origina1ausgabe: {B}",
+    f"ISBN der 0riginalausgabe: {B}", f"0riginal-ISBN {B}", f"ISBN {B}eBook",  # wie die Texterkennung sie liest
 ])
 def test_in_derselben_zeile_faellt_die_andere_ausgabe_weg(zeile):
     assert isbns_im_text([zeile]) == {ANDERE}  # die Nummer wird gelesen
