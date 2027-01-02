@@ -3,13 +3,13 @@ import json
 import shutil
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import replace
 
 import pytest
 
 from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import cli, ids, konfiguration
+from kolophon_pipeline import cli, ids, ki, konfiguration
 from kolophon_pipeline.kataloge.netz import KatalogNichtErreichbar
 from kolophon_pipeline.modell import Antwort, ModellNichtErreichbar
 
@@ -171,6 +171,73 @@ def test_so_viele_zugleich_wie_eingestellt_und_nie_mehr(tmp_path, kasten_vorlage
     assert sorted(treffen) == [("ruecken_lesen", i) for i in range(gleichzeitig)]
     assert zaehler.hoechstens == gleichzeitig
     assert _staende(welt) == {"verarbeitet"}
+
+
+def test_eine_langsame_antwort_haelt_die_anderen_nicht_auf(tmp_path, kasten_vorlage):
+    """Früher behielt auch eine fertige Antwort ihren Platz, bis die langsame vor ihr da war."""
+    gleichzeitig = 3
+    welt = _welt(tmp_path, kasten_vorlage, gleichzeitig)
+    langsam = len(kasten_vorlage) + 2  # in `lesen`, gleich nach dem ersten, der allein läuft
+    genug_dahinter = []
+
+    def warte(nummer, anfrage):
+        if nummer == langsam:
+            with zaehler.sperre:
+                genug_dahinter.append(zaehler.sperre.wait_for(
+                    lambda: zaehler.begonnen >= langsam + 3 * gleichzeitig, WARTEN))
+
+    zaehler = Zaehlend(welt, warte)
+    welt.lauf()
+    assert genug_dahinter == [True] and zaehler.hoechstens <= gleichzeitig
+    assert _staende(welt) == {"verarbeitet"}
+
+
+class Schlange:
+    """Nur `der_reihe_nach`, mit erfundenen Dingen und immer brauchbaren Antworten."""
+
+    def __init__(self, ordner, kasten, gleichzeitig, warte=lambda nummer, anfrage: None):
+        antwort = (WURZEL / "contracts/beispiele/gueltig/ki/ruecken_lesen.json").read_text()
+        welt = Welt(ordner, kasten)
+        _stelle(welt, gleichzeitige_aufrufe=gleichzeitig)
+        welt.modell.frage = lambda anfrage: Antwort(antwort, 10, 10)
+        self.zaehler = Zaehlend(welt, warte)
+        self.ki, self.vorbereitet = welt.kontext().ki, 0
+
+    def frage(self, ding):
+        self.vorbereitet += 1
+        return ki.Frage("ruecken_lesen", ids.sha256(str(ding).encode()), ids.kennung("probe"), bild=b"x")
+
+
+def test_wann_nachgelegtes_drankommt_haengt_nicht_vom_tempo_ab(tmp_path, kleiner_kasten):
+    folgen = []
+    for dauer in (0, 0.02):
+        s = Schlange(tmp_path / str(dauer), kleiner_kasten, 2, lambda nummer, _: time.sleep(nummer % 3 * dauer))
+        reihe, folge = deque(range(30)), []
+        for ding, _ in s.ki.der_reihe_nach(reihe, s.frage):
+            folge.append(ding)
+            assert s.vorbereitet - len(folge) < 2 * ki.VORLAUF_JE_AUFRUF, "Jede Frage hält ein Bild im Speicher"
+            if type(ding) is int and ding % 3 == 0:
+                reihe.appendleft(f"noch einmal {ding}")
+        folgen.append(folge)
+    assert folgen[0] == folgen[1] and len(set(folgen[0])) == 40
+
+
+def test_was_keine_frage_hat_haelt_die_uebrigen_nicht_auf(tmp_path, kleiner_kasten):
+    """`lesen` legt jeden Fund nach der Antwort noch einmal vor, und meist ist nichts mehr zu fragen."""
+    vorlauf, da, fertig = 3 * ki.VORLAUF_JE_AUFRUF, [], set()
+
+    def warte(nummer, anfrage):
+        if nummer == 2 * vorlauf - 1:
+            with s.zaehler.sperre:
+                da.append(s.zaehler.sperre.wait_for(lambda: s.zaehler.begonnen >= nummer + 4, WARTEN))
+
+    s = Schlange(tmp_path, kleiner_kasten, 3, warte)
+    reihe = deque(range(40))
+    for ding, ergebnis in s.ki.der_reihe_nach(reihe, lambda d: None if d in fertig else s.frage(d)):
+        if ergebnis is not None:
+            fertig.add(ding)
+            reihe.appendleft(ding)
+    assert da == [True] and fertig == set(range(40)) and s.zaehler.hoechstens <= 3
 
 
 def test_ohne_brauchbare_antwort_geht_jeder_aufruf_allein_hinaus(tmp_path, kasten_vorlage):
@@ -364,8 +431,8 @@ def test_nach_einem_fehler_bleibt_was_unterwegs_war(tmp_path, kasten_vorlage):
 
     welt, zaehler, bisher = _abgebrochen(
         tmp_path, kasten_vorlage, RuntimeError("Abbruch"), warte, weiter.set)
-    assert zaehler.begonnen == 3
-    assert sum(_gueltige(welt).values()) == bisher + 3
+    assert zaehler.begonnen >= 3
+    assert sum(_gueltige(welt).values()) == bisher + zaehler.begonnen
     welt.lauf()
     assert _staende(welt) == {"verarbeitet"} and set(_gueltige(welt).values()) == {1}
 
@@ -391,8 +458,8 @@ def test_strg_c_wartet_nicht_auf_offene_aufrufe(tmp_path, kasten_vorlage):
         welt, zaehler, bisher = _abgebrochen(
             tmp_path, kasten_vorlage, KeyboardInterrupt(), warte, vorher)
         assert time.monotonic() - abbruch[0] < WARTEN / 2
-        assert zaehler.begonnen == 3
-        assert sum(_gueltige(welt).values()) == bisher + 2, "Was schon da war, bleibt"
+        assert zaehler.begonnen >= 3
+        assert sum(_gueltige(welt).values()) == bisher + zaehler.begonnen - 1, "Was schon da war, bleibt"
     finally:
         nie.set()
     welt.lauf()
@@ -412,11 +479,14 @@ def test_unbrauchbare_antwort_wird_auch_nebenher_einmal_wiederholt(tmp_path, kas
                 schlecht[sha] += 1
                 einmal = schlecht[sha] == 1
             unbrauchbar = anfrage.aufgabe == "ruecken_lesen" and sha in opfer and einmal
+            time.sleep(0 if unbrauchbar else 0.02)  # die Plätze sind belegt, wenn sie wiederholt wird
             return replace(antwort, inhalt="kein JSON") if unbrauchbar else antwort
 
         w.modell.frage = frage
+        zaehler = Zaehlend(w)
         w.lauf()
         assert any(z["versuch"] == 2 for z in w.zeilen("ki_antworten"))
+        assert zaehler.hoechstens == w.konfig.ki["gleichzeitige_aufrufe"], "Auch eine Wiederholung braucht einen Platz"
     assert _abzug(welten[1]) == _abzug(welten[0])
 
 
@@ -472,6 +542,28 @@ def test_startet_kein_thread_endet_der_lauf_mit_dem_fehler(tmp_path, kleiner_kas
     monkeypatch.undo()
     welt.lauf()
     assert _staende(welt) == {"verarbeitet"}
+
+
+def test_antworten_werden_laufend_geschrieben_aber_nicht_einzeln(tmp_path, kasten_vorlage):
+    """Fällt der Strom aus, soll wenig fehlen. Mit Spark dauert jedes Schreiben aber etwa eine Sekunde."""
+    geschrieben, je_schritt = [], {}
+
+    class Mitschreibend(Speicher):
+        def einfuegen(self, schema, tabelle, zeilen):
+            if tabelle == "ki_antworten":
+                geschrieben.append(len(zeilen))
+            super().einfuegen(schema, tabelle, zeilen)
+
+    def nach_schritt(name):
+        je_schritt[name] = geschrieben.copy()
+        geschrieben.clear()
+
+    welt = Welt(tmp_path, kasten_vorlage, speicher=Mitschreibend())
+    _stelle(welt, gleichzeitige_aufrufe=4)
+    welt.lege_ab()
+    welt.lauf(nach_schritt)
+    *volle, rest = je_schritt["lesen"]
+    assert len(volle) > 1 and set(volle) == {ki.SPUELEN_AB} and rest <= ki.SPUELEN_AB
 
 
 def test_ein_fremder_fehler_im_thread_verraet_nichts(tmp_path, kasten_vorlage, monkeypatch, capfd, caplog):
