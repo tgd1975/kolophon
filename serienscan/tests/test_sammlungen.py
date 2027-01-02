@@ -1,4 +1,6 @@
 """Mehrere Sammlungen mit je einem Geräteschlüssel: wählen, anzeigen, nie vermischen."""
+from pathlib import Path
+
 import pytest
 
 import nachgestellt
@@ -179,6 +181,20 @@ def test_der_schluessel_aus_der_umgebung_gilt_allein(tmp_path):
 
 def test_ohne_datei_nennt_die_meldung_die_uebliche(tmp_path):
     assert [p.name for p in einstellungen.schluesseldateien(None, {}, tmp_path)] == ["serienscan.token"]
+
+
+def test_ein_gefundener_schluessel_der_nicht_gilt_haelt_die_anderen_nicht_auf(capsys):
+    """Etwa der Schlüssel zum anderen Datenbestand, der im selben Ordner liegt."""
+    gut = fern("eins", "Bibliothek", "schluessel-eins")
+    anschluesse = [Anschluss("http://127.0.0.1:8000", "gilt-nicht", gut.sende),
+                   Anschluss("http://127.0.0.1:8000", gut.schluessel, gut.sende)]
+    dateien = [Path("serienscan-alt.token"), Path("serienscan.token")]
+    assert cli._gueltige(anschluesse, dateien, genannt=False) == anschluesse[1:]
+    assert "bleibt außen vor (serienscan-alt.token)" in capsys.readouterr().err
+    # Genannt oder ohne einen gültigen startet nichts
+    assert cli._gueltige(anschluesse, dateien, genannt=True) == []
+    assert cli._gueltige(anschluesse[:1], dateien[:1], genannt=False) == []
+    assert "Fehler: Der Geräteschlüssel gilt nicht" in capsys.readouterr().err
 
 
 def test_zwei_schluessel_derselben_sammlung_gelten_einmal(tmp_path, capsys):

@@ -88,17 +88,30 @@ def _eigener_rechner(adresse: str) -> bool:
     return teile.scheme == "http" and teile.hostname in ("127.0.0.1", "localhost") and bool(teile.port)
 
 
-def _pruefe(server: Server, datei: Path) -> bool:
-    """False: Dieser Schlüssel gilt nicht, dann startet nichts."""
-    try:
-        server.info()
-    except ServerFehler as fehler:
-        if fehler.status == 401:
-            print(f"Fehler: Der Geräteschlüssel gilt nicht ({datei}).", file=sys.stderr)
-            return False
-    except Exception:
-        print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
-    return True
+def _gueltige(server: list[Server], dateien: list[Path], genannt: bool) -> list[Server]:
+    """Die Anschlüsse, deren Schlüssel gilt; leer: Es startet nichts.
+
+    Ein genannter Schlüssel, der nicht gilt, hält alles auf. Von den selbst gefundenen wird er
+    übergangen, solange ein anderer gilt: Er kann zum anderen Datenbestand gehören.
+    """
+    gueltig, ungueltig = [], []
+    for stelle, (einer, datei) in enumerate(zip(server, dateien)):
+        try:
+            einer.info()
+        except ServerFehler as fehler:
+            if fehler.status == 401:
+                ungueltig.append(datei)
+                continue
+        except Exception:
+            print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
+            gueltig += server[stelle:]
+            break
+        gueltig.append(einer)
+    abbrechen = bool(ungueltig) and (genannt or not gueltig)
+    for datei in ungueltig:
+        print(f"Fehler: Der Geräteschlüssel gilt nicht ({datei})." if abbrechen else
+              f"Der Geräteschlüssel gilt nicht und bleibt außen vor ({datei}).", file=sys.stderr)
+    return [] if abbrechen else gueltig
 
 
 def _sitzungen(server: list[Server], schlange: Warteschlange, nachschlagen: Nachschlagen) -> list[Sitzung]:
@@ -119,7 +132,7 @@ def _sitzungen(server: list[Server], schlange: Warteschlange, nachschlagen: Nach
 
 def _scanne(args, konfig: dict, server: list[Server], dateien: list[Path], stecker: socket.socket) -> int:
     """Vom ersten Gespräch mit dem Server bis zum Ende der Seite."""
-    if not all(_pruefe(einer, datei) for einer, datei in zip(server, dateien)):
+    if not (server := _gueltige(server, dateien, bool(args.schluesseldatei))):
         return 1
     cv2.setNumThreads(konfig["lesen"]["faeden_opencv"])
     schlange = Warteschlange(args.daten)
