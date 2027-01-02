@@ -16,26 +16,12 @@
         "spalte": 1,
         "ebene": 1,
         "aufsatz": true,
-        "umriss": {
-          "foto": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "x": 0.05,
-          "y": 0.1,
-          "breite": 0.3,
-          "hoehe": 0.85
-        },
         "faecher": [
           {
             "boden": "OBEN"
           },
           {
-            "boden": "B1",
-            "umriss": {
-              "foto": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-              "x": 0.06,
-              "y": 0.2,
-              "breite": 0.28,
-              "hoehe": 0.12
-            }
+            "boden": "B1"
           },
           {
             "boden": "B2"

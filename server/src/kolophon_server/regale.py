@@ -6,10 +6,6 @@ from . import fachlogik
 from .dienste import Dienste
 
 
-def angenommene(dienste: Dienste, sammlung: str) -> list[dict]:
-    """Alle Ereignisse, aus denen der Plan folgt."""
-    return [e.inhalt for e in dienste.speicher.ereignisse(sammlung, fachlogik.REGAL_ARTEN)]
-
-
 def antwort(dienste: Dienste, sammlung: str) -> dict:
-    return {"regale": fachlogik.regalplan(angenommene(dienste, sammlung))}
+    angenommene = dienste.speicher.ereignisse(sammlung, fachlogik.REGAL_ARTEN)
+    return fachlogik.regalplan([e.inhalt for e in angenommene])

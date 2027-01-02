@@ -234,14 +234,12 @@ def test_ereignisse_und_sperre(welt, server):
 
 
 def test_regalplan(welt, server):
-    umriss = {"foto": "a" * 64, "x": 0.1, "y": 0.2, "breite": 0.7, "hoehe": 0.3}
-    regal = daten.regal_beschrieben(
-        daten.kennung("regal"), daten.regal_kasten() | {"umriss": umriss},
-        sammlung=welt.sammlung, zeitpunkt=FRUEHER)
+    regal = daten.regal_beschrieben(daten.kennung("regal"), sammlung=welt.sammlung, zeitpunkt=FRUEHER)
     antwort = server.post("/v1/events", json={"ereignisse": [regal]})
     assert antwort.json()["ergebnisse"][0]["ergebnis"] == "angenommen", antwort.text
-    assert hole(server, "/v1/shelves", "Regale")["regale"] == [
-        regal["daten"] | {"zeitpunkt": FRUEHER}]
+    assert hole(server, "/v1/shelves", "Regale") == {
+        "regale": [regal["daten"] | {"zeitpunkt": FRUEHER}],
+        "vergeben": [{"kasten": "R1-A", "boeden": ["B1", "OBEN"]}]}
 
 
 def test_fehler_der_tabellen_ohne_werte_im_protokoll(welt, server):

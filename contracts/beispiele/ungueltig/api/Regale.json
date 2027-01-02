@@ -12,26 +12,12 @@
           "spalte": 1,
           "ebene": 1,
           "aufsatz": true,
-          "umriss": {
-            "foto": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-            "x": 0.05,
-            "y": 0.1,
-            "breite": 0.3,
-            "hoehe": 0.85
-          },
           "faecher": [
             {
               "boden": "OBEN"
             },
             {
-              "boden": "B1",
-              "umriss": {
-                "foto": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-                "x": 0.06,
-                "y": 0.2,
-                "breite": 0.28,
-                "hoehe": 0.12
-              }
+              "boden": "B1"
             },
             {
               "boden": "B2"
@@ -69,6 +55,36 @@
         }
       ],
       "zeitpunkt": "2030-01-02T10:00:00Z"
+    }
+  ],
+  "vergeben": [
+    {
+      "kasten": "R1-A",
+      "boeden": [
+        "B1",
+        "B2",
+        "OBEN"
+      ]
+    },
+    {
+      "kasten": "R1-B",
+      "boeden": [
+        "B1",
+        "B2"
+      ]
+    },
+    {
+      "kasten": "R1-C",
+      "boeden": [
+        "B1",
+        "OBEN"
+      ]
+    },
+    {
+      "kasten": "R2-A",
+      "boeden": [
+        "B1"
+      ]
     }
   ]
 }

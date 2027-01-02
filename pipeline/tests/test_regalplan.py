@@ -3,7 +3,6 @@ import uuid
 
 REGAL = "00000000-0000-4000-8000-0000000000f1"
 KASTEN = {"kasten": "K01", "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False,
-          "umriss": {"foto": "a" * 64, "x": 0.1, "y": 0.2, "breite": 0.7, "hoehe": 0.3},
           "faecher": [{"boden": "OBEN"}, {"boden": "B1"}]}
 PLAN = {"regal": REGAL, "wohnung": "Nordwohnung", "zimmer": "Lesezimmer", "name": "Fensterregal",
         "kaesten": [KASTEN]}

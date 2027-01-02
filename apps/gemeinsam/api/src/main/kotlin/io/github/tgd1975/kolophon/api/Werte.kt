@@ -21,7 +21,7 @@ object Werte {
     )
     val GRUENDE_ENDGUELTIG = setOf(
         "schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig",
-        "plan_widerspruechlich", "kasten_vergeben",
+        "plan_widerspruechlich",
     )
     const val TEXT_MAX = 500
     const val LANGTEXT_MAX = 2000

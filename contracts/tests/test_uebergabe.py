@@ -57,10 +57,10 @@ def test_unbekanntes_ziel_ist_kein_ablehnungsgrund():
     assert not antwort(grund="unbekanntes_ziel")
 
 
-@pytest.mark.parametrize("grund", ["plan_widerspruechlich", "kasten_vergeben"])
-def test_ablehnung_eines_regalplans_ist_endgueltig(grund):
-    assert antwort(grund=grund)
-    assert grund in datei("api/schema.json")["$defs"]["EreignisGrundEndgueltig"]["enum"]
+def test_ablehnung_eines_regalplans_ist_endgueltig():
+    assert antwort(grund="plan_widerspruechlich")
+    # Ein Kasten in zwei Regalen ist kein Grund: Das jüngere bekommt ihn
+    assert not antwort(grund="kasten_vergeben")
 
 
 def test_verkaufsweg_ist_ein_status():
@@ -412,7 +412,7 @@ def test_vorlaeufige_und_endgueltige_ablehnung():
     endgueltig = set(defs["EreignisGrundEndgueltig"]["enum"])
     assert spaeter == {"zeit_falsch", "geraet_falsch", "sammlung_falsch"}
     assert endgueltig == {"schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig",
-                          "plan_widerspruechlich", "kasten_vergeben"}
+                          "plan_widerspruechlich"}
     for grund in spaeter | endgueltig:
         assert antwort(grund=grund)
 

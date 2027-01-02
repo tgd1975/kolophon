@@ -5,7 +5,7 @@ from itertools import permutations
 import pytest
 
 from kolophon_core.ereignisse import AppEreignis, Ereignisart
-from kolophon_core.regalplan import REGAL_ARTEN, ablehnungsgrund, kasten_vergeben, regalplan, stimmig
+from kolophon_core.regalplan import REGAL_ARTEN, regalplan, stimmig, vergebene_kennungen
 
 START = datetime(2030, 1, 1, tzinfo=UTC)
 
@@ -91,9 +91,6 @@ def test_ein_stimmiger_plan():
                          kasten("K2", "B", 2, faecher=("B1",)), kasten("K3", "C", 2, 2)))
 
 
-UMRISS = {"foto": "a" * 64, "x": 0.7, "y": 0.1, "breite": 0.3, "hoehe": 0.9}
-
-
 @pytest.mark.parametrize("kaesten", [
     [kasten("K1"), kasten("K1", "B", 2)],
     [kasten("K1"), kasten("K2", "A", 2)],
@@ -101,55 +98,37 @@ UMRISS = {"foto": "a" * 64, "x": 0.7, "y": 0.1, "breite": 0.3, "hoehe": 0.9}
     [kasten(faecher=("B1", "B1"))],
     [kasten(faecher=("B1", "OBEN"))],
     [kasten(faecher=("OBEN", "OBEN"))],
-    [kasten(umriss=UMRISS | {"breite": 0.4})],
-    [kasten(umriss=UMRISS | {"y": 0.2})],
-    [kasten() | {"faecher": [{"boden": "B1", "umriss": UMRISS | {"x": 0.8}}]}],
-], ids=["kennung", "buchstabe", "platz", "boden", "oben-unten", "oben-doppelt", "breite", "hoehe",
-        "fach"])
+], ids=["kennung", "buchstabe", "platz", "boden", "oben-unten", "oben-doppelt"])
 def test_widerspruechliches(kaesten):
     assert not stimmig(regal("r1", *kaesten))
 
 
-def test_ein_umriss_bis_an_den_rand_ist_stimmig():
-    # 0.7 + 0.3 und 0.1 + 0.9 sind als Gleitkommazahlen nicht genau 1
-    assert stimmig(regal("r1", kasten(umriss=UMRISS)))
-    assert stimmig(regal("r1", kasten(umriss=None)))
+def test_kaesten_bleiben_in_der_beschriebenen_reihenfolge():
+    assert kurz([ereignis(regal("r1", kasten("K2", "B", 2), kasten("K1")))]) == {"r1": ["K2", "K1"]}
 
 
-def test_kasten_eines_anderen_regals_ist_vergeben():
-    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0)]
-    assert kasten_vergeben(ereignis(regal("r2", kasten("K1")), "b", 1), bisher)
-    assert not kasten_vergeben(ereignis(regal("r2", kasten("K2")), "b", 1), bisher)
-    # Auch eine ältere Beschreibung eines anderen Regals nähme ihn nicht weg
-    assert kasten_vergeben(ereignis(regal("r2", kasten("K1")), "b", -1), bisher)
+def test_gibt_das_juengere_regal_den_kasten_frei_hat_ihn_wieder_das_aeltere():
+    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0), ereignis(regal("r2", kasten("K1")), "b", 1),
+              ereignis(regal("r3", kasten("K1")), "c", 2)]
+    assert kurz(bisher) == {"r1": [], "r2": [], "r3": ["K1"]}
+    assert kurz([*bisher, entfernt("r3", minuten=3)]) == {"r1": [], "r2": ["K1"]}
+    ohne = ereignis(regal("r3", kasten("K9")), "d", 3)
+    assert kurz([*bisher, ohne]) == {"r1": [], "r2": ["K1"], "r3": ["K9"]}
 
 
-def test_das_eigene_regal_darf_seine_kaesten_wieder_nennen():
-    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0)]
-    assert not kasten_vergeben(ereignis(regal("r1", kasten("K1")), "b", 1), bisher)
+def test_ohne_ereignisse_ist_nichts_vergeben():
+    assert vergebene_kennungen([]) == {}
 
 
-def test_nach_dem_entfernen_oder_umstellen_ist_der_kasten_frei():
-    erst = ereignis(regal("r1", kasten("K1")), "a", 0)
-    neu = ereignis(regal("r2", kasten("K1")), "c", 2)
-    assert not kasten_vergeben(neu, [erst, entfernt(minuten=1)])
-    assert not kasten_vergeben(neu, [erst, ereignis(regal("r1", kasten("K2")), "b", 1)])
-
-
-def test_eine_ueberholte_beschreibung_nimmt_niemandem_etwas_weg():
-    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0),
-              ereignis(regal("r2", kasten("K2")), "b", 5)]
-    assert not kasten_vergeben(ereignis(regal("r2", kasten("K1")), "c", 1), bisher)
-
-
-def test_entfernen_vergibt_nichts():
-    assert not kasten_vergeben(entfernt(minuten=1), [ereignis(regal(), "a", 0)])
-
-
-def test_grund_der_ablehnung():
-    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0)]
-    assert ablehnungsgrund(ereignis(regal("r2", kasten("K2")), "b", 1), bisher) is None
-    assert ablehnungsgrund(ereignis(regal("r2", kasten("K1")), "b", 1), bisher) == "kasten_vergeben"
-    widerspruch = regal("r2", kasten("K2"), kasten("K3"))
-    assert ablehnungsgrund(ereignis(widerspruch, "b", 1), bisher) == "plan_widerspruechlich"
-    assert ablehnungsgrund(entfernt(minuten=1), bisher) is None
+def test_vergeben_bleibt_auch_was_ueberholt_oder_entfernt_ist():
+    ereignisse = [
+        ereignis(regal("r1", kasten("K2", faecher=("OBEN", "B2", "B1")), kasten("K1", "B", 2)), "a", 0),
+        # Ein Boden und ein Kasten fallen weg, ein Boden kommt dazu
+        ereignis(regal("r1", kasten("K2", faecher=("B1", "B3"))), "b", 1),
+        ereignis(regal("r2", kasten("K3", faecher=("B1",))), "c", 2),
+        entfernt("r2", minuten=3),
+    ]
+    erwartet = {"K1": ("B1", "B2"), "K2": ("B1", "B2", "B3", "OBEN"), "K3": ("B1",)}
+    for reihenfolge in permutations(ereignisse):
+        vergeben = vergebene_kennungen(reihenfolge)
+        assert vergeben == erwartet and list(vergeben) == ["K1", "K2", "K3"]

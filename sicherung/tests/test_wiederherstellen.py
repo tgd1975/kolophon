@@ -363,7 +363,6 @@ def test_scheitert_das_schreiben_bleibt_keine_zwischendatei(tmp_path, monkeypatc
 def test_der_regalplan_kommt_mit(quelle, neu):
     """Er folgt aus den Ereignissen in der Datenbank (contracts/, „Regalplan“)."""
     kasten = {"kasten": "K01", "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False,
-              "umriss": {"foto": "a" * 64, "x": 0.1, "y": 0.2, "breite": 0.7, "hoehe": 0.3},
               "faecher": [{"boden": "OBEN"}, {"boden": "B1"}]}
     ereignis = {
         "kennung": "00000000-0000-4000-8000-0000000000f2",
@@ -379,4 +378,6 @@ def test_der_regalplan_kommt_mit(quelle, neu):
     zurueck(neu, quelle.sichere())
     angenommene = [json.loads(z["inhalt"]) for z in neu.datenbank.zeilen["ereignisse"]
                    if z["art"] in REGAL_ARTEN]
-    assert regalplan(angenommene) == [ereignis["daten"] | {"zeitpunkt": ereignis["zeitpunkt"]}]
+    assert regalplan(angenommene) == {
+        "regale": [ereignis["daten"] | {"zeitpunkt": ereignis["zeitpunkt"]}],
+        "vergeben": [{"kasten": "K01", "boeden": ["B1", "OBEN"]}]}

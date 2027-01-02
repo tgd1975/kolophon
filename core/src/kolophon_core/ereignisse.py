@@ -24,8 +24,8 @@ class Ereignisart(StrEnum):
     REGAL_ENTFERNT = "regal_entfernt"
 
 
-# Der Regalplan betrifft kein Buch
-_OHNE_BUCH = (Ereignisart.REGAL_BESCHRIEBEN, Ereignisart.REGAL_ENTFERNT)
+# Der Regalplan (`regalplan`) betrifft kein Buch
+REGAL_ARTEN = (Ereignisart.REGAL_BESCHRIEBEN, Ereignisart.REGAL_ENTFERNT)
 # Art: Name des Felds im Stand und Name des Werts in `daten`
 _FELDER = {
     Ereignisart.AUSGABE_BESTAETIGT: ("ausgabe", "ausgabe"),
@@ -167,7 +167,7 @@ def _gueltig(e: AppEreignis) -> bool:
     ):
         return False
     daten = e.daten
-    if e.art in _OHNE_BUCH:
+    if e.art in REGAL_ARTEN:
         return True  # was darin steht, prüft der Vertrag; `regalplan` rechnet damit
     if e.art == Ereignisart.FREIGEGEBEN:
         eintraege = daten.get("exemplare")
@@ -217,7 +217,7 @@ def _ziele(
 ) -> tuple[list[tuple[str, str | None]], bool]:
     """Betroffene Exemplare mit freigegebener Ausgabe, und ob das Ereignis offen bleibt."""
     daten = e.daten
-    if e.art in _OHNE_BUCH:
+    if e.art in REGAL_ARTEN:
         return [], False
     if e.art == Ereignisart.FREIGEGEBEN:
         return [(x["exemplar"], x["ausgabe"]) for x in daten["exemplare"]], False

@@ -59,7 +59,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 ```
 
 - **Vollständig:** Eine sichtbare Datei ist vollständig. Wie, entscheidet der Anschluss an den Speicher.
-- **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Je Sammlung höchstens ein Lauf zugleich; die Pipeline stellt das selbst sicher, in Databricks der Job. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht.
+- **Lauf:** Der Server stößt nach einem Abschluss und nach angenommenen Ereignissen einen Lauf an. Läuft schon einer, folgt genau ein weiterer. Je Sammlung höchstens ein Lauf zugleich; die Pipeline stellt das selbst sicher, in Databricks der Job. Einen schnellen Weg an der Pipeline vorbei gibt es in Phase 1 nicht; Ausnahme ist der Regalplan, den der Server selbst aus den angenommenen Ereignissen rechnet („Regalplan“).
 - **Fehlerhaftes:** Eine nicht verarbeitbare Datei verschiebt die Pipeline nach `abgelegt/` und läuft weiter. Sonst verschiebt und ändert sie in `eingang/` und `ereignisse/` nichts. Bei einer abgelegten Aufnahme meldet sie jedes ihrer Bilder als `foto` mit `fehlgeschlagen` und vermerkt, wenn die Abschlussdatei selbst unbrauchbar ist, in `abgelegt/aufnahme-<aufnahme>.json`, seit wann sie abgelegt ist. Eine Aufnahme, der ein Bild fehlt, ist nicht fehlerhaft: Sie wartet und bleibt liegen.
 - **Zurück:** Der Server liest nur die Schichten `technik` und `gold_verkauf` und `stand.json`. `daten` in `rueckmeldungen` und `aenderungen` ist das `daten` der Antwort.
 - **Stand:** Die Pipeline schreibt `stand.json` beim Anlegen der Sammlung, nach dem ersten Lauf, nach jedem Lauf mit Änderungen und wenn die Nummern nicht zu den Tabellen passen, immer zuletzt. `stand` ist `null`, solange nie ein Lauf war. `info` und die `stand`-Felder der Antworten kommen daraus; fehlt die Datei: 503. `results` und `changes` liefern nur Nummern bis `letzte_…`. `datenbestand` entsteht mit der Datei und bleibt. Ist `letzte_…` kleiner als das `since` der App, beginnt sie bei 0.
@@ -100,7 +100,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt die Korrektur Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die Ausgabe `hand` nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer deren ISBN ist die gescannte. Die gescannte ISBN bleibt stehen, außer ein Mensch nennt selbst eine ISBN: Dann steht diese in der Ausgabe `hand`. `isbn` auf `null` heißt: Das Buch hat keine.
 - **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
-- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich`, `kasten_vergeben` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
+- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
 
 ## Regalplan
 
@@ -116,17 +116,26 @@ wie er ist: Sein `kasten` und `boden` verweisen in den Plan.
   `ebene` von unten ab 1: Was daraufsteht, ist ein eigener Kasten in der nächsten Ebene. `aufsatz` sagt, dass der
   Kasten einen Aufsatz hat; dessen Fächer stehen in `faecher`.
 - **Fächer:** von oben nach unten, `boden` wie im Standort. `OBEN` ist, was obenauf steht.
-- **Umriss** (freiwillig): Rechteck in Anteilen eines Fotos; `foto` ist dessen SHA-256, wie bei `/v1/images/{hash}`.
 - **Widerspruch** (`plan_widerspruechlich`): im selben Regal zwei Kästen mit gleicher Kennung, gleichem Buchstaben
-  oder am selben Platz (`spalte`, `ebene`), im selben Kasten zwei Fächer mit gleichem `boden`, `OBEN` nicht an erster
-  Stelle, oder ein Umriss ragt aus dem Foto.
-- **Höchstens ein Regal je Kasten** (`kasten_vergeben`): Der Server lehnt eine Beschreibung ab, die gelten würde und
-  einen Kasten nennt, der gerade in einem anderen Regal steht. Zum Umstellen zuerst das alte Regal ohne den Kasten
-  senden (oder entfernen), dann das neue; beides darf in einem Stapel stehen. Treffen sich zwei Beschreibungen
-  trotzdem (zwei Geräte zugleich), steht der Kasten im Regal mit der jüngeren und fehlt im anderen.
-- **Lesen:** `GET /v1/shelves` rechnet aus den angenommenen Ereignissen, ohne die Pipeline. Der Plan ist damit sofort
-  sichtbar, auch in einer leeren Sammlung. `info.faehigkeiten` nennt dafür `shelves`.
+  oder am selben Platz (`spalte`, `ebene`), im selben Kasten zwei Fächer mit gleichem `boden`, oder `OBEN` nicht an
+  erster Stelle.
+- **Höchstens ein Regal je Kasten:** Nennen die geltenden Beschreibungen mehrerer Regale denselben `kasten`, steht er
+  im Regal mit der jüngsten und fehlt in den anderen. Gibt das jüngere Regal den Kasten frei, gilt wieder die jüngste
+  übrige Beschreibung, die ihn nennt. Zum Umstellen genügt damit ein Ereignis für das neue Regal, und die Reihenfolge
+  des Eintreffens ist gleich. Der Server lehnt deswegen nichts ab.
+- **Lesen:** `GET /v1/shelves` nennt die geltenden `regale` und unter `vergeben` jede je beschriebene Kastenkennung mit
+  allen je genannten Böden, auch aus überholten Beschreibungen und entfernten Regalen. `info.faehigkeiten` nennt dafür
+  `shelves`. Ein Backend, das die Ereignisse selbst auswertet, zeigt den Plan sofort nach der Annahme, ohne Pipeline
+  und auch in einer leeren Sammlung.
+- **Neue Kennungen** (Regel für Clients, der Server erzwingt sie nicht): Eine Kastenkennung ist je Sammlung eindeutig,
+  auch über mehrere Wohnungen. Ein neuer Kasten bekommt eine Kennung, ein neues Fach in seinem Kasten einen `boden`,
+  der weder in `vergeben` noch in den Standorten von Büchern (`changes`) noch in eigenen wartenden Eingaben vorkommt.
+  Einen bekannten Kasten wieder zu verwenden ist erlaubt, beim Umstellen oder wenn ein entferntes Regal neu entsteht;
+  `OBEN` heißt immer so.
 - **Pipeline:** Sie bewahrt die Ereignisse auf wie alle anderen und ändert daraus an keinem Buch etwas.
+- **`boden` und Plan:** Sie stimmen überein, wenn der `boden` vom Etikett oder aus der Eingabe kommt. Bei
+  Kastenaufnahmen ohne Etikett nummeriert die Pipeline bisher nur Reihen mit Büchern und kennt `OBEN` nicht: Leere
+  Fächer und Bücher obenauf verschieben dort die Nummern.
 
 ## Besondere Bücher und Sperre
 

@@ -6,13 +6,6 @@
       "ergebnis": "abgelehnt",
       "grund": "plan_widerspruechlich",
       "meldung": "Der Regalplan widerspricht sich."
-    },
-    {
-      "stelle": 1,
-      "kennung": "00000000-0000-4000-8000-000000000055",
-      "ergebnis": "abgelehnt",
-      "grund": "kasten_vergeben",
-      "meldung": "Ein Kasten gehört schon zu einem anderen Regal."
     }
   ]
 }

@@ -554,8 +554,7 @@
         "zweck_falsch",
         "vorgemerkt",
         "isbn_ungueltig",
-        "plan_widerspruechlich",
-        "kasten_vergeben"
+        "plan_widerspruechlich"
       ]
     },
     "EreignisGrundSpaeter": {
@@ -607,12 +606,29 @@
     "Regale": {
       "description": "Der geltende Regalplan der Sammlung",
       "type": "object",
-      "required": ["regale"],
+      "required": ["regale", "vergeben"],
       "properties": {
         "regale": {
           "description": "sortiert nach Wohnung, Zimmer, Name, Kennung; entfernte fehlen",
           "type": "array",
           "items": { "$ref": "#/$defs/Regal" }
+        },
+        "vergeben": {
+          "description": "jede je beschriebene Kastenkennung, auch aus überholten Beschreibungen und entfernten Regalen; sortiert nach Kennung",
+          "type": "array",
+          "items": { "$ref": "#/$defs/VergebenerKasten" }
+        }
+      }
+    },
+    "VergebenerKasten": {
+      "type": "object",
+      "required": ["kasten", "boeden"],
+      "properties": {
+        "kasten": { "$ref": "../gemeinsam.schema.json#/$defs/Code" },
+        "boeden": {
+          "description": "alle je für diesen Kasten genannten Böden, sortiert",
+          "type": "array",
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/Code" }
         }
       }
     },
