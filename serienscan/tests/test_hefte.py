@@ -9,7 +9,7 @@ from kolophon_core.hefte import Kennzeichen
 
 import bilder
 import nachgestellt
-from bilder import ISBN
+from bilder import ANDERE, ISBN
 from nachgestellt import TEXT, Fest, Strichcodes, Texterkennung, Welt, daten, kasten, kennung, warte
 from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
 from kolophon_serienscan.leser import Leser
@@ -458,16 +458,31 @@ def test_ein_beschaedigter_eintrag_verhindert_den_start_nicht(welt):
 
 
 # B7: nach dem Zuordnen werden die Zweifel neu verglichen
-def test_nach_dem_zuordnen_kennt_ein_zweifel_den_neuen_titel(welt):
+@pytest.mark.parametrize("n", [1, 3], ids=["ausgabe_gewaehlt", "nur_gelesen"])
+def test_nach_dem_zuordnen_kennt_ein_zweifel_den_neuen_titel(welt, n):
     neuer = "Die Uhr am Fluss"
     welt.katalog[ANDERE_FREMDE] = [{"titel": neuer, "autoren": ["Muster, Vera"], "sprache": "de"}]
     welt.lies(ANDERE_FREMDE)
     welt.nachschlagen_fertig()
     (z,) = welt.zweifel
     assert z["kandidaten"] == []
-    welt.sitzung.ordne_zu(reclam(welt, [{**SATZ, "titel": neuer}])["kennung"], kennung(1))
+    welt.sitzung.ordne_zu(reclam(welt, [{**SATZ, "titel": neuer}])["kennung"], kennung(n))
     (z,) = welt.zweifel
-    assert [b["exemplar"] for b in z["kandidaten"]] == [kennung(1)]
+    assert [b["exemplar"] for b in z["kandidaten"]] == [kennung(n)]
+    assert kennung(n) not in [b["exemplar"] for b in z["weitere"]]
+
+
+@pytest.mark.parametrize(("n", "isbn"), [(1, ISBN), (2, ANDERE)], ids=["gewaehlt", "vorschlag"])
+def test_ein_zugeordnetes_heft_hat_die_isbn_der_falschen_ausgabe_nicht_mehr(welt, n, isbn):
+    """Sonst bekäme das Heft den Scan des Buchs, dem diese ISBN wirklich gehört."""
+    welt.sitzung.ordne_zu(reclam(welt)["kennung"], kennung(n))
+    welt.sende()
+    for w in (welt, Welt(welt.ordner, welt.fern).start()):
+        w.lies(isbn)
+        w.nachschlagen_fertig()
+        (z,) = w.zweifel
+        assert z["isbn"] == isbn and z["kandidaten"] == [] and z["neu"]
+    assert all(e["art"] != "isbn_gescannt" for e in welt.sende())
 
 
 def test_ein_zugeordnetes_buch_steht_nicht_mehr_zur_wahl(welt):

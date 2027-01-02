@@ -23,7 +23,7 @@ class Regalbuch:
     """Ein Exemplar, wie es laut Bestand im Regal steht."""
 
     buch: Buch
-    isbns: frozenset[str]  # die geltende und die gescannte
+    isbns: frozenset[str]  # die geltende, die gescannte und die einer von Hand widerlegten Ausgabe
     angaben: Sperrangaben  # mit allen Gründen
     kasten: str
     boden: str | None

@@ -1,7 +1,9 @@
 """Vom Rücken, aus dem Katalog, von den Seiten und aus der Einordnung: was davon gilt."""
 from datetime import datetime, timezone
 
-from kolophon_core.ki_angaben import SEITEN, ki_angaben, seiten_zusammen
+import pytest
+
+from kolophon_core.ki_angaben import SEITEN, ki_angaben, seiten_zusammen, wahl_widerlegt
 from kolophon_core.korrekturen import Ereignis, aktueller_stand
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
@@ -67,3 +69,37 @@ def test_ein_mensch_schlaegt_die_einordnung():
                          einordnung={"gattung": "sachbuch", "merkmale": []})
     ereignis = Ereignis("v1", "g", T.replace(year=2029), "gattung", "fachbuch")
     assert aktueller_stand(angaben, [ereignis])["gattung"].wert == "fachbuch"
+
+
+def von_hand(feld, wert, kennung=None):
+    return Ereignis(kennung or feld, "g1", T, feld, wert)
+
+
+@pytest.mark.parametrize("ereignisse, widerlegt", [
+    ([], False),
+    ([("titel", "Anders")], True),
+    ([("autoren", ("Wer anders",))], True),
+    ([("titel", None)], True),
+    ([("erscheinungsjahr", 1977), ("verlag", "V"), ("isbn", None)], False),
+    ([("sprache", "fr"), ("reihe", "R"), ("band", "2"), ("originaltitel", "O"), ("auflage", "3")], False),
+    # Eine gescannte ISBN rettet die Ausgabe nur, wenn es ihre ist
+    ([("titel", "Anders"), ("isbn_gescannt", "9783000000010")], False),
+    ([("titel", "Anders"), ("isbn_gescannt", "9783000000027")], True),
+])
+def test_eine_berichtigung_widerlegt_die_gewaehlte_ausgabe(ereignisse, widerlegt):
+    ausgabe = {"ausgabe": "a1", "isbn": "9783000000010"}
+    assert wahl_widerlegt(ausgabe, [von_hand(*e) for e in ereignisse]) is widerlegt
+
+
+def test_ein_von_hand_geleerter_scan_rettet_die_ausgabe_nicht():
+    spaeter = Ereignis("leer", "g1", T.replace(year=2031), "isbn", None)
+    ereignisse = [von_hand("isbn_gescannt", "9783000000010"), spaeter, von_hand("titel", "Anders")]
+    assert wahl_widerlegt({"ausgabe": "a1", "isbn": "9783000000010"}, ereignisse)
+
+
+def test_eine_bestaetigte_ausgabe_ist_keine_berichtigung():
+    bestaetigt = [von_hand("ausgabe", "a1", "k"), von_hand("titel", "Katalog", "k")]
+    spaeter = [*bestaetigt, von_hand("titel", "Anders")]
+    ausgabe = {"ausgabe": "a1", "isbn": None}
+    assert not wahl_widerlegt(ausgabe, bestaetigt)
+    assert not wahl_widerlegt(ausgabe, spaeter)

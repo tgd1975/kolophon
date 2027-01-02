@@ -1,7 +1,7 @@
 """Was die Seite zeigt, als reine Daten."""
 from collections.abc import Mapping, Sequence
 
-from kolophon_core.serienscan import Zuordnung, gleiches_werk, waehlbar_fuer_heft
+from kolophon_core.serienscan import Art, Zuordnung, gleiches_werk, waehlbar_fuer_heft
 
 from . import abgleich
 from .bestand import Boxbuch
@@ -32,11 +32,13 @@ def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
           ohne: Sequence[Boxbuch], neu_moeglich: bool) -> dict:
     """Ein Zweifel mit den Büchern, die in Frage kommen, und allen übrigen ohne Scan."""
     titel, autor = abgleich.laut_katalog(eintrag)
+    # Was seit dem Zweifel eindeutig wurde, bestätigt trotzdem ein Mensch
+    passend = (z.exemplar,) if z.art == Art.EINDEUTIG else z.kandidaten
     return {
         "kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "grund": eintrag["grund"],
         "titel": titel, "autor": autor, "neu": neu_moeglich,
-        "kandidaten": [buch(buecher[x]) for x in z.kandidaten],
-        "weitere": [buch(b) for b in ohne if b.buch.exemplar not in z.kandidaten and not b.neu],
+        "kandidaten": [buch(buecher[x]) for x in passend],
+        "weitere": [buch(b) for b in ohne if b.buch.exemplar not in passend and not b.neu],
     }
 
 
