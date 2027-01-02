@@ -18,6 +18,7 @@ GESICHERT = [
     "ereignisse", "exemplare", "fotos", "isbn_listen", "katalogantworten", "kennzahlen",
     "ki_antworten", "ki_aufrufe", "ki_eingaben", "ki_prompts", "korrekturen", "laeufe", "pakete",
     "rueckmeldungen", "sichtungen", "spuren", "standorte", "statusverlauf", "verarbeitet", "verkauf", "vorschlaege",
+    "werke",
 ]
 
 

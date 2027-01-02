@@ -128,6 +128,7 @@ Die Pipeline ist ein fester Workflow. Anthropic [empfiehlt](https://www.anthropi
 | Buchrücken finden und lesen | einzelner Modellaufruf | klare Aufgabe, festes Antwortschema |
 | Katalog abfragen | normaler Code | keine KI nötig |
 | Ausgabe wählen | Modellaufruf mit geschlossener Liste | Modell kann nichts erfinden |
+| Gemeinsames des Werks übernehmen, solange die Ausgabe offen ist | normaler Code | keine KI nötig; Silber-Tabelle `werke` |
 | Buch einordnen | einzelner Modellaufruf | Gattung und Merkmale in festem Schema, für den Verkaufsweg |
 | Schwierige Fälle | Agent mit Katalogsuche als Werkzeug | Suchweg ist je Buch anders |
 | Verkaufsweg | Regeln aus der Konfiguration | nachvollziehbar und leicht änderbar |
@@ -271,6 +272,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 18 | Regalplan neben dem Standort: Beim Buch stehen Kasten und Fach, der Plan sagt, wo der Kasten steht | umbenennen und umstellen ändert kein Buch, alte Daten bleiben gültig | Wohnung und Regal im Standort, Plan ohne Bestätigung aus dem Foto, Plan als Tabelle der Pipeline |
 | 19 | Dauerbetrieb am eigenen Rechner mit Benutzerdiensten aus eigener Programmkopie | läuft ohne Chat, und ein Zweigwechsel ändert am Betrieb nichts | aus dem Arbeitsordner starten, `uv run` im Dienst, Container, Systemdienste |
 | 20 | Im Zweifel umgestellt: ein gleiches Buch an anderem Platz derselben Wohnung ist kein zweites | keine falschen Doppel nach dem Umräumen, Irrtümer lassen sich berichtigen | im Zweifel doppelt, immer fragen, Bildvergleich ohne Modell |
+| 22 | Steht das Werk fest und ist nur die Ausgabe offen, gilt das Gemeinsame in einer eigenen Tabelle `werke` | Bücher haben Angaben, ohne dass jemand eine Ausgabe rät; keine Migration | Werk als Ausgabe ohne ISBN, neue Spalten in `exemplare`, wahrscheinlichste Ausgabe übernehmen |
 | 23 | Digitaler Zwilling aus Belegen zusammengestellt; was fehlte, schreibt die Pipeline in neue Tabellen mit | keine doppelten Daten, keine Migration, gilt auch für alte Bücher | fertiger Lebenslauf als Tabelle, neue Spalten in `ki_antworten` |
 
 ## Risiken
