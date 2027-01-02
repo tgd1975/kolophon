@@ -60,11 +60,11 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 
 ### Standorte und Regalplan
 
-Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fach**. Ein Regal ist eine Einheit aus einem oder mehreren Kästen neben- und übereinander. Ein Aufsatz gehört zu seinem Kasten, ein daraufgestellter Kasten ist ein eigener. Bücher oben auf einem Kasten stehen „obenauf“. Was wo steht, hält der Regalplan fest; beim Buch steht nur die Kennung von Kasten und Fach ([Entscheidung 0018](entscheidungen/0018-regalplan-neben-dem-standort.md)).
+Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fach**. Ein Regal ist eine Einheit aus einem oder mehreren Kästen neben- und übereinander. Ein Aufsatz gehört zu seinem Kasten, ein daraufgestellter Kasten ist ein eigener. Bücher oben auf einem Kasten stehen „obenauf“. Was wo steht, hält der Regalplan fest; beim Buch steht nur die Kennung von Kasten und Fach; das Fach ist der `boden` im Standort ([Entscheidung 0018](entscheidungen/0018-regalplan-neben-dem-standort.md)).
 
 1. **Fotografieren:** das ganze Regal. Lesbar müssen die Buchrücken dafür nicht sein.
 2. **Vorschlag:** Die KI erkennt Kästen und Fächer. Der Plan liegt mit Kennungen (Kasten A, Fach 3) über dem Foto.
-3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlte regelmäßig das unterste Fach, vor allem wenn etwas davor steht. Ohne deine Bestätigung gilt kein Plan.
+3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlten jedes Mal einige Fächer. Ohne deine Bestätigung gilt kein Plan.
 4. **Anstückeln:** Passt das Regal nicht auf ein Foto, überlappen sich mehrere um etwa einen halben Kasten. Gleiche Bücher und Bretter geben den Anschluss vor; ist er nicht eindeutig, wird gefragt. Annahme, geprüft wird sie an echten Fotos.
 
 Ohne Foto lässt sich ein Regal von Hand anlegen: Zimmer, Name, Zahl der Kästen und Fächer. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
