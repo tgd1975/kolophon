@@ -115,6 +115,21 @@ sealed interface Eingabe {
         }
     }
 
+    /** Das als umgestellt gemeldete Buch sind zwei. */
+    data class DochZweiBuecher(val umstellung: String) : Eingabe {
+        override val art = "doch_zwei_buecher"
+        override fun daten(): JsonObject = buildJsonObject { put("umstellung", umstellung) }
+    }
+
+    /** Antwort auf eine Umstellfrage; gemeint null: keines davon, ein eigenes Buch. */
+    data class UmstellungGeklaert(val frage: String, val gemeint: String?) : Eingabe {
+        override val art = "umstellung_geklaert"
+        override fun daten(): JsonObject = buildJsonObject {
+            put("frage", frage)
+            put("gemeint", gemeint)
+        }
+    }
+
     /** paket null nimmt das Buch aus seinem Paket. */
     data class PaketZugeordnet(val exemplar: String, val paket: String?) : Eingabe {
         override val art = "paket_zugeordnet"

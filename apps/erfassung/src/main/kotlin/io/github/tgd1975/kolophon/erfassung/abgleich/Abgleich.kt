@@ -653,11 +653,11 @@ class Abgleich(
         }
     }
 
-    /** Alle ruecken_bild in einer Antwort; die Prüfsumme kann so nur Hex sein. */
+    /** Alle Rückenbilder in einer Antwort; die Prüfsumme kann so nur Hex sein. */
     private fun rueckenbilder(element: JsonElement, gefunden: MutableSet<String>) {
         when (element) {
             is JsonObject -> element.forEach { (name, wert) ->
-                if (name == "ruecken_bild" && wert is JsonPrimitive && wert.isString && PRUEFSUMME.matches(wert.content)) {
+                if (name in RUECKEN_FELDER && wert is JsonPrimitive && wert.isString && PRUEFSUMME.matches(wert.content)) {
                     gefunden += wert.content
                 } else {
                     rueckenbilder(wert, gefunden)
@@ -678,5 +678,8 @@ class Abgleich(
         /** Höchstlänge einer Meldung; so viel lässt der Vertrag zu. */
         const val MELDUNG = 500
         val PRUEFSUMME = Regex("[0-9a-f]{64}")
+
+        /** Felder des Vertrags, die ein Rückenbild nennen. */
+        val RUECKEN_FELDER = setOf("ruecken_bild", "ruecken_bild_vorher", "ruecken_bild_nachher")
     }
 }

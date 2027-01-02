@@ -113,7 +113,34 @@ data class BuchMeldung(
     val vorgemerkt: Boolean,
     val ruecken_bild: String?,
     val mehr_ausgaben: Boolean = false,
+    val umgestellt: Umstellung? = null,
 )
+
+/** Das Buch stand zuletzt anderswo und gilt als dorthin umgestellt. vergleich: passt oder unklar. */
+@Serializable
+data class Umstellung(
+    val umstellung: String,
+    val von: Standort,
+    val nach: Standort,
+    val vergleich: String,
+    val ruecken_bild_vorher: String?,
+    val ruecken_bild_nachher: String?,
+)
+
+/** Welches erfasste Buch wurde hier gesehen? Bis zur Antwort gehört die Sichtung zu keinem. */
+@Serializable
+data class UmstellfrageMeldung(
+    val grund: String,
+    val standort: Standort,
+    val titel: String?,
+    val autor: String?,
+    val isbn: String?,
+    val ruecken_bild: String?,
+    val kandidaten: List<Umstellkandidat>,
+)
+
+@Serializable
+data class Umstellkandidat(val exemplar: String, val standort: Standort, val ruecken_bild: String?)
 
 @Serializable
 data class VormerkungsMeldung(

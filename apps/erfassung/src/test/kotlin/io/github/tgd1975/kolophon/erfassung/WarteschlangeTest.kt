@@ -72,6 +72,37 @@ class WarteschlangeTest {
         assertTrue(server.aufnahmen.isEmpty())
     }
 
+    /** Anders als ganz ohne Netz: Der Abgleich kommt bis zum Senden, der Server bekommt davon nichts. */
+    @Test
+    fun brichtDasNetzErstBeimSendenDerEingabenWegBleibtJedeArtInDerSchlange() {
+        val eingaben = listOf(
+            Eingabe.AusgabeBestaetigt(BUCH, BUCH),
+            Eingabe.AngabeKorrigiert(BUCH, "titel", JsonPrimitive("Ein erfundener Titel")),
+            Eingabe.IsbnGescannt("9783000000010", exemplar = BUCH),
+            Eingabe.Freigegeben("K03", "B2", listOf(Eingabe.Gesehen(BUCH, null))),
+            Eingabe.Vorgemerkt(exemplar = BUCH),
+            Eingabe.EntscheidungBesonders(BUCH, "behalten", listOf("persoenlich")),
+            Eingabe.StatusGeaendert(BUCH, "entnommen"),
+            Eingabe.StandortGeaendert(BUCH, Standort("K03")),
+            Eingabe.AnkaufGemeldet(BUCH, true),
+            Eingabe.PaketZugeordnet(BUCH, "P1"),
+            Eingabe.DochZweiBuecher(BUCH),
+            Eingabe.UmstellungGeklaert(BUCH, null),
+        )
+        eingaben.forEach(::gib)
+        server.stoerung = { aufruf -> Stoerung.VERBINDUNG_WEG.takeIf { aufruf == "POST /v1/events" } }
+        assertEquals(Ergebnis.SPAETER, u.laufe().ergebnis)
+        assertTrue(server.ereignisse.isEmpty())
+        assertEquals(eingaben.map { it.art }, ereignisse().filter { it.zustand == Zustand.WARTET }.map { it.art })
+
+        server.stoerung = { null }
+        assertEquals(Ergebnis.FERTIG, u.laufe().ergebnis)
+        assertEquals(
+            eingaben.map { it.art },
+            server.ereignisse.values.map { it.getValue("art").jsonPrimitive.content },
+        )
+    }
+
     @Test
     fun netzausfallVerliertNichtsUndSpaeterGehtEsWeiter() {
         val id = u.aufnahme(bilder = 3)
