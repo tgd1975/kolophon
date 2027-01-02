@@ -1,0 +1,598 @@
+"""Umgestellt oder doppelt, der ganze Weg (contracts/, Regeln 1 bis 14). Die Regeln selbst prüft
+`core/tests/test_umstellen.py`."""
+import io
+import json
+import uuid
+from urllib.parse import unquote_plus
+
+import pytest
+from PIL import Image, ImageDraw
+
+import nachgestellt
+from hilfen import Welt
+from kolophon_pipeline import ids
+from kolophon_pipeline.modell import ModellNichtErreichbar
+
+ERSTER = "2026-11-01T10:00:00Z"
+ZWEITER = "2026-11-02T10:00:00Z"
+DRITTER = "2026-11-03T10:00:00Z"
+
+
+def _standort(kasten, boden=None):
+    return {"raum": None, "kasten": kasten, "boden": boden}
+
+
+def _fotos(welt, *, behalten=lambda nummer: True, unlesbar=lambda nummer: False, qualitaet=55,
+           versatz=0):
+    """Die Fotos des Testkastens noch einmal: anders komprimiert, nur mit den Büchern, die
+    `behalten` nennt (Nummern aus der Wahrheit), manche unlesbar, die Rahmen um `versatz` daneben.
+    """
+    variante = []
+    for b in welt.kasten:
+        bild = Image.open(io.BytesIO(b["inhalt"])).convert("RGB")
+        stift = ImageDraw.Draw(bild)
+        ruecken = []
+        for r in b["ruecken"]:
+            if not behalten(r["exemplar"]):
+                stift.rectangle(r["rahmen"], fill=(90, 90, 90))
+                continue
+            links, oben, rechts, unten = r["rahmen"]
+            r = r | {"rahmen": [max(0, links + versatz), oben, min(bild.width, rechts + versatz), unten]}
+            if unlesbar(r["exemplar"]):
+                r = r | {"titel": None, "autor": None}
+            ruecken.append(r)
+        inhalt = io.BytesIO()
+        bild.save(inhalt, "JPEG", quality=qualitaet)
+        variante.append(b | {"inhalt": inhalt.getvalue(), "ruecken": ruecken})
+    modell = nachgestellt.Modell(variante, welt.konfig)
+    welt.modell.finden |= modell.finden
+    welt.modell.ruecken |= modell.ruecken
+    return variante
+
+
+def _aufnahme(welt, kasten, zeit, bilder=None, **angaben):
+    return welt.lege_ab(bilder or welt.kasten, standort=_standort(kasten), zeit=zeit, **angaben)
+
+
+def _regal(welt) -> dict[str, str]:
+    """Der erste Durchgang in K01; je lesbarem Titel ein Exemplar."""
+    _aufnahme(welt, "K01", ERSTER)
+    welt.lauf()
+    return {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare") if e["gelesen_titel"]}
+
+
+def _nummer(welt, titel) -> int:
+    return next(r["exemplar"] for b in welt.kasten for r in b["ruecken"] if r["titel"] == titel)
+
+
+def _einmalig(welt) -> str:
+    """Ein Titel, den der Testkasten nur einmal hat."""
+    je = {r["exemplar"]: r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]}
+    return next(t for t in sorted(je.values()) if list(je.values()).count(t) == 1)
+
+
+def _doppelt(welt) -> str:
+    je = {r["exemplar"]: r["titel"] for b in welt.kasten for r in b["ruecken"] if r["titel"]}
+    return next(t for t in sorted(je.values()) if list(je.values()).count(t) == 2)
+
+
+def _nur(welt, titel, **anders):
+    nummer = _nummer(welt, titel)
+    return _fotos(welt, behalten=lambda n: n == nummer, **anders)[:1]
+
+
+def _exemplare(welt) -> dict[str, dict]:
+    return {e["exemplar"]: e for e in welt.zeilen("exemplare")}
+
+
+def _kasten(welt, exemplar) -> str:
+    (ort,) = [s for s in welt.zeilen("standorte")
+              if s["exemplar"] == exemplar and s["gueltig_bis"] is None]
+    return ort["kasten"]
+
+
+def _verlauf(welt, exemplar) -> list[str]:
+    orte = [s for s in welt.zeilen("standorte") if s["exemplar"] == exemplar]
+    return [s["kasten"] for s in sorted(orte, key=lambda s: s["gueltig_von"])]
+
+
+def _mit_titel(welt, titel) -> list[str]:
+    return sorted(e["exemplar"] for e in welt.zeilen("exemplare") if e["gelesen_titel"] == titel)
+
+
+def _rueckmeldungen(welt, art) -> dict[str, dict]:
+    je: dict[str, dict] = {}
+    for z in sorted(welt.zeilen("rueckmeldungen"), key=lambda z: z["nummer"]):
+        if z["art"] == art:
+            je[z["kennung"]] = None if z["geloescht"] else json.loads(z["daten"])
+    return {k: v for k, v in je.items() if v is not None}
+
+
+def _vergleiche(welt) -> int:
+    return sum(a.aufgabe == "ruecken_vergleichen" for a in welt.modell.aufrufe)
+
+
+def _verkauf(welt) -> dict[str, dict]:
+    return {z["exemplar"]: z for z in welt.zeilen("verkauf")}
+
+
+def _ereignis(welt, art, daten, zeit=ZWEITER, empfangen=None) -> str:
+    kennung = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{art}:{json.dumps(daten)}:{zeit}"))
+    welt.ereignis(art, daten, kennung=kennung, zeit=zeit)
+    if empfangen:  # Ohne Verbindung getroffen und später angekommen
+        datei = welt.ablage.ordner(welt.sammlung) / "ereignisse" / f"{kennung}.json"
+        inhalt = json.loads(datei.read_text()) | {"empfangen": empfangen}
+        datei.write_text(ids.kanonisch(inhalt))
+    return kennung
+
+
+def _vormerken(welt, zeit=ZWEITER, **ziel):
+    return _ereignis(welt, "vorgemerkt", ziel | {"art_des_werts": "persoenlich", "grund": None}, zeit)
+
+
+def _doch_verkaufen(welt, exemplar, zeit, empfangen=None):
+    return _ereignis(welt, "entscheidung_besonders", {
+        "exemplar": exemplar, "entscheidung": "doch_verkaufen", "arten": ["persoenlich"],
+        "notiz": None}, zeit, empfangen)
+
+
+def _unveraendert(welt):
+    """Ein zweiter Lauf ändert nichts und fragt weder Modell noch Katalog."""
+    stand, aufrufe, abrufe = welt.abzug(), len(welt.modell.aufrufe), len(welt.kataloge.abrufe)
+    welt.lauf()
+    assert welt.abzug() == stand
+    assert (len(welt.modell.aufrufe), len(welt.kataloge.abrufe)) == (aufrufe, abrufe)
+
+
+# --- Umgestellt statt doppelt ---
+
+def test_ein_umgestellter_kasten_ist_nicht_doppelt_und_der_alte_standort_steht_im_verlauf(welt):
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    _aufnahme(welt, "K02", ZWEITER, _fotos(welt))
+    welt.lauf()
+
+    assert set(_exemplare(welt)) == vorher
+    einmalig = _mit_titel(welt, _einmalig(welt))
+    assert [_verlauf(welt, x) for x in einmalig] == [["K01", "K02"]]
+    hinweis = _rueckmeldungen(welt, "buch")[einmalig[0]]["umgestellt"]
+    assert (hinweis["von"]["kasten"], hinweis["nach"]["kasten"], hinweis["vergleich"]) == (
+        "K01", "K02", "passt")
+    assert hinweis["ruecken_bild_vorher"] != hinweis["ruecken_bild_nachher"]
+    assert _vergleiche(welt) > 0
+    _unveraendert(welt)
+
+
+@pytest.mark.parametrize("zuerst", ["alt", "neu"])
+def test_nach_dem_umstellen_einiger_buecher_ist_keines_doppelt(welt, zuerst):
+    """Beide Kästen in einem Durchgang, in beiden Reihenfolgen."""
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    umgestellt = range(13, 20)
+    alt = _fotos(welt, behalten=lambda n: n not in umgestellt)
+    neu = _fotos(welt, behalten=lambda n: n in umgestellt, qualitaet=60)[1:]
+    aufnahmen = [("K01", alt), ("K02", neu)]
+    for minute, (kasten, bilder) in enumerate(aufnahmen if zuerst == "alt" else reversed(aufnahmen)):
+        _aufnahme(welt, kasten, f"2026-11-02T10:{5 * minute:02d}:00Z", bilder)
+        welt.lauf()
+
+    assert set(_exemplare(welt)) == vorher
+    je_kasten = {x: _kasten(welt, x) for x in vorher}
+    assert sorted(je_kasten.values()).count("K02") == len(umgestellt)
+    _unveraendert(welt)
+
+
+def test_zwischen_zwei_wohnungen_wird_nichts_zusammengelegt(welt):
+    for nummer, (wohnung, kasten) in enumerate((("Nord", "K01"), ("Süd", "K02")), start=1):
+        _ereignis(welt, "regal_beschrieben", {
+            "regal": f"00000000-0000-4000-8000-00000000000{nummer}", "wohnung": wohnung,
+            "zimmer": "Lesezimmer", "name": "Regal", "kaesten": [
+                {"kasten": kasten, "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False,
+                 "faecher": [{"boden": "B1"}]}]}, "2026-11-01T09:00:00Z")
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    _aufnahme(welt, "K02", ZWEITER, _fotos(welt))
+    welt.lauf()
+
+    assert len(_exemplare(welt)) == 2 * len(vorher)
+    assert {_kasten(welt, x) for x in vorher} == {"K01"}
+    assert not _rueckmeldungen(welt, "umstellfrage")
+    _unveraendert(welt)
+
+
+# --- Zwei bleiben zwei ---
+
+def test_zwei_gleiche_im_selben_durchgang_bleiben_zwei(welt):
+    titel = _einmalig(welt)
+    erstes = _regal(welt)[titel]
+    _aufnahme(welt, "K02", "2026-11-01T10:05:00Z", _nur(welt, titel))
+    welt.lauf()
+
+    zwei = _mit_titel(welt, titel)
+    assert len(zwei) == 2 and erstes in zwei
+    assert sorted(_kasten(welt, x) for x in zwei) == ["K01", "K02"]
+    _unveraendert(welt)
+
+
+def test_zeigt_der_alte_platz_das_buch_danach_noch_sind_es_zwei(welt):
+    titel = _einmalig(welt)
+    erstes = _regal(welt)[titel]
+    vorher = set(_exemplare(welt))
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    welt.lauf()
+    assert set(_exemplare(welt)) == vorher and _kasten(welt, erstes) == "K02"
+
+    _aufnahme(welt, "K01", DRITTER, _fotos(welt, qualitaet=70))
+    welt.lauf()
+    zwei = _mit_titel(welt, titel)
+    assert len(zwei) == 2 and len(_exemplare(welt)) == len(vorher) + 1
+    assert _kasten(welt, erstes) == "K01"
+    assert sorted(_kasten(welt, x) for x in zwei) == ["K01", "K02"]
+    _unveraendert(welt)
+
+
+def test_kommt_das_aeltere_foto_erst_spaeter_ergibt_ein_neues_foto_wieder_zwei(welt):
+    titel = _einmalig(welt)
+    # Das Foto von K02 kommt zuerst an, das ältere von K01 später
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    welt.lauf()
+    (zuerst,) = _mit_titel(welt, titel)
+    _aufnahme(welt, "K01", ERSTER)
+    welt.lauf()
+    assert _mit_titel(welt, titel) == [zuerst] and _kasten(welt, zuerst) == "K02"
+
+    _aufnahme(welt, "K01", DRITTER, _fotos(welt, qualitaet=70))
+    welt.lauf()
+    zwei = _mit_titel(welt, titel)
+    assert sorted(_kasten(welt, x) for x in zwei) == ["K01", "K02"]
+    _unveraendert(welt)
+
+
+def test_ein_auf_der_juengsten_aufnahme_unlesbares_exemplar_ergibt_ebenso_zwei(welt):
+    titel = _einmalig(welt)
+    erstes = _regal(welt)[titel]
+    nummer = _nummer(welt, titel)
+    _aufnahme(welt, "K01", "2026-11-01T10:05:00Z",
+              _fotos(welt, unlesbar=lambda n: n == nummer, qualitaet=70))
+    welt.lauf()
+    _aufnahme(welt, "K02", "2026-11-01T10:10:00Z", _nur(welt, titel))
+    welt.lauf()
+
+    zwei = _mit_titel(welt, titel)
+    assert len(zwei) == 2 and erstes in zwei
+    _unveraendert(welt)
+
+
+# --- Was mitgeht ---
+
+def test_scan_ausgabe_korrekturen_vormerkung_und_status_gehen_mit(welt):
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    ausgabe = _exemplare(welt)[x]["ausgabe"]
+    _ereignis(welt, "isbn_gescannt", {"exemplar": x, "isbn": nachgestellt.isbn_zu(titel)},
+              "2026-11-01T12:00:00Z")
+    _ereignis(welt, "ausgabe_bestaetigt", {"exemplar": x, "ausgabe": ausgabe}, "2026-11-01T12:01:00Z")
+    _ereignis(welt, "angabe_korrigiert", {"exemplar": x, "feld": "verlag", "wert": "Eigener Verlag"},
+              "2026-11-01T12:02:00Z")
+    _vormerken(welt, "2026-11-01T12:03:00Z", exemplar=x)
+    _ereignis(welt, "status_geaendert", {"exemplar": x, "status": "entnommen"}, "2026-11-01T12:04:00Z")
+    welt.lauf()
+    vorher = _exemplare(welt)[x]
+    korrekturen = sorted(map(repr, (z for z in welt.zeilen("korrekturen") if z["exemplar"] == x)))
+    assert vorher["status"] == "entnommen" and korrekturen
+
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    welt.lauf()
+
+    assert _mit_titel(welt, titel) == [x] and _kasten(welt, x) == "K02"
+    nachher = _exemplare(welt)[x]
+    for feld in ("ausgabe", "isbn_gescannt", "bestaetigt", "status"):
+        assert nachher[feld] == vorher[feld], feld
+    assert sorted(map(repr, (z for z in welt.zeilen("korrekturen") if z["exemplar"] == x))) == korrekturen
+    assert _verkauf(welt)[x]["zurueckgehalten"]
+    _unveraendert(welt)
+
+
+def test_doch_zwei_buecher_trennt_und_bleibt_getrennt(welt):
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    erste_funde = set(_exemplare(welt)[x]["buchruecken"])
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    welt.lauf()
+    hinweis = _rueckmeldungen(welt, "buch")[x]["umgestellt"]
+
+    _ereignis(welt, "doch_zwei_buecher", {"umstellung": hinweis["umstellung"]},
+              "2026-11-02T11:00:00Z")
+    welt.lauf()
+
+    neu, = set(_mit_titel(welt, titel)) - {x}
+    assert (_kasten(welt, x), _kasten(welt, neu)) == ("K01", "K02")
+    # `sichtungen` führt, `exemplare.buchruecken` folgt: Das alte bekommt nichts zurück
+    alt, abgegeben = _exemplare(welt)[x], _exemplare(welt)[neu]
+    assert set(alt["buchruecken"]) == erste_funde
+    assert abgegeben["buchruecken"] and not set(abgegeben["buchruecken"]) & erste_funde
+    assert "umgestellt" not in _rueckmeldungen(welt, "buch")[x]
+    _unveraendert(welt)
+    # Auch ein weiteres Foto legt sie nicht zusammen
+    _aufnahme(welt, "K02", DRITTER, _nur(welt, titel, qualitaet=75))
+    welt.lauf()
+    assert set(_mit_titel(welt, titel)) == {x, neu}
+    assert set(_exemplare(welt)[x]["buchruecken"]) == erste_funde
+
+
+def test_ein_gesperrtes_buch_bleibt_auch_als_zweites_gesperrt_wenn_das_modell_irrt(welt):
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    _vormerken(welt, "2026-11-01T12:00:00Z", exemplar=x)
+    welt.lauf()
+    welt.modell.urteil = "verschieden"
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    welt.lauf()
+
+    neu, = set(_mit_titel(welt, titel)) - {x}
+    for kennung in (x, neu):
+        assert _verkauf(welt)[kennung]["zurueckgehalten"], kennung
+    _unveraendert(welt)
+
+
+# --- Der Rückenvergleich ---
+
+def _umstellen_eines_buchs(welt) -> tuple[str, str]:
+    """`(Titel, Exemplar)`: in K01 erfasst, dann allein in K02 fotografiert."""
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    return titel, x
+
+
+def test_deutlich_verschiedene_ruecken_sind_zwei_buecher(welt):
+    welt.modell.urteil = "verschieden"
+    titel, x = _umstellen_eines_buchs(welt)
+    welt.lauf()
+    zwei = _mit_titel(welt, titel)
+    assert len(zwei) == 2 and _kasten(welt, x) == "K01"
+    assert not any(_verkauf(welt)[n]["zurueckgehalten"] for n in zwei)
+    _unveraendert(welt)
+
+
+def test_ein_urteil_unter_der_schwelle_ist_unklar_und_also_umgestellt(welt):
+    welt.modell.urteil = "verschieden"
+    welt.modell.sicherheit = welt.konfig.schwellen.vergleich_sicher_ab - 0.1
+    titel, x = _umstellen_eines_buchs(welt)
+    welt.lauf()
+    assert _mit_titel(welt, titel) == [x] and _kasten(welt, x) == "K02"
+    assert _rueckmeldungen(welt, "buch")[x]["umgestellt"]["vergleich"] == "unklar"
+    _unveraendert(welt)
+
+
+def test_ohne_antwort_des_modells_bleibt_die_sichtung_offen_bis_aufgegeben(welt):
+    echt = welt.modell.frage
+
+    def unerreichbar(anfrage):
+        if anfrage.aufgabe == "ruecken_vergleichen":
+            raise ModellNichtErreichbar("aus")
+        return echt(anfrage)
+
+    titel, x = _umstellen_eines_buchs(welt)
+    welt.modell.frage = unerreichbar
+    welt.lauf()
+    assert _mit_titel(welt, titel) == [x] and _kasten(welt, x) == "K01"
+
+    for _ in range(welt.konfig.ki["versuche_bis_aufgegeben"]):
+        welt.uhr.weiter(days=1)
+        welt.lauf()
+    assert _mit_titel(welt, titel) == [x] and _kasten(welt, x) == "K02"
+    assert _rueckmeldungen(welt, "buch")[x]["umgestellt"]["vergleich"] == "unklar"
+
+
+# --- Scans und Bücher ohne Fach ---
+
+def test_ein_buch_ohne_fach_bekommt_beim_ersten_foto_seinen_platz(welt):
+    titel = _einmalig(welt)
+    _ereignis(welt, "isbn_gescannt",
+              {"isbn": nachgestellt.isbn_zu(titel), "standort": _standort("K09")}, "2026-11-01T09:00:00Z")
+    welt.lauf()
+    (gescannt,) = _exemplare(welt)
+    _aufnahme(welt, "K01", ERSTER)
+    welt.lauf()
+
+    assert _mit_titel(welt, titel) == [gescannt]
+    (ort,) = [s for s in welt.zeilen("standorte")
+              if s["exemplar"] == gescannt and s["gueltig_bis"] is None]
+    assert ort["kasten"] == "K01" and ort["boden"]
+    _unveraendert(welt)
+
+
+def test_ein_scan_am_regal_stellt_um_und_mit_eigenes_buch_nicht(welt):
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    vorher = set(_exemplare(welt))
+    isbn = nachgestellt.isbn_zu(titel)
+    _ereignis(welt, "isbn_gescannt", {"isbn": isbn, "standort": _standort("K09", "B1")})
+    welt.lauf()
+    assert set(_exemplare(welt)) == vorher and _kasten(welt, x) == "K09"
+
+    _ereignis(welt, "isbn_gescannt",
+              {"isbn": isbn, "standort": _standort("K10", "B1"), "eigenes_buch": True}, DRITTER)
+    welt.lauf()
+    neu, = set(_exemplare(welt)) - vorher
+    assert (_kasten(welt, x), _kasten(welt, neu)) == ("K09", "K10")
+    _unveraendert(welt)
+
+
+# --- Noch einmal fotografiert ---
+
+def test_derselbe_kasten_noch_einmal_bringt_kein_neues_buch(welt):
+    """Anders komprimiert, die Hälfte unlesbar, die Rahmen daneben."""
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    for zeit, versatz in ((ZWEITER, 9), (DRITTER, -9)):
+        bilder = _fotos(welt, unlesbar=lambda n: n % 2 == 0, qualitaet=40 + abs(versatz),
+                        versatz=versatz)
+        _aufnahme(welt, "K01", zeit, bilder, zeichen=True)
+        welt.lauf()
+        assert set(_exemplare(welt)) == vorher, zeit
+    _unveraendert(welt)
+
+
+def test_mit_weniger_ruecken_und_anderen_rahmen_kommt_keines_dazu(welt):
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    bilder = _fotos(welt, behalten=lambda n: n % 3 != 0, unlesbar=lambda n: n % 4 == 1, versatz=21)
+    _aufnahme(welt, "K01", ZWEITER, bilder, zeichen=True)
+    welt.lauf()
+    assert set(_exemplare(welt)) == vorher
+    _unveraendert(welt)
+
+
+def test_was_vor_der_tabelle_sichtungen_schon_ein_exemplar_hat_wird_uebernommen(welt):
+    titel = _einmalig(welt)
+    _regal(welt)
+    _ereignis(welt, "isbn_gescannt",
+              {"isbn": nachgestellt.isbn_zu("Nirgends"), "standort": _standort("K09")})
+    welt.lauf()
+    vorher = {n: e["buchruecken"] for n, e in _exemplare(welt).items()}
+    anzahl = len(welt.zeilen("sichtungen"))
+    welt.speicher.daten.pop((welt.sammlung, "sichtungen"))
+    aufrufe = len(welt.modell.aufrufe)
+    welt.lauf()
+
+    assert {n: e["buchruecken"] for n, e in _exemplare(welt).items()} == vorher
+    zeilen = welt.zeilen("sichtungen")
+    assert len(zeilen) == anzahl
+    assert {(z["entscheidung"], z["zugeordnet_um"]) for z in zeilen} == {("platz", None)}
+    assert len(welt.modell.aufrufe) == aufrufe and _mit_titel(welt, titel)
+    _unveraendert(welt)
+
+
+# --- Warten und Fragen ---
+
+def _gestoert(welt, betroffen):
+    """Der Katalog antwortet mit einem Fehler auf alles, was `betroffen` nennt."""
+    echt = welt.kataloge
+    return lambda url: (500, "") if betroffen(unquote_plus(url)) else echt(url)
+
+
+def _tage(welt) -> int:
+    """So viele, bis eine Abfrage aufgegeben ist."""
+    regeln = welt.konfig.kataloge
+    return regeln["versuche_bis_aufgegeben"] // regeln["versuche_je_tag"] + 1
+
+
+def test_ein_nur_gescanntes_buch_mit_gestoertem_katalog_haelt_die_fotos_nicht_auf(welt):
+    titel = _einmalig(welt)
+    isbn = nachgestellt.isbn_zu("Nirgends")
+    abruf = _gestoert(welt, lambda url: isbn in url)
+    _ereignis(welt, "isbn_gescannt", {"isbn": isbn, "standort": _standort("K09"), "eigenes_buch": True},
+              "2026-11-01T09:00:00Z")
+    welt.lauf(abruf=abruf)
+    _aufnahme(welt, "K01", ERSTER)
+    welt.lauf(abruf=abruf)
+    # Solange die Abfrage aussteht, wartet das Foto
+    assert not _mit_titel(welt, titel)
+
+    for _ in range(_tage(welt)):
+        welt.uhr.weiter(days=1)
+        welt.lauf(abruf=abruf)
+    assert _mit_titel(welt, titel)
+    assert len(_exemplare(welt)) == 20
+
+
+def test_ein_buch_mit_gestoertem_katalog_haelt_einen_scan_nicht_fuer_immer_auf(welt):
+    titel = _einmalig(welt)
+    abruf = _gestoert(welt, lambda url: titel in url or nachgestellt.isbn_zu(titel) in url)
+    _aufnahme(welt, "K01", ERSTER)
+    welt.lauf(abruf=abruf)
+    anzahl = len(_exemplare(welt))
+    isbn = nachgestellt.isbn_zu("Nirgends")
+    _ereignis(welt, "isbn_gescannt", {"isbn": isbn, "standort": _standort("K01")})
+    welt.lauf(abruf=abruf)
+    assert len(_exemplare(welt)) == anzahl  # Er wartet auf das Buch im selben Kasten
+
+    for _ in range(_tage(welt)):
+        welt.uhr.weiter(days=1)
+        welt.lauf(abruf=abruf)
+    assert len(_exemplare(welt)) == anzahl + 1
+
+
+def test_passen_zwei_wird_gefragt_und_die_antwort_ordnet_zu(welt):
+    titel = _einmalig(welt)
+    erstes = _regal(welt)[titel]
+    _aufnahme(welt, "K02", "2026-11-01T10:05:00Z", _nur(welt, titel))
+    welt.lauf()
+    zweites, = set(_mit_titel(welt, titel)) - {erstes}
+    anzahl = len(_exemplare(welt))
+
+    _aufnahme(welt, "K03", DRITTER, _nur(welt, titel, qualitaet=75))
+    welt.lauf()
+    (frage, daten), = _rueckmeldungen(welt, "umstellfrage").items()
+    assert daten["grund"] == "mehrere_passen" and daten["standort"]["kasten"] == "K03"
+    assert {k["exemplar"] for k in daten["kandidaten"]} == {erstes, zweites}
+    assert len(_exemplare(welt)) == anzahl
+    _unveraendert(welt)
+
+    _ereignis(welt, "umstellung_geklaert", {"frage": frage, "gemeint": zweites},
+              "2026-11-03T11:00:00Z")
+    welt.lauf()
+    assert not _rueckmeldungen(welt, "umstellfrage")
+    assert len(_exemplare(welt)) == anzahl
+    assert (_kasten(welt, erstes), _kasten(welt, zweites)) == ("K01", "K03")
+    _unveraendert(welt)
+
+
+def test_eine_vormerkung_zur_offenen_frage_haelt_alle_kandidaten_zurueck(welt):
+    titel = _einmalig(welt)
+    erstes = _regal(welt)[titel]
+    _aufnahme(welt, "K02", "2026-11-01T10:05:00Z", _nur(welt, titel))
+    welt.lauf()
+    zweites, = set(_mit_titel(welt, titel)) - {erstes}
+
+    aufnahme = _aufnahme(welt, "K03", DRITTER, _nur(welt, titel, qualitaet=75))
+    bild = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{aufnahme}:0"))
+    _vormerken(welt, DRITTER, bild=bild)
+    welt.lauf()
+
+    for kennung in (erstes, zweites):
+        assert _verkauf(welt)[kennung]["zurueckgehalten"], kennung
+        assert bild in _verkauf(welt)[kennung]["bilder"]
+    _unveraendert(welt)
+
+
+# --- Sperre ---
+
+def _neu_vorgemerkt_beim_umstellen(welt) -> str:
+    """Ein freigegebenes Buch wird umgestellt, und mit dem neuen Foto kommt eine Vormerkung."""
+    titel = _einmalig(welt)
+    x = _regal(welt)[titel]
+    _vormerken(welt, "2026-11-01T12:00:00Z", exemplar=x)
+    _doch_verkaufen(welt, x, "2026-11-01T13:00:00Z")
+    welt.lauf()
+    assert not _verkauf(welt)[x]["zurueckgehalten"]
+
+    aufnahme = _aufnahme(welt, "K02", ZWEITER, _nur(welt, titel))
+    bild = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{aufnahme}:0"))
+    _vormerken(welt, ZWEITER, bild=bild)
+    # Entschieden, bevor das Foto verarbeitet war
+    _doch_verkaufen(welt, x, "2026-11-02T10:30:00Z")
+    welt.lauf()
+    assert _kasten(welt, x) == "K02"
+    return x
+
+
+def test_eine_vormerkung_beim_umstellen_sperrt_bis_ein_mensch_danach_entscheidet(welt):
+    x = _neu_vorgemerkt_beim_umstellen(welt)
+    assert _verkauf(welt)[x]["zurueckgehalten"]
+    _unveraendert(welt)
+
+    _doch_verkaufen(welt, x, "2026-11-02T12:00:00Z")
+    welt.lauf()
+    assert not _verkauf(welt)[x]["zurueckgehalten"]
+    _unveraendert(welt)
+
+
+def test_ohne_verbindung_entschieden_und_spaeter_angekommen_hebt_die_sperre_nicht_auf(welt):
+    x = _neu_vorgemerkt_beim_umstellen(welt)
+    _doch_verkaufen(welt, x, "2026-11-02T09:00:00Z", empfangen="2026-11-03T09:00:00Z")
+    welt.lauf()
+    assert _verkauf(welt)[x]["zurueckgehalten"]
+    _unveraendert(welt)
