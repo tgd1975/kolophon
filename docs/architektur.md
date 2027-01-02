@@ -69,6 +69,7 @@ kolophon/
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
   sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
+  betrieb/      Dauerbetrieb am eigenen Rechner: Dienste aus eigener Programmkopie
   serienscan/   Serien-Scan am Rechner: Bücher mit der Webcam nacheinander
   apps/         Android: erfassung, bibliothek, gemeinsam
   prompts/      je Aufgabe eine Datei mit Version
@@ -223,6 +224,7 @@ Ohne deine ausdrückliche Freigabe passieren nie: Löschen von Daten, Datenbankm
 
 ### Betrieb
 
+- **Dauerbetrieb am eigenen Rechner (Phase 1):** Umgebung und Server sind Benutzerdienste von systemd und starten nach dem Anmelden. Sie laufen aus einer eigenen Programmkopie eines festen Commits von `main`, nicht aus dem Arbeitsordner; die Daten bleiben unter `data/`. Den Stand wechselt nur `kolophon-betrieb aktualisieren` oder `zurueck`, und nicht, solange eine Migration ansteht. Bedienung: [betrieb/README.md](../betrieb/README.md), Begründung: [Entscheidung 0019](entscheidungen/0019-dauerbetrieb-mit-benutzerdiensten.md).
 - **Eine Kennung durchgehend:** Jede Aufnahme trägt vom Handy bis zum Report dieselbe Kennung. So ist auffindbar, wo ein Buch hängt.
 - **Warnungen:** Warteschlange älter als eine Stunde, Abgleich zweimal fehlgeschlagen, eigenes Tageslimit fast erreicht (falls gesetzt). Der planmäßige Stopp der Databricks App ist kein Fehler, die Handy-App zeigt ihn nur an.
 - **Sicherung:** Das NAS sichert Originale und Tabellen der Bibliothek. Eine Verkaufssammlung wird regelmäßig mit dem [Werkzeug für Export und Import](../sicherung/README.md) exportiert und auf einem eigenen Datenträger gesichert, nie auf dem NAS. Einmal im Quartal wird die Wiederherstellung wirklich ausprobiert.
@@ -256,6 +258,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 15 | Server übergibt an die Pipeline über Dateien, zurück über Tabellen; vorerst kein schneller Weg | gleich in beiden Umgebungen, nur eine Stelle rechnet | schneller Weg im Server, Zugriff auf die Server-Datenbank, Server schreibt Bronze |
 | 16 | Sicherung je Sammlung als eine verschlüsselte `tar`-Datei mit GnuPG | als Ganzes sicher und übertragbar, Veränderungen fallen vor dem Einspielen auf | `age`, ZIP mit Passwort, eigene Kryptografie |
 | 17 | Serien-Scan als eigenes Programm am Rechner mit Webcam | sofort mit der vorhandenen Webcam, ohne App-Entwicklung | zuerst in der Erfassungs-App, ein Teil des Servers |
+| 19 | Dauerbetrieb am eigenen Rechner mit Benutzerdiensten aus eigener Programmkopie | läuft ohne Chat, und ein Zweigwechsel ändert am Betrieb nichts | aus dem Arbeitsordner starten, `uv run` im Dienst, Container, Systemdienste |
 
 ## Risiken
 

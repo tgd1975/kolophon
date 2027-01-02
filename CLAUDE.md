@@ -17,6 +17,8 @@ Stand: Phase 1 (lokal) ist gebaut. Es fehlen der Test mit echtem Handy und Regal
 - Serien-Scan auswerten (Zeit vom Auflegen bis zum Erkennen, Gründe): `uv run --project serienscan kolophon-serienscan --auswertung` – die Ausgabe enthält ISBN aus dem Bestand, nie veröffentlichen
 - Server testen: `uv run --directory server pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen PostgreSQL und Spark, einige Minuten
 - Server starten (Schritte davor in `server/README.md`): `uv run --project server kolophon-server start --anmeldung geraeteschluessel`
+- Dauerbetrieb testen: `uv run --directory betrieb pytest 2>&1 | cat` (ohne systemd, Docker und uv); mit `-m dienste` echte Dienste in eigener Umgebung, rund 10 Minuten, die Testumgebung muss gestoppt sein
+- Dauerbetrieb (einrichten, Stand wechseln, Zustand): `uv run --project betrieb kolophon-betrieb status` – `betrieb/README.md`
 - Sicherung testen: `uv run --directory sicherung pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` rund 10 Minuten, die Testumgebung muss gestoppt sein
 - Scan-Karton (`gestell/`) neu erzeugen: Befehl in `gestell/README.md`; Druckprojekt zur Probe slicen: `uv run --script gestell/druckprojekt.py --slicen 2>&1 | cat`
 - Erfassungs-App testen, in `apps/`: `./gradlew :gemeinsam:api:test :gemeinsam:kamera:testDebugUnitTest :erfassung:testDebugUnitTest`

@@ -101,6 +101,7 @@ Ist der echte Bestand beschädigt, entsteht er neu neben dem alten. **Der alte O
 gelöscht:** Vielleicht lässt sich daraus noch etwas holen. Im Haupt-Ordner:
 
 ```sh
+systemctl --user stop kolophon-umgebung   # nur mit Dauerbetrieb (betrieb/), beendet auch den Server
 uv run --project lokal kolophon-lokal stop --umgebung echt
 mv data/echt "data/echt-alt-$(date +%F-%H%M)"
 uv run --project lokal kolophon-lokal start --umgebung echt

@@ -20,6 +20,8 @@ uv run --project server kolophon-server start --anmeldung geraeteschluessel
 
 Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 
+Dauerhaft und ohne offenes Terminal läuft er als Dienst: [`betrieb/`](../betrieb/README.md).
+
 - Ohne `--anmeldung` (oder `KOLOPHON_ANMELDUNG`) startet nichts. Bisher gibt es nur `geraeteschluessel`.
 - Eine andere Adresse als der eigene Rechner geht nur mit `--adresse`, `--tls-zertifikat` und `--tls-schluessel`.
 - Solange die Pipeline für eine Sammlung nie gelaufen ist, fehlt `stand.json`: `info`, `results`, `changes` und die
