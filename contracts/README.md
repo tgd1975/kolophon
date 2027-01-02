@@ -104,6 +104,44 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
 - **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
 
+## Werk und Ausgabe
+
+Oft passen mehrere Ausgaben zu einem Buch. Sind sie alle dasselbe Werk, gilt schon, worin sie übereinstimmen
+([Entscheidung 0022](../docs/entscheidungen/0022-werk-vor-der-ausgabe.md)). Und eine bestimmte Ausgabe ist belegt oder
+nur wahrscheinlich.
+
+- **Das Werk steht fest,** wenn keine Ausgabe bestimmt ist und die möglichen Ausgaben ein und dasselbe Werk sind.
+  Möglich sind die mit dem gelesenen Titel (ein Untertitel, den nur eine Seite nennt, zählt nicht), die nach dem übrigen
+  Gelesenen in Frage bleiben. Dafür gilt:
+  - Der gelesene Autor steht bei jeder. Ist keiner gelesen, nennen alle denselben, und der Katalog hat nicht mehr
+    Treffer als abgerufen.
+  - Keine nennt eine andere Sprache als gelesen, untereinander auch keine verschiedenen.
+  - Keine nennt einen anderen Band als gelesen, untereinander auch keine verschiedenen Bände oder Teiltitel.
+- **Zum Werk** gehören Titel, Autoren, Originaltitel, Originalsprache, Originalschreibweise, Umschrift, Themen und Orte.
+  Übernommen wird, worin alle übereinstimmen, die es nennen; bei Listen, was alle gemeinsam haben, die etwas nennen.
+  Lauten die Titel nur im Untertitel verschieden, gilt der Titel ohne ihn.
+- **Zur Ausgabe** gehört alles andere: Übersetzer, Illustratoren, Reihe, Band, Bände der Reihe, Verlag, Auflage,
+  Erscheinungsjahr, Sprache. Übernommen nur, wenn es mindestens zwei Ausgaben sind, jede es nennt, alle übereinstimmen
+  und der Katalog nicht mehr Treffer hat als abgerufen. Widerspricht es dem Gelesenen, gilt das Gelesene. Eine ISBN wird
+  nie übernommen.
+- **Rang der Angaben,** aufsteigend: vom Rücken Gelesenes, Werk, bestimmte Ausgabe, Seiten des Buchs, Mensch. `gelesen`
+  bleibt, was am Rücken steht.
+- **Tabelle** `werke`: je Exemplar eine Zeile, nur solange das Werk feststeht und keine Ausgabe bestimmt ist; `ausgaben`
+  nennt darin die verglichenen. `exemplare.ausgabe` bleibt leer: Ein Werk ist nie eine Ausgabe, und niemand kann es als
+  Ausgabe bestätigen.
+- **API:** `Exemplar.werk` hat die Felder von `Ausgabe` außer `ausgabe`, `isbn`, `quelle`, `katalognummer` und
+  `druckjahr`. Steht das Werk nicht fest oder ist die Ausgabe bestimmt, fehlt es; es ist nie `null`. Themen, Orte und die
+  Bände der Reihe stehen wie bei `ausgaben` nur in der Tabelle. `BuchMeldung` und `Kandidat` bleiben, wie sie sind: Die
+  App führt beide Meldungen zusammen.
+- **Belegt** ist eine Ausgabe, wenn ein Mensch sie bestätigt oder berichtigt hat (`quelle: hand`), wenn sie die
+  gescannte ISBN nennt oder die ISBN, die auf einem Foto des Buchs steht (Impressum, Rückseite). Jede andere gewählte
+  ist **wahrscheinlich**: Dann ist `Exemplar.ausgabe_wahrscheinlich` `true`, sonst fehlt das Feld. So bekommt nur ein
+  betroffenes Exemplar eine neue Änderungsnummer.
+- **Freigabe vieler Bücher:** Für ein Buch mit wahrscheinlicher Ausgabe nennt die App in `freigegeben` `ausgabe: null`,
+  also nur „gesehen“. Bestätigen geht weiter einzeln.
+- **Verkauf:** Weder Werk noch wahrscheinliche Ausgabe bringt ein Buch in eine ISBN-Liste oder ein Paket; es zählt wie
+  bisher nur die gescannte ISBN.
+
 ## Regalplan
 
 Der Plan sagt, welche Kästen zu welchem Regal gehören und in welchem Zimmer welcher Wohnung es steht
