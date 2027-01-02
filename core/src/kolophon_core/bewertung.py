@@ -1,6 +1,6 @@
 """Alles zu einem Exemplar auf einmal: Stand, Weg, Status und Freigabe."""
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from .besondere import Grund
@@ -47,9 +47,12 @@ def bewerte_exemplar(
     schwellen: Schwellen,
     *,
     aufgenommen: datetime | None = None,
+    offene: frozenset[str] = frozenset(),
+    zurueckgestellt: bool = False,
 ) -> Bewertung:
     """`buch` aus `vertragsfelder.buch_aus_angaben`, `pruefung` aus `hinweise.alle_gruende`,
-    `aufgenommen`: Abschluss der jüngsten Aufnahme des Buchs."""
+    `aufgenommen`: Abschluss der jüngsten Aufnahme des Buchs. `offene`, `zurueckgestellt`: die
+    Sperre beim Umstellen, wie in `sperre.Sperrangaben`."""
     ereignisse = list(ereignisse)
     stand = aktueller_stand(ki_angaben, ereignisse)
     gruende = vereinigt(pruefung.gruende, gruende_von_hand(ereignisse))
@@ -62,7 +65,9 @@ def bewerte_exemplar(
     # Ohne Prüfung gibt es noch keinen Weg, dem der Status folgen könnte
     folgt = regel.weg if geprueft else Status.OFFEN
     verlauf = status_verlauf(ereignisse, weg=folgt)
-    angaben = sperrangaben(stand, wirksamer_status(verlauf, folgt), gruende, geprueft=geprueft)
+    angaben = replace(
+        sperrangaben(stand, wirksamer_status(verlauf, folgt), gruende, geprueft=geprueft),
+        offene=offene, zurueckgestellt=zurueckgestellt)
     status = status_mit_sperre(angaben)
     hinweis, weg = None if geprueft else pruefung.hindernis or PRUEFUNG_AUSSTEHT, None
     if begruendung := sperrgrund(angaben):
