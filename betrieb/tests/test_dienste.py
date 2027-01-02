@@ -21,7 +21,8 @@ pytestmark = pytest.mark.dienste
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 NAME = f"kolophon-probe-{os.getpid()}"
-BASIS = Path.home() / ".cache" / "kolophon" / "betrieb-tests" / str(os.getpid())
+# Neben dem Cache-Ordner, nicht darin: Programmkopie und Zwischenablage müssen getrennte Ordner sein
+BASIS = Path.home() / ".cache" / "kolophon-betrieb-tests" / str(os.getpid())
 UMGEBUNG = f"{NAME}-umgebung.service"
 SERVER = f"{NAME}-server.service"
 

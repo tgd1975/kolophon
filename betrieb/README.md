@@ -141,5 +141,5 @@ uv run --directory betrieb pytest -m dienste   # echte Dienste in eigener Umgebu
 ```
 
 Der Test mit Diensten braucht eine gestoppte Testumgebung. Er richtet unter eigenem Namen flüchtige Dienste ein, mit
-eigenem Datenordner unter `~/.cache/kolophon/betrieb-tests/`, eigenen Ports und eigenen Zugangsdaten, und räumt sie
+eigenem Datenordner unter `~/.cache/kolophon-betrieb-tests/`, eigenen Ports und eigenen Zugangsdaten, und räumt sie
 wieder weg. Er prüft den letzten Commit, nicht ungesicherte Änderungen.
