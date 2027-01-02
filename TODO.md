@@ -37,13 +37,10 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-48 - **Foto-Ordner:** Fotos ablegen genügt, der Rest läuft von selbst – [#81](https://github.com/tgd1975/kolophon/issues/81).
 - [ ] TD-49 - **Statusseite:** was läuft, was wartet, was hängt – [#82](https://github.com/tgd1975/kolophon/issues/82).
 
-## Digitaler Zwilling
-
-- [ ] TD-68 - **Ansehen:** je Buch eine Seite mit der ganzen Geschichte und allen Bildern – [#112](https://github.com/tgd1975/kolophon/issues/112).
-- [ ] TD-69 - **Trainingsdaten:** Beispiele aus bestätigten Büchern – [#113](https://github.com/tgd1975/kolophon/issues/113).
-
 ## Erledigt
 
+- [x] TD-69 - **Digitaler Zwilling, Trainingsdaten:** Beispiele aus bestätigten Büchern, nach Lernen und Prüfen getrennt – [#113](https://github.com/tgd1975/kolophon/issues/113). [2027-01-02]
+- [x] TD-68 - **Digitaler Zwilling, Ansehen:** je Buch eine Seite mit der ganzen Geschichte und allen Bildern – [#112](https://github.com/tgd1975/kolophon/issues/112). [2027-01-02]
 - [x] TD-67 - **Digitaler Zwilling, Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand werden bei jedem Lauf aufgehoben – [#111](https://github.com/tgd1975/kolophon/issues/111). [2027-01-02]
 - [x] TD-61 - **Serien-Scan im Karton stellt die Schärfe einmal ein und lässt sie dann fest:** gemessen wird in beide Richtungen, nach drei unscharfen Büchern rät die Seite zu „Neu scharfstellen“ – [#106](https://github.com/tgd1975/kolophon/issues/106). [2027-01-02]
 - [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]

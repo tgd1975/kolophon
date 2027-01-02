@@ -17,8 +17,8 @@ gehörte, bevor sich die Zuordnung änderte, und mit welchem Programmstand gerec
   Tabelle bekommt eine Spalte, es braucht also keine Migration.
 - Gespeichert wird genau das Bild, das die KI bekam, unter seiner Prüfsumme.
 - Ansehen und Trainingsdaten macht ein eigenes Werkzeug, `zwilling/`. Es liest nur und schreibt nur in eigene Ordner.
-- Wahr ist für Trainingsdaten nur, was ein Mensch bestätigt, ein Scan belegt oder der Katalog eindeutig hergibt. Die
-  Herkunft steht bei jedem Beispiel.
+- Wahr ist für Trainingsdaten nur, was ein Mensch bestätigt, ein Scan belegt oder ein Katalog zur sicheren Lesung
+  mit demselben Titel und Autor hergibt. Die Herkunft steht bei jedem Beispiel.
 
 ## Verworfen
 
