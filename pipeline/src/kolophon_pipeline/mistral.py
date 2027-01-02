@@ -13,7 +13,7 @@ from .modell import Anfrage, Antwort, ModellLehntAb, ModellNichtErreichbar
 protokoll = logging.getLogger("kolophon_pipeline")
 
 _HOECHSTENS_BYTES = 2_000_000
-# Sekunden Pause nach „zu viele Anfragen“, jede doppelt so lang wie die davor
+# Sekunden Pause nach „zu viele Anfragen“, jede doppelt so lang wie die davor, solange nichts durchkommt
 _PAUSE, _PAUSE_HOECHSTENS = 5, 40
 
 
@@ -29,7 +29,8 @@ class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
 
 
 class Mistral:
-    """`geduld`: So viele Sekunden nach „zu viele Anfragen“ gilt das Modell als nicht erreichbar."""
+    """`geduld`: Lehnt das Modell so viele Sekunden lang jeden Aufruf ab, weil es zu viele sind, gilt es
+    als nicht erreichbar."""
 
     def __init__(self, adresse: str, schluessel: str, zeitlimit: float, *, geduld: float = 0,
                  uhr: Callable[[], float] = time.monotonic, schlaf: Callable[[float], None] = time.sleep):
@@ -39,6 +40,8 @@ class Mistral:
         self._oeffner = urllib.request.build_opener(_KeineWeiterleitung)
         self._geduld, self._uhr, self._schlaf = geduld, uhr, schlaf
         self._frei_ab = float("-inf")  # bis dahin fragt niemand
+        # Da kam zuletzt eine Antwort und da zuletzt „zu viele Anfragen“, gleich auf welchen Aufruf
+        self._erfolg = self._absage = float("-inf")
         self._gemeldet = False
 
     def koerper(self, anfrage: Anfrage) -> dict:
@@ -65,17 +68,26 @@ class Mistral:
         }
 
     def frage(self, anfrage: Anfrage) -> Antwort:
-        """Nach „zu viele Anfragen“ (HTTP 429) warten alle Aufrufe gemeinsam und fragen dann noch einmal."""
+        """Nach „zu viele Anfragen“ (HTTP 429) warten alle Aufrufe gemeinsam und fragen dann noch einmal.
+
+        Aufgegeben wird erst, wenn die ganze Geduld lang keiner durchkommt: Bekommen andere Antwort,
+        ist das Modell erreichbar, und auch der Aufruf, der bisher Pech hatte, kommt noch dran.
+        """
         pause, seit = _PAUSE, None
         while True:
             while (rest := self._frei_ab - self._uhr()) > 0:
                 self._schlaf(rest)
             try:
-                return self._sende(anfrage)
+                antwort = self._sende(anfrage)
+                self._erfolg = self._uhr()
+                return antwort
             except _ZuVieleAnfragen:
                 jetzt = self._uhr()
                 seit = jetzt if seit is None else seit
-                if jetzt + pause - seit > self._geduld:
+                if self._erfolg > self._absage:
+                    pause = _PAUSE  # Seither kam etwas durch, es ist nur kurz zu viel
+                self._absage = jetzt
+                if jetzt + pause - max(seit, self._erfolg) > self._geduld:
                     raise ModellNichtErreichbar("HTTP 429") from None
                 if not self._gemeldet:
                     self._gemeldet = True

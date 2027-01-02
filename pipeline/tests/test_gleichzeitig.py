@@ -511,22 +511,28 @@ def test_ein_gestoerter_katalog_wird_nicht_oefter_gefragt(tmp_path, kleiner_kast
     assert json.dumps(abrufe[0][0]).count("dnb.de") > 1
 
 
-@pytest.mark.parametrize("wert, gilt", [
-    ("1", True), ("32", True), ("0", False), ("-1", False), ("33", False), ("inf", False),
-    ("2.0", False), ("true", False)])
-def test_die_anzahl_ist_eine_ganze_zahl_ab_eins(tmp_path, wert, gilt):
-    """Bei 0 fragte der Lauf nichts und ließe auch Gespeichertes weg, ohne es zu sagen."""
+@pytest.mark.parametrize("name, wert, gilt", [
+    *(("gleichzeitige_aufrufe", wert, gilt) for wert, gilt in [
+        ("1", True), ("32", True), ("0", False), ("-1", False), ("33", False), ("inf", False),
+        ("2.0", False), ("true", False)]),
+    *(("zu_viele_anfragen_geduld_sekunden", wert, gilt) for wert, gilt in [
+        ("0", True), ("0.5", True), ("900", True), ("-1", False), ("901", False), ("inf", False),
+        ("nan", False), ("true", False)]),
+])
+def test_unbrauchbare_werte_fallen_beim_lesen_auf(tmp_path, name, wert, gilt):
+    """Mit 0 Aufrufen fragte der Lauf nichts und ließe auch Gespeichertes weg, ohne es zu sagen; ohne
+    Ende der Geduld hörte er nie auf."""
     config = tmp_path / "config"
     shutil.copytree(CONFIG, config)
     datei = config / "ki.toml"
     zeilen = datei.read_text().splitlines()
-    (platz,) = [i for i, z in enumerate(zeilen) if z.startswith("gleichzeitige_aufrufe = ")]
-    zeilen[platz] = f"gleichzeitige_aufrufe = {wert}"
+    (platz,) = [i for i, z in enumerate(zeilen) if z.startswith(f"{name} = ")]
+    zeilen[platz] = f"{name} = {wert}"
     datei.write_text("\n".join(zeilen))
     if gilt:
-        assert konfiguration.laden(config, WURZEL / "prompts").ki["gleichzeitige_aufrufe"] == int(wert)
+        assert konfiguration.laden(config, WURZEL / "prompts").ki[name] == float(wert)
     else:
-        with pytest.raises(ValueError, match="gleichzeitige_aufrufe"):
+        with pytest.raises(ValueError, match=name):
             konfiguration.laden(config, WURZEL / "prompts")
 
 

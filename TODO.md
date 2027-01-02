@@ -25,7 +25,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 - [ ] TD-53 - **Angeschnittene Nachbarböden am Fotorand nicht als Bücher anlegen** – [#98](https://github.com/tgd1975/kolophon/issues/98).
 - [ ] TD-54 - **Schräg stehende Bücher:** das Foto vor der Frage gerade drehen, ein erfundenes Raster erkennen – [#99](https://github.com/tgd1975/kolophon/issues/99).
-- [ ] TD-55 - **Jeden Buchrücken zweimal lesen:** Abweichungen kommen zur Prüfung – [#100](https://github.com/tgd1975/kolophon/issues/100).
+- [ ] TD-55 - **Unbestätigte Buchrücken zweimal lesen:** Abweichungen kommen zur Prüfung – [#100](https://github.com/tgd1975/kolophon/issues/100).
 - [ ] TD-56 - **Steht das Werk fest und nur die Ausgabe ist offen, die gemeinsamen Angaben übernehmen** – [#101](https://github.com/tgd1975/kolophon/issues/101).
 - [ ] TD-57 - **Gewählte Ausgabe bis zum Scan als „wahrscheinlich“ zeigen** – [#102](https://github.com/tgd1975/kolophon/issues/102).
 - [ ] TD-58 - **Serien-Scan: Scan über die Reihenfolge im Regal zuordnen** – [#103](https://github.com/tgd1975/kolophon/issues/103).

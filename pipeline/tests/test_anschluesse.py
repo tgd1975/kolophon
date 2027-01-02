@@ -359,6 +359,25 @@ def test_mistral_verliert_nach_zu_vielen_anfragen_einmal_die_geduld(monkeypatch)
     assert netz_ersatz.pausen == [5, 10, 20], "Noch einmal 40 Sekunden wären zu lang"
 
 
+def test_mistral_gibt_nicht_auf_solange_andere_antwort_bekommen(monkeypatch):
+    """Einer hat jedes Mal Pech, dazwischen kommen andere durch: Das Modell ist erreichbar."""
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=0)
+    mistral = netz_ersatz.mistral(geduld=60)
+    absagen = iter([True, False] * 30)  # abwechselnd der mit dem Pech und ein anderer
+
+    def antworte():
+        netz_ersatz.mal = netz_ersatz.gesendet + next(absagen, False)
+        return _Ueberlastet.antworte(netz_ersatz)
+
+    def schlaf(sekunden):
+        netz_ersatz.schlaf(sekunden)
+        mistral.frage(ANFRAGE)
+
+    netz_ersatz.antworte, mistral._schlaf = antworte, schlaf
+    assert mistral.frage(ANFRAGE).inhalt == "{}"
+    assert netz_ersatz.pausen == [5] * 30, "Kommt etwas durch, beginnt die Pause wieder kurz"
+
+
 def test_mistral_waehrend_einer_wartet_fragt_auch_kein_anderer(monkeypatch):
     netz_ersatz = _Ueberlastet(monkeypatch, mal=1)
     mistral = netz_ersatz.mistral(geduld=180)

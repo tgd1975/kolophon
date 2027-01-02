@@ -5,7 +5,8 @@ Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eine
 
 Einige Aufrufe laufen gleichzeitig, jeder in einem eigenen Thread. Nur das Warten auf das Modell
 geschieht dort; geprüft, gezählt und gespeichert wird im Thread des Laufs, in fester Reihenfolge.
-Braucht eine Antwort lange, warten die fertigen hinter ihr, aber kein Platz bleibt leer.
+Braucht eine Antwort lange, warten die fertigen hinter ihr. Die nächsten Fragen rücken trotzdem nach,
+so viele, wie vorbereitet sind (`VORLAUF_JE_AUFRUF`).
 """
 import json
 import logging
