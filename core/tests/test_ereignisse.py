@@ -154,8 +154,16 @@ def test_arten_wie_im_vertrag():
     assert [a.value for a in Ereignisart] == [
         "ausgabe_bestaetigt", "angabe_korrigiert", "isbn_gescannt", "freigegeben", "vorgemerkt",
         "entscheidung_besonders", "status_geaendert", "standort_geaendert", "ankauf_gemeldet",
-        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt",
+        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt", "doch_zwei_buecher", "umstellung_geklaert",
     ]
+
+
+@pytest.mark.parametrize("art", ["doch_zwei_buecher", "umstellung_geklaert"])
+@pytest.mark.parametrize("daten", [{}, {"exemplar": "e1"}], ids=["ohne-exemplar", "mit-exemplar"])
+def test_was_noch_niemand_auswertet_ist_abgelehnt(art, daten):
+    """Bis die Pipeline diese Arten auswertet (#76): abgelehnt, auch mit einem Feld zu viel."""
+    zuordnung = verteile([app("a", art, **daten)])
+    assert zuordnung.abgelehnt == ("a",) and not zuordnung.je_exemplar and not zuordnung.offen
 
 
 @pytest.mark.parametrize("art", ["regal_beschrieben", "regal_entfernt"])

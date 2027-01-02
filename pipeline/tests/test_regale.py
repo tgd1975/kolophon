@@ -4,9 +4,10 @@ import json
 import uuid
 from dataclasses import replace
 
+import pytest
 from PIL import Image, ImageDraw
 
-from hilfen import Welt
+from hilfen import Uhr, Welt
 from kolophon_pipeline import bilder, ids
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.vorbereiten import fuer_modell
@@ -203,3 +204,81 @@ def test_plaetze_von_links_und_eine_gemeldete_luecke(tmp_path):
     assert plaetze == {"Links": 1, "Mitte": 2, "Rechts": 3}
     (meldung,) = [json.loads(z["daten"]) for z in welt.zeilen("rueckmeldungen") if z["art"] == "kasten"]
     assert [x["hinweis"] for x in meldung["luecken"]] == [welt.konfig.pipeline["meldungen"]["luecke_ohne_fund"]]
+
+
+class _LaufendeUhr(Uhr):
+    """Jede Antwort ist eine Sekunde jünger als die davor: Die Fotos kommen der Reihe nach dran."""
+
+    def __call__(self):
+        self.weiter(seconds=1)
+        return self.jetzt
+
+
+def _randwelt(tmp_path) -> Welt:
+    """Dreizehn Bücher zu je 110 Pixel; Buch 8 ist in den ersten zwei Fotos angeschnitten."""
+    kasten = []
+    for nummer, ab in enumerate((-40, 20, 520)):
+        bild = Image.new("RGB", (1000, 600), (250, 250, 250))
+        zeichner = ImageDraw.Draw(bild)
+        ruecken = []
+        for i in range(13):
+            links, rechts = max(0, 40 + 110 * i - ab), min(1000, 150 + 110 * i - ab)
+            if rechts <= links:
+                continue
+            zeichner.rectangle((links, 100, rechts - 2, 500), fill=(20 + 18 * i, 90, 160))
+            zeichner.text((links + 5, 120), f"Buch {i}", fill=(255, 255, 255))
+            ruecken.append({"rahmen": [links, 100, rechts, 501], "titel": f"Buch {i}",
+                            "autor": "Erna Erfunden", "sprache": "de", "rest": False})
+        inhalt = io.BytesIO()
+        bild.save(inhalt, "JPEG", quality=95)
+        kasten.append({"name": f"foto{nummer}", "boden": 1, "inhalt": inhalt.getvalue(),
+                       "ruecken": ruecken})
+    welt = Welt(tmp_path / "ablage", kasten)
+    welt.uhr = _LaufendeUhr()
+    return welt
+
+
+def _plaetze(welt) -> dict:
+    return {s["exemplar"]: s["position"] for s in welt.zeilen("standorte") if s["gueltig_bis"] is None}
+
+
+def test_ein_anschnitt_geht_im_buch_auf_das_ein_spaeteres_foto_ganz_zeigt(tmp_path):
+    welt = _randwelt(tmp_path)
+    welt.lege_ab(zeichen=True)
+    welt.lauf()
+    titel = {e["exemplar"]: e["gelesen_titel"] for e in welt.zeilen("exemplare")}
+    assert sorted((platz, titel[e]) for e, platz in _plaetze(welt).items()) == [
+        (i + 1, f"Buch {i}") for i in range(13)]
+    vorher = welt.abzug()
+    welt.lauf()
+    assert welt.abzug() == vorher
+
+
+def test_ein_vorgemerkter_anschnitt_sperrt_das_ganze_buch(tmp_path):
+    welt = _randwelt(tmp_path)
+    aufnahme = welt.lege_ab(zeichen=True)
+    erstes = str(uuid.uuid5(uuid.NAMESPACE_OID, f"{aufnahme}:0"))
+    welt.ereignis("vorgemerkt", {"bild": erstes, "punkt": {"x": 0.98, "y": 0.5},
+                                 "art_des_werts": "persoenlich", "grund": None})
+    welt.lauf()
+    (gesperrt,) = [e for e in welt.zeilen("exemplare") if e["status"] == "zurueckgehalten"]
+    assert (gesperrt["gelesen_titel"], len(gesperrt["buchruecken"])) == ("Buch 8", 3)
+
+
+@pytest.mark.parametrize("fremd", ["00000000-0000-5000-8000-000000000000",
+                                   "ffffffff-ffff-5fff-bfff-ffffffffffff"])
+def test_der_platz_gehoert_dem_ganz_gesehenen_buch(tmp_path, fremd):
+    welt = _randwelt(tmp_path)
+    welt.lege_ab(zeichen=True)
+    welt.lauf()
+    (buch,) = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == "Buch 8"]
+    # Wie im Bestand, bevor Anschnitte aufgingen: die beiden als eigenes Exemplar
+    ende = {f["buchruecken"]: f["x"] + f["breite"] for f in welt.zeilen("buchruecken")}
+    am_rand = [f for f in buch["buchruecken"] if ende[f] > 0.995]
+    ganz = [f for f in buch["buchruecken"] if f not in am_rand]
+    assert (len(am_rand), len(ganz)) == (2, 1)
+    welt.speicher.aendern("probe", "exemplare", [
+        buch | {"buchruecken": ganz}, buch | {"exemplar": fremd, "buchruecken": am_rand}])
+    welt.lauf()
+    plaetze = _plaetze(welt)
+    assert (plaetze[buch["exemplar"]], plaetze[fremd]) == (9, None)

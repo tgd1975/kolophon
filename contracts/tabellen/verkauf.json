@@ -17,7 +17,7 @@
     {"name": "position", "typ": "INT", "pflicht": false, "beschreibung": "von links ab 1"},
     {"name": "paket", "typ": "STRING", "pflicht": false, "beschreibung": "Paket"},
     {"name": "ruecken_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "Rückenbild"},
-    {"name": "bilder", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Fotos, auf denen das Buch zu sehen ist"},
+    {"name": "bilder", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Fotos, auf denen das Buch zu sehen ist, dazu die offener Sichtungen, für die es Kandidat ist"},
     {"name": "status", "typ": "STRING", "pflicht": true, "beschreibung": "gemeinsam/Status"},
     {"name": "weg", "typ": "STRING", "pflicht": false, "beschreibung": "gemeinsam/Verkaufsweg; leer, wenn zurückgehalten, weg oder ohne Regel"},
     {"name": "hinweis", "typ": "STRING", "pflicht": false, "beschreibung": "was zu tun ist: aus der Regel, oder damit sich das Buch einordnen lässt"},
