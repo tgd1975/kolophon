@@ -57,7 +57,7 @@ Steht bei einem Verkaufsvorschlag „Titel eintragen“ oder „Von Hand prüfen
 
 Gilt ein Buch als umgestellt, zeigt die Buchseite den alten und den neuen Platz, die Rückenbilder, soweit vorhanden, und das Ergebnis des Vergleichs; in Listen steht „Umgestellt von …“. Im Posteingang steht es nur, wenn die Rücken nicht sicher zusammenpassen. „Doch zwei Bücher“ gibt es an beiden Stellen. Ist offen, welches Buch gesehen wurde, fragt der Posteingang nach: eines der möglichen oder keines davon. Beides geht ohne Verbindung und wird später gesendet. Weil sich zwei Bücher nicht wieder zusammenlegen lassen, fragt die App vor „Doch zwei Bücher“ und vor „Keines davon“ noch einmal. Ist das Buch seither weitergewandert, steht unter „Vorher“ und „Nachher“ auch, wo es jetzt ist. Was dabei gilt, steht in [`contracts/README.md`](../contracts/README.md) unter „Umgestellt oder doppelt“.
 
-Welcher Rücken an einer Vormerkung im Foto steht, weiß erst der Server. Bis er gerechnet hat, sperrt das Handy deshalb eher zu viel: die ganze Aufnahme, alle Bücher, die in deren Kasten stehen oder vor einer eigenen Eingabe dort standen, und die möglichen Bücher einer offenen Frage zu diesem Kasten. Ein Nachfoto zeigt nur sein Buch und sperrt keine Nachbarn.
+Welcher Rücken an einer Vormerkung im Foto steht, weiß erst der Server. Bis er gerechnet hat, sperrt das Handy deshalb eher zu viel: die ganze Aufnahme, alle Bücher, die auf dem fotografierten Boden stehen oder vor einer eigenen Eingabe dort standen, und die möglichen Bücher einer offenen Frage zu diesem Boden. Wer keinen Boden hat, zählt zu jedem Boden seines Kastens; ein Foto ohne Boden gilt für den ganzen Kasten. Ein Nachfoto zeigt nur sein Buch und sperrt keine Nachbarn.
 
 ## Mögliche Ausgaben
 

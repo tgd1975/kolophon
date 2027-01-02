@@ -76,8 +76,8 @@ data class Buch(
     val umgestellt: Umstellung? = null,
     /** „Doch zwei Bücher“ ist gemeldet; das zweite gibt es erst nach dem nächsten Lauf. */
     val getrennt: Boolean = false,
-    /** Kästen, in denen es stand, bevor eine eigene Eingabe es am Handy weggestellt hat. */
-    val fruehereKaesten: Set<String> = emptySet(),
+    /** Plätze, an denen es stand, bevor eine eigene Eingabe es am Handy weggestellt hat. */
+    val frueherePlaetze: Set<Standort> = emptySet(),
 ) {
     /** Gesperrt und noch ohne Entscheidung. */
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
@@ -316,9 +316,9 @@ object Sicht {
         }
     }
 
-    /** Ein neuer Platz von Hand: Der Hinweis ist weg, der alte Kasten bleibt für die Sperre gemerkt. */
+    /** Ein neuer Platz von Hand: Der Hinweis ist weg, der alte Platz bleibt für die Sperre gemerkt. */
     private fun Buch.weggestellt(neu: Standort) =
-        copy(standort = neu, umgestellt = null, fruehereKaesten = fruehereKaesten + standort.kasten)
+        copy(standort = neu, umgestellt = null, frueherePlaetze = frueherePlaetze + standort)
 
     /** Was die App über ihre Fotos und die offenen Umstellfragen weiß. */
     private class Fotos(
@@ -329,24 +329,29 @@ object Sicht {
 
     /**
      * Die Bücher, die eine Vormerkung im Foto treffen kann. Näherung: Welcher Rücken an der Stelle steht,
-     * weiß erst der Server. Bis dahin trifft sie die ganze Aufnahme und alles, was in deren Kasten gemeint
+     * weiß erst der Server. Bis dahin trifft sie die ganze Aufnahme und alles, was an deren Platz gemeint
      * sein kann: die Bücher, die dort stehen oder vor einer eigenen Eingabe dort standen (Umgestelltes
      * behält die Kennung seiner ersten Aufnahme), und die Kandidaten der Umstellfragen mit einer Sichtung
      * dort. Das sperrt eher zu viel. Ein Nachfoto zeigt nur sein Buch und meint keine Nachbarn.
      */
     private fun imBild(buecher: Map<String, Buch>, fotos: Fotos, bild: String?): List<String> {
         val aufnahme = fotos.bilder.firstOrNull { it.id == bild }?.aufnahme ?: return emptyList()
-        val kasten = fotos.aufnahmen.firstOrNull { it.id == aufnahme && it.exemplar == null }
-            ?.let { lies(Standort.serializer(), it.standort) }?.kasten
-        val dort = buecher.values.filter {
-            it.aufnahme == aufnahme || it.standort.kasten == kasten || kasten in it.fruehereKaesten
+        val foto = fotos.aufnahmen.firstOrNull { it.id == aufnahme && it.exemplar == null }
+            ?.let { lies(Standort.serializer(), it.standort) }
+        val dort = buecher.values.filter { buch ->
+            buch.aufnahme == aufnahme || (buch.frueherePlaetze + buch.standort).any { zeigt(foto, it) }
         }.map { it.exemplar }
         val gefragt = fotos.eintraege.filter { it.quelle == Quelle.RUECKMELDUNG && it.art == "umstellfrage" }
             .mapNotNull { lies(UmstellfrageMeldung.serializer(), it.daten) }
-            .filter { it.standort.kasten == kasten }
+            .filter { zeigt(foto, it.standort) }
             .flatMap { frage -> frage.kandidaten.map { it.exemplar } }
         return (dort + gefragt).distinct()
     }
+
+    /** Ein Foto zeigt einen Boden seines Kastens, ohne Angabe den ganzen. Ein Platz ohne Boden kann jeder sein. */
+    private fun zeigt(foto: Standort?, platz: Standort): Boolean =
+        foto != null && platz.kasten == foto.kasten &&
+            (foto.boden == null || platz.boden == null || platz.boden == foto.boden)
 
     private fun bestaetige(buch: Buch, ausgabe: String?): Buch {
         val gewaehlt = (listOfNotNull(buch.ausgabe) + buch.vorschlaege).firstOrNull { it.ausgabe == ausgabe }

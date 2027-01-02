@@ -60,8 +60,8 @@ class UmstellungSperreTest {
     }
 
     /** Ein neues Regalfoto in diesem Kasten, darin eine Vormerkung. */
-    private fun merkeImFoto(kasten: String) = runBlocking {
-        val aufnahme = u.speicher.beginne("regalfoto", Standort(kasten, "B2"))
+    private fun merkeImFoto(kasten: String, boden: String? = "B2") = runBlocking {
+        val aufnahme = u.speicher.beginne("regalfoto", Standort(kasten, boden))
         val bild = u.speicher.fuegeHinzu(aufnahme, u.bild())
         u.speicher.schliesse(aufnahme)
         gib(Eingabe.Vorgemerkt(bild = bild))
@@ -111,5 +111,32 @@ class UmstellungSperreTest {
         gib(Eingabe.StandortGeaendert(umgestellt, Standort("R1-C")))
         merkeImFoto("R1-B")
         frei(anderswo)
+    }
+
+    /** Die Sichtung und der neue Platz liegen auf B2: Ein Foto von B1 zeigt keinen davon. */
+    @Test
+    fun einFotoEinesBodensLaesstDieAnderenBoedenFrei() {
+        merkeImFoto("R1-B", "B1")
+        frei(umgestellt, kandidat, anderswo)
+    }
+
+    @Test
+    fun einFotoOhneBodenSperrtDenGanzenKasten() {
+        merkeImFoto("R1-B", boden = null)
+        frei(anderswo)
+    }
+
+    @Test
+    fun einBuchOhneBodenKannAufJedemBodenStehen() {
+        gib(Eingabe.StandortGeaendert(anderswo, Standort("R1-B")))
+        merkeImFoto("R1-B", "B1")
+        frei(umgestellt, kandidat)
+    }
+
+    @Test
+    fun einFruehererPlatzAufEinemAnderenBodenBleibtFrei() {
+        gib(Eingabe.StandortGeaendert(umgestellt, Standort("R1-C", "B3")))
+        merkeImFoto("R1-B", "B1")
+        frei(umgestellt, kandidat, anderswo)
     }
 }

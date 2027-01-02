@@ -105,6 +105,17 @@ class PaketTest {
         assertEquals(listOf(id(1), id(2)), gesperrt())
     }
 
+    /** Auch wenn das Buch inzwischen woanders steht. */
+    @Test
+    fun vormerkungImFotoTrifftDieBuecherDerAufnahmeImmer() {
+        val aufnahme = u.aufnahme()
+        server.rueckmeldungen += buch(1, aufnahme, kasten = "K04")
+        u.laufe()
+        inPaket(1)
+        gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme).single().id))
+        assertEquals(listOf(id(1)), gesperrt())
+    }
+
     @Test
     fun abgegebenEntnommenUndZurueckgehaltenZaehlenNicht() {
         server.rueckmeldungen += (1..5).map { buch(it) }
