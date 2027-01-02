@@ -190,7 +190,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 
 ## Sprachen
 
-Der Bestand enthält Deutsch, Englisch, Französisch, Italienisch, Russisch, Spanisch und weitere Sprachen. Lesen ist dabei das kleinere Problem: Mistral führt diese sechs als [unterstützte Sprachen](https://docs.mistral.ai/resources/languages). Schwieriger ist die genaue Ausgabe, denn die DNB deckt vor allem deutschsprachige Bücher ab.
+Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Italienisch, Spanisch und weitere Sprachen kommen nur vereinzelt vor. Lesen ist dabei das kleinere Problem: Mistral führt alle sechs genannten als [unterstützte Sprachen](https://docs.mistral.ai/resources/languages). Schwieriger ist die genaue Ausgabe, denn die DNB deckt vor allem deutschsprachige Bücher ab.
 
 | Sprache | Erste Quelle | ISBN beginnt mit |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ Der Bestand enthält Deutsch, Englisch, Französisch, Italienisch, Russisch, Spa
 | Englisch | [Open Library](https://openlibrary.org/dev/docs/api/covers) | 978-0, 978-1 |
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
-| Spanisch | noch offen, im Pilot testen | 978-84 für Spanien |
+| Spanisch | noch offen | 978-84 für Spanien |
 | Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
@@ -480,7 +480,7 @@ Ein kleiner Test in Databricks, bevor viel gebaut ist: Erreicht der Zugang Mistr
 Alles läuft am eigenen Rechner, nur Mistral und die Kataloge werden über das Netz gefragt. Womit Databricks nachgebildet wird, steht in der [Architektur](architektur.md#lokale-umgebung).
 
 1. **Lokale Umgebung:** Ein Befehl startet ein dünnes Gerüst. Ein künstlicher, per Skript erzeugter Testkasten läuft mit einer nachgestellten KI-Antwort durch alle Schichten, auch wenn die Schritte noch wenig können. Ein zweiter Lauf ändert nichts. Bevor echte Daten entstehen, schließt Git alle lokalen Datenordner aus.
-2. **Pilot:** Er braucht noch keine App. Zehn unterschiedliche Böden, mit der normalen Kamera fotografiert, etwa 250 Bücher, mit mindestens 20 Büchern je Hauptsprache. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit und Trefferquote vergleichen. Beim Einlesen werden Ortsdaten entfernt, bevor ein Foto gespeichert oder an Mistral geschickt wird.
+2. **Pilot:** Er braucht noch keine App. Zehn unterschiedliche Böden, mit der normalen Kamera fotografiert, etwa 250 Bücher, mit mindestens 20 Büchern je Hauptsprache: Deutsch, Englisch, Französisch und Russisch. Andere Sprachen kommen nur vereinzelt vor und bekommen vorerst kein eigenes Urteil. Freistellen, lesen, bestimmen und von Hand prüfen. Einen Kasten zusätzlich im Bulk-Modus nachstellen und Zeit und Trefferquote vergleichen. Beim Einlesen werden Ortsdaten entfernt, bevor ein Foto gespeichert oder an Mistral geschickt wird.
 3. **Entscheidung:** Vorschlag für die Schwelle: je Sprache mindestens 90 % der Titel richtig, wobei falsche, erfundene und übersehene als nicht richtig zählen, und höchstens 2 % erfundene Titel.
 4. **Stichprobe Verkauf:** 50 Bücher aus dem Pilot scannen. Ankaufsquote und angebotene Preise setzen die Grenzwerte der Zuteilung.
 5. **Erfassungs-App, erste Version:** Standort, Foto, Warteschlange und Rückmeldung je Boden. Backend ist das Programm der späteren Databricks App, das vorerst am eigenen Rechner läuft; die gemeinsame API steht von Beginn an. Bewährt sich der Bulk-Modus im Pilot, kommt er gleich mit, weil er am meisten Zeit spart.
