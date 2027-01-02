@@ -105,8 +105,27 @@ def test_fantlab_nimmt_nicht_angegeben_nicht_als_angabe():
 
 def test_fantlab_behaelt_einen_titel_mit_denselben_worten():
     (satz,) = vorhandene()["fantlab"].lies(json.dumps({"matches": [
-        {"edition_id": 1, "name": "Адрес не указан", "publisher": "не указано"}]}))
+        {"edition_id": 1, "name": "Адрес не указан", "publisher": "Не указано"}]}))
     assert (satz["titel"], satz["verlag"]) == ("Адрес не указан", None)
+
+
+def test_fantlab_behaelt_kyrillisch_in_klammern_und_entfernt_html():
+    (satz,) = vorhandene()["fantlab"].lies(json.dumps({"matches": [
+        {"edition_id": 1, "name": "<b>Туман</b> [Второй том]"}]}))
+    assert satz["titel"] == "Туман [Второй том]"
+
+
+def test_fantlab_behaelt_die_reihung_des_katalogs():
+    saetze = vorhandene()["fantlab"].lies(json.dumps({"matches": [
+        {"edition_id": 1, "name": "А", "isbn": "978-3-00-000003-4"}, {"edition_id": 2, "name": "Б"},
+        {"edition_id": 3, "name": "В", "isbn": "978-3-00-000001-0"}, {"edition_id": 4, "name": "Г"}]}))
+    assert [s["katalognummer"] for s in saetze] == ["1", "3", "2", "4"]
+
+
+def test_fantlab_nimmt_die_erste_gueltige_isbn():
+    (satz,) = vorhandene()["fantlab"].lies(json.dumps({"matches": [
+        {"edition_id": 1, "name": "Туман", "isbn": "3-00-000001-2; 978-3-00-000002-7"}]}))
+    assert satz["isbn"] == "9783000000027"
 
 
 def test_fantlab_liest_von_einer_riesigen_antwort_nur_den_anfang():
@@ -117,11 +136,13 @@ def test_fantlab_liest_von_einer_riesigen_antwort_nur_den_anfang():
 @pytest.mark.parametrize("suche, frage", [
     (Suche(titel="«Туман-Туман» | !(да) @x", autor="Э. Выдуманная"), "Туман Туман да x Э Выдуманная"),
     (Suche(titel="Туман"), "Туман"),
+    (Suche(titel="а_б " + "я" * 300), "а б " + "я" * 196),
     (Suche(titel="Трои\u0306ка за\u0301мок"), "Тройка замок"),  # zerlegtes й, Betonung
     (Suche(isbn="9785000000014"), "9785000000014"),
 ])
 def test_fantlab_fragt_nur_mit_woertern(suche, frage):
-    assert parse_qs(urlsplit(vorhandene()["fantlab"].url(suche, 5)).query) == {"q": [frage]}
+    url = urlsplit(vorhandene()["fantlab"].url(suche, 5))
+    assert url.path == "/search-editions" and parse_qs(url.query) == {"q": [frage]}
 
 
 @pytest.mark.parametrize("name", ["dnb", "bnf", "fantlab", "openlibrary"])

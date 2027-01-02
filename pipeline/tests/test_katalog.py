@@ -70,10 +70,11 @@ def test_nach_dem_ersten_treffer_fragt_keiner_weiter():
 @pytest.mark.parametrize("ausfall", [
     (503, ""), netz.KatalogNichtErreichbar("URLError"), (200, "<html>Wartung</html>"),
 ], ids=["status", "netz", "unlesbar-mit-200"])
-def test_faellt_der_erste_aus_antwortet_der_naechste(ausfall):
-    abruf = Abruf(dnb=ausfall, openlibrary=(200, _treffer()))
+@pytest.mark.parametrize("erster, sprache", [("dnb", "de"), ("fantlab", "ru")])
+def test_faellt_der_erste_aus_antwortet_der_naechste(erster, sprache, ausfall):
+    abruf = Abruf(**{erster: ausfall}, openlibrary=(200, _treffer()))
     dienst = _dienst(abruf)
-    treffer, vollstaendig = dienst.suchen(Suche(titel="T"), "de", dienst.frage)
+    treffer, vollstaendig = dienst.suchen(Suche(titel="T"), sprache, dienst.frage)
     assert treffer.saetze[0]["titel"] == "T" and not vollstaendig
     assert abruf.gefragt[-1] == "openlibrary"
 

@@ -174,7 +174,7 @@ Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert e
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch
-in den Namen der Reihen, und liefert alle passenden Ausgaben auf einmal. Die mit ISBN kommen zuerst, denn Hörbücher haben
+in den Namen der Reihen, und liefert die ersten 25 passenden Ausgaben. Die mit ISBN kommen zuerst, denn Hörbücher haben
 keine. Die Sprache nennt die Suche nicht, sie bleibt leer. Sehr kurze Wörter zählen dort nicht: Ein Titel nur aus
 Anfangsbuchstaben findet andere Bücher desselben Autors, und das Modell soll dann keines wählen.
 

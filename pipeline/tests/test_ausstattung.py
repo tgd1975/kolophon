@@ -239,6 +239,7 @@ def _fantlab(anzahl, ausgaben):
 
 @pytest.mark.parametrize("reihe, einband", [
     ("Новый туман (в переплёте)", "gebunden"), ("Новый туман (в обложке)", "broschiert"),
+    ("Новый туман (в переплете)", "gebunden"), ("Новый туман (В переплёте)", "gebunden"),
     ("Новый туман", None), ("Туман (в обложке), Туман (в переплёте)", None),
 ])
 def test_fantlab_nennt_den_einband_bei_der_reihe(reihe, einband):
@@ -262,7 +263,7 @@ def test_fantlab_nennt_den_einband_bei_der_reihe(reihe, einband):
     ("openlibrary", '{"numFound": ' + "9" * 5000 + ', "docs": []}', False),
     ("dnb", "<html>", False),
     ("fantlab", _fantlab(1, 1), False),
-    ("fantlab", _fantlab("16", 16), True),  # Zahlen kommen auch als Text
+    ("fantlab", _fantlab("16", 3), True),  # Zahlen kommen auch als Text
     ("fantlab", _fantlab(None, 6), True),
     ("fantlab", _fantlab("viele", 1), False),
     ("fantlab", '{"total_found": 1e999, "matches": []}', False),
