@@ -18,7 +18,8 @@ class Schwellen:
     falsche_titel_hoechstens: int
     erfundene_titel_hoechstens: int
     durchgang_pause_minuten: int
-    vergleich_sicher_ab: float
+    vergleich_gleich_ab: float
+    vergleich_verschieden_ab: float
     titel_aehnlich_ab: float
 
     def wert(self, name: str) -> float:

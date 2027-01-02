@@ -34,7 +34,7 @@ class Modell:
         self.seiten: dict[str, dict] = {}
         self.einordnungen: dict[str, dict] = {}  # je Titel; sonst nichts Besonderes
         self.urteil = "gleich"  # jedes Rückenvergleichs
-        self.sicherheit = 0.9  # seine Selbsteinschätzung dabei
+        self.sicherheit = 0.97  # seine Selbsteinschätzung dabei, über beiden Schwellen
         for b in kasten:
             original = bilder.oeffnen(b["inhalt"], konfig.grenzen.bild_pixel)
             funde = []

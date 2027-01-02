@@ -53,11 +53,12 @@ class Vergleiche:
                 antwort = None if isinstance(ergebnis, Offen) else ergebnis
             if antwort is None:
                 return str(Urteil.UNKLAR) if self._aufgegeben(frage) else None
-        daten = antwort.daten
-        if daten["selbsteinschaetzung"] < k.konfig.schwellen.vergleich_sicher_ab:
-            return str(Urteil.UNKLAR)
-        return str({"gleich": Urteil.PASST, "verschieden": Urteil.VERSCHIEDEN}.get(
-            daten["urteil"], Urteil.UNKLAR))
+        daten, schwellen = antwort.daten, k.konfig.schwellen
+        urteil, ab = {
+            "gleich": (Urteil.PASST, schwellen.vergleich_gleich_ab),
+            "verschieden": (Urteil.VERSCHIEDEN, schwellen.vergleich_verschieden_ab),
+        }.get(daten["urteil"], (Urteil.UNKLAR, 0.0))
+        return str(urteil if daten["selbsteinschaetzung"] >= ab else Urteil.UNKLAR)
 
     def _aufgegeben(self, frage: str) -> bool:
         return (self.k.ki.einmal_aufgegeben(AUFGABE, frage)
