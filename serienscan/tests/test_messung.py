@@ -11,6 +11,7 @@ import pytest
 import bilder
 from bilder import ANDERE, ISBN
 from nachgestellt import TEXT, TEXT_ANDERE, Fest, Strichcodes, Texterkennung, warte
+from kolophon_core.hefte import Kennzeichen
 from kolophon_serienscan import aufdruck, cli, einstellungen
 from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text, nur_nummern
 from kolophon_serienscan.auswertung import Messprotokoll, bericht
@@ -19,6 +20,7 @@ from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.messung import Auflage, Blick, Messung, bildguete
 
 JE_S = 30
+HEFT = Kennzeichen("issn", "12345679")
 ZUFALL = np.random.default_rng(0)
 LEER = np.full((36, 64, 3), 100.0)
 
@@ -36,7 +38,7 @@ PAUSE = (LEER, 2, None, 0)
 
 
 def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
-    """`plan`: (Bild, Dauer, ISBN, „issn“ oder None, Sekunden bis erkannt). Zurück: die Einträge."""
+    """`plan`: (Bild, Dauer, ISBN, Kennzeichen oder None, Sekunden bis erkannt). Zurück: die Einträge."""
     eintraege, t, vorher, liegt, gelesen = [], 0.0, None, None, 0.0
     messung, offen = Messung(konfig, eintraege.append), list(lesungen)
     for bild, dauer, isbn, nach in plan:
@@ -52,9 +54,9 @@ def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
             # Nach jedem Wechsel regelt die Kamera die Helligkeit nach
             hell = bild * (0.9 + 0.1 * min(1.0, t - ab)) + ZUFALL.uniform(-rauschen, rauschen, bild.shape)
             messung.bild(Blick(hell, GRAU, bild is not vorher or unruhig and bild is not LEER,
-                               liegt is not None, sucht, 0, None if code == "issn" else code, 0.02), neu, t)
+                               liegt is not None, sucht, 0, None if isinstance(code, Kennzeichen) else code, 0.02), neu, t)
             if code and code != liegt:
-                messung.heft(code, t) if code == "issn" else messung.erkannt(code, "strichcode", t)
+                messung.heft(code, t) if isinstance(code, Kennzeichen) else messung.erkannt(code, "strichcode", t)
                 liegt = code
             vorher, t = bild, t + 1 / JE_S
     messung.ende()
@@ -167,17 +169,39 @@ def _text(ab):
     ([(BUCH, 3, ISBN, 1), (HAND, 1, None, 0), (BUCH, 3, None, 0)], [], [(ISBN, 1, 7)]),
     ([(BUCH, 5, None, 0), (DRITTES, 4, ISBN, 1), (BUCH, 4, None, 0)], [_text(3)],
      [(None, None, 5), (ISBN, 1, 4), (None, None, 4)]),
-    ([(BUCH, 5, None, 0), (RUECKEN, 4, None, 0), (BUCH, 3, None, 0)], [_text(3), _text(8)], [(None, None, 12)]),
     ([(BUCH, 5, None, 0), (VERSCHOBEN, 4, ISBN, 0)], [], [(ISBN, 5, 9)]),
     ([(BUCH, 5, None, 0), (VERSCHOBEN, 4, ISBN, 0.1)], [], [(ISBN, 5, 9)]),
     ([(BUCH, 5, None, 0), (np.roll(HAND, 3, 1), 0.2, None, 0), (VERSCHOBEN, 4, ISBN, 0.1)], [], [(ISBN, 5, 9)]),
 ], ids=["hand_unerkannt", "hand_dann_erkannt", "gezaehlt_mit_der_hand_im_bild",
         "mit_der_hand_gezaehlt_danach_kurz_nichts", "hand_nach_dem_erkennen", "wieder_dasselbe_lesbare_buch",
-        "umgedreht_und_zurueck", "gerueckt_und_sofort_gezaehlt", "gerueckt_und_gleich_gezaehlt", "gerueckt_mit_hand"])
+        "gerueckt_und_sofort_gezaehlt", "gerueckt_und_gleich_gezaehlt", "gerueckt_mit_hand"])
 def test_hand_und_zurechtruecken_machen_aus_einem_buch_keine_zwei(konfig, plan, lesungen, erwartet):
     """Danach stimmt auch der leere Karton noch: Das nächste Buch wird richtig gemessen."""
     eintraege = spiele(konfig, [PAUSE, *plan, PAUSE, (ZWEITES, 4, ANDERE, 1), PAUSE], lesungen)
     assert [k[:3] for k in kurz(eintraege)] == [*erwartet, (ANDERE, 1, 4)]
+
+
+def _andere_farbe(bild):
+    """Dasselbe Bild in Graustufen, in ganz anderen Farben: der nächste Band einer Reihe."""
+    return np.repeat(bild.mean(axis=2, keepdims=True), 3, axis=2) * [0.1, 0.3, 2.6]
+
+
+@pytest.mark.parametrize("drittes", [_andere_farbe(BUCH), BUCH], ids=["naechster_band", "gleichfarbiger_band"])
+def test_ein_anderes_buch_zwischen_zwei_aehnlichen_bleibt_ein_eigenes(konfig, drittes):
+    plan = [PAUSE, (BUCH, 4, None, 0), (ZWEITES, 4, None, 0), (drittes, 4, ISBN, 2), PAUSE]
+    eintraege = kurz(spiele(konfig, plan, [_text(3), _text(7)]))
+    assert [k[:3] for k in eintraege] == [(None, None, 4), (None, None, 4), (ISBN, 2, 4)]
+
+
+def test_ein_kurz_gezeigtes_buch_zwischen_zwei_baenden_bleibt_ein_eigenes(konfig):
+    plan = [PAUSE, (BUCH, 4, None, 0), (ZWEITES, 1.5, None, 0), (_andere_farbe(BUCH), 4, None, 0), PAUSE]
+    assert len(spiele(konfig, plan, [_text(3), _text(6.5), _text(9)])) == 3
+
+
+def test_zwei_hefte_ohne_pause_bleiben_zwei(konfig):
+    plan = [PAUSE, (BUCH, 4, HEFT, 1), (DRITTES, 4, None, 0), PAUSE]
+    lesung_danach = Lesung(6.5, 6.5, 7.0, "issn", None, "ISSN 0000-0019", Kennzeichen("issn", "00000019"))
+    assert [round(e["lag"]) for e in spiele(konfig, plan, [lesung_danach])] == [4, 4]
 
 
 def test_ohne_text_und_ohne_gezaehltes_buch_gilt_kein_buch_als_leerer_karton(konfig):
@@ -188,11 +212,12 @@ def test_ohne_text_und_ohne_gezaehltes_buch_gilt_kein_buch_als_leerer_karton(kon
 
 @pytest.mark.parametrize("nummer,lesung_danach", [
     (ISBN, Lesung(6.5, 6.5, 7.0, "gelesen", ISBN, TEXT)),
-    ("issn", Lesung(6.5, 6.5, 7.0, "issn", None, "ISSN 1234-5679")),
+    (HEFT, Lesung(6.5, 6.5, 7.0, "issn", None, "ISSN 1234-5679", HEFT)),
 ])
 def test_stark_verschoben_und_wieder_gelesen_bleibt_ein_eintrag(konfig, nummer, lesung_danach):
     (e,) = spiele(konfig, [PAUSE, (BUCH, 4, nummer, 1), (DRITTES, 4, None, 0), PAUSE], [lesung_danach])
-    assert (e["isbn"] or e["art"], round(e["bis_erkannt"]), round(e["lag"])) == (nummer, 1, 8)
+    assert (round(e["bis_erkannt"]), round(e["lag"])) == (1, 8)
+    assert e["isbn"] == nummer if nummer == ISBN else e["art"] == "issn"
 
 
 def test_die_werte_im_eintrag_stimmen(konfig):

@@ -120,7 +120,7 @@ class Leser:
             if gezaehlt:
                 self._messung.erkannt(gezaehlt, "strichcode" if code else "aufdruck", jetzt)
             elif self.heft:
-                self._messung.heft(self.heft.art, jetzt)
+                self._messung.heft(self.heft, jetzt)
         except Exception as fehler:
             self._ohne_messung(fehler)
 

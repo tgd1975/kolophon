@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 import cv2
 import numpy as np
 
+from kolophon_core.hefte import Kennzeichen
+
 from .aufdruck import Lesung
 from .gruende import gruende
 
@@ -60,7 +62,7 @@ class Auflage:
     farben: np.ndarray | None = None
     ohne_luecke: bool = False  # der Karton war davor nicht leer
     isbn: str | None = None
-    heft: str | None = None  # „issn“ oder „reclam“
+    heft: Kennzeichen | None = None
     art: str | None = None  # „strichcode“ oder „aufdruck“
     erkannt: float | None = None
     ruhig: float | None = None
@@ -168,10 +170,10 @@ class Messung:
         da = self._da
         da.isbn, da.art, da.erkannt, da.heft = isbn, art, jetzt, None
 
-    def heft(self, art: str, jetzt: float) -> None:
+    def heft(self, kennzeichen: Kennzeichen, jetzt: float) -> None:
         """Ein Heft ohne ISBN wurde gemeldet."""
         if self._da and not self._da.fertig:
-            self._da.heft, self._da.erkannt = art, jetzt
+            self._da.heft, self._da.erkannt = kennzeichen, jetzt
 
     def ende(self) -> None:
         """Was noch daliegt, zählt bis zum letzten Bild, auch wenn die Kamera danach weg war."""
@@ -273,11 +275,12 @@ class Messung:
         if vorige.fertig:
             nummern = (da.isbn, blick.code_isbn, *(z.isbn for z in da.lesungen))
             return int(bool(vorige.isbn and vorige.isbn in nummern
-                            or vorige.heft and vorige.heft in (da.heft, *(z.befund for z in da.lesungen))))
+                            or vorige.heft and vorige.heft in (da.heft, *(z.heft for z in da.lesungen))))
         if da.fertig and self._gleiche_farben(vorige.farben, da.farben):
             return 1  # gerückt und gleich gezählt, bevor das ruhige Bild da war
         davor = self._offen[-2] if len(self._offen) > 1 and vorige.ohne_luecke else None
-        if (davor and davor.form is not None and (davor.ist_buch or da.ist_buch)
+        if (davor and davor.form is not None and vorige.bis - vorige.ab <= self._k["hand_ruht_sekunden"]
+                and (davor.ist_buch or da.ist_buch) and self._gleiche_farben(davor.farben, da.farben)
                 and not (davor.isbn and da.isbn and davor.isbn != da.isbn)
                 and _abstand(davor.form, da.form) <= self._k["belegt"]):
             return 2  # nur die Hand dazwischen
@@ -351,7 +354,7 @@ class Messung:
             "zeit": (datetime.now().astimezone() - timedelta(seconds=seit)).isoformat(timespec="seconds"),
             "ergebnis": "isbn" if da.isbn else "heft" if da.heft else "nichts",
             "isbn": da.isbn,
-            "art": da.art or da.heft,
+            "art": da.art or da.heft and da.heft.art,
             "bis_erkannt": rund(da.erkannt),
             "lag": round(da.bis - da.ab, 2),
             "gruende": gruende(da, lesungen, wartezeit, self._konfig),

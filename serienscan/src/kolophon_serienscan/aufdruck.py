@@ -100,6 +100,7 @@ class Lesung(NamedTuple):
     befund: str  # „gelesen“ oder ein Schlüssel aus gruende.GRUENDE
     isbn: str | None
     roh: str  # was nach einer Nummer aussah, siehe `nur_nummern`
+    heft: Kennzeichen | None = None
 
 
 def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeichen | None) -> str:
@@ -244,7 +245,8 @@ class Textleser:
             befund = "nummer_ungueltig" if halb and len(isbns) < 2 else befund_im_text(
                 texte, isbns, self.befund.kennzeichen)
             self.lesungen.append(Lesung(gegeben, beginn, self._uhr(), befund,
-                                        next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte)))
+                                        next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte),
+                                        self.befund.kennzeichen))
         except Exception as fehler:  # nur die Messung: Das Lesen geht weiter
             print(f"Zeitmessung: eine Lesung fehlt ({type(fehler).__name__}).", flush=True)
 
