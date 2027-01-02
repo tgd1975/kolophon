@@ -5,7 +5,7 @@ from functools import cache, partial
 
 import kolophon_contracts as vertrag
 
-from . import eingabe, fachlogik, fehler, zeit
+from . import eingabe, fachlogik, fehler, regale, zeit
 from .anmeldung import Zugang, geraet_passt
 from .dienste import Dienste
 from .speicher import Ereignis
@@ -17,6 +17,8 @@ _MELDUNGEN = {
     "zweck_falsch": "Das passt nicht zum Zweck der Sammlung.",
     "vorgemerkt": "Dieses Buch ist vorgemerkt.",
     "isbn_ungueltig": "Die Prüfziffer der ISBN stimmt nicht.",
+    "plan_widerspruechlich": "Der Regalplan widerspricht sich.",
+    "kasten_vergeben": "Ein Kasten gehört schon zu einem anderen Regal.",
     "sammlung_falsch": "Das Ereignis gehört zu einer anderen Sammlung.",
     "zeit_falsch": fehler.meldung("zeit_falsch"),
     "geraet_falsch": fehler.meldung("geraet_falsch"),
@@ -108,6 +110,10 @@ def _ablehnung(dienste: Dienste, wer: Zugang, ereignis: dict, zeitpunkt,
     isbn = _isbn(art, daten)
     if isbn is not None and not fachlogik.isbn_gueltig(isbn):
         return "isbn_ungueltig"
+    if art in fachlogik.REGAL_ARTEN:
+        # Je Ereignis neu gelesen: Im selben Stapel gibt ein Regal seinen Kasten frei
+        return fachlogik.plan_ablehnung(
+            ereignis, regale.angenommene(dienste, wer.sammlung.kennung))
     if wer.sammlung.zweck == "aufloesen" and art in _VERKAUFSARTEN:
         return _sperre(dienste, wer, ereignis, lage())
     return None

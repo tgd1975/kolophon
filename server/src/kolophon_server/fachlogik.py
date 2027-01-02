@@ -2,6 +2,9 @@
 from kolophon_core.besondere import Grund
 from kolophon_core.ereignisse import AppEreignis
 from kolophon_core.isbn import isbn13
+from kolophon_core.regalplan import REGAL_ARTEN
+from kolophon_core.regalplan import ablehnungsgrund as _plan_ablehnung
+from kolophon_core.regalplan import regalplan as _regalplan
 from kolophon_core.sperre import pruefe_ereignis
 from kolophon_core.status import Status, passt_zum_zweck
 
@@ -14,6 +17,18 @@ def isbn_gueltig(isbn: str) -> bool:
 
 def status_passt_zum_zweck(status: str, zweck: str) -> bool:
     return passt_zum_zweck(Status(status), zweck)
+
+
+def regalplan(angenommene: list[dict]) -> list[dict]:
+    """Die geltenden Regale in der Form der Antwort."""
+    zeitpunkte = {e["kennung"]: e["zeitpunkt"] for e in angenommene}  # wie gesendet
+    return [dict(r.daten) | {"zeitpunkt": zeitpunkte[r.ereignis.kennung], "kaesten": list(r.kaesten)}
+            for r in _regalplan(map(_app_ereignis, angenommene))]
+
+
+def plan_ablehnung(ereignis: dict, angenommene: list[dict]) -> str | None:
+    """None heißt annehmen."""
+    return _plan_ablehnung(_app_ereignis(ereignis), map(_app_ereignis, angenommene))
 
 
 def ablehnungsgrund(ereignis: dict, *, gruende: list[dict], angenommene: list[dict],

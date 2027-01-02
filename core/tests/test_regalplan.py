@@ -5,7 +5,7 @@ from itertools import permutations
 import pytest
 
 from kolophon_core.ereignisse import AppEreignis, Ereignisart
-from kolophon_core.regalplan import REGAL_ARTEN, kasten_vergeben, regalplan, stimmig
+from kolophon_core.regalplan import REGAL_ARTEN, ablehnungsgrund, kasten_vergeben, regalplan, stimmig
 
 START = datetime(2030, 1, 1, tzinfo=UTC)
 
@@ -144,3 +144,12 @@ def test_eine_ueberholte_beschreibung_nimmt_niemandem_etwas_weg():
 
 def test_entfernen_vergibt_nichts():
     assert not kasten_vergeben(entfernt(minuten=1), [ereignis(regal(), "a", 0)])
+
+
+def test_grund_der_ablehnung():
+    bisher = [ereignis(regal("r1", kasten("K1")), "a", 0)]
+    assert ablehnungsgrund(ereignis(regal("r2", kasten("K2")), "b", 1), bisher) is None
+    assert ablehnungsgrund(ereignis(regal("r2", kasten("K1")), "b", 1), bisher) == "kasten_vergeben"
+    widerspruch = regal("r2", kasten("K2"), kasten("K3"))
+    assert ablehnungsgrund(ereignis(widerspruch, "b", 1), bisher) == "plan_widerspruechlich"
+    assert ablehnungsgrund(entfernt(minuten=1), bisher) is None

@@ -62,6 +62,12 @@ def ereignisse(welt, b):
     assert not welt.speicher.ereignisse("probe-a", ["paket_zugeordnet", "status_geaendert"])
 
 
+def regale(welt, b):
+    ereignis = daten.regal_beschrieben(daten.kennung("regal"))
+    assert sende(welt.api("probe-a"), ereignis) == [("angenommen", None)]
+    leer(b.get("/v1/shelves"), "regale")
+
+
 def info(welt, b):
     antwort = b.get("/v1/info").json()
     assert antwort["sammlung"]["kennung"] == "probe-b" and antwort["letzte_aenderung"] == 0
@@ -69,6 +75,7 @@ def info(welt, b):
 
 PRUEFUNGEN = {
     ("GET", "/v1/info"): info,
+    ("GET", "/v1/shelves"): regale,
     ("POST", "/v1/captures"): anlegen,
     ("GET", "/v1/captures/{aufnahme}"): stand,
     ("PUT", "/v1/captures/{aufnahme}/bilder/{bild}"): hochladen,

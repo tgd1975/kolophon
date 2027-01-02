@@ -81,3 +81,10 @@ def kasten_vergeben(neu: AppEreignis, angenommene: Iterable[AppEreignis]) -> boo
     genannt = {k["kasten"] for k in neu.daten["kaesten"]}
     return any(k["kasten"] in genannt
                for r in regalplan(angenommene) if r.daten["regal"] != regal for k in r.kaesten)
+
+
+def ablehnungsgrund(neu: AppEreignis, angenommene: Iterable[AppEreignis]) -> str | None:
+    """None heißt annehmen. `neu` ist eines der `REGAL_ARTEN`."""
+    if neu.art == Ereignisart.REGAL_BESCHRIEBEN and not stimmig(neu.daten):
+        return "plan_widerspruechlich"
+    return "kasten_vergeben" if kasten_vergeben(neu, angenommene) else None

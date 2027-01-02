@@ -61,7 +61,7 @@ def test_info(welt):
     assert info["grenzen"] == {"bild_bytes": 20_000, "bild_pixel": 1_000_000,
                                "bilder_je_aufnahme": 5, "json_bytes": 20_000}
     assert set(info["faehigkeiten"]) == {
-        "captures", "results", "changes", "events", "images", "verkauf"}
+        "captures", "results", "changes", "events", "images", "shelves", "verkauf"}
     assert "verkauf" not in welt.api("regal").get("/v1/info").json()["faehigkeiten"]
 
 
