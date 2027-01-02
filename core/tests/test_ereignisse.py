@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kolophon_core.ereignisse import AppEreignis, Ereignisart, Rahmen, je_exemplar
+from kolophon_core.ereignisse import AppEreignis, Ereignisart, Rahmen, genannte_ausgaben, je_exemplar
 from kolophon_core.korrekturen import aktueller_stand
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
@@ -66,6 +66,15 @@ def test_freigabe_gilt_fuer_die_genannten():
 
 def test_freigabe_ohne_ausgabe_heisst_nur_gesehen():
     assert set(stand([freigabe(("e1", None))])) == {"freigegeben"}
+
+
+def test_welche_ausgaben_die_ereignisse_nennen():
+    assert genannte_ausgaben([
+        freigabe(("e1", None), ("e2", "x1")),
+        app("a", "ausgabe_bestaetigt", exemplar="e1", ausgabe="x2"),
+        app("b", "ausgabe_bestaetigt", exemplar="e1", ausgabe=None),  # fehlerhaft
+        app("c", "angabe_korrigiert", exemplar="e1", feld="titel", wert="x3"),
+    ]) == {"x1", "x2"}
 
 
 def test_freigabe_mit_ausgabe_wirkt_wie_die_bestaetigung():

@@ -215,6 +215,12 @@ def _ein_eintrag(a: Mapping, b: Mapping) -> bool:
 _STRITTIG = {"auflage": lambda a: auflagennummer(a) or _form(a), "erscheinungsjahr": int}
 
 
+def leerfelder() -> tuple[tuple[str, ...], ...]:
+    """Was in einem zusammengelegten Eintrag leer sein kann: jede Auswahl der strittigen Felder, in der
+    Reihenfolge, in der `zusammengelegt` sie nennt."""
+    return tuple(wahl for n in range(1, len(_STRITTIG) + 1) for wahl in combinations(_STRITTIG, n))
+
+
 def zusammengelegt(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[tuple[int, tuple[str, ...]], ...]:
     """Sätze derselben ISBN als ein Eintrag, in der Reihenfolge ihres ersten Satzes: der Platz des
     Satzes, der am besten zum Gelesenen passt, und die Felder, in denen sich die passenden widersprechen.

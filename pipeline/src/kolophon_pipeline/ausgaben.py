@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from kolophon_core.ausgabenvergleich import (
-    gleichwertige, passende, verlag_passt, verlag_suchworte, zusammengelegt,
+    gleichwertige, leerfelder, passende, verlag_passt, verlag_suchworte, zusammengelegt,
 )
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
@@ -70,13 +70,35 @@ def mit_zusammengelegten(je: Mapping[str, dict]) -> dict[str, dict]:
     """`ausstattungen` auch für zusammengelegte Einträge: Sie sehen aus wie der Satz, aus dem sie sind."""
     ergebnis = dict(je)
     for ausgabe, werte in je.items():
-        for leer in (("auflage",), ("erscheinungsjahr",), ("auflage", "erscheinungsjahr")):
+        for leer in leerfelder():
             ergebnis[_kennung_mit_leeren(ausgabe, leer)] = werte
     return ergebnis
 
 
 def _kennung_mit_leeren(ausgabe: str, leer: tuple[str, ...]) -> str:
     return ids.kennung("ausgabe", ausgabe, *leer)
+
+
+def _mit_leeren(z: dict, leer: tuple[str, ...]) -> dict:
+    """Die Zeile eines zusammengelegten Eintrags: eine eigene, damit die des Satzes unberührt bleibt."""
+    if not leer:
+        return z
+    return z | dict.fromkeys(leer) | {"ausgabe": _kennung_mit_leeren(z["ausgabe"], leer)}
+
+
+def nachschlagen(gesucht: set[str], saetze: Iterable[dict]) -> dict[str, dict]:
+    """Die Zeilen zu diesen Kennungen aus gespeicherten Katalogsätzen, auch zusammengelegte Einträge."""
+    je: dict[str, list[dict]] = {}
+    for roh in saetze:
+        z = zeile(_spalten(roh))
+        for leer in ((), *leerfelder()):
+            eintrag = _mit_leeren(z, leer)
+            if eintrag["ausgabe"] in gesucht:
+                je.setdefault(eintrag["ausgabe"], []).append(eintrag)
+    # Nennen mehrere Antworten denselben Satz verschieden, gilt der vollständigste, gleich in welcher
+    # Reihenfolge die Antworten gespeichert sind
+    return {n: min(alle, key=lambda z: (-sum(map(bool, z.values())), ids.kanonisch(z)))
+            for n, alle in je.items()}
 
 
 def von_hand(exemplar: str, werte: dict) -> dict:
@@ -153,9 +175,7 @@ def _je_einmal(gelesen: Mapping, reihe: list) -> list:
     ergebnis = []
     for platz, leer in zusammengelegt(gelesen, [z | zusatz for z, zusatz, _ in reihe]):
         z, zusatz, antwort = reihe[platz]
-        if leer:
-            z = z | dict.fromkeys(leer) | {"ausgabe": _kennung_mit_leeren(z["ausgabe"], leer)}
-        ergebnis.append((z, zusatz, antwort))
+        ergebnis.append((_mit_leeren(z, leer), zusatz, antwort))
     return ergebnis
 
 

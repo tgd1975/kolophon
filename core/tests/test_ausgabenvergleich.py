@@ -3,7 +3,7 @@ import pytest
 
 from kolophon_core.ausgabenvergleich import (
     auflagennummer, gleichwertige, passende, verlag_passt, verlag_suchworte,
-    zusammengelegt,
+    leerfelder, zusammengelegt,
 )
 
 
@@ -245,3 +245,7 @@ def test_vom_doppelten_gilt_der_vollstaendigere_satz():
 
 def test_saetze_ohne_isbn_werden_nicht_zusammengelegt():
     assert zusammengelegt({}, [_e(), _e()]) == ((0, ()), (1, ()))
+
+
+def test_leerfelder_sind_jede_auswahl_der_strittigen():
+    assert leerfelder() == (("auflage",), ("erscheinungsjahr",), ("auflage", "erscheinungsjahr"))

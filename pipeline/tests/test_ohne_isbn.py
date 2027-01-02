@@ -474,6 +474,81 @@ def test_eine_geltende_wahl_uebersteht_eine_berichtigung(welt):
     assert (nachher["erscheinungsjahr"], nachher["isbn"], nachher["auflage"]) == (1972, ISBN_A, "1. Aufl.")
 
 
+# --- was ein Mensch bestätigt hat, bleibt ---
+
+def _bestaetige(welt, meldung, ausgabe):
+    welt.ereignis("ausgabe_bestaetigt", {"exemplar": meldung["exemplar"], "ausgabe": ausgabe["ausgabe"]})
+
+
+def _ohne_silber(welt):
+    """Silber wird aus Bronze neu gerechnet: Was bestätigt ist, darf nicht nur dort stehen."""
+    del welt.speicher.daten[welt.sammlung.replace("-", "_"), "ausgaben"]
+
+
+def _steht_noch(welt, abruf, eigene, bestaetigt):
+    _ohne_silber(welt)
+    welt.lauf(abruf=abruf)
+    (meldung,) = eigene()
+    felder = ("ausgabe", "titel", "isbn", "erscheinungsjahr", "auflage")
+    assert meldung["bestaetigt"] and meldung["ausgabe"] is not None
+    assert [meldung["ausgabe"][n] for n in felder] == [bestaetigt[n] for n in felder]
+    (e,) = [e for e in welt.zeilen("exemplare") if e["exemplar"] == meldung["exemplar"]]
+    assert e["ausgabe"] == bestaetigt["ausgabe"]
+    abzug = welt.abzug()
+    welt.lauf(abruf=abruf)
+    assert welt.abzug() == abzug
+
+
+def _nachgeschlagen_werden_muss(welt, abruf, eigene, bestaetigt):
+    """Scannt die ISBN: Danach ist die bestätigte Ausgabe kein Kandidat mehr."""
+    (meldung,) = eigene()
+    welt.ereignis("isbn_gescannt", {"exemplar": meldung["exemplar"], "isbn": ISBN_A})
+    welt.lauf(abruf=abruf)
+    _steht_noch(welt, abruf, eigene, bestaetigt)
+
+
+def test_ein_bestaetigter_satz_bleibt_wenn_er_in_einem_eintrag_aufgeht(welt):
+    a, b = _satz(0, "1958", isbn=ISBN_A), _satz(1, "1972", isbn=ISBN_A)
+    abruf, eigene = _buch_im_lauf(welt, [a], nach_isbn=[a, b])
+    (meldung,) = eigene()
+    assert meldung["ausgabe"]["erscheinungsjahr"] == 1958
+    _bestaetige(welt, meldung, meldung["ausgabe"])
+    _nachgeschlagen_werden_muss(welt, abruf, eigene, meldung["ausgabe"])
+
+
+def test_ein_bestaetigter_eintrag_bleibt_wenn_sich_seine_saetze_aendern(welt):
+    a, b = _satz(0, "1958", isbn=ISBN_A), _satz(1, "1972", isbn=ISBN_A)
+    abruf, eigene = _buch_im_lauf(welt, [a, b], nach_isbn=[a])
+    (meldung,) = eigene()
+    assert meldung["ausgabe"]["erscheinungsjahr"] is None  # zusammengelegt
+    _bestaetige(welt, meldung, meldung["ausgabe"])
+    _nachgeschlagen_werden_muss(welt, abruf, eigene, meldung["ausgabe"])
+
+
+def test_eine_bestaetigte_ausgabe_ausserhalb_der_engeren_suche_bleibt(welt):
+    """Erst eine Aufnahme der Seiten nennt das Jahr. Danach findet auch ein Scan am Regal das Buch."""
+    a, b = _satz(0, "1958", isbn=ISBN_A), _satz(1, "1985", isbn=ISBN_B)
+    abruf, eigene = _buch_im_lauf(welt, [a, b], mit_jahr=[a])
+    (meldung,) = eigene()
+    (andere,) = [v for v in meldung["vorschlaege"] if v["isbn"] == ISBN_B]
+    welt.ereignis("freigegeben", {
+        "kasten": meldung["standort"]["kasten"], "boden": meldung["standort"]["boden"],
+        "exemplare": [{"exemplar": meldung["exemplar"], "ausgabe": andere["ausgabe"]}]})
+    lege_buch_ab(welt, [("impressum", seitenbild("impressum"), seite(
+        titel=PAPIER, erscheinungsjahr=1958, sprache="de"))], exemplar=meldung["exemplar"])
+    welt.lauf(abruf=abruf)
+    assert any("jhr%3D1958" in u for u in welt.kataloge.abrufe)
+    _steht_noch(welt, abruf, eigene, andere)
+    vorhanden = len(welt.zeilen("exemplare"))
+    _ohne_silber(welt)
+    welt.ereignis("isbn_gescannt", {"isbn": ISBN_B, "standort": meldung["standort"]},
+                  zeit="2026-11-03T10:00:00Z")
+    welt.lauf(abruf=abruf)
+    assert [z["exemplar"] for z in welt.zeilen("korrekturen") if z["feld"] == "isbn_gescannt"] == [
+        meldung["exemplar"]]
+    assert len(welt.zeilen("exemplare")) == vorhanden
+
+
 def test_das_modell_sieht_was_gelesen_ist():
     wahl = Wahl(1)
     _drei(wahl, verlag="Beispiel", auflage="2. Auflage")

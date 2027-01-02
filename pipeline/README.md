@@ -63,7 +63,9 @@ In dieser Reihenfolge, jeder wiederholbar:
 `stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
 
 Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
-einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
+einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt. Nennt eine
+Bestätigung oder Freigabe eine Ausgabe, die keine Suche mehr liefert, etwa weil enger gesucht oder anders
+zusammengelegt wird, kommt ihre Zeile aus den gespeicherten Katalogantworten.
 
 Eine Korrektur von Hand ergibt je Exemplar eine eigene Ausgabe (`quelle: hand`). Wird der Titel oder der Autor
 berichtigt, ohne dass eine Ausgabe bestätigt ist, war die gewählte die eines anderen Buchs: Von ihr bleibt nichts, auch
