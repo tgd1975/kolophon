@@ -1,11 +1,12 @@
 # TODO
 
-Nächste Kennung: TD-46
+Nächste Kennung: TD-47
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
+- [ ] TD-46 - **Dauerbetrieb nach dem Einrichten ausprobieren:** einmal den Rechner neu starten, anmelden, kurz warten, dann `uv run --project betrieb kolophon-betrieb status` – ob nach dem Anmelden alles von selbst läuft, zeigt sich nur am echten Rechner. Erst dran, wenn der Chat meldet, dass der Dauerbetrieb eingerichtet ist. *(Dauerbetrieb)*
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.

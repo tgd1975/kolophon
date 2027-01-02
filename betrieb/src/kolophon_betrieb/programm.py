@@ -49,8 +49,12 @@ def neuester(repo):
 def loesche_stand(ordner, melde=lambda text: None):
     """Löscht eine Programmkopie, aber nie ein data/ darin: Dort kann Bestand liegen, etwa nach einem Aufruf der
     Kopie ohne --wurzel."""
+    if ordner.is_symlink():
+        ordner.unlink()  # nie in das Ziel hinein: Dort läge Fremdes
+        return
     if not ordner.is_dir():
         return
+    (ordner / _FERTIG).unlink(missing_ok=True)  # zuerst: Eine halb gelöschte Kopie gilt nie als fertig
     daten = ordner / "data"
     if not daten.exists() and not daten.is_symlink():
         shutil.rmtree(ordner)

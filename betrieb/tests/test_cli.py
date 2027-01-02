@@ -1,6 +1,7 @@
 import dataclasses
 import os
 import socket
+from pathlib import Path
 
 import pytest
 from kolophon_lokal.dienste import Zustand
@@ -68,3 +69,46 @@ def test_warte_bereit_auf_die_meldung_des_dienstes(inst, monkeypatch):
     zustand.merke_selbst_gestartet(inst)
     monkeypatch.setattr(cli.time, "sleep", lambda s: zustand.melde_bereit(inst))
     assert cli.warte_bereit(inst, frist=60) is True
+
+
+def _neu(*argumente):
+    return cli.neue_installation(cli._parser().parse_args(["einrichten", *argumente]))
+
+
+def test_test_und_echt_werden_nie_verwechselt(tmp_path, monkeypatch):
+    monkeypatch.setenv("KOLOPHON_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("KOLOPHON_TEST_PG_PORT", "1")
+    monkeypatch.setenv("KOLOPHON_ECHT_PG_PORT", "2")
+    probe, echt = _neu("--umgebung", "test"), _neu()
+    assert (probe.umgebung, probe.lokal().pg_port) == ("test", 1)
+    assert (echt.umgebung, echt.lokal().pg_port) == ("echt", 2)
+    assert "KOLOPHON_ECHT_PG_PORT" not in probe.variablen
+
+
+def test_datenordner(tmp_path, monkeypatch):
+    haupt = cli.einstellungen.haupt_ordner(Path(cli.__file__).parent)
+    assert _neu().wurzel == haupt / "data" and _neu().repo == haupt
+    monkeypatch.setenv("KOLOPHON_DATA", str(tmp_path / "a"))
+    assert _neu().wurzel == tmp_path / "a"
+    assert _neu("--wurzel", str(tmp_path / "b")).wurzel == tmp_path / "b"
+
+
+@pytest.mark.parametrize("welcher,gerufen", [("umgebung", "laufe"), ("umgebung-ende", "ende")])
+def test_dienst_startet_oder_raeumt_auf(inst, monkeypatch, welcher, gerufen):
+    for name, rc in (("laufe", 11), ("ende", 12)):
+        monkeypatch.setattr(cli.umgebung_dienst.Umgebungsdienst, name, lambda self, rc=rc: rc)
+    assert cli._dienst(inst, welcher) == {"laufe": 11, "ende": 12}[gerufen]
+
+
+def _programm(datei, rc):
+    datei.parent.mkdir(parents=True)
+    datei.write_text(f"#!/bin/sh\necho kaputt >&2\nexit {rc}\n")
+    datei.chmod(0o755)
+
+
+def test_fehler_der_programme_aus_der_kopie_kommen_an(inst):
+    inst = dataclasses.replace(inst, aktuell="abc")
+    for baustein in ("lokal", "betrieb"):
+        _programm(inst.programm("abc") / baustein / ".venv" / "bin" / f"kolophon-{baustein}", 7)
+    assert cli._lokal(inst, "start") == (7, "kaputt\n")
+    assert cli._delegiere(inst, "abc") == 7

@@ -81,6 +81,12 @@ def test_fehlende_spalten(inst, programm):
     assert "kolophon-betrieb aktualisieren" in text
 
 
+def test_fehlende_spalten_des_laufenden_stands(inst, programm):
+    text = _pruefe(inst, programm(fehlt={"verkauf": ["gruppe"]}), wechsel=False)
+    # Erst der Neustart holt nach, was inzwischen liegen blieb
+    assert text.index("--ausfuehren") < text.index(f"systemctl --user restart {inst.unit('server')}")
+
+
 def test_spalten_die_der_stand_nicht_kennt(inst, programm):
     text = _pruefe(inst, programm(unbekannt={"verkauf": ["spaeter"]}))
     assert "verkauf.spaeter" in text and "Sicherung" in text and "--ausfuehren" not in text

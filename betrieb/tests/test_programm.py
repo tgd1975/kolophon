@@ -124,3 +124,29 @@ def test_daten_in_einer_kopie_werden_nie_geloescht(inst, quelle, uv):
     programm.raeume_auf(inst, gemeldet.append)  # weder aktuell noch voriger
     assert datei.read_text() == "bleibt" and str(datei.parent) in gemeldet[0]
     assert not (inst.programm(quelle.commit) / "marke.txt").exists()
+
+
+@pytest.mark.parametrize("mit_daten", [True, False])
+def test_ein_verweis_unter_den_staenden_wird_nie_verfolgt(inst, tmp_path, mit_daten):
+    fremd = tmp_path / "fremd"
+    (fremd / ("data" if mit_daten else "src")).mkdir(parents=True)
+    (fremd / "arbeit.txt").write_text("bleibt")
+    inst.staende.mkdir(parents=True)
+    (inst.staende / "verweis").symlink_to(fremd)
+    programm.raeume_auf(inst)
+    assert (fremd / "arbeit.txt").read_text() == "bleibt"
+    assert not (inst.staende / "verweis").is_symlink()
+
+
+def test_halb_geloeschte_kopie_gilt_nicht_als_fertig(inst, quelle, uv, monkeypatch):
+    ordner = programm.baue(inst, quelle.commit, uv)
+
+    def abbruch(*_):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(programm.shutil, "rmtree", abbruch)
+        with pytest.raises(KeyboardInterrupt):
+            programm.loesche_stand(ordner)
+    (ordner / "marke.txt").unlink()
+    assert (programm.baue(inst, quelle.commit, uv) / "marke.txt").exists()

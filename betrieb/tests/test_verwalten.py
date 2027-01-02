@@ -316,3 +316,38 @@ def test_entfernen_laesst_daten_in_der_kopie_liegen(inst, quelle, w):
     assert orte.lade(inst.ziel) is None and not (inst.programm(quelle.commit) / "marke.txt").exists()
     _eingerichtet(inst, w)  # die Reste stehen dem nicht im Weg
     assert datei.read_text() == "bleibt"
+
+
+@pytest.mark.parametrize("befehl", ["daemon-reload", "enable", "start"])
+def test_abgebrochenes_zurueck_wird_zu_ende_gebracht_und_springt_nicht_wieder_vor(inst, quelle, w, systemctl, befehl):
+    _eingerichtet(inst, w)
+    zweiter = quelle.neu("zweiter Stand", {"marke.txt": "zwei"})
+    verwalten.aktualisieren(orte.lade(inst.ziel), w.welt)
+    systemctl.scheitert = {befehl}
+    with pytest.raises(Abgelehnt):
+        verwalten.zurueck(orte.lade(inst.ziel), w.welt)
+
+    systemctl.scheitert = set()
+    w.hindernis = "lässt sich nicht prüfen, die Umgebung steht"
+    assert verwalten.zurueck(orte.lade(inst.ziel), w.welt) == 0
+    _laeuft_aus(inst, quelle.commit, systemctl)
+    jetzt = orte.lade(inst.ziel)
+    assert jetzt.voriger == zweiter and not jetzt.offen
+
+
+def test_abgebrochenes_aktualisieren_auch_wenn_main_inzwischen_weiter_ist(inst, quelle, w, systemctl):
+    _eingerichtet(inst, w)
+    zweiter = quelle.neu("zweiter Stand", {"marke.txt": "zwei"})
+    systemctl.scheitert = {"start"}
+    with pytest.raises(Abgelehnt):
+        verwalten.aktualisieren(orte.lade(inst.ziel), w.welt)
+    dritter = quelle.neu("dritter Stand", {"marke.txt": "drei"})
+
+    systemctl.scheitert = set()
+    w.hindernis = "lässt sich nicht prüfen, die Umgebung steht"
+    assert verwalten.aktualisieren(orte.lade(inst.ziel), w.welt) == 0
+    _laeuft_aus(inst, zweiter, systemctl)
+    assert orte.lade(inst.ziel).voriger == quelle.commit
+    w.hindernis = None
+    assert verwalten.aktualisieren(orte.lade(inst.ziel), w.welt) == 0
+    _laeuft_aus(inst, dritter, systemctl)

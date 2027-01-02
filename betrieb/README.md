@@ -23,13 +23,14 @@ was im Weg ist. Die Dienste warten dann und übernehmen, sobald es beendet ist. 
 Fremdes. Ein zweiter Aufruf ändert nichts. Bricht er ab, einfach wiederholen.
 
 Am Ende wartet `einrichten` bis zu 5 Minuten auf die Umgebung und sagt, ob eine Migration ansteht, samt den Befehlen.
-Dann läuft die Umgebung, der Server aber erst nach diesem Schritt:
+Die Umgebung läuft dann schon. Der Server startet bei den ersten beiden Lagen erst nach diesem Schritt; fehlen Spalten,
+läuft er, aber jeder Lauf der Pipeline bricht ab:
 
 | Lage | Was zu tun ist |
 | --- | --- |
 | Datenbank leer, noch nie eingerichtet | `kolophon-server migrieren` |
 | Migration steht an, Daten sind da | `kolophon-sicherung migrieren --ziel <Ordner>`, sichert zuerst |
-| Tabellen fehlen Spalten | `kolophon-sicherung sichern`, dann `kolophon-pipeline anpassen --ausfuehren` |
+| Tabellen fehlen Spalten | `kolophon-sicherung sichern`, dann `kolophon-pipeline anpassen --ausfuehren` und den Server neu starten |
 
 Alle diese Programme aus der Kopie nehmen (`~/.local/share/kolophon/betrieb/aktuell/<baustein>/.venv/bin/…`), nicht aus
 dem Arbeitsordner: Der kann auf einem anderen Stand sein. Die ausgegebenen Zeilen tun das schon. Konnte `einrichten`
@@ -59,7 +60,8 @@ Vorgaben für `--name` oder `--ziel` verwendet, gibt sie auch bei den anderen Be
 
 Jeder Wechsel beendet beide Dienste und startet sie neu. Läuft gerade ein Lauf der Pipeline, darf er Bezahltes noch
 festhalten, der nächste Start holt den Rest nach. Bricht ein Wechsel ab, bringt ihn derselbe Befehl noch einmal zu
-Ende; dasselbe gilt für `entfernen`. Liegt in einer Programmkopie ein Ordner `data/`, etwa nach einem Aufruf daraus ohne
+Ende; ein weiterer Wechsel, etwa auf einen noch neueren Stand, braucht danach einen eigenen Aufruf. Auch `entfernen` lässt
+sich wiederholen. Liegt in einer Programmkopie ein Ordner `data/`, etwa nach einem Aufruf daraus ohne
 `--wurzel`, wird er nie gelöscht, sondern gemeldet.
 
 ### Wenn eine Migration ansteht
@@ -93,7 +95,8 @@ solange eine Migration der Datenbank aussteht, und `status` sagt es.
   der Kopie, also etwa:
   ```sh
   eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
-  ~/.local/share/kolophon/betrieb/aktuell/server/.venv/bin/kolophon-server sammlung-anlegen …
+  ~/.local/share/kolophon/betrieb/aktuell/server/.venv/bin/kolophon-server \
+    --konfig ~/.local/share/kolophon/betrieb/server.toml sammlung-anlegen …
   ```
 - **Mistral:** Der Schlüssel steht in `~/.config/kolophon/mistral.env` (`MISTRAL_API_KEY=…`, nur für dich lesbar). Er
   wird beim Start des Servers gelesen; nach einer Änderung `systemctl --user restart kolophon-server`. Gelesen wird nur

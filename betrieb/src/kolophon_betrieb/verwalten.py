@@ -146,13 +146,23 @@ def _wechsle(inst, commit, welt):
     return welt.delegiere(inst, commit)
 
 
+def _bringe_zu_ende(inst, welt):
+    """Ein Wechsel ist nach dem Vormerken abgebrochen: `aktuell` ist schon der Stand, auf den er sollte."""
+    welt.melde(f"Bringe den abgebrochenen Wechsel zu Ende: {programm.beschreibung(inst, inst.aktuell)}. "
+               "Für einen weiteren Wechsel danach noch einmal aufrufen.")
+    programm.baue(inst, inst.aktuell, welt.uv, welt.melde)
+    return welt.delegiere(inst, inst.aktuell)
+
+
 def aktualisieren(inst, welt):
     with _sperre(inst):
+        if inst.offen:
+            return _bringe_zu_ende(inst, welt)
         commit = programm.neuester(inst.repo)
         if commit != inst.aktuell:
             return _wechsle(inst, commit, welt)
         welt.melde(f"Schon auf dem neuesten Stand von main: {programm.beschreibung(inst, commit)}")
-        # Trotzdem umschalten: Ein früherer Wechsel kann nach dem Vormerken gescheitert sein
+        # Trotzdem umschalten: Das stellt fehlende oder geänderte Dienstdateien wieder her
         programm.baue(inst, commit, welt.uv, welt.melde)
         return welt.delegiere(inst, commit)
 
@@ -161,6 +171,8 @@ def zurueck(inst, welt):
     if not inst.voriger:
         raise Abgelehnt("Es gibt keinen vorigen Stand.")
     with _sperre(inst):
+        if inst.offen:  # aktuell und voriger sind schon getauscht, `voriger` führte wieder vor
+            return _bringe_zu_ende(inst, welt)
         return _wechsle(inst, inst.voriger, welt)
 
 

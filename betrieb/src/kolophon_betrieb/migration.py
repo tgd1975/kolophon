@@ -138,6 +138,7 @@ def _meldung(inst, ordner, stand, wechsel):
         else:
             kopf = (f"Den Tabellen fehlen Spalten ({wo}): Jeder Lauf der Pipeline bricht ab. Das ist eine "
                     "Migration, zuerst sichern, dann ergänzen")
+            schritte.append(danach)  # holt nach, was inzwischen liegen blieb
         return f"{kopf}:" + "".join(f"\n  {s}" for s in schritte)
     return None
 

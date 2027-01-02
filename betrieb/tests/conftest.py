@@ -31,7 +31,7 @@ GIT = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
 
 def git(ordner, *args):
     return subprocess.run(["git", "-C", str(ordner), *args], check=True, capture_output=True, text=True,
-                          env=os.environ | GIT).stdout.strip()
+                          env=erlaubte_umgebung() | GIT).stdout.strip()
 
 
 class Quelle:
@@ -52,7 +52,7 @@ class Quelle:
             "marke.txt": "eins\n",
         })
         subprocess.run(["git", "clone", "-q", str(self.ursprung), str(self.haupt)], check=True,
-                       env=os.environ | GIT)
+                       env=erlaubte_umgebung() | GIT)
 
     def neu(self, betreff, dateien):
         for name, inhalt in dateien.items():
