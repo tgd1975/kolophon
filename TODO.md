@@ -19,7 +19,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
 - [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
 - [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
-- [ ] TD-44 - **Vertrag: umgestellt statt doppelt** – [#75](https://github.com/tgd1975/kolophon/issues/75).
 - [ ] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen** – [#76](https://github.com/tgd1975/kolophon/issues/76).
 - [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
 - [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
@@ -27,6 +26,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-44 - **Vertrag: umgestellt statt doppelt:** ein Buch an einem anderen Platz derselben Wohnung gilt als umgestellt, mit Hinweis, Frage und „Doch zwei Bücher“ – [#75](https://github.com/tgd1975/kolophon/issues/75). [2027-01-02]
 - [x] TD-34 - **Regalplan: Wohnung, Zimmer, Regal, Kasten und Fach:** der Vertrag kennt ganze Regale, der Server zeigt den Plan unter `GET /v1/shelves` sofort, Bücher bleiben unverändert – [#68](https://github.com/tgd1975/kolophon/issues/68). [2027-01-02]
 - [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]

@@ -167,7 +167,8 @@ als zweites Exemplar (Konzept, „Umgestellt oder doppelt“). Das gilt für Fot
   (`standort_geaendert`, beantwortete Frage).
 - **Bestätigt** ist ein Umstellen, sobald der alte Platz danach einmal ohne das Buch fotografiert wurde: eine fertig
   verarbeitete Regalaufnahme dieses Fachs, abgeschlossen nach der ersten Sichtung am neuen Platz, in der es nicht
-  vorkommt und in der an seiner Stelle kein unlesbarer Rücken steht (ist die Stelle unbekannt: im ganzen Fach keiner).
+  vorkommt und in der an seiner Stelle weder ein unlesbarer Rücken noch eine gemeldete Lücke ist (ist die Stelle unbekannt: im
+  ganzen Fach).
   War kein Boden bekannt, zählt nur eine Aufnahme des ganzen Kastens. Ein fehlgeschlagenes oder unfertiges Foto
   bestätigt nichts.
 - **Danach noch zeigen:** Ein alter Platz zeigt das Buch noch, wenn ein Fund auf einem Regalfoto dort nach ISBN oder

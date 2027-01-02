@@ -145,11 +145,14 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 | Rücken passen zusammen | umgestellt: neuer Standort, der alte bleibt im Verlauf |
 | Vergleich unklar, oder ein Rückenfoto fehlt, etwa beim Scan | umgestellt, mit Hinweis im Posteingang und beiden Bildern, soweit vorhanden |
 | Rücken sind deutlich verschieden, etwa eine andere Ausgabe | eigenes Buch |
-| beide zugleich gesehen: im selben Durchgang an zwei Plätzen, oder der alte Platz zeigt das Buch danach noch | zwei Exemplare |
+| beide zugleich gesehen: im selben Durchgang an zwei Plätzen fotografiert | zwei Exemplare |
+| der alte Platz zeigt das Buch danach noch, ohne dass er je ohne das Buch fotografiert wurde | zwei Exemplare |
+| der alte Platz war schon einmal ohne das Buch fotografiert und zeigt es wieder | zurückgestellt, also wieder umgestellt |
 | mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang |
 
 - **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
 - **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
+- **Ein Scan beweist kein zweites Buch:** Du hast es dabei in der Hand, es kann eben aus dem fotografierten Kasten kommen. Zugleich gesehen heißt daher immer: auf Fotos desselben Durchgangs, mit höchstens 30 Minuten Pause dazwischen (Annahme, Wert in `config/`).
 - **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
 - **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
