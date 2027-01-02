@@ -235,7 +235,11 @@ class Textleser:
     def abarbeiten(self) -> None:
         if (auftrag := self._auftrag) is not None:
             self._auftrag = None
-            self.lese(*auftrag)
+            try:
+                self.lese(*auftrag)
+            except Exception as fehler:  # der Faden darf nicht still enden: Das nächste Bild geht vielleicht wieder
+                self.leerlauf += 1  # ein vergeblicher Versuch, sonst käme dasselbe Bild ohne Ende
+                print(f"Texterkennung: Ein Bild ließ sich nicht lesen ({type(fehler).__name__}).", flush=True)
 
     def _lauf(self) -> None:
         while not self._aus:
