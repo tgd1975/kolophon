@@ -1,12 +1,19 @@
-"""Schärfe: einmal einstellen, merken, danach nie mehr suchen. Den Abstand gleicht die Hand aus.
+"""Schärfe: einmal sorgfältig einstellen, merken, danach nie mehr suchen. Den Abstand gleicht die Hand aus.
 
-Eingestellt wird auf das, was nahe vor der Kamera ist, mit oder ohne Strichcode. Gemerkt wird es,
-sobald damit wirklich eine ISBN oder die Nummer eines Hefts gelesen wurde.
+Eingestellt wird auf das, was nahe vor der Kamera ist, mit oder ohne Strichcode: erst grob, dann rund um
+die beste Stufe zweimal fein, einmal abwärts und einmal aufwärts, damit ein träges Objektiv oder eines
+mit Spiel auffällt. Stimmen zwei feine Runden überein, steht der Wert und ist gemerkt. Sonst, etwa bei
+einem Buch in der Hand, gilt er vorläufig und wird erst gemerkt, sobald damit wirklich eine ISBN oder
+die Nummer eines Hefts gelesen wurde.
 """
+from collections import deque
 from collections.abc import Callable
+from itertools import combinations
 
 import cv2
 import numpy as np
+
+_RUNDEN = 3  # so viele feine Runden höchstens; zwei davon müssen zusammenpassen
 
 
 def feinheit(grau: np.ndarray, bereich: tuple[float, float], konfig) -> np.ndarray:
@@ -42,6 +49,7 @@ class Schaerfe:
 
     def neu(self) -> None:
         self.sucht = self.vorlaeufig = True
+        self._messungen: list[tuple[int, bool]] = []  # je feine Runde: bester Wert, und ob am Rand
         self._runde(self._grob, None)
 
     def _runde(self, stufen: list[int], felder: list[int] | None) -> None:
@@ -64,10 +72,10 @@ class Schaerfe:
             elif vergangen > self._konfig["probe_sekunden"]:
                 self.neu()
             return
-        je_stufe = self._konfig["je_stufe_sekunden"]
+        je_stufe, werte = self._konfig["je_stufe_sekunden"], self._werte[self._stufe]
         if vergangen > je_stufe / 2:
-            self._werte[self._stufe].append(feinheit(grau, self._bereich, self._konfig))
-        if vergangen < je_stufe or not self._werte[self._stufe]:
+            werte.append(feinheit(grau, self._bereich, self._konfig))
+        if vergangen < je_stufe or len(werte) < self._konfig["bilder_je_stufe"]:
             return
         self._stufe, self._seit = self._stufe + 1, jetzt
         if self._stufe < len(self._stufen):
@@ -76,20 +84,15 @@ class Schaerfe:
             self._auswerten(jetzt)
 
     def _auswerten(self, jetzt: float) -> None:
-        """Nach der groben Runde folgt die feine, nach der feinen steht es. Nichts Nahes da: von vorn."""
-        kurven = np.array([np.mean(w, axis=0) for w in self._werte]).reshape(len(self._stufen), -1).T
-        if self._felder is not None:
-            summe = np.nansum(kurven[self._felder], axis=0)
-            self.sucht = False
-            n = int(summe.argmax())
-            beste = self._stufen[n]
-            if 0 < n < len(summe) - 1:  # Scheitel zwischen den Stufen
-                a, m, c = summe[n - 1:n + 2]
-                if kruemmung := a - 2 * m + c:
-                    beste += round(0.5 * (a - c) / kruemmung * (self._stufen[1] - self._stufen[0]))
-            self._seit = jetzt
-            self._stelle(beste)
-            return
+        """Nach der groben Runde folgen die feinen."""
+        kurven = np.array([np.median(w, axis=0) for w in self._werte]).reshape(len(self._stufen), -1).T
+        if self._felder is None:
+            self._waehle_felder(kurven)
+        else:
+            self._fein_fertig(kurven, jetzt)
+
+    def _waehle_felder(self, kurven: np.ndarray) -> None:
+        """Wo in der groben Runde etwas Nahes war, wird fein gemessen. Nichts Nahes da: von vorn."""
         nah = {}  # Feld: Stufe, bei der es am schärfsten ist
         for n, kurve in enumerate(kurven):
             # Steigt es bis zum fernen Ende an, ist es Hintergrund
@@ -104,5 +107,63 @@ class Schaerfe:
         stufe = max({nah[n] for n in felder}, key=lambda x: sum(kurven[n][x] for n in felder))
         self._runde([max(0, self._stufen[stufe] + d) for d in self._konfig["fein"]], felder)
 
+    def _fein_fertig(self, kurven: np.ndarray, jetzt: float) -> None:
+        self._messungen.append(self._scheitel(kurven))
+        einig = self._einig()
+        if einig is None and len(self._messungen) < _RUNDEN:
+            self._runde(self._stufen[::-1], self._felder)  # dieselben Stufen, andersherum
+            return
+        self.sucht, self._seit = False, jetzt
+        if einig is None:  # vorläufig: die mittlere aller Messungen
+            self._stelle(round(float(np.median([wert for wert, _ in self._messungen]))))
+        else:
+            self.vorlaeufig = False
+            self._stelle(einig)
+            self._merke(einig)
+
+    def _scheitel(self, kurven: np.ndarray) -> tuple[int, bool]:
+        """Der schärfste Wert einer feinen Runde, und ob er am Rand liegt: Dann ist es kein Gipfel."""
+        # Ein Feld, in dem zwischendurch ein Lichtfleck lag, verböge die Summe
+        ganz = [n for n in self._felder if not np.isnan(kurven[n]).any()]
+        summe = np.nansum(kurven[ganz or self._felder], axis=0)
+        n = int(summe.argmax())
+        beste = self._stufen[n]
+        if not 0 < n < len(summe) - 1:
+            return beste, True
+        a, m, c = summe[n - 1:n + 2]  # Scheitel zwischen den Stufen
+        if kruemmung := a - 2 * m + c:
+            beste += round(0.5 * (a - c) / kruemmung * (self._stufen[n + 1] - self._stufen[n]))
+        return beste, False
+
+    def _einig(self) -> int | None:
+        """Die Mitte der zwei Messungen, die am nächsten beisammen liegen, wenn nah genug."""
+        gipfel = [wert for wert, am_rand in self._messungen if not am_rand]
+        if len(gipfel) < 2:
+            return None
+        a, b = min(combinations(gipfel, 2), key=lambda paar: abs(paar[0] - paar[1]))
+        return round((a + b) / 2) if abs(a - b) <= self._konfig["einig_hoechstens"] else None
+
     def zurueck(self) -> None:
         self._quelle.set(cv2.CAP_PROP_AUTOFOCUS, 1)
+
+
+class Unschaerfen:
+    """Die letzten Bücher der Zeitmessung: Waren alle unscharf, sagt `rat`, was helfen kann."""
+
+    def __init__(self, konfig):
+        self._grenze = konfig["messung"]["unscharf"]
+        self._letzte = deque(maxlen=konfig["schaerfe"]["hinweis_buecher"])
+        self.rat = ""
+
+    def buch(self, zeile: dict) -> None:
+        """`zeile`: was die Zeitmessung zu einem Buch schreibt. Unscharf heißt: unter der Grenze, und
+        gar nicht gelesen oder deswegen langsam."""
+        self._letzte.append(zeile["schaerfe"] is not None and zeile["schaerfe"] < self._grenze
+                            and (zeile["ergebnis"] == "nichts" or "unscharf" in zeile["gruende"]))
+        alle = len(self._letzte) == self._letzte.maxlen and all(self._letzte)
+        self.rat = "Öfter unscharf – „Neu scharfstellen“ kann helfen" if alle else ""
+
+    def vergiss(self) -> None:
+        """Nach dem Neueinstellen zählt es von vorn."""
+        self._letzte.clear()
+        self.rat = ""
