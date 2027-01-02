@@ -73,6 +73,9 @@ data class Buch(
 ) {
     /** Gesperrt und noch ohne Entscheidung. */
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
+
+    /** Vorschläge sind da, aber noch keine Ausgabe: Ein Mensch wählt, auch bei „sicher“. */
+    val ausgabeOffen: Boolean get() = !bestaetigt && ausgabe == null && vorschlaege.isNotEmpty()
 }
 
 /**
