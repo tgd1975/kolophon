@@ -81,6 +81,7 @@ def von_hand(feld, wert, kennung=None):
     ([("autoren", ("Wer anders",))], True),
     ([("titel", None)], True),
     ([("erscheinungsjahr", 1977), ("verlag", "V"), ("isbn", None)], False),
+    ([("sprache", "fr"), ("reihe", "R"), ("band", "2"), ("originaltitel", "O"), ("auflage", "3")], False),
     # Eine gescannte ISBN rettet die Ausgabe nur, wenn es ihre ist
     ([("titel", "Anders"), ("isbn_gescannt", "9783000000010")], False),
     ([("titel", "Anders"), ("isbn_gescannt", "9783000000027")], True),
@@ -88,6 +89,12 @@ def von_hand(feld, wert, kennung=None):
 def test_eine_berichtigung_widerlegt_die_gewaehlte_ausgabe(ereignisse, widerlegt):
     ausgabe = {"ausgabe": "a1", "isbn": "9783000000010"}
     assert wahl_widerlegt(ausgabe, [von_hand(*e) for e in ereignisse]) is widerlegt
+
+
+def test_ein_von_hand_geleerter_scan_rettet_die_ausgabe_nicht():
+    spaeter = Ereignis("leer", "g1", T.replace(year=2031), "isbn", None)
+    ereignisse = [von_hand("isbn_gescannt", "9783000000010"), spaeter, von_hand("titel", "Anders")]
+    assert wahl_widerlegt({"ausgabe": "a1", "isbn": "9783000000010"}, ereignisse)
 
 
 def test_eine_bestaetigte_ausgabe_ist_keine_berichtigung():

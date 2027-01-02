@@ -20,6 +20,7 @@ GELEERT = {
     "uebersetzer": [], "originaltitel": None, "originalsprache": None, "themen": [], "orte": [],
 }
 RUECKENVERLAG = "Verlag vom Rücken"
+ANDERE = "9783161484100"
 FREMD = nachgestellt.isbn_zu("Kennt kein Katalog")
 VORHER, DANN, NACHHER = "2026-11-02T09:00:00Z", "2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z"
 
@@ -167,6 +168,23 @@ def test_von_hand_eingegebenes_bleibt(welt, ziel, zeit):
     assert (hand["band"], hand["auflage"], hand["originaltitel"]) == (None, None, None)
 
 
+def test_die_isbn_von_hand_bleibt_auch_nach_einem_spaeteren_scan(welt, ziel):
+    _korrigiere(welt, ziel, "isbn", ANDERE, VORHER)
+    _korrigiere(welt, ziel, "titel", "Richtiger Titel")
+    _scanne(welt, ziel, FREMD, NACHHER)
+    welt.lauf()
+    assert _ausgabe(welt, ziel["exemplar"])["isbn"] == ANDERE
+
+
+def test_ein_von_hand_geleerter_scan_rettet_die_ausgabe_nicht(welt, ziel):
+    _scanne(welt, ziel, _katalog_isbn(ziel), VORHER)
+    _korrigiere(welt, ziel, "isbn", None)
+    _korrigiere(welt, ziel, "titel", "Richtiger Titel", NACHHER)
+    welt.lauf()
+    hand = _ausgabe(welt, ziel["exemplar"])
+    assert {n: hand[n] for n in GELEERT} == GELEERT
+
+
 @pytest.mark.parametrize("zeit", [VORHER, NACHHER])
 def test_passt_die_ausgabe_zum_scan_bleibt_sie(welt, ziel, zeit):
     _scanne(welt, ziel, _katalog_isbn(ziel), zeit)
@@ -198,6 +216,13 @@ def test_ein_anderes_feld_laesst_die_gewaehlte_ausgabe(welt, ziel):
     soll = AUS_DEM_KATALOG | {"isbn": _katalog_isbn(ziel), "erscheinungsjahr": 1977}
     assert (hand["quelle"], {n: hand[n] for n in soll}) == ("hand", soll)
     assert _verkauf(welt, ziel["exemplar"])["isbn"] == _katalog_isbn(ziel)
+
+
+def test_ein_anderes_feld_aendert_auch_neben_einem_fremden_scan_nur_sich(welt, ziel):
+    _scanne(welt, ziel, FREMD, VORHER)
+    _korrigiere(welt, ziel, "erscheinungsjahr", 1977)
+    welt.lauf()
+    assert _ausgabe(welt, ziel["exemplar"])["isbn"] == _katalog_isbn(ziel)
 
 
 @pytest.mark.parametrize("scan", [None, FREMD])
