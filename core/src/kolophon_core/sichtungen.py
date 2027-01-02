@@ -70,6 +70,7 @@ class Gesehen:
     art: str
     aufnahme: str | None = None
     ruecken: str | None = None
+    rang: float = 0.0  # Lage im Fach der Aufnahme, von links
 
 
 @dataclass

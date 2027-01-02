@@ -2,9 +2,11 @@
 from dataclasses import replace
 from datetime import datetime
 
-from hypothesis import given
+import pytest
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from kolophon_core import umstellen
 from kolophon_core.plaetze import Wohnungen
 
 from umstellwelt import Welt, buch, zeit
@@ -117,36 +119,114 @@ def test_widerspruch_zur_geltenden_angabe_verhindert_die_zuordnung_der_reihe_nac
     assert w.wo("b.1") == "E-b.1"
 
 
-def test_bei_ungleicher_zahl_kommt_ein_buch_mit_eingaben_nur_mit_passendem_ruecken_dran():
-    w = kasten_mit(None, None, None)
-    w.buecher["E-a.1"].eingaben = True
+def mit_eingaben(*titel) -> Welt:
+    w = kasten_mit(*titel)
+    for b in w.buecher.values():
+        b.eingaben = b.gescannt = True
+    return w
+
+
+def ohne_neues(w: Welt, vorher: int) -> None:
+    """Der Reihe nach fragt nie ein Modell."""
+    assert len(w.buecher) == vorher and not w.verglichen
+
+
+def test_dreissig_unlesbare_mit_eingaben_und_ein_ruecken_weniger_bringen_kein_neues_buch():
+    w = mit_eingaben(*[None] * 30)
     w.urteil = "unklar"
-    w.lauf(w.foto("b", 2, [None, None]))
-    assert {w.wo("b.1"), w.wo("b.2")} == {"E-a.2", "E-a.3"}
-    assert w.verglichen, "das Buch mit Eingaben wurde verglichen"
+    w.lauf(w.foto("b", 2, [None] * 29))
+    ohne_neues(w, 30)
 
 
-def test_bei_ungleicher_zahl_und_passendem_ruecken_kommt_es_dran():
+@pytest.mark.parametrize("titel, zweites", [
+    ([ATLAS] + [None] * 10, [None] * 10 + [ATLAS]),
+    ([ATLAS] + [None] * 10 + [GEZEITEN], [GEZEITEN] + [None] * 10 + [ATLAS]),
+    ([None] * 5 + [ATLAS] + [None] * 5, [ATLAS] + [None] * 10),
+], ids=["ans andere Ende", "getauscht", "aus der Mitte"])
+def test_ein_im_fach_umgeraeumtes_buch_bringt_keine_neuen(titel, zweites):
+    w = mit_eingaben(*titel)
+    w.urteil = "unklar"
+    w.lauf(w.foto("b", 2, zweites))
+    ohne_neues(w, len(titel))
+    assert w.buecher[w.wo(f"b.{zweites.index(ATLAS) + 1}")].buch.titel == ATLAS
+
+
+def test_wartende_funde_werden_zwischen_den_schon_entschiedenen_eingeordnet():
+    """Regel 12: Im ersten Lauf warten acht Funde. Anker sind dann die schon entschiedenen."""
+    titel = [ATLAS] + [None] * 8 + [GEZEITEN]
+    w = mit_eingaben(*titel)
+    w.urteil = "unklar"
+    zweites = w.foto("b", 2, titel)
+    w.wartet = {f"b.{i}" for i in range(2, 10)}
+    w.lauf(zweites)
+    w.wartet = set()
+    w.lauf([s for s in zweites if s.kennung not in w.zeilen])
+    ohne_neues(w, 10)
+    assert [w.wo(f"b.{i}") for i in range(1, 11)] == [f"E-a.{i}" for i in range(1, 11)]
+
+
+def test_wartende_funde_halten_ihren_platz_in_der_reihe():
+    w = kasten_mit(None, None, None)
+    zweites = w.foto("b", 2, [None, None, None])
+    w.wartet = {"b.1"}
+    w.lauf(zweites)
+    assert (w.wo("b.2"), w.wo("b.3")) == ("E-a.2", "E-a.3")
+
+
+def test_ein_abgegebenes_buch_bekommt_der_reihe_nach_nichts():
     w = kasten_mit(None, None)
-    w.buecher["E-a.1"].eingaben = True
-    w.lauf(w.foto("b", 2, [None]))
-    assert w.wo("b.1") == "E-a.1"
-
-
-def test_bei_gleicher_zahl_zaehlt_auch_fuer_eingaben_die_reihenfolge():
-    w = kasten_mit(None, None)
-    w.buecher["E-a.1"].eingaben = True
+    w.buecher["E-a.1"].abgegeben = True
     w.lauf(w.foto("b", 2, [None, None]))
-    assert (w.wo("b.1"), w.wo("b.2")) == ("E-a.1", "E-a.2") and not w.verglichen
+    assert "E-a.1" not in {w.wo("b.1"), w.wo("b.2")} and len(w.buecher) == 3
+
+
+def test_mehr_ruecken_als_buecher_nur_die_ueberzaehligen_sind_neu_auch_gegen_die_reihe():
+    """Was zwischen den Nachbarn nichts findet, sucht im ganzen Fach weiter."""
+    w = kasten_mit(None, None, ATLAS)
+    w.lauf(w.foto("b", 2, [ATLAS, None, None, None]))
+    assert len(w.buecher) == 4
 
 
 def test_ein_gesperrtes_buch_das_zur_wahl_stand_zaehlt_fuer_die_sperre():
     w = kasten_mit(None)
     w.buecher["E-a.1"].eingaben = w.buecher["E-a.1"].gesperrt = True
-    w.urteil = "verschieden"
     w.lauf(w.foto("b", 2, [None, None]))
-    assert {w.wo("b.1"), w.wo("b.2")} == {"E-b.1", "E-b.2"}
-    assert "E-a.1" in w.zeilen["b.1"].gleich_fuer_sperre
+    (neu,) = [i for i in ("b.1", "b.2") if w.wo(i) != "E-a.1"]
+    assert "E-a.1" in w.zeilen[neu].gleich_fuer_sperre
+
+
+def test_bei_ungleicher_zahl_zaehlt_ein_gesperrtes_fuer_alle_unlesbaren_dort():
+    """Welcher Rücken das gesperrte Buch ist, sieht niemand."""
+    w = kasten_mit(None, None, None)
+    w.buecher["E-a.3"].eingaben = w.buecher["E-a.3"].gesperrt = True
+    w.lauf(w.foto("b", 2, [None, None]))
+    for i in ("b.1", "b.2"):
+        assert w.wo(i) == "E-a.3" or "E-a.3" in w.zeilen[i].gleich_fuer_sperre, i
+    assert not w.verglichen
+
+
+def test_bei_gleicher_zahl_zaehlt_kein_gesperrtes_fuer_die_anderen():
+    w = kasten_mit(None, None)
+    w.buecher["E-a.1"].eingaben = w.buecher["E-a.1"].gesperrt = True
+    w.lauf(w.foto("b", 2, [None, None]))
+    assert (w.wo("b.1"), w.wo("b.2")) == ("E-a.1", "E-a.2")
+    assert not any(z.gleich_fuer_sperre for z in w.zeilen.values())
+
+
+def test_widerspricht_nur_der_titel_am_platz_zaehlt_das_gesperrte_fuer_die_sperre():
+    w = kasten_mit(ATLAS)
+    w.buecher["E-a.1"].gesperrt = True
+    w.lauf(w.foto("b", 2, [{"titel": NEBEL, "gruppe": "E-a.1"}]))
+    assert w.wo("b.1") != "E-a.1" and w.zeilen["b.1"].gleich_fuer_sperre == ("E-a.1",)
+
+
+def test_ein_wartender_unlesbarer_ruecken_nennt_die_nicht_gesehenen_seines_fachs():
+    """Damit eine Vormerkung zu ihm schon vor dem nächsten Lauf eines davon zurückhält."""
+    w = kasten_mit(ATLAS, None, None)
+    zweites = w.foto("b", 2, [ATLAS, None])
+    w.wartet = {"b.2"}
+    ergebnis = w.lauf(zweites)
+    assert ergebnis.wartend == {"offen:b.2": ("E-a.2", "E-a.3")}
 
 
 def test_der_reihe_nach_gilt_zwischen_denselben_nachbarn():
@@ -415,6 +495,59 @@ def test_regel_8_ein_neuer_fund_nach_der_lage_gehoert_zur_offenen_sichtung():
     assert w.wo("c.1") == w.wo("c2.1") == "E-a.1"
 
 
+def frage_mit_ausgeschiedenem() -> Welt:
+    """Ein Kandidat scheidet nur wegen des Rückens aus, zwei bleiben: Frage."""
+    w = Welt()
+    for nummer, kasten in enumerate(("K01", "K02", "K03")):
+        w.lauf(w.foto(f"a{nummer}", nummer / 10, [ATLAS], kasten=kasten))
+    w.urteile = {("bild-a0.1", "bild-c.1"): "verschieden"}
+    w.lauf(w.foto("c", 3, [ATLAS], kasten="K04"))
+    assert w.zeilen["c.1"].gleich_fuer_sperre == ("E-a0.1",) and list(w.fragen) == ["F-c.1"]
+    return w
+
+
+def test_eine_offene_frage_behaelt_wer_fuer_die_sperre_zaehlt():
+    w = frage_mit_ausgeschiedenem()
+    w.urteile = {}  # Auch wenn es die Antwort von damals nicht mehr gibt
+    stand = dict(w.zeilen)
+    w.lauf()
+    assert w.zeilen == stand
+    w.lauf(antworten={"F-c.1": [None]})
+    assert "E-a0.1" in w.zeilen["c.1"].gleich_fuer_sperre
+
+
+def test_eine_offene_frage_behaelt_das_gesperrte_das_im_fach_zur_wahl_stand():
+    """Es zählt nur im Lauf, der der Reihe nach sucht; die Frage bleibt länger."""
+    w = Welt()
+    w.lauf(w.foto("x", 0, [ATLAS], kasten="K05"))
+    w.lauf(w.foto("y", 0.1, [ATLAS], kasten="K06"))
+    w.lauf(w.foto("a", 3, [None]))
+    w.buecher["E-a.1"].gesperrt = w.buecher["E-a.1"].eingaben = True
+    w.lauf(w.foto("b", 6, [ATLAS]))
+    assert w.zeilen["b.1"].gleich_fuer_sperre == ("E-a.1",) and list(w.fragen) == ["F-b.1"]
+    stand = dict(w.zeilen)
+    w.lauf()
+    assert w.zeilen == stand
+    w.lauf(antworten={"F-b.1": [None]})
+    assert w.zeilen["b.1"].gleich_fuer_sperre == ("E-a.1",)
+
+
+def test_gesucht_wird_nicht_in_jedem_buch_des_bestands(monkeypatch):
+    """Bei 3.000 Büchern darf eine Aufnahme nicht jedes mit jedem Rücken vergleichen."""
+    namen = [a + b for a in ("Birken", "Kupfer", "Salz", "Lerchen", "Torf", "Distel", "Hafen", "Raben",
+                             "Winter", "Quitten")
+             for b in ("zimmer", "wind", "kontor", "probe", "kalender", "waage", "garten", "brief",
+                       "mond", "werk")]
+    w = Welt()
+    for nummer in range(10):
+        w.lauf(w.foto(f"a{nummer}", nummer, namen[nummer * 10:nummer * 10 + 10], boden=f"B{nummer}"))
+    aufrufe = []
+    echt = umstellen.gleiches_buch
+    monkeypatch.setattr(umstellen, "gleiches_buch", lambda *a: aufrufe.append(1) or echt(*a))
+    w.lauf(w.foto("b", 20, namen[:10], kasten="K02"))
+    assert w.wo("b.1") == "E-a0.1" and len(aufrufe) <= 30
+
+
 # --- Regeln 10 bis 12: Scan und Warten ---
 
 def test_regel_10_ein_scan_mit_exemplar_und_standort_stellt_um():
@@ -474,19 +607,33 @@ def test_im_durchgang_verdeckt_und_doch_zwei():
 # --- Ein zweiter Lauf ändert nichts ---
 
 TITEL = st.sampled_from([ATLAS, GEZEITEN, NEBEL, UHR, None])
-SCHRITT = st.tuples(st.sampled_from(["K01", "K02"]), st.sampled_from(["B1", "B2"]),
-                    st.booleans(), st.lists(TITEL, max_size=4), st.sampled_from([0.1, 2]),
-                    st.sampled_from(["passt", "unklar", "verschieden"]))
+# Wenige verschiedene Titel in vier Kästen: So entstehen Fragen und Ausgeschiedene
+SCHRITT = st.tuples(st.sampled_from(["K01", "K02", "K03", "K04"]), st.sampled_from(["B1", "B2"]),
+                    st.booleans(), st.lists(st.sampled_from([ATLAS, ATLAS, GEZEITEN, None]), max_size=3),
+                    st.sampled_from([0.1, 2]))
 
 
-@given(st.lists(SCHRITT, min_size=1, max_size=5))
-def test_ein_zweiter_lauf_mit_demselben_bestand_aendert_nichts(schritte):
-    w = Welt()
+@settings(max_examples=300, deadline=None)
+@given(st.lists(SCHRITT, min_size=1, max_size=5), st.data())
+def test_ein_zweiter_lauf_mit_demselben_bestand_aendert_nichts(schritte, daten):
+    # K01 und K03 in verschiedenen Wohnungen, K02 und K04 in keinem Regal
+    w = Welt(Wohnungen({"K01": "W1", "K03": "W2"}, 2))
+    urteile = {}
+
+    def vergleiche(alt, neu):
+        w.verglichen.append((alt, neu))
+        if (alt, neu) not in urteile:
+            urteile[alt, neu] = daten.draw(st.sampled_from(["passt", "unklar", "verschieden"]))
+        return urteile[alt, neu]
+
+    w._vergleiche = vergleiche
     stunde = 0.0
-    for nummer, (kasten, boden, ganzer, titel, weiter, urteil) in enumerate(schritte):
+    for nummer, (kasten, boden, ganzer, titel, weiter) in enumerate(schritte):
         stunde += weiter
-        w.urteil = urteil
         w.lauf(w.foto(f"a{nummer}", stunde, titel, kasten=kasten, boden=boden, ganzer=ganzer))
+        for _, buch_ in sorted(w.buecher.items()):
+            if not buch_.gesperrt and daten.draw(st.booleans()):
+                buch_.gesperrt = buch_.eingaben = True
     zeilen, buecher, fragen = dict(w.zeilen), repr(sorted(w.buecher.items())), list(w.fragen)
     w.verglichen.clear()
     w.lauf()

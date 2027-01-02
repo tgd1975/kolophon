@@ -3,14 +3,15 @@
 Im Zweifel umgestellt, nicht doppelt. Jede Sichtung wird einmal entschieden; `zeilen` sind die
 schon getroffenen Entscheidungen. Nichts hier fragt eine Uhr, ein Netz oder ein Modell selbst.
 """
+import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 
-from .gleiches_buch import aehnlicher_titel, gleiches_buch, widerspricht
+from .gleiches_buch import aehnlicher_titel, gleiches_buch, schluessel, widerspricht
 from .plaetze import ANDERE, GLEICH, Platz, am_ort, gleiches_fach
-from .reihenfolge import der_reihe_nach
+from .reihenfolge import der_reihe_nach, ergaenzt, zusammengefuegt
 from .serienscan import regalfolge
 from .sichtungen import (
     FRAGE, OFFEN, Bestandsbuch, Ergebnis, Frage, Gesehen, Grund, Sichtung, Umfeld, Urteil, Wie,
@@ -61,7 +62,17 @@ class _Lauf:
         self.zuordnung: dict[str, str] = {}
         self.fragen: dict[str, Frage] = {}
         self.wartend: dict[str, tuple[str, ...]] = {}
-        self.gleich: dict[str, set[str]] = defaultdict(set)  # je Sichtung, für die Sperre
+        # Je Sichtung, für die Sperre; was schon gespeichert ist, bleibt
+        self._paare: dict[str, set[str]] | None = None  # je Exemplar die anderen Hälften
+        self.gleich: dict[str, set[str]] = defaultdict(set, {
+            z.sichtung: set(z.gleich_fuer_sperre) for z in zeilen.values() if z.gleich_fuer_sperre})
+        self._verzeichnis: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for b in self.buecher.values():
+            self._eintragen(b)
+
+    def _eintragen(self, b: Bestandsbuch) -> None:
+        for s in schluessel(b.buch, b.isbns):
+            self._verzeichnis[s].add(b.exemplar)
 
     # --- Rückenvergleich und Kandidaten ---
 
@@ -102,8 +113,10 @@ class _Lauf:
     def gleiche(self, s: Sichtung) -> list[Bestandsbuch]:
         """Das gleiche Buch in derselben oder unbekannten Wohnung, noch im Bestand und nicht schon
         eine andere Sichtung derselben Aufnahme. Durchgang und Rücken sieht erst der Aufrufer."""
+        aehnliche = set().union(
+            *(self._verzeichnis.get(x, ()) for x in schluessel(s.buch, s.isbns)))
         return [
-            b for _, b in sorted(self.buecher.items())
+            b for b in map(self.buecher.__getitem__, sorted(aehnliche))
             if not b.abgegeben
             and gleiches_buch(s.buch, s.isbns, s.fest, b.buch, b.isbns, b.fest)
             and not self.in_aufnahme(b, s.aufnahme)
@@ -112,17 +125,21 @@ class _Lauf:
 
     def partner(self, kennung: str) -> set[str]:
         """Die anderen Hälften getrennter Paare."""
-        paare = {
-            frozenset((z.exemplar, z.umgestelltes_exemplar)) for z in self.zeilen.values()
-            if z.exemplar and z.umgestelltes_exemplar and z.exemplar != z.umgestelltes_exemplar}
-        return {x for p in paare if kennung in p for x in p} - {kennung}
+        if self._paare is None:  # Neue Paare entstehen nur beim Trennen
+            self._paare = defaultdict(set)
+            for z in self.zeilen.values():
+                alt, neu = z.umgestelltes_exemplar, z.exemplar
+                if neu and alt and neu != alt:
+                    self._paare[alt].add(neu)
+                    self._paare[neu].add(alt)
+        return self._paare.get(kennung, set())
 
     # --- Zuordnen ---
 
     def _gesehen(self, s: Sichtung, b: Bestandsbuch, platz: Platz | None) -> None:
         neuer = not _aelter(s, b) and (b.von_hand is None or s.zeit >= b.von_hand)
         b.gesehen.append(Gesehen(
-            s.kennung, s.zeit, platz, s.art, s.aufnahme, s.ruecken))
+            s.kennung, s.zeit, platz, s.art, s.aufnahme, s.ruecken, s.rang))
         if platz is not None and neuer:
             # Ohne genanntes Fach bleibt im selben Kasten das bisherige
             if platz.boden is None and platz.kasten == b.platz.kasten:
@@ -133,6 +150,7 @@ class _Lauf:
         b.isbns |= s.isbns
         b.fest = b.fest or s.fest
         b.isbn = b.isbn or s.fest
+        self._eintragen(b)
 
     def _zeile(self, s: Sichtung, wie: Wie, exemplar: str | None, **mehr) -> None:
         alt = self.zeilen.get(s.kennung)
@@ -165,6 +183,7 @@ class _Lauf:
     def neu(self, s: Sichtung, wie: Wie = Wie.NEU) -> None:
         self.buecher[s.neu] = b = Bestandsbuch(
             s.neu, s.platz, s.buch, s.gelesen, s.fest or min(s.isbns, default=None), s.isbns, s.fest)
+        self._eintragen(b)
         self._zeile(s, wie, s.neu)
         self._gesehen(s, b, s.platz)
         self._merke(s, s.neu)
@@ -194,9 +213,10 @@ class _Lauf:
             kennung = ziel.removeprefix(FRAGE)
             self.zeilen[s.kennung] = Zeile(
                 s.kennung, s.zeit, str(Wie.FRAGE), frage=kennung,
-                zugeordnet_um=self.umfeld.zugeordnet_um)
+                zugeordnet_um=self.umfeld.zugeordnet_um,
+                gleich_fuer_sperre=tuple(sorted(self.gleich.get(s.kennung, set()))))
             self.weitere_funde[kennung].append(
-                Gesehen(s.kennung, s.zeit, s.platz, s.art, s.aufnahme, s.ruecken))
+                Gesehen(s.kennung, s.zeit, s.platz, s.art, s.aufnahme, s.ruecken, s.rang))
         self.zuordnung[s.kennung] = ziel
 
     # --- Regel 2: erst am Platz ---
@@ -220,6 +240,8 @@ class _Lauf:
         frueher = [durchgang.get(g.aufnahme) for g in b.gesehen if g.aufnahme in durchgang]
         if frueher and nummer not in frueher and widerspricht(
                 s.lesung, b.buch, b.lesung, self.umfeld.aehnlich_ab):
+            if b.gesperrt:  # Nur der Titel spricht dagegen: Er kann falsch gelesen sein
+                self.gleich[s.kennung].add(b.exemplar)
             return False
         self.zuordnen(s, b, Wie.PLATZ)
         return True
@@ -272,71 +294,124 @@ class _Lauf:
         return p.kasten, p.boden, p.reihe or 0
 
     def reihenfolge(self, batch: Sequence[Sichtung], offen: list[Sichtung]) -> list[Sichtung]:
-        """Je Fach der Aufnahme, das der Bestand schon kennt. Zurück: was danach noch offen ist."""
+        """Je Fach der Aufnahme, das der Bestand schon kennt, ohne Rückenvergleich.
+        Zurück: was danach noch offen ist."""
         je_fach: dict[tuple, list[Sichtung]] = defaultdict(list)
         for s in batch:
             if s.art == "fund" and s.platz.boden is not None:
-                je_fach[s.platz.kasten, s.platz.boden, s.platz.reihe or 0].append(s)
+                je_fach[self._fach(s.platz)].append(s)
         rest = list(offen)
-        for (kasten, boden, reihe), alle in sorted(je_fach.items()):
-            if not any(s in rest for s in alle):
-                continue
-            neu = sorted(alle, key=lambda s: (s.rang, s.kennung))
-            fach = (kasten, boden, reihe)
-            alt = sorted(
-                (b for n, b in self.buecher.items()
-                 if self._fach(b.platz) == fach == self._fach(self.vorher.get(n, b.platz))),
-                key=lambda b: (
-                    self.vorher.get(b.exemplar, b.platz).position or 0, b.exemplar))
-            if not alt:
-                continue
-            platz_in = {b.exemplar: j for j, b in enumerate(alt)}
-            anker = {
-                i: platz_in[self.zuordnung[s.kennung]] for i, s in enumerate(neu)
-                if self.zuordnung.get(s.kennung) in platz_in}
-            belegt = {j for j, b in enumerate(alt) if self.in_aufnahme(b, neu[0].aufnahme)}
-            wartend: set[int] = set()
-
-            def passt(i: int, j: int, gleich_viele: bool) -> float | None:
-                s, b = neu[i], alt[j]
-                if s not in rest or j in belegt or self.anderswo(s, b) or widerspricht(
-                        s.lesung, b.buch, b.lesung, self.umfeld.aehnlich_ab):
-                    return None
-                titel = s.lesung.titel, b.buch.titel or b.lesung.titel
-                # Ein gelesener Rücken, dessen Buch anderswo steht, nimmt keines ohne Titel
-                if titel[0] and not titel[1] and any(
-                        self._fach(x.platz) != fach for x in self.gleiche(s)):
-                    return None
-                # Bei ungleicher Zahl kommt ein Buch mit Eingaben nur mit passendem Rücken dran
-                bestaetigt = 0.0
-                if not gleich_viele and b.eingaben:
-                    if (u := self.urteil(s, b)) != Urteil.PASST:
-                        if u is None:
-                            wartend.add(i)
-                        return None
-                    bestaetigt = 1.0  # Der Rücken spricht dafür, nicht nur die Reihenfolge
-                if all(titel):
-                    return bestaetigt + (2.0 if aehnlicher_titel(
-                        s.lesung, b.lesung, self.umfeld.aehnlich_ab) else 1.5)
-                return bestaetigt + (1.0 if not any(titel) else 0.5)
-
-            paare = der_reihe_nach(len(neu), len(alt), anker, passt)
-            for i, j in sorted(paare.items()):
-                self.zuordnen(neu[i], alt[j], Wie.PLATZ)
-                rest.remove(neu[i])
-            genommen = set(anker.values()) | set(paare.values()) | belegt
-            for i, s in enumerate(neu):
-                if s not in rest:
-                    continue
-                # Stand ein gesperrtes Buch zur Wahl, gilt für die Sperre dasselbe
-                self.gleich[s.kennung] |= {
-                    b.exemplar for j, b in enumerate(alt)
-                    if j not in genommen and b.gesperrt and not widerspricht(
-                        s.lesung, b.buch, b.lesung, self.umfeld.aehnlich_ab)}
-                if i in wartend:
-                    self.warte(s, [b for j, b in enumerate(alt) if j not in genommen and b.eingaben])
-                    rest.remove(s)
+        for fach, alle in sorted(je_fach.items()):
+            if any(s in rest for s in alle):
+                self._im_fach(fach, alle, rest)
         return rest
+
+    def _bisherige_folge(self, fach: tuple, aufnahme: str | None) -> list[Bestandsbuch]:
+        """Die Bücher des Fachs von links, wie sie ohne diese Aufnahme standen: nach den Funden
+        der jüngsten früheren, wer dort fehlte, hinter seinen Nachbarn von davor."""
+        buecher = {
+            n: b for n, b in sorted(self.buecher.items())
+            if not b.abgegeben and self._fach(b.platz) == fach == self._fach(self.vorher.get(n, b.platz))}
+        je_aufnahme: dict[str, dict[str, float]] = defaultdict(dict)
+        zeiten: dict[str, datetime] = {}
+        for n, b in buecher.items():
+            for g in b.gesehen:
+                if (g.art == "fund" and g.aufnahme != aufnahme and g.platz
+                        and self._fach(g.platz) == fach):
+                    je_aufnahme[g.aufnahme][n] = min(g.rang, je_aufnahme[g.aufnahme].get(n, g.rang))
+                    zeiten[g.aufnahme] = g.zeit
+        folge = zusammengefuegt([
+            sorted(je_aufnahme[a], key=lambda n: (je_aufnahme[a][n], n))
+            for a in sorted(je_aufnahme, key=lambda a: (zeiten[a], a), reverse=True)])
+        # Ohne frühere Funde, etwa nur gescannt: hinten, nach dem Platz
+        ohne = sorted(
+            (n for n, b in buecher.items() if n not in folge and not self.in_aufnahme(b, aufnahme)),
+            key=lambda n: (buecher[n].platz.position or math.inf, n))
+        return [buecher[n] for n in [*folge, *ohne]]
+
+    def _im_fach(self, fach: tuple, alle: list[Sichtung], rest: list[Sichtung]) -> None:
+        aufnahme, ab = alle[0].aufnahme, self.umfeld.aehnlich_ab
+        alt = [
+            b for b in self._bisherige_folge(fach, aufnahme)
+            if self.in_aufnahme(b, aufnahme) or not self.anderswo(alle[0], b)]
+        if not alt:
+            return
+        offen = {s.kennung: s for s in alle if s in rest}
+        # Wer wartet, wird nicht zugeordnet, hält aber seinen Platz in der Reihe
+        ohne_buch = offen | {
+            s.kennung: s for s in alle if self.zuordnung.get(s.kennung) == OFFEN + s.kennung}
+
+        # Die Rücken der Aufnahme von links, die schon zugeordneten als Anker
+        anker_je_buch = {}
+        for j, b in enumerate(alt):
+            raenge = [
+                (g.rang, g.kennung) for g in b.gesehen
+                if g.art == "fund" and g.aufnahme == aufnahme and g.platz and self._fach(g.platz) == fach]
+            if raenge:
+                anker_je_buch[j] = min(raenge)
+        folge = sorted(
+            [(s.rang, s.kennung, s, None) for s in ohne_buch.values()]
+            + [(rang, kennung, None, j) for j, (rang, kennung) in anker_je_buch.items()],
+            key=lambda x: x[:2])
+        anker = {i: j for i, (_, _, _, j) in enumerate(folge) if j is not None}
+        zu_vergeben = [i for i, (_, _, s, _) in enumerate(folge) if s is not None]
+        frei = [j for j, b in enumerate(alt) if not self.in_aufnahme(b, aufnahme)]
+        anderswo_im_bestand = {
+            s.kennung for s in ohne_buch.values()
+            if s.lesung.titel and any(self._fach(x.platz) != fach for x in self.gleiche(s))}
+
+        def aehnlich(s: Sichtung, b: Bestandsbuch) -> bool:
+            return aehnlicher_titel(s.lesung, b.lesung, ab) or aehnlicher_titel(s.lesung, b.buch, ab)
+
+        def passt(i: int, j: int) -> float | None:
+            s, b = folge[i][2], alt[j]
+            if s is None or j not in frei or widerspricht(s.lesung, b.buch, b.lesung, ab):
+                return None
+            titel = s.lesung.titel, b.buch.titel or b.lesung.titel
+            # Ein gelesener Rücken, dessen Buch anderswo steht, nimmt keines ohne Titel
+            if titel[0] and not titel[1] and s.kennung in anderswo_im_bestand:
+                return None
+            if all(titel):
+                return 2.0 if aehnlich(s, b) else 1.5
+            return 1.0 if not any(titel) else 0.5
+
+        # Gelesene Rücken zuerst zu ähnlichen Titeln, wo im Fach sie auch stehen
+        gelesen = ergaenzt(
+            zu_vergeben, frei, {},
+            lambda i, j: passt(i, j) if aehnlich(folge[i][2], alt[j]) else None)
+        paare = der_reihe_nach(len(folge), len(alt), anker | gelesen, passt)
+        # Dann alles Übrige gegen alle Übrigen im Fach
+        frei_dann = [j for j in frei if j not in gelesen.values()]
+        paare = ergaenzt([i for i in zu_vergeben if i not in gelesen], frei_dann, paare, passt)
+        paare |= gelesen
+
+        # Bei ungleicher Zahl sieht niemand, welcher unlesbare Rücken das gesperrte Buch ist
+        ungleich = len(zu_vergeben) != len(frei)
+        for i in zu_vergeben:
+            s = folge[i][2]
+            wahl = frei_dann if ungleich and not s.lesung.titel else (
+                [] if i in paare else [j for j in frei_dann if j not in paare.values()])
+            self.gleich[s.kennung] |= {
+                alt[j].exemplar for j in wahl
+                if alt[j].gesperrt and not widerspricht(s.lesung, alt[j].buch, alt[j].lesung, ab)}
+        for i, j in sorted(paare.items()):
+            s = folge[i][2]
+            if s.kennung in offen:
+                self.zuordnen(s, alt[j], Wie.PLATZ)
+                rest.remove(s)
+
+    def wartende_unlesbare(self, sichtungen: Iterable[Sichtung]) -> None:
+        """Ohne Titel gibt es keine Kandidaten; solange er wartet, kann er jedes Buch seines
+        Fachs sein, das die Aufnahme sonst nicht zeigt."""
+        for s in sichtungen:
+            ziel = OFFEN + s.kennung
+            if ziel not in self.wartend or s.art != "fund" or s.lesung.titel:
+                continue
+            fach = {
+                n for n, b in self.buecher.items()
+                if not b.abgegeben and b.platz.kasten == s.platz.kasten
+                and gleiches_fach(b.platz, s.platz) and not self.in_aufnahme(b, s.aufnahme)}
+            self.wartend[ziel] = tuple(sorted(fach | set(self.wartend[ziel])))
 
     # --- Regeln 4 bis 7 ---
 
@@ -369,6 +444,8 @@ class _Lauf:
             b, exemplar=neu, gesehen=weg, platz=max(weg, key=_folge).platz, von_hand=None,
             eingaben=any(g.art == "scan" for g in weg), gesperrt=b.gesperrt,
             gescannt=any(g.art == "scan" for g in weg), abgegeben=False)
+        self._eintragen(self.buecher[neu])
+        self._paare = None
         for g in weg:
             zeile = self.zeilen.get(g.kennung) or Zeile(g.kennung, g.zeit, str(Wie.PLATZ))
             self.zeilen[g.kennung] = replace(zeile, exemplar=neu, umgestelltes_exemplar=b.exemplar)
@@ -493,7 +570,8 @@ class _Lauf:
             zeit = alt.zeitpunkt if alt else g.zeit
             self.zeilen[g.kennung] = Zeile(
                 g.kennung, zeit, self.zeilen[s.kennung].entscheidung, exemplar, frage=frage,
-                zugeordnet_um=self.umfeld.zugeordnet_um)
+                zugeordnet_um=self.umfeld.zugeordnet_um,
+                gleich_fuer_sperre=tuple(sorted(self.gleich.get(g.kennung, set()) - {exemplar})))
             self.buecher[exemplar].gesehen.append(g)
             if g.kennung in self.zuordnung:
                 self.zuordnung[g.kennung] = exemplar
@@ -531,14 +609,14 @@ def entscheiden(
         frage = lauf.zeilen[s.kennung].frage
         if frage in offen:
             lauf.weitere_funde[frage].append(
-                Gesehen(s.kennung, s.zeit, s.platz, s.art, s.aufnahme, s.ruecken))
+                Gesehen(s.kennung, s.zeit, s.platz, s.art, s.aufnahme, s.ruecken, s.rang))
         else:
             offen[frage] = s
     # Was ein Mensch beantwortet hat, steht fest, bevor etwas anderes entschieden wird
     lauf.offene_pruefen(offen, antworten, nur_antworten=True)
 
     neue = sorted(sichtungen, key=_folge)
-    rest = []
+    rest: set[str] = set()  # Kennungen, die am Platz nichts gefunden haben
     for s in neue:  # Regel 2: zuerst alle am Platz
         if s.eigenes_buch:
             lauf.neu(s)
@@ -546,15 +624,15 @@ def entscheiden(
             lauf.genannt(s)
         elif s.art == "scan":
             if not lauf.scan_am_platz(s):
-                rest.append(s)
+                rest.add(s.kennung)
         elif not (s.art == "fund" and lauf.am_platz(s)):
-            rest.append(s)
+            rest.add(s.kennung)
 
     batches: dict[tuple, list[Sichtung]] = defaultdict(list)
     for s in neue:
         batches[(s.aufnahme or s.kennung)].append(s)
     for batch in sorted(batches.values(), key=lambda b: min(map(_folge, b))):
-        offen_hier = [s for s in batch if s in rest]
+        offen_hier = [s for s in batch if s.kennung in rest]
         # Was die Lage derselben Gruppe zuschreibt, folgt der früheren Entscheidung
         offen_hier = [s for s in offen_hier
                       if not (s.art == "fund" and s.gruppe in lauf.gruppen and lauf.am_platz(s))]
@@ -568,6 +646,8 @@ def entscheiden(
             if s.art == "fund" and s.gruppe in lauf.gruppen and lauf.am_platz(s):
                 continue
             lauf.in_der_wohnung(s)
+
+    lauf.wartende_unlesbare(neue)
 
     for frage in lauf.fragen.values():  # In diesem Lauf entstandene Fragen sind auch offen
         offen.setdefault(frage.kennung, frage.sichtung)

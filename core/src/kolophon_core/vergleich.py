@@ -1,6 +1,7 @@
 """Vergleichsform für Titel und Namen: ohne Artikel, Akzente und Satzzeichen."""
 import re
 import unicodedata
+from functools import lru_cache
 
 from .umschrift import umschrift_deutsch, umschrift_iso9
 
@@ -17,6 +18,9 @@ _DREISTELLIG = {"deu": "de", "ger": "de", "eng": "en", "fra": "fr", "fre": "fr",
                 "spa": "es", "rus": "ru"}
 # Artikel mit Apostroph hängen am Wort: L'Été, un'ombra
 _ANGEHAENGT = {"fr": ("l'",), "it": ("l'", "un'")}
+
+# Jede Sprache, deren Artikel wegfallen; jede andere verhält sich wie keine
+ARTIKELSPRACHEN = (None, *_ARTIKEL)
 
 # Apostrophe und die Weich- und Härtezeichen der ISO-Umschrift verschwinden ersatzlos
 _OHNE_ERSATZ = str.maketrans("", "", "'’‘ʼ´`ʹʺ")
@@ -56,6 +60,7 @@ def ist_artikel(wort: str, sprache: str | None) -> bool:
     return wort.casefold() in _ARTIKEL.get(sprachkuerzel(sprache), ())
 
 
+@lru_cache(maxsize=100_000)  # Beim Umstellen wird jeder Titel sehr oft verglichen
 def suchformen(text: str, sprache: str | None = None) -> frozenset[str]:
     """Original und beide Umschriften, damit die Suche über die Schriften hinweg findet."""
     formen = (vergleichsform(f(text), sprache) for f in (str, umschrift_deutsch, umschrift_iso9))

@@ -4,7 +4,7 @@ from difflib import SequenceMatcher
 
 from .bandvergleich import anderer_band
 from .buch import Buch
-from .vergleich import suchformen, vergleichsform
+from .vergleich import ARTIKELSPRACHEN, suchformen, vergleichsform
 from .zweitexemplar import dasselbe_werk
 
 
@@ -25,6 +25,15 @@ def gleiches_buch(
     if fest and fest_des_buchs and fest != fest_des_buchs:
         return False
     return dasselbe_werk(sicht, buch) and not _anderer(sicht, buch)
+
+
+def schluessel(buch: Buch, isbns: frozenset[str]) -> set[tuple[str, str]]:
+    """Worüber zwei überhaupt gleich sein können: Wer keinen davon teilt, ist nie `gleiches_buch`.
+    So muss nicht jede Sichtung mit jedem Buch verglichen werden."""
+    titel = buch.titel or ""
+    return {("isbn", isbn) for isbn in isbns} | {
+        ("titel", form) for t in (titel, titel.partition(":")[0]) for sprache in ARTIKELSPRACHEN
+        for form in suchformen(t, sprache)}
 
 
 def _formen(buch: Buch) -> set[str]:
