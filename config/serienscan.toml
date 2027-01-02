@@ -57,6 +57,7 @@ fleck_anteil = 0.01         # ab diesem Anteil zählt ein Bildfeld nicht
 
 [katalog]
 # Titel zur ISBN, nur wenn kein erfasstes Buch über die ISBN passt. Ohne Antwort in dieser Zeit: offene Frage.
+# Bei mehreren ISBN am Buch wird immer gefragt, je Nummer, für die Auswahl.
 # Welche Kataloge in welcher Reihenfolge, steht in kataloge.toml.
 zeitlimit_sekunden = 4.0
 
@@ -67,8 +68,8 @@ erneut_senden_sekunden = 15.0   # so oft wird Liegengebliebenes wieder versucht
 [messung]
 # Zeit vom Auflegen bis zum Erkennen, läuft immer mit. Abstand zum leeren Karton: mittlere Abweichung im
 # verkleinerten Bild, ohne die Gesamthelligkeit. Bücher lagen in der Probe bei 0,26 bis 0,83, der leere Karton unter 0,01
-belegt = 0.16               # darüber liegt etwas da; so weit vom gelesenen Buch entfernt ist es weg
-frei = 0.10                 # darunter nicht mehr
+belegt = 0.16               # darüber liegt etwas da
+frei = 0.10                 # darunter nicht mehr; dann gilt auch das Buch mit den mehreren ISBN als weg
 belegt_sekunden = 0.1       # so lange, damit ein gestörtes Bild nicht zählt
 frei_sekunden = 0.3
 hand_sekunden = 1.0         # kürzer und nichts gelesen: nur die Hand

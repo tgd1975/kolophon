@@ -19,6 +19,7 @@ from kolophon_serienscan import cli, einstellungen
 from kolophon_serienscan.aufdruck import Textleser
 from kolophon_serienscan.betrieb import weiterreichen
 from kolophon_serienscan.buchwechsel import Buchwechsel
+from kolophon_serienscan.messung import Messung
 from kolophon_serienscan.strichcode import Fund
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.sitzung import SitzungsFehler
@@ -43,6 +44,18 @@ def buch(farbe, x=360, y=190):
 
 ROTES, GRUENES, BLAUES = buch((40, 40, 200)), buch((40, 180, 40)), buch((200, 80, 30))
 GERUECKT = buch((40, 40, 200), 460, 230)  # das rote, zurechtgerückt
+# Helle Seiten: dieselben Farben, an anderer Stelle, also eine andere Form
+OBEN, UNTEN = buch((200, 210, 215), 60, 40), buch((200, 210, 215), 660, 340)
+TEXT_VIERTE = "ISBN 978-3-00-000003-4"
+VIERTE = "9783000000034"
+
+
+def halb():
+    """Der leere Karton, links im Schatten: seine Farben hat auch BLATT, nur anders verteilt."""
+    return bilder.kamerabild((np.full((1080, 960, 3), 110, np.uint8), 960, 0), grund=70)
+
+
+KARTON, BLATT = halb(), bilder.kamerabild((np.full((720, 1440, 3), 110, np.uint8), 240, 180), grund=70)
 
 
 def zeile(text):
@@ -50,19 +63,21 @@ def zeile(text):
 
 
 class Lauf:
-    def __init__(self, konfig, ocr=None, strichcode=None, sitzung=None):
+    def __init__(self, konfig, ocr=None, strichcode=None, sitzung=None, messung=False):
         lesen = konfig["lesen"]
         self.text = Textleser(ocr or Texterkennung(), lesen["gleiche_lesungen"], lesen["leere_lesungen"],
                               lesen["versuche_je_bild"])
-        self.leser = Leser(lesen, strichcode or Strichcodes(), self.text, Fest(), wechsel=Buchwechsel(konfig))
+        self.leser = Leser(lesen, strichcode or Strichcodes(), self.text, Fest(),
+                           Messung(konfig, lambda eintrag: None) if messung else None, wechsel=Buchwechsel(konfig))
         self.sitzung = sitzung
-        self.n, self.gezaehlt, self.gefragt = 0, [], []
+        self.n, self.gezaehlt, self.gefragt, self.wann = 0, [], [], []
 
     def __call__(self, folge):
         """Bilder im Abstand von 0,1 s."""
         for bild in folge:
             if isbn := self.leser.verarbeite(bild, self.n * 0.1):
                 self.gezaehlt.append(isbn)
+                self.wann.append(self.n)
             if self.leser.auswahl:
                 self.gefragt.append(self.leser.auswahl)
             if self.sitzung:
@@ -75,15 +90,18 @@ class Lauf:
 class Tisch:
     """Was vor der Kamera liegt: ein Bild, die gedruckten Zeilen und die Strichcodes darauf."""
 
-    def __init__(self, konfig, sitzung):
-        self.zeilen, self.codes = (), KEINE
-        self.lauf = Lauf(konfig, lambda bild: [zeile(z) for z in self.zeilen], self, sitzung)
+    def __init__(self, konfig, sitzung, messung=False):
+        self.zeilen, self.codes, self.erst = (), KEINE, []  # `erst`: die ersten Lesungen, der Reihe nach
+        self.lauf = Lauf(konfig, self._lies_text, self, sitzung, messung)
+
+    def _lies_text(self, bild):
+        return [zeile(z) for z in (self.erst.pop(0) if self.erst else self.zeilen)]
 
     def lies(self, grau, gruendlich=True):  # als Strichcodeleser
         return Fund(self.codes, None)
 
-    def __call__(self, bild, *zeilen, codes=KEINE, n=30):
-        self.zeilen, self.codes = zeilen, codes
+    def __call__(self, bild, *zeilen, codes=KEINE, n=30, erst=()):
+        self.zeilen, self.codes, self.erst = zeilen, codes, list(erst)
         self.lauf([bild] * n)
 
     def waehle(self, isbn):
@@ -235,8 +253,112 @@ def test_schon_eine_lesung_mit_beiden_genuegt_fuer_die_frage(konfig, welt):
 def test_auch_nach_zwei_leeren_lesungen_am_selben_buch_zaehlt_keine(tisch, welt):
     tisch(ROTES, TEXT, TEXT_ANDERE)
     tisch(GERUECKT)
-    tisch(GERUECKT, TEXT)
+    tisch(GERUECKT, TEXT, n=90)
     assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+# Gerückt und zweimal nichts gelesen: Das Buch ist nicht weg
+
+
+def test_gerueckt_und_zweimal_nichts_gelesen_zaehlt_keine(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(UNTEN, n=60)
+    tisch(UNTEN, TEXT, n=90)  # am unbewegten Bild liest sie erst nach Sekunden wieder
+    assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+def test_nach_der_wahl_gerueckt_und_zweimal_nichts_gelesen_keine_zweite_frage(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch.waehle(ISBN)
+    tisch(UNTEN, n=60)
+    tisch(UNTEN, TEXT, TEXT_ANDERE, n=90)
+    assert (gesendet(welt), offen(welt), tisch.lauf.gefragt) == ([ISBN], [], [AB])
+
+
+# Keine Nummer gemeinsam: ein anderes Buch, auch wenn es gleich aussieht
+
+
+def zweifel(welt):
+    return [z["isbn"] for z in welt.zweifel]
+
+
+def test_ein_helles_blatt_mit_nur_einer_anderen_nummer_ist_das_naechste_buch(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(UNTEN, TEXT_DRITTE)
+    assert (offen(welt), zweifel(welt)) == ([NEU_AB], [None, DRITTE])
+
+
+def test_eine_einzelne_fehllesung_dazwischen_aendert_daran_nichts(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(UNTEN, TEXT_DRITTE, erst=[(TEXT_DRITTE,), (TEXT_VIERTE,)])
+    assert (offen(welt), zweifel(welt)) == ([NEU_AB], [None, DRITTE])
+
+
+def test_eine_einzelne_falsche_nummer_ist_noch_kein_anderes_buch(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(UNTEN, TEXT, erst=[(TEXT_DRITTE,)])
+    assert (gesendet(welt), offen(welt), zweifel(welt)) == ([], [NEU_AB], [None])
+
+
+@pytest.mark.parametrize("je", [
+    {"zeilen": (TEXT_DRITTE, TEXT_VIERTE)}, {"codes": frozenset({DRITTE, VIERTE})},
+], ids=["gedruckt", "strichcodes"])
+def test_zwei_ganz_andere_nummern_geben_eine_eigene_frage(tisch, welt, je):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(UNTEN, *je.get("zeilen", ()), codes=je.get("codes", KEINE))
+    assert [[isbn for isbn, _ in z] for z in offen(welt)] == [[ISBN, ANDERE], [DRITTE, VIERTE]]
+
+
+# Der leere Karton, wie die Zeitmessung ihn kennt
+
+
+def test_der_leere_karton_wird_erkannt_auch_wenn_das_blatt_seine_farben_hat(konfig, welt):
+    tisch = Tisch(konfig, welt.sitzung, messung=True)
+    tisch(KARTON, n=40)  # daran lernt die Messung den leeren Karton
+    tisch(BLATT, TEXT, TEXT_ANDERE)
+    tisch(KARTON, n=60)
+    tisch(BLATT, TEXT)
+    assert (gesendet(welt), offen(welt)) == ([ISBN], [A_GESCANNT])
+
+
+def test_ohne_gelerntes_leeres_bild_zaehlen_nur_die_farben(tisch, welt):
+    tisch(BLATT, TEXT, TEXT_ANDERE)
+    tisch(KARTON, n=60)
+    tisch(BLATT, TEXT)
+    assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+def test_sieht_schon_das_buch_wie_das_leere_bild_aus_zaehlen_nur_die_farben(konfig):
+    """Dann ist das gelernte Bild falsch, und ein gerücktes Buch wäre sonst „weg“."""
+    wechsel, winzig = Buchwechsel(konfig), np.full((36, 64, 3), 100.0)
+    wechsel.nummer(1.0, 0.0, winzig)
+    assert [wechsel.nichts(um, 2.0, winzig, lambda bild: True) for um in (3.0, 4.0, 5.0)] == [False] * 3
+
+
+# Bücher mit einer ISBN zählen so schnell wie eh und je
+
+
+def bis_gezaehlt(tisch, bild, *zeilen, **je):
+    """Nach wie vielen Bildern des Abschnitts gezählt wurde."""
+    ab, schon = tisch.lauf.n, len(tisch.lauf.wann)
+    tisch(bild, *zeilen, **je)
+    return [n - ab for n in tisch.lauf.wann[schon:]]
+
+
+@pytest.mark.parametrize("bild,je", [
+    (UNTEN, {"zeilen": (TEXT_DRITTE,)}), (GRUENES, {"zeilen": (TEXT_DRITTE,)}), (UNTEN, {"codes": {DRITTE}}),
+], ids=["gleich_aussehend", "andere_farben", "umgedreht_strichcode"])
+def test_das_naechste_buch_zaehlt_so_schnell_wie_ohne_vorgeschichte(konfig, welt, bild, je):
+    zeilen, codes = je.get("zeilen", ()), frozenset(je.get("codes", ()))
+    leer = Tisch(konfig, welt.sitzung)
+    leer(LEER)  # gleich viele Bilder davor wie unten, sonst zählt schon die Rundung anders
+    ohne = bis_gezaehlt(leer, bild, *zeilen, codes=codes)
+    assert len(ohne) == 1
+    for davor in ((TEXT, TEXT_ANDERE), (TEXT,)):  # nach einem mit zwei und nach einem gewöhnlichen
+        tisch = Tisch(konfig, welt.sitzung)
+        tisch(OBEN, *davor)
+        assert bis_gezaehlt(tisch, bild, *zeilen, codes=codes) == ohne, davor
+        assert bis_gezaehlt(tisch, OBEN if bild is UNTEN else ROTES, *zeilen, codes=codes) == []  # nur gerückt
 
 
 # Nach der Wahl

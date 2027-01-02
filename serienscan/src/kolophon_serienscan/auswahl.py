@@ -1,7 +1,8 @@
 """Mehrere ISBN an einem Buch: wann gefragt wird, und welche Nummer dann noch von selbst zählt.
 
 Im Zweifel eine Frage zu viel: Hat das liegende Buch auch nur einmal mehrere gezeigt, zählt aus dem
-Aufdruck keine mehr ohne Wahl. Wann ein anderes Buch liegt, sagt `buchwechsel`.
+Aufdruck keine mehr ohne Wahl. Ein anderes Buch meldet `buchwechsel` am Bild. Sieht es gleich aus, verrät
+es erst seine Nummer: Nach einer Bewegung steht keine der gesehenen mehr da.
 """
 _NIE = float("-inf")
 
@@ -22,21 +23,53 @@ class Auswahlzaehler:
         self._codes: frozenset[str] = frozenset()  # zuletzt mehrere Strichcodes zugleich
         self._codes_male = 0
         self._codes_um: dict[str, float] = {}  # je Nummer: wann zuletzt neben einer anderen
+        self._um = _NIE  # wann zuletzt eine der gesehenen Nummern da war
+        self._fremd: dict[str, tuple] = {}  # Lesungen ohne jede: je Art die Nummern und wie oft in Folge
 
-    def gedruckt(self, nummern: frozenset[str]) -> None:
-        """Die Nummern einer Lesung des Aufdrucks."""
-        if len(nummern) > 1 or self._gesehen and nummern:
+    def _vielleicht_anderes(self, art: str, nummern: frozenset[str], um: float, bewegt: float) -> bool:
+        """Nach einer Bewegung steht keine der gesehenen Nummern mehr da. Kommt dasselbe so oft in Folge,
+        wie fürs Zählen nötig, liegt ein anderes Buch. True: noch nicht sicher, die Lesung gilt noch nicht."""
+        if not self._gesehen or nummern & self._gesehen:
+            self._um = um
+            self._fremd.clear()
+            return False
+        if bewegt <= self._um:  # unbewegt: am selben Buch kam eine dazu
+            return False
+        vorige, male = self._fremd.get(art, (None, 0))
+        male = male + 1 if nummern == vorige else 1
+        self._fremd[art] = (nummern, male)
+        if male < self._gleiche:
+            return True
+        self.anderes_buch()
+        self._um = um
+        return False
+
+    def gedruckt(self, nummern: frozenset[str], um: float = _NIE, bewegt: float = _NIE) -> None:
+        """Die Nummern einer Lesung des Aufdrucks vom Bild von `um`."""
+        if not nummern:
+            return
+        vorher = self.buch
+        if self._vielleicht_anderes("druck", nummern, um, bewegt):
+            return
+        if len(nummern) > 1 or self._gesehen:
+            if self.buch is not vorher:  # die Lesungen davor waren schon dieses Buch
+                self._male = self._gleiche - 1
             self._gesehen |= nummern
             self._male += 1
 
-    def codes(self, isbns: frozenset[str], jetzt: float) -> frozenset[str]:
+    def codes(self, isbns: frozenset[str], jetzt: float, bewegt: float = _NIE) -> frozenset[str]:
         """Die ISBN-Strichcodes eines Bildes. Zurück: die Menge, wenn mehrere oft genug gleich da waren."""
-        if len(isbns) < 2:
+        vorher = self.buch
+        unklar = bool(isbns) and self._vielleicht_anderes("code", isbns, jetzt, bewegt)
+        if len(isbns) > 1:
+            self._codes_um.update(dict.fromkeys(isbns, jetzt))
+        if len(isbns) < 2 or unklar:
             self._codes_male = 0
             return frozenset()
+        if self.buch is not vorher:
+            self._codes, self._codes_male = isbns, self._gleiche - 1
         self._codes_male = self._codes_male + 1 if self._codes_male and isbns == self._codes else 1
         self._codes = isbns
-        self._codes_um.update(dict.fromkeys(isbns, jetzt))
         self._gesehen |= isbns
         return isbns if self._codes_male >= self._gleiche else frozenset()
 

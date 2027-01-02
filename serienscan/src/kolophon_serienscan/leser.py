@@ -89,7 +89,7 @@ class Leser:
         isbn = None
         zwei = len(fund.isbns) > 1
         sicht = fund.isbns if zwei else frozenset()  # mehrere Nummern, die gerade zu sehen sind
-        menge = self._auswahl.codes(fund.isbns, jetzt)  # dieselben, oft genug gleich gelesen
+        menge = self._auswahl.codes(fund.isbns, jetzt, self._bewegt)  # dieselben, oft genug gleich gelesen
         if fund.isbns:
             self._code_zuletzt = jetzt
             self.text.vergiss()
@@ -138,14 +138,22 @@ class Leser:
 
     def _pruefe_wechsel(self, befund) -> None:
         """Eine neue Lesung: ob sie ein anderes Buch zeigt, und welche Nummern dazu gehören."""
-        if befund.merkmal:
-            um, bewegt, winzig = befund.merkmal
-            if self._wechsel.veraltet(um):
-                return
-            pruefe = self._wechsel.nummer if befund.isbn else self._wechsel.nichts
-            if pruefe(um, bewegt, winzig):
-                self._auswahl.anderes_buch()
-        self._auswahl.gedruckt(befund.nummern)
+        if not befund.merkmal:  # das leere Bild zum Anwärmen
+            return
+        um, bewegt, winzig = befund.merkmal
+        if self._wechsel.veraltet(um):
+            return
+        if befund.isbn:
+            anderes = self._wechsel.nummer(um, bewegt, winzig)
+        else:
+            anderes = self._wechsel.nichts(um, bewegt, winzig, self._zeigt_leer)
+        if anderes:
+            self._auswahl.anderes_buch()
+        self._auswahl.gedruckt(befund.nummern, um, bewegt)
+
+    def _zeigt_leer(self, winzig: np.ndarray) -> bool:
+        """Den leeren Karton kennt die Zeitmessung; ohne sie zählen nur die Farben."""
+        return self._messung is not None and self._messung.zeigt_leer(winzig)
 
     def _miss(self, fund, grau: np.ndarray, gezaehlt: str | None, jetzt: float, rechenzeit: float) -> None:
         """Ein Fehler hier beendet nur das Messen, nie das Scannen."""
