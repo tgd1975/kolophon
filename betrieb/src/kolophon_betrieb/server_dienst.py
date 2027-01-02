@@ -31,7 +31,10 @@ def mistral_variablen(inst):
     for zeile in zeilen:
         name, gleich, wert = zeile.strip().removeprefix("export ").partition("=")
         if gleich and name.strip().isidentifier():
-            werte[name.strip()] = "".join(shlex.split(wert, comments=True))
+            try:
+                werte[name.strip()] = "".join(shlex.split(wert, comments=True))
+            except ValueError:  # offenes Anführungszeichen: diese Zeile gilt nicht
+                continue
     return {n: w for n, w in werte.items() if w}
 
 

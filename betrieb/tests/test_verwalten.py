@@ -115,6 +115,16 @@ def test_anstehende_migration_haelt_den_wechsel_auf(inst, quelle, w, systemctl):
     assert _units(systemctl) == vorher and "stop" not in systemctl.befehle()
 
 
+def test_vorbereitete_kopie_bleibt_bis_zum_naechsten_wechsel(inst, quelle, w):
+    """Die Meldung zur Migration nennt Programme darin."""
+    _eingerichtet(inst, w)
+    neu = quelle.neu("mit Migration", {"marke.txt": "zwei"})
+    w.hindernis = "Migration steht an"
+    verwalten.aktualisieren(orte.lade(inst.ziel), w.welt)
+    _eingerichtet(inst, w)
+    assert inst.programm(neu).is_dir()
+
+
 def test_zurueck_ohne_vorigen(inst, w):
     _eingerichtet(inst, w)
     with pytest.raises(Abgelehnt, match="voriger|vorigen"):

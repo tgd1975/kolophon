@@ -1,3 +1,6 @@
+import os
+import socket
+
 import pytest
 from kolophon_lokal.dienste import Zustand
 
@@ -15,6 +18,7 @@ class Welt:
         self.laeuft = False
         self.docker = [True]
         self.start_rc = 0
+        self.meldung = "Start nicht möglich:\n- Port 15102 ist belegt"
         self.runden = 0
         self.grenze = 20
         self.bei_runde = {}
@@ -28,7 +32,7 @@ class Welt:
         self.aufrufe.append(befehl)
         if befehl == "start":
             self.laeuft = self.start_rc == 0
-            return self.start_rc, "Start nicht möglich:\n- Port 15102 ist belegt" if self.start_rc else ""
+            return self.start_rc, self.meldung if self.start_rc else ""
         self.laeuft = False
         return 0, ""
 
@@ -79,6 +83,17 @@ def test_gescheiterter_start(w, inst):
     w.start_rc = 2
     assert w.dienst.laufe() == 1
     assert "Port 15102" in zustand.grund(inst, "umgebung") and not zustand.bereit(inst)
+
+
+def test_belegter_port_der_umgebung_nennt_das_programm(w, inst):
+    with socket.socket() as anderer:
+        anderer.bind(("127.0.0.1", 0))
+        anderer.listen()
+        port = anderer.getsockname()[1]
+        inst.variablen["KOLOPHON_TEST_SPARK_PORT"] = str(port)
+        w.start_rc, w.meldung = 2, f"Start nicht möglich:\n- Port {port} ist belegt (127.0.0.1)."
+        assert w.dienst.laufe() == 1
+        assert f"PID {os.getpid()}" in zustand.grund(inst, "umgebung")
 
 
 def test_von_hand_gestartete_umgebung_wird_weder_uebernommen_noch_beendet(w, inst):

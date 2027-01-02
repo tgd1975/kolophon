@@ -75,6 +75,11 @@ def test_ohne_mistral_datei_startet_der_server_trotzdem(inst, lage, tmp_path, mo
     assert "MISTRAL_API_KEY" not in _starte(inst, lage)["env"]
 
 
+def test_kaputte_zeile_in_der_mistral_datei_haelt_den_server_nicht_auf(inst, lage, tmp_path):
+    (tmp_path / "konfig" / "mistral.env").write_text(f"OFFEN='ohne Ende\nMISTRAL_API_KEY={SCHLUESSEL}\n")
+    assert _starte(inst, lage)["env"]["MISTRAL_API_KEY"] == SCHLUESSEL
+
+
 def test_pipeline_ohne_uv_und_mit_protokoll(inst, lage):
     gemerkt = _starte(inst, lage)
     konfig = gemerkt["argumente"][gemerkt["argumente"].index("--konfig") + 1]

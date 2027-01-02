@@ -83,9 +83,10 @@ def umschalten(inst, commit, welt):
         for name, text in texte.items():
             (ziel / name).write_text(text)
         welt.systemd.muss("daemon-reload")
+        # Nur beim Wechsel: Eine wegen einer Migration vorbereitete Kopie bleibt bis dahin liegen
+        programm.raeume_auf(inst)
     welt.systemd.muss("enable", *(["--runtime"] if inst.fluechtig else []), *namen)
     welt.systemd.muss("start", "--no-block", *namen)
-    programm.raeume_auf(inst)
     welt.melde(f"Die Dienste laufen aus {programm.beschreibung(inst, commit)}. "
                "Ob alles angekommen ist, zeigt 'kolophon-betrieb status'.")
     return 0
@@ -93,6 +94,7 @@ def umschalten(inst, commit, welt):
 
 def _wechsle(inst, commit, welt):
     ordner = programm.baue(inst, commit, welt.uv, welt.melde)
+    welt.melde("Prüfe, ob eine Migration ansteht. Läuft gerade ein Lauf der Pipeline, dauert das, bis er fertig ist ...")
     if grund := welt.pruefe(inst, ordner):
         welt.melde(f"Nicht gewechselt, es läuft weiter {programm.beschreibung(inst, inst.aktuell)}.\n{grund}")
         return 1

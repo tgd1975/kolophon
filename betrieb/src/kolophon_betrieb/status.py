@@ -1,5 +1,4 @@
 """Was läuft, aus welchem Stand, und sonst warum nicht. Nennt nie Werte von Zugangsdaten."""
-import os
 import subprocess
 
 from kolophon_lokal import dienste, docker
@@ -70,6 +69,6 @@ def _mistral(inst):
     except (OSError, KeyError, TypeError, ValueError):
         variable = "MISTRAL_API_KEY"
     datei = server_dienst.mistral_datei(inst)
-    if server_dienst.mistral_variablen(inst).get(variable) or os.environ.get(variable):
+    if server_dienst.mistral_variablen(inst).get(variable):  # nur die Datei, die Shell sieht der Dienst nicht
         return f"Schlüssel für Mistral: vorhanden ({datei})"
     return f"Schlüssel für Mistral: fehlt ({variable} in {datei}). Neue Fotos werden nicht gelesen."

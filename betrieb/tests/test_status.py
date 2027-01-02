@@ -60,6 +60,6 @@ def test_gestoppt_ohne_eigenen_grund_zeigt_das_journal(lage, systemd):
 
 
 def test_fehlender_mistral_schluessel(lage, systemd, monkeypatch):
-    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.setenv("MISTRAL_API_KEY", "nur-in-dieser-shell")  # der Dienst sieht sie nicht
     text, _ = _bericht(lage, systemd)
     assert "mistral.env" in text and "fehlt" in text
