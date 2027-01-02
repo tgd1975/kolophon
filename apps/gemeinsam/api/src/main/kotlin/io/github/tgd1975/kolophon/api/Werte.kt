@@ -19,8 +19,10 @@ object Werte {
         "titel", "autoren", "uebersetzer", "illustratoren", "originaltitel", "originalsprache", "reihe", "band",
         "verlag", "auflage", "erscheinungsjahr", "druckjahr", "isbn", "sprache", "zustand", "signiert", "widmung",
     )
-    val GRUENDE_ENDGUELTIG =
-        setOf("schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig")
+    val GRUENDE_ENDGUELTIG = setOf(
+        "schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig",
+        "plan_widerspruechlich", "kasten_vergeben",
+    )
     const val TEXT_MAX = 500
     const val LANGTEXT_MAX = 2000
     val CODE = Regex("[A-Za-z0-9_-]{1,32}")
