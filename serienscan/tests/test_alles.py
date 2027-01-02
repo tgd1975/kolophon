@@ -223,10 +223,17 @@ def test_ohne_nachweis_wird_ein_laufender_server_nicht_benuetzt(tmp_path, am_por
 
 
 def test_mit_genannter_umgebung_wird_ein_stummer_dienst_nicht_abgewartet(tmp_path):
-    rechner = Rechner(name="test", dienste={"kolophon-server"})
+    rechner = Rechner(name="echt", dienste={"kolophon-server"})
     with pytest.raises(alles.StartFehler) as fehler:
         ganz(rechner, tmp_path, genannt=True)
     assert "kolophon-server" in str(fehler.value) and rechner.befehle == []
+
+
+def test_neben_dem_dauerbetrieb_laeuft_die_testumgebung_an_einem_eigenen_port(tmp_path):
+    """Die Dienste führen den echten Bestand und sind an ihren eigenen Ports."""
+    rechner = Rechner(name="test", port=8011, dienste={"kolophon-server", "kolophon-umgebung"})
+    ganz(rechner, tmp_path, genannt=True)
+    assert rechner.befehle == ["status", "start", "server", "stop"]
 
 
 def test_welchen_bestand_ein_server_hat_steht_in_seinem_prozess():

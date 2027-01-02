@@ -11,7 +11,8 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
 
 ## Starten
 
-1. Der Server läuft ([server/README.md](../server/README.md)), oder `--alles` startet ihn mit (siehe unten).
+1. Der Server läuft, am einfachsten im [Dauerbetrieb](../betrieb/README.md), sonst von Hand
+   ([server/README.md](../server/README.md)), oder `--alles` startet ihn mit (siehe unten).
 2. Einmal je Sammlung einen eigenen Geräteschlüssel erzeugen. Er bestimmt die Sammlung.
 
    ```sh
@@ -47,9 +48,11 @@ er nur benützt; ebenso eine laufende Umgebung. `--umgebung test` nimmt die Test
 Bestand. Ist `--umgebung` genannt, wird ein laufender Server nur benützt, wenn sein Prozess nachweislich dieselben
 Angaben zum Bestand hat wie `kolophon-lokal status --env`; sonst, auch solange der Dienst noch nicht antwortet,
 bricht das Programm ab und startet nichts. Auch der selbst gestartete Server wird so geprüft, falls inzwischen ein
-anderer am Port ist; dann endet der eigene wieder, und die Umgebung bleibt, solange der andere läuft. Die Ausgabe des
-Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der Befehlszeile, etwa `MISTRAL_API_KEY`;
-selbst lädt `--alles` keinen Schlüssel für die KI. Sammlung und Geräteschlüssel müssen schon angelegt sein.
+anderer am Port ist; dann endet der eigene wieder, und die Umgebung bleibt, solange der andere läuft. Neben dem
+[Dauerbetrieb](../betrieb/README.md) braucht die Testumgebung einen eigenen Port, etwa
+`--umgebung test --server http://127.0.0.1:8001`. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der
+Server erbt die Umgebung der Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI.
+Sammlung und Geräteschlüssel müssen schon angelegt sein.
 
 ### Mehrere Sammlungen
 
