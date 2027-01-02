@@ -2,6 +2,9 @@
 
 Alle Nummern, Titel und Namen sind erfunden.
 """
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -345,6 +348,25 @@ def test_faellt_der_katalog_aus_bleiben_die_nummern(tmp_path):
     assert [w["isbn"] for w in frage(welt)["wahl"]] == [ISBN, ANDERE]
 
 
+def test_gewaehlt_waehrend_der_katalog_noch_antwortet_kommt_die_frage_nicht_wieder(welt):
+    def katalog(isbn):
+        if fragen(welt.sitzung):
+            welt.sitzung.waehle_isbn(frage(welt)["kennung"], ISBN)
+        return [EINS]
+
+    welt.katalog_fragt = katalog
+    welt.sitzung.auswahl(AB)
+    welt.nachschlagen_fertig()
+    assert fragen(welt.sitzung) == [] and gesendet(welt) == [ISBN]
+
+
+def test_bei_jeder_nummer_steht_am_ende_ihr_titel(welt):
+    welt.katalog.update({ISBN: [EINS], ANDERE: [{**EINS, "titel": "Das Meer der Namen"}]})
+    welt.sitzung.auswahl(AB)
+    welt.nachschlagen_fertig()
+    assert [w["titel"] for w in frage(welt)["wahl"]] == ["Der Garten der Zahlen", "Das Meer der Namen"]
+
+
 def test_die_wahl_geht_den_normalen_weg(welt):
     marke = object()  # das liegende Buch, zu dem die Frage gehört
     welt.sitzung.auswahl(AB, marke)
@@ -573,3 +595,58 @@ def test_die_offenen_fragen_sind_ein_knopf_zu_den_fragen():
     assert "w.gescannt" in skript and "schon gescannt" in skript
     assert '"keydown"' in skript and "/api/isbn" in skript
     assert "zuhalten" not in skript + html
+
+
+# Ein Stück aus seite.js ausführen, ohne Browser
+_SCHNITT = """
+const s = require("fs").readFileSync(process.argv[1], "utf8");
+const stueck = (ab, bis) => {
+  const a = s.indexOf(ab), b = s.indexOf(bis, a);
+  if (a < 0 || b < 0) throw new Error("nicht gefunden: " + ab);
+  return s.slice(a, b + bis.length);
+};
+"""
+
+
+def im_skript(programm):
+    lauf = subprocess.run(["node", "-e", _SCHNITT + programm, str(SEITE / "seite.js")],
+                          capture_output=True, text=True, check=True)
+    return json.loads(lauf.stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node fehlt")
+def test_die_zifferntasten_waehlen_nicht_im_auswahlfeld_und_nicht_doppelt():
+    gewaehlt = im_skript("""
+const code = stueck("const TASTE_PAUSE_MS", ";") + " let tasteBis = 0; "
+  + stueck('document.addEventListener("keydown"', "\\n});");
+let hoere, jetzt = 10000, gewaehlt = [];
+new Function("document", "Date", "waehleIsbn", "tasten", code)(
+  { addEventListener: (_, x) => { hoere = x; } }, { now: () => jetzt },
+  (z, w) => gewaehlt.push(w), { wahl: ["erste", "zweite"] });
+const taste = (key, feld, mehr) => hoere({ key, preventDefault() {}, ...mehr,
+  target: { closest: (was) => feld && was.split(", ").includes(feld) ? {} : null } });
+const schritte = [];
+const merke = () => { schritte.push(gewaehlt.splice(0)); jetzt += 10000; };
+taste("2"); merke();
+taste("2", "select"); taste("2", "input"); merke();
+taste("3"); taste("a"); taste("2", null, { repeat: true }); taste("2", null, { ctrlKey: true }); merke();
+taste("1"); jetzt += 100; taste("2"); merke();
+console.log(JSON.stringify(schritte));
+""")
+    assert gewaehlt == [["zweite"], [], [], ["erste"]]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node fehlt")
+def test_der_knopf_zu_den_offenen_fragen_verschwindet_bei_null():
+    staende = im_skript("""
+const code = stueck('$("zweifel-zahl").hidden', "jetzt klären`;");
+console.log(JSON.stringify([0, 1, 2].map((n) => {
+  const knopf = {};
+  new Function("$", "z", code)(() => knopf, { zweifel: n });
+  return [knopf.hidden, knopf.textContent];
+})));
+""")
+    assert [verborgen for verborgen, _ in staende] == [True, False, False]
+    assert [text for _, text in staende[1:]] == ["1 offene Frage – jetzt klären", "2 offene Fragen – jetzt klären"]
+    # Ohne das bliebe der Knopf trotz `hidden` stehen: Er hat eine eigene Anzeigeart
+    assert "[hidden] { display: none !important; }" in (SEITE / "seite.css").read_text(encoding="utf-8")

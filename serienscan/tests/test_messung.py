@@ -444,6 +444,8 @@ def test_das_programm_schliesst_die_messung_an(tmp_path, monkeypatch):
     with pytest.raises(Halt):
         cli.main(["--daten", str(tmp_path), "--port", "0", "--kein-browser"])
     assert gesehen["leistung"]._profil == "performance"
+    # Ohne `fragen` käme bei mehreren ISBN nie eine Frage
+    assert gesehen["fragen"] is not None and gesehen["fragen"] is gesehen["hefte"]
     gesehen["miss"](eintrag())
     assert "1 aufgelegt" in bericht(tmp_path / "messung")
 

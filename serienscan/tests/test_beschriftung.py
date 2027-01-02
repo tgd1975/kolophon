@@ -86,6 +86,9 @@ def test_von_drei_bleiben_zwei():
     ["E-Book:", f"ISBN {A} (Print)", f"ISBN {B}"],
     # Welches Wort zu welcher Nummer gehört, ist offen
     [f"ISBN {A} E-Book {B}"],
+    # Eine fremde Zeile zwischen Beschriftung und Nummer hebt den Bezug auf
+    [f"ISBN {A}", "ISBN E-Book:", "Musterverlag", f"ISBN {B}"],
+    [f"ISBN {A}", "ISBN E-Book:", "Musterverlag", B],
     # Das Buch kann selbst die Gesamtausgabe sein
     [f"ISBN {A}", f"ISBN {B} (Gesamtausgabe)"],
     [f"Gesamtausgabe ISBN {A}", f"ISBN {B}"],
