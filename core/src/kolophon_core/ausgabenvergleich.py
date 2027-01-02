@@ -224,7 +224,8 @@ def leerfelder() -> tuple[tuple[str, ...], ...]:
 
 def zusammengelegt(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[tuple[int, tuple[str, ...]], ...]:
     """Sätze derselben ISBN als ein Eintrag, in der Reihenfolge ihres ersten Satzes: der Platz des
-    Satzes, der am besten zum Gelesenen passt, und die Felder, in denen sich die passenden widersprechen.
+    Satzes, der am besten zum Gelesenen passt, und die Felder, die leer bleiben: worin sich die passenden
+    widersprechen, und daneben, was nur ein Teil von ihnen nennt.
 
     `gelesen` und `ausgaben` wie in `passende`.
     """
@@ -241,7 +242,11 @@ def zusammengelegt(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[tuple
         beste = [gruppe[i] for i in passende(gelesen, [ausgaben[j] for j in gruppe])]
         # Unter gleich passenden der vollständigste
         vertreter = min(beste, key=lambda i: [not ausgaben[i].get(n) for n in ("erscheinungsjahr", "auflage")])
-        leer = tuple(feld for feld, form in _STRITTIG.items()
-                     if len({form(ausgaben[i][feld]) for i in beste if ausgaben[i].get(feld)}) > 1)
+        werte = {feld: [form(ausgaben[i][feld]) for i in beste if ausgaben[i].get(feld)]
+                 for feld, form in _STRITTIG.items()}
+        strittig = {feld for feld, genannt in werte.items() if len(set(genannt)) > 1}
+        # Neben einem strittigen Feld gehört eines, das nur ein Teil nennt, vielleicht nur zu einem davon
+        leer = tuple(feld for feld, genannt in werte.items() if feld in strittig or (
+            strittig and ausgaben[vertreter].get(feld) and len(genannt) < len(beste)))
         ergebnis.append((vertreter, leer))
     return tuple(ergebnis)

@@ -211,7 +211,8 @@ ohne solchen das Jahr, nicht sichtbar nennt, ersetzt es keine zweite Lesung.
 
 Mehrere Sätze mit derselben ISBN, etwa fünf Auflagen eines Taschenbuchs, werden schon vor der Wahl zu einem Eintrag,
 sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN bleiben einzeln. Es gilt der Satz, der am besten zum
-Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer.
+Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer, und daneben auch das
+andere, wenn es nicht alle nennen. Einband, Seiten und Höhe kommen immer nur von diesem einen Satz.
 
 Ein einziger Treffer macht ein Buch nur sicher, wenn der Katalog nicht mehr nennt, als die Antwort enthält, oder wenn
 er die gescannte ISBN trägt.

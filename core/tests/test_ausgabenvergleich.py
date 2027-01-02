@@ -245,6 +245,21 @@ def test_zwei_baende_mit_einer_isbn_bleiben_getrennt_auch_wenn_nur_der_titel_den
     assert zusammengelegt({}, [erste, _e(isbn=ISBN)]) == ((0, ()),)
 
 
+@pytest.mark.parametrize("ausgaben, leer", [
+    # Das Jahr ist strittig, und eine Auflage nennt nur ein Teil: Sie gehört vielleicht zu einem Jahr
+    ([dict(erscheinungsjahr=1958, auflage="2. Aufl."), dict(erscheinungsjahr=1972)],
+     ("auflage", "erscheinungsjahr")),
+    ([dict(auflage="2. Aufl.", erscheinungsjahr=1958), dict(auflage="3. Aufl.", erscheinungsjahr=None)],
+     ("auflage", "erscheinungsjahr")),
+    # Ohne Widerspruch bleibt, was nur einer nennt
+    ([dict(erscheinungsjahr=1958, auflage="2. Aufl."), dict(erscheinungsjahr=1958)], ()),
+    ([dict(erscheinungsjahr=1958, auflage="2. Aufl."), dict(erscheinungsjahr=None, auflage="2. Aufl.")], ()),
+], ids=["jahr-strittig", "auflage-strittig", "auflage-fehlt", "jahr-fehlt"])
+def test_neben_einem_strittigen_feld_bleibt_nur_was_alle_nennen(ausgaben, leer):
+    ((_, ergebnis),) = zusammengelegt({}, [_e(isbn=ISBN, **a) for a in ausgaben])
+    assert ergebnis == leer
+
+
 def test_vom_doppelten_gilt_der_vollstaendigere_satz():
     ausgaben = [_e(isbn=ISBN, erscheinungsjahr=None), _e(isbn=ISBN)]
     assert zusammengelegt({}, ausgaben) == ((1, ()),)
