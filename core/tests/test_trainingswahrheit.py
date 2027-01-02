@@ -139,7 +139,7 @@ def test_ein_anderer_band_ist_ein_anderes_buch():
     w = _bestaetigt(titel="Die erfundene Reihe, Band 2")
     assert stimmt({"titel": "Die erfundene Reihe. Band 2", "autor": "Erfunden"}, w)
     assert stimmt({"titel": "Die erfundene Reihe", "autor": "Erfunden"}, w), "keine Nummer ist kein Widerspruch"
-    assert not stimmt({"titel": "Die erfundene Reihe. Band 3", "autor": "Erfunden"}, w)
+    assert stimmt({"titel": "Die erfundene Reihe. Band 3", "autor": "Erfunden"}, w) is False
 
 
 def test_eine_frage_nach_einem_anderen_buch_lehrt_nichts():
@@ -209,6 +209,7 @@ def test_die_verworfene_lesung_ist_falsch_auch_bei_einem_einzigen_zeichen(alt, n
     ({"titel": "Der erfundene Garten", "autor": "E. Erfunden"}, True),
     ({"titel": "Der erfundene Garten", "autor": None}, True),
     ({"titel": "Der erfundene Garten", "autor": "Hans Erfunden; Niemand Dazu"}, None),
+    ({"titel": "Der erfundene Garten", "autor": "Erik Erfunden"}, None),
     ({"titel": "Der erfundene Garten (Band 7)", "autor": "Erfunden"}, None),
     ({"titel": "Der erfundene Garten: Frei erfunden", "autor": "Erfunden"}, None),
     ({"titel": "Der erfundene Garten", "autor": "Jemand"}, False),
@@ -228,6 +229,18 @@ def test_am_ruecken_darf_mehr_untertitel_stehen_als_im_katalog():
     lesung = {"titel": "Der erfundene Garten: Roman aus dem Süden", "autor": "Erfunden"}
     w = wahrheit(exemplar(), kurz, [], [lesung])
     assert (w.herkunft, stimmt(lesung, w)) == ("katalog", None)
+
+
+@pytest.mark.parametrize("gelesen", [
+    {"titel": "Der erfundene Garten: Roman aus dem Süden", "autor": "Hans Erfunden"},
+    {"titel": "Die Mauer und der erfundene Garten", "autor": "Erfunden"}])
+def test_mehr_am_ruecken_bestaetigt_nur_dasselbe_buch_desselben_autors(gelesen):
+    assert wahrheit(exemplar(), AUSGABE | {"titel": "Der erfundene Garten"}, [], [gelesen]) is None
+
+
+def test_ein_uebersprungenes_wort_ist_kein_fehler():
+    w = _bestaetigt(titel="Der erfundene Garten: Roman. Band 2")
+    assert stimmt({"titel": "Der erfundene Garten. Band 2", "autor": "Erfunden"}, w) is True
 
 
 def test_ein_scan_ohne_katalog_bestaetigt_nur_die_nummer():
@@ -268,3 +281,15 @@ def test_vor_und_nachname_gehoeren_zum_selben_autor():
     urteil = lambda autor: stimmt({"titel": "Der erfundene Garten", "autor": autor}, w)
     assert urteil("Erika Erfunden; O. Zweiter") is urteil("Zweiter") is True
     assert urteil("Otto Erfunden") is None
+
+
+def test_eine_freigabe_bestaetigt_nicht_einzeln_was_davor_ein_anderer_wert_war():
+    k = [korrektur("ausgabe", '"a0"'), korrektur("ausgabe", '"a1"', 2)]
+    w = wahrheit(exemplar(), AUSGABE, k, [], {"e2"})
+    assert (w.herkunft, w.ausgabe) == ("freigabe", None)
+
+
+def test_nach_einer_berichtigung_steht_die_bestaetigte_ausgabe_nicht_mehr_fest():
+    k = [korrektur("ausgabe", '"a1"'), korrektur("verlag", '"Anderer"', 1)]
+    w = wahrheit(exemplar(), AUSGABE | {"ausgabe": "h", "quelle": "hand", "verlag": "Anderer"}, k, [])
+    assert (w.herkunft, w.autoren, w.ausgabe) == ("mensch", ("Erika Erfunden",), None)
