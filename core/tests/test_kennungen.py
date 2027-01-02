@@ -1,6 +1,9 @@
 """Exemplare bleiben: zuerst Überlappung im selben Bild, erst dann zwischen Bildern (contracts/)."""
 import random
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from kolophon_core.funde import Fund
 from kolophon_core.kennungen import Antwort, exemplare_zuordnen
@@ -103,3 +106,104 @@ def test_dieselben_fotos_noch_einmal_legen_nichts_neu_an(schwellen, grenzen):
     ergebnis = ordne(erste + zweite, schwellen, grenzen, bisher=bisher, bilder=bilder)
     assert set(ergebnis.values()) == set(bisher.values())
     assert [ergebnis[f"a-{i}"] for i in range(4)] == [ergebnis[f"m-{i}"] for i in range(4)]
+
+
+BREITE = 0.11  # Rückenbreite als Anteil der Bildbreite
+BUECHER = [f"Buch {i}" for i in range(13)]
+
+
+def foto(bild, ab=0.0, *, buecher=BUECHER, ohne=(), beginn=0.0, rahmen={}, rest={}):
+    """Foto, dessen linker Rand bei `ab` am Boden liegt. Buch i steht ab `beginn + i * BREITE`.
+
+    `rahmen` setzt je Buch, wo das Modell es im Bild sieht; `rest` den Titel eines Anschnitts.
+    """
+    funde = []
+    for i, titel in enumerate(buecher):
+        links = beginn + i * BREITE - ab
+        links, rechts = rahmen.get(i, (max(0.0, links), min(1.0, links + BREITE)))
+        if i in ohne or rechts - links <= 1e-9:
+            continue
+        funde.append(Fund(f"{bild}-{i:02}", bild, links, rechts, titel=rest.get(i, titel)))
+    return funde
+
+
+def in_reihenfolge(*fotos):
+    """Die Antworten einer Aufnahme."""
+    return [replace(antwort(f[0].foto, n, *f), aufnahme="a") for n, f in enumerate(fotos)]
+
+
+def je_buch(ergebnis):
+    """Buchnummer -> ihre Exemplare."""
+    buecher = {}
+    for kennung, exemplar in ergebnis.items():
+        buecher.setdefault(int(kennung.split("-")[1]), set()).add(exemplar)
+    return buecher
+
+
+def schraeg(anschnitt, titel, **mehr):
+    """Freihändig schräg: Am rechten Rand liegen die Rahmen um 0,03 zu weit links.
+
+    Buch 9 ist kaum zu sehen und verfehlt nach dem Ausrichten seine Stelle. Buch 8 daneben ist
+    anders gelesen als sonst, damit die Verschiebung nicht in den Maßstab eingeht.
+    """
+    return foto("b1", rahmen={8: (0.85, 0.96), 9: (anschnitt, 1.0)},
+                rest={8: "Bach acht", 9: titel},
+                ohne={10, 11, 12}, **mehr)
+
+
+@pytest.mark.parametrize("anschnitt, titel", [
+    (0.955, "Rest eines Namens"),  # falsch gelesen
+    (0.94, None),  # gar nicht gelesen, teils vom Rahmen des Nachbarn verdeckt
+])
+def test_anschnitt_neben_seinem_buch_geht_in_ihm_auf(schwellen, grenzen, anschnitt, titel):
+    antworten = in_reihenfolge(schraeg(anschnitt, titel), foto("b2", 0.52))
+    buecher = je_buch(ordne(antworten, schwellen, grenzen))
+    assert sorted(buecher) == list(range(13))
+    assert all(len(e) == 1 for e in buecher.values())
+    assert len(set().union(*buecher.values())) == 13
+
+
+def test_zwei_anschnitte_vor_dem_ganzen_buch_ergeben_ein_exemplar(schwellen, grenzen):
+    """Die beiden decken einander zu wenig; erst das dritte Foto zeigt das Buch ganz."""
+    fotos = [foto("b1", -0.04, beginn=0.04), foto("b2", 0.02, beginn=0.04),
+             foto("b3", 0.52, beginn=0.04)]
+    buecher = je_buch(ordne(in_reihenfolge(*fotos), schwellen, grenzen))
+    assert all(len(e) == 1 for e in buecher.values())
+    assert len(set().union(*buecher.values())) == 13
+
+
+def test_anschnitt_ohne_ganzes_gegenstueck_bleibt(schwellen, grenzen):
+    """Kein anderes Foto zeigt Buch 9: Das Buch dahinter ist es nicht."""
+    antworten = in_reihenfolge(schraeg(0.94, None), foto("b2", 0.52, ohne={9}))
+    ergebnis = ordne(antworten, schwellen, grenzen)
+    assert list(ergebnis.values()).count(ergebnis["b1-09"]) == 1
+
+
+def test_anschnitt_des_zweiten_doppels_macht_kein_drittes(schwellen, grenzen):
+    doppelt = BUECHER[:8] + ["Zeder", "Zeder"] + BUECHER[10:]
+    antworten = in_reihenfolge(schraeg(0.94, None, buecher=doppelt),
+                               foto("b2", 0.52, buecher=doppelt))
+    ergebnis = ordne(antworten, schwellen, grenzen)
+    assert ergebnis["b1-09"] == ergebnis["b2-09"] != ergebnis["b2-08"] == ergebnis["b1-08"]
+    assert len(set(ergebnis.values())) == 13
+
+
+def test_ein_vergebenes_exemplar_eines_anschnitts_bleibt(schwellen, grenzen):
+    fotos = [foto("b1", -0.04, beginn=0.04), foto("b2", 0.02, beginn=0.04),
+             foto("b3", 0.52, beginn=0.04)]
+    antworten = in_reihenfolge(*fotos)
+    bisher = ordne(antworten[:2], schwellen, grenzen)
+    assert bisher["b1-08"] != bisher["b2-08"]
+    ergebnis = ordne(antworten, schwellen, grenzen, bisher=bisher)
+    assert {k: ergebnis[k] for k in bisher} == bisher
+
+
+def test_eine_spaetere_aufnahme_nimmt_kein_exemplar_weg(schwellen, grenzen):
+    """Was eine Aufnahme ergeben hat, bleibt, egal ob danach auf einmal oder Schritt für Schritt."""
+    erste = in_reihenfolge(foto("b1", -0.04, beginn=0.04), foto("b2", 0.02, beginn=0.04))
+    zweite = [replace(antwort("b3", 5, *foto("b3", 0.52, beginn=0.04)), aufnahme="z")]
+    bilder = ["b1", "b2", "b3"]
+    vorher = ordne(erste, schwellen, grenzen, bilder=bilder[:2])
+    assert vorher["b1-08"] != vorher["b2-08"]
+    alles = ordne(erste + zweite, schwellen, grenzen, bilder=bilder)
+    assert alles == ordne(erste + zweite, schwellen, grenzen, bisher=vorher, bilder=bilder)

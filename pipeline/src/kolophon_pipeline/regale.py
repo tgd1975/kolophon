@@ -100,6 +100,7 @@ def zuordnen(k: Kontext, aufnahmen: list[dict], fotos: dict[str, dict],
     funde = {kennung: fund(z, k) for kennung, z in zeilen.items()}
     regale = Regale(_boeden(k, aufnahmen, fotos, standorte, zeilen, geltend), {}, {}, {}, {}, {})
 
+    aufnahme_je_bild = {b: a["aufnahme"] for a in aufnahmen for b in a["bilder"]}
     for schluessel in sorted(regale.boeden):
         boden = regale.boeden[schluessel]
         antworten, juengste, alle = [], {}, {}
@@ -110,8 +111,9 @@ def zuordnen(k: Kontext, aufnahmen: list[dict], fotos: dict[str, dict],
                     if (kennung := fund_kennung(bild, r["rahmen"])) in boden.funde
                 ]
                 if eigene:
-                    antworten.append(Antwort(f"{ergebnis.zeile['ki_antwort']}:{bild}",
-                                             ergebnis.zeile["zeitpunkt"], tuple(eigene)))
+                    antworten.append(Antwort(
+                        f"{ergebnis.zeile['ki_antwort']}:{bild}", ergebnis.zeile["zeitpunkt"],
+                        tuple(eigene), aufnahme_je_bild[bild]))
                     juengste[bild] = eigene  # nach Zeit geordnet
                     alle.setdefault(bild, {}).update({f.kennung: f for f in eigene})
         zuordnung = exemplare_zuordnen(
