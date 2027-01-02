@@ -22,10 +22,14 @@ class Ereignisart(StrEnum):
     PAKET_ZUGEORDNET = "paket_zugeordnet"
     REGAL_BESCHRIEBEN = "regal_beschrieben"
     REGAL_ENTFERNT = "regal_entfernt"
+    DOCH_ZWEI_BUECHER = "doch_zwei_buecher"
+    UMSTELLUNG_GEKLAERT = "umstellung_geklaert"
 
 
 # Der Regalplan (`regalplan`) betrifft kein Buch
 REGAL_ARTEN = (Ereignisart.REGAL_BESCHRIEBEN, Ereignisart.REGAL_ENTFERNT)
+# Wertet noch niemand aus (#76): Sie gelten als abgelehnt
+_UNAUSGEWERTET = (Ereignisart.DOCH_ZWEI_BUECHER, Ereignisart.UMSTELLUNG_GEKLAERT)
 # Art: Name des Felds im Stand und Name des Werts in `daten`
 _FELDER = {
     Ereignisart.AUSGABE_BESTAETIGT: ("ausgabe", "ausgabe"),
@@ -163,7 +167,7 @@ def _gueltig(e: AppEreignis) -> bool:
     if not (
         _ist_name(e.kennung) and _ist_name(e.geraet) and isinstance(e.daten, Mapping)
         and _mit_zone(e.zeitpunkt) and (e.empfangen is None or _mit_zone(e.empfangen))
-        and e.art in tuple(Ereignisart)
+        and e.art in tuple(Ereignisart) and e.art not in _UNAUSGEWERTET
     ):
         return False
     daten = e.daten

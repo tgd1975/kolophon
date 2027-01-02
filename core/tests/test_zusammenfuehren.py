@@ -4,6 +4,7 @@ import random
 import pytest
 from hypothesis import given, strategies as st
 
+from kolophon_core.anschnitt import freier_teil
 from kolophon_core.funde import Ausschnitt, Erkennung, Fund
 from kolophon_core.luecken import luecken
 from kolophon_core.zusammenfuehren import erkennung_nach_katalog, zusammenfuehren
@@ -260,3 +261,91 @@ def test_ganze_funde_werden_vor_anschnitten_zusammengefuehrt(schwellen):
     funde = [fund("a", "f1", 0.0), fund("b", "f2", 0.2),
              fund("c", "f2", 0.0, breite=0.3, angeschnitten=True)]
     assert sorted(r.funde for r in zusammenfuehren(funde, schwellen)) == [("a", "b"), ("c",)]
+
+
+def beschnitten(kennung, foto, links, rechts, **mehr):
+    return spanne(kennung, foto, links, rechts, angeschnitten=True, **mehr)
+
+
+def test_anschnitt_am_linken_rand_wird_am_nachbarn_gemessen(schwellen):
+    """Auf f2 liegt alles um 0,03 zu weit rechts: Der Nachbar zeigt es."""
+    funde = [spanne("a", "f1", 1.0, 1.1), spanne("b", "f1", 1.1, 1.22),
+             beschnitten("x", "f2", 1.09, 1.135), spanne("y", "f2", 1.13, 1.25)]
+    assert sorted(r.funde for r in zusammenfuehren(funde, schwellen)) == [("a", "x"), ("b", "y")]
+
+
+def test_ein_liegendes_buch_darueber_ist_kein_nachbar(schwellen):
+    """Nur wer neben dem Anschnitt steht, sagt etwas über seine Lage."""
+    funde = [spanne("a", "f1", 1.0, 1.1, unten=0.4), spanne("b", "f1", 1.1, 1.22, oben=0.5),
+             spanne("y", "f2", 0.97, 1.08, unten=0.4),
+             beschnitten("x", "f2", 1.04, 1.1, oben=0.5)]
+    assert ("x",) in [r.funde for r in zusammenfuehren(funde, schwellen)]
+
+
+def gruppen(funde, schwellen):
+    return sorted(r.funde for r in zusammenfuehren(funde, schwellen))
+
+
+def test_der_naechste_nachbar_zaehlt(schwellen):
+    funde = [spanne("a", "f1", 1.0, 1.1), spanne("b", "f1", 1.1, 1.22), spanne("c", "f1", 1.22, 1.34),
+             beschnitten("x", "f2", 1.09, 1.17), spanne("y", "f2", 1.13, 1.25),
+             spanne("z", "f2", 1.25, 1.37)]
+    assert gruppen(funde, schwellen) == [("a", "x"), ("b", "y"), ("c", "z")]
+
+
+def test_der_nachbar_wird_ohne_das_eigene_foto_gemessen(schwellen):
+    """Nur f1 und f2 sehen ihn: Mit f2 selbst ergäbe sich bloß die halbe Verschiebung."""
+    funde = [spanne("a", "f1", 1.0, 1.1), spanne("c", "f1", 1.1, 1.2),
+             spanne("m", "f2", 0.97, 1.07), beschnitten("x", "f2", 1.05, 1.09)]
+    assert gruppen(funde, schwellen) == [("a", "m"), ("c", "x")]
+
+
+def test_grenze_ein_nachbar_nur_im_eigenen_foto_sagt_nichts(schwellen):
+    funde = [spanne("c", "f1", 1.1, 1.2), spanne("m", "f2", 0.97, 1.07),
+             beschnitten("x", "f2", 1.05, 1.14)]
+    assert ("x",) in gruppen(funde, schwellen)
+
+
+def test_ohne_eindeutigen_nachbarn_kein_freier_teil():
+    x = beschnitten("x", "f2", 1.0, 1.1)
+    links, rechts = spanne("l", "f2", 0.9, 1.0), spanne("r", "f2", 1.1, 1.2)
+    assert freier_teil(x, [(links, (0.95, 1.05)), (rechts, (1.1, 1.2))]) is None
+    assert freier_teil(x, [(spanne("l", "f2", 0.9, 1.2), (0.95, 1.0))]) is None
+    assert freier_teil(x, [(spanne("l", "f2", 1.05, 1.1), (1.1, 1.15))]) is None
+    assert freier_teil(x, [(links, None)]) is None
+
+
+def test_zwei_anschnitte_muessen_beide_passen(schwellen):
+    funde = [spanne("a", "f1", 1.0, 1.1), beschnitten("x", "f2", 1.05, 1.14),
+             beschnitten("y", "f3", 1.06, 1.15)]
+    assert gruppen(funde, schwellen) == [("a",), ("x", "y")]
+
+
+def test_das_am_besten_gedeckte_buch_nimmt_den_anschnitt(schwellen):
+    funde = [spanne("n", "f1", 0.8, 1.1), spanne("c", "f1", 1.1, 1.2), spanne("b", "f3", 1.14, 1.24),
+             spanne("m", "f2", 0.72, 1.02), beschnitten("x", "f2", 1.04, 1.09),
+             spanne("o", "f4", 0.8, 1.1)]
+    assert gruppen(funde, schwellen) == [("b",), ("c", "x"), ("m", "n", "o")]
+
+
+def test_breiter_als_das_buch_ist_kein_anschnitt_davon(schwellen):
+    funde = [spanne("n", "f1", 0.9, 1.0), spanne("d", "f1", 1.0, 1.04),
+             spanne("m", "f2", 0.89, 0.99), beschnitten("x", "f2", 0.94, 1.04)]
+    assert gruppen(funde, schwellen) == [("d",), ("m", "n"), ("x",)]
+
+
+lagen = st.lists(st.tuples(st.sampled_from(["f1", "f2", "f3"]), st.integers(0, 20),
+                           st.sampled_from([0.25, 0.5, 1.0]), st.booleans()), max_size=10)
+
+
+@given(lagen, st.randoms(use_true_random=False))
+def test_mit_anschnitten_geht_kein_fund_verloren(schwellen, roh, zufall):
+    funde = [spanne(f"k{i}", f, x / 4, x / 4 + breite, angeschnitten=a)
+             for i, (f, x, breite, a) in enumerate(roh)]
+    gemischt = funde * 2
+    zufall.shuffle(gemischt)
+    ruecken = zusammenfuehren(funde, schwellen)
+    assert zusammenfuehren(gemischt, schwellen) == ruecken
+    assert sorted(k for r in ruecken for k in r.funde) == sorted(f.kennung for f in funde)
+    foto = {f.kennung: f.foto for f in funde}
+    assert all(len({foto[k] for k in r.funde}) == len(r.funde) for r in ruecken)

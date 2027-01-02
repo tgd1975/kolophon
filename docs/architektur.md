@@ -38,7 +38,7 @@ flowchart TB
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
 
-`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`. Mit `--alles` startet es `lokal` und `server` über deren Befehle; es bindet sie nicht ein.
 
 ### Austauschbare Anschlüsse
 
@@ -257,6 +257,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 16 | Sicherung je Sammlung als eine verschlüsselte `tar`-Datei mit GnuPG | als Ganzes sicher und übertragbar, Veränderungen fallen vor dem Einspielen auf | `age`, ZIP mit Passwort, eigene Kryptografie |
 | 17 | Serien-Scan als eigenes Programm am Rechner mit Webcam | sofort mit der vorhandenen Webcam, ohne App-Entwicklung | zuerst in der Erfassungs-App, ein Teil des Servers |
 | 18 | Regalplan neben dem Standort: Beim Buch stehen Kasten und Fach, der Plan sagt, wo der Kasten steht | umbenennen und umstellen ändert kein Buch, alte Daten bleiben gültig | Wohnung und Regal im Standort, Plan ohne Bestätigung aus dem Foto, Plan als Tabelle der Pipeline |
+| 20 | Im Zweifel umgestellt: ein gleiches Buch an anderem Platz derselben Wohnung ist kein zweites | keine falschen Doppel nach dem Umräumen, Irrtümer lassen sich berichtigen | im Zweifel doppelt, immer fragen, Bildvergleich ohne Modell |
 
 ## Risiken
 

@@ -67,7 +67,7 @@ Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fac
 3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlten jedes Mal einige Fächer. Ohne deine Bestätigung gilt kein Plan.
 4. **Anstückeln:** Passt das Regal nicht auf ein Foto, überlappen sich mehrere um etwa einen halben Kasten. Gleiche Bücher und Bretter geben den Anschluss vor; ist er nicht eindeutig, wird gefragt. Annahme, geprüft wird sie an echten Fotos.
 
-Ohne Foto lässt sich ein Regal von Hand anlegen: Zimmer, Name, Zahl der Kästen und Fächer. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
+Ohne Foto lässt sich ein Regal von Hand anlegen: Wohnung, Zimmer, Name, Zahl der Kästen und Fächer; Bekanntes wird vorgeschlagen, Neues eingetippt. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
 
 ### Erfassen: Regalfoto
 
@@ -101,17 +101,17 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
 - **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN bittet die App darum. Auch Widmungen lassen sich so festhalten.
-- **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
+- **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App zuerst am selben Platz, dann in der ganzen Wohnung nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 
 ### Scannen am Rechner: Serien-Scan
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
-- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede ISBN legt dann ein neues Buch an, Regalfotos können später dazukommen.
+- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch ohne Fotos: In einem Kasten ohne fotografiertes Buch legt jede ISBN, die sonst nirgends in der Sammlung steht, ein neues Buch an; Regalfotos können später dazukommen.
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Mehrere ISBN:** Steht direkt bei einer, dass sie zu einer anderen Ausgabe gehört (Original, E-Book, Gesamtwerk), zählt die übrige; „Originalausgabe“ oder „Gesamtausgabe“ genügt dafür nicht. Bleiben mehrere, erscheint sofort eine kurze Auswahl mit Titel, Verlag und Jahr je ISBN, eine Taste genügt. Das Scannen hält dafür nicht an, und ohne Wahl gilt keine Nummer als gescannt. Im Zweifel gibt es eine Frage zu viel: Eine Frage verschwindet nur durch Wahl oder Verwerfen; zeigt ein Buch mehrere Nummern, zählt keine gedruckte von selbst, ein einzelner Strichcode schon; eine danach gezählte steht bei der Frage als „schon gescannt“. Das nächste Buch erkennt das Programm nach einer Bewegung an anderen Farben, am leeren Karton oder daran, dass keine der gesehenen Nummern mehr dasteht; zwei gleich aussehende, direkt getauschte Bücher mit einer gemeinsamen Nummer hält es für eines.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
-- **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet eine offene Frage.
+- **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet eine offene Frage. Passt im Kasten keines, zählt die ganze Wohnung: Das Buch gilt dann als umgestellt ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 - **Hefte ohne ISBN:** Eine ISSN oder eine Reclam-Bestellnummer gibt den Ton „keine ISBN, weglegen“ und kommt in eine private Liste; als gescannt gilt nichts. Zur ISSN nennt die Zeitschriftendatenbank die Reihe. Zur Reclam-Nummer gibt es einen Vorschlag, wenn ein Katalog die errechnete ISBN als Heft dieser Nummer kennt; ein Mensch ordnet ihn einem erfassten Buch zu und bestätigt damit Titel, Autor, Reihe und Nummer.
 - **Am Schluss:** zuerst die offenen Fragen, also die unklaren Scans mit Rückenbild zum Antippen und die offene Auswahl zwischen ISBN, dann die Hefte ohne ISBN und die Bücher ohne Scan mit Platz im Regal. Wie viele Fragen offen sind, steht schon während des Scannens auf der Seite. Bücher ohne lesbare ISBN lassen sich dort durch Wahl der Ausgabe klären; als gescannt gelten sie damit nicht.
 
@@ -133,6 +133,35 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 - **Korrekturen haben Vorrang:** Ein später eintreffendes KI-Ergebnis überschreibt keine bestätigte Angabe.
 - **Falsche Ausgabe:** Wer Titel oder Autor berichtigt, ohne eine Ausgabe zu bestätigen, verwirft damit die gewählte: Was nur aus ihr kam, etwa ISBN, Verlag und Jahr, fällt weg, außer die gescannte ISBN gehört zu ihr.
 
+### Umgestellt oder doppelt
+
+Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand steht, gilt es als **umgestellt**, nicht als zweites Exemplar. Das gilt für Fotos und Scans, in jeder Sammlung ([Entscheidung 0020](entscheidungen/0020-umgestellt-statt-doppelt.md)).
+
+1. **Wiederfinden:** Gesucht wird in der ganzen Wohnung: gleiche ISBN, sonst gleicher Titel, Autor und Band.
+2. **Rücken vergleichen:** Das neue Rückenfoto wird neben das gespeicherte gelegt: Farben, Schrift, Verhältnis von Höhe und Breite, Gebrauchsspuren.
+3. **Entscheiden:**
+
+| Lage | Ergebnis |
+| --- | --- |
+| Rücken passen zusammen | umgestellt: neuer Standort, der alte bleibt im Verlauf |
+| Vergleich unklar, oder ein Rückenfoto fehlt, etwa beim Scan | umgestellt, mit Hinweis im Posteingang und beiden Bildern, soweit vorhanden |
+| Rücken sind deutlich verschieden, etwa eine andere Ausgabe | eigenes Buch |
+| beide zugleich gesehen: im selben Durchgang an zwei Plätzen fotografiert | zwei Exemplare |
+| der alte Platz zeigt das Buch danach noch, und kein Foto seit der letzten Sichtung dort zeigt ihn ohne | zwei Exemplare |
+| der alte Platz war seither ohne das Buch fotografiert und zeigt es wieder | zurückgestellt, also wieder umgestellt |
+| mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang; bis zur Antwort ist das neu gesehene offen |
+| der ganze Kasten neu fotografiert, das Buch steht in einem anderen Fach | neues Fach, ohne Hinweis und ohne Vergleich |
+
+- **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
+- **Rückgängig:** „Doch zwei Bücher“, im Posteingang oder beim Buch selbst, legt das zweite Exemplar an. Das alte behält alle Eingaben und steht wieder am alten Platz. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
+- **Ein Scan beweist kein zweites Buch:** Du hast es dabei in der Hand, es kann eben aus dem fotografierten Kasten kommen. Zugleich gesehen heißt daher immer: auf Fotos desselben Durchgangs, mit höchstens 30 Minuten Pause dazwischen (Annahme, Wert in `config/`).
+- **Ausdrücklich neu:** Wählst du beim Scannen „Neues Buch“, entsteht ein eigenes, ohne Suche.
+- **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
+- **Nicht in Frage kommen** abgegebene Bücher und solche, für die eine andere ISBN gescannt oder von dir genannt ist.
+- **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
+
+Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird das an Büchern, die schon zweimal fotografiert sind, und an verschiedenen Ausgaben desselben Titels.
+
 ### Technik dahinter
 
 **Ablauf für einen ganzen Kasten**
@@ -140,7 +169,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
 2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Einige Modellaufrufe laufen gleichzeitig (`config/ki.toml`), ausgewertet wird in fester Reihenfolge; Silber rechnet der Treiber. Wie viele Aufrufe sinnvoll sind, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
-4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
+4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke. Ein am Bildrand abgeschnittenes Buch geht innerhalb einer Aufnahme in dem auf, das ein anderes Foto an dieser Stelle ganz zeigt; weil schräg aufgenommene Fotos am Rand schlecht aufeinanderliegen, zählt dafür auch, neben welchem Rücken es im eigenen Foto steht. Ob ein Buch schon an einem anderen Platz im Bestand steht, wird erst danach geprüft ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 
 **Einzelaufnahmen, Rückstau und Fehler**
 
@@ -181,6 +210,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Silber | `ausgaben` | Autoren, Übersetzer, Illustratoren, Titel, Originaltitel und Originalsprache, Reihe mit Bandnummer, Verlag, Auflage, Erscheinungs- und Druckjahr, ISBN, Sprache, Originalschreibweise, Umschrift, Katalognummer |
 | Silber | `exemplare` | ein Eintrag je physischem Buch: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
 | Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
+| Silber | `sichtungen` | wo ein Buch gesehen wurde und wie entschieden: derselbe Platz, umgestellt, eigenes Buch oder Frage |
 | Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
 | Silber | `vorschlaege` | mögliche Ausgaben je Exemplar aus den Katalogen |
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
@@ -282,7 +312,7 @@ Drei Funktionen rund um das Scannen:
 - **Einfacher Buch-Scan:** Barcode scannen, Standort wählen, fertig. Dazu je ein Foto von Vorderseite und Buchrücken, ohne Barcode auch vom Impressum. Das Buch steht sofort im Katalog, mit eigenem Coverfoto und dem Titel, den das Handy erkennt. Das Plugin schickt neue Scans gleich an Databricks; Autor, Verlag, Auflage und Klappentext kommen mit einem der nächsten Abgleiche.
 
 * **Habe ich das schon?** Barcode im Geschäft oder am Flohmarkt scannen, die App antwortet sofort aus dem Katalog am Handy.
-* **Inventur:** Einen Kasten mit der Erfassungs-App erneut abfahren. Die Pipeline vergleicht mit dem Bestand und meldet fehlende, neue und falsch eingestellte Bücher.
+* **Inventur:** Einen Kasten mit der Erfassungs-App erneut abfahren. Die Pipeline vergleicht mit dem Bestand und meldet fehlende, neue und umgestellte Bücher; ein umgestelltes zählt weder als fehlend noch als neu.
 
 **Datenhaltung:** Der Katalog liegt als Kopie am Handy, damit Suche und Regalansicht auch ohne Verbindung funktionieren. Änderungen an der Bibliothek gehen an das Synology-Plugin, Verkauf und Erfassung an Databricks.
 
@@ -365,7 +395,7 @@ Manche Bücher sind mehr als ihr Ankaufspreis. Welche das sind, entscheidest all
 
 - **Doch verkaufen** gilt nur für die Arten der Gründe, die du dabei gesehen hast. Kommt später eine andere Art dazu oder merkst du das Buch noch einmal vor, ist es wieder gesperrt.
 - **Nur ein Mensch entscheidet:** Keine Antwort der KI hebt eine Sperre auf. Ein schon abgegebenes Buch bleibt abgegeben.
-- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor, etwa wenn beim Scan am Regal der falsche Standort eingestellt ist und ein zweiter Eintrag entsteht. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch nicht eingeordnet ist, wartet auch dieses.
+- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch nicht eingeordnet ist, wartet auch dieses.
 - **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
 - **Als Erinnerung:** Die Liste lässt sich mit Fotos und Begründungen als PDF sichern, auch wenn die Bücher weg sind.
 
@@ -534,6 +564,8 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 Vorgezogen sind der Regalplan und das Scannen in eine leere Bibliothek, damit der Katalog schon während des MVP entsteht.
 
 Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
+
+Die Regel für umgestellte Bücher kommt früher, sobald es den Regalplan gibt: Sie ist fertig, wenn ein Kasten, der nach dem Umstellen einiger Bücher noch einmal fotografiert wird, kein Buch doppelt anlegt und zwei echte gleiche Exemplare zwei bleiben.
 
 ## Offene Fragen
 

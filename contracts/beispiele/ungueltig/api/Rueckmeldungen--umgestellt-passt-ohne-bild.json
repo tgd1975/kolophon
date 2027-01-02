@@ -1,0 +1,52 @@
+{
+  "eintraege": [
+    {
+      "nummer": 8,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000021",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": "Aurelia Fantasius",
+        "titel": "Die Gezeiten der Papierstadt",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "2222222222222222222222222222222222222222222222222222222222222222",
+        "umgestellt": {
+          "umstellung": "00000000-0000-4000-8000-000000000091",
+          "von": {
+            "kasten": "R1-A",
+            "boden": "B1",
+            "reihe": 1,
+            "position": 4
+          },
+          "nach": {
+            "kasten": "R1-B",
+            "boden": "B2",
+            "reihe": 1,
+            "position": 2
+          },
+          "vergleich": "passt",
+          "ruecken_bild_vorher": null,
+          "ruecken_bild_nachher": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      }
+    }
+  ],
+  "naechste": 8,
+  "weitere": false
+}

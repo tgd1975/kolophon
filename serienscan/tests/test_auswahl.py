@@ -659,7 +659,7 @@ def test_beim_beenden_mit_strg_c_steht_sie_da(welt, monkeypatch, capsys):
 def test_vom_aufdruck_bis_zur_wahl_ueber_die_seite(aufbau):
     seite = aufbau.seite()
     aufbau.betrieb._ocr = lambda bild: [zeile(TEXT), zeile(TEXT_ANDERE)]
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     auswahl = warte(lambda: seite.get("/api/stand").json()["auswahl"])
     assert [w["isbn"] for w in auswahl["wahl"]] == [ISBN, ANDERE]
     wahl = {"kennung": auswahl["kennung"], "isbn": ISBN}
@@ -675,7 +675,7 @@ def test_im_betrieb_zaehlt_nach_der_wahl_das_naechste_buch(aufbau):
     seite, zeilen = aufbau.seite(), [TEXT, TEXT_ANDERE]
     aufbau.betrieb._ocr = lambda bild: [zeile(z) for z in zeilen]
     aufbau.kamera.zeige(ROTES)
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     auswahl = warte(lambda: seite.get("/api/stand").json()["auswahl"])
     seite.post("/api/isbn", json={"kennung": auswahl["kennung"], "isbn": ISBN})
     zeilen[:] = [TEXT_ANDERE]
@@ -686,7 +686,7 @@ def test_im_betrieb_zaehlt_nach_der_wahl_das_naechste_buch(aufbau):
 
 def test_vom_strichcode_zur_frage_und_fertig_zeigt_sie(aufbau):
     seite = aufbau.seite()
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     aufbau.kamera.zeige(bilder.kamerabild((bilder.strichcode(ISBN), 100, 100), (bilder.strichcode(ANDERE), 1000, 600)))
     warte(lambda: seite.get("/api/stand").json()["auswahl"])
     assert seite.get("/api/stand").json()["zaehler"]["zweifel"] == 1

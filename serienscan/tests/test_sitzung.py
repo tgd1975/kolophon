@@ -169,7 +169,8 @@ def test_klaeren_mit_dem_richtigen_ruecken(welt):
 def test_klaeren_als_neues_buch_nennt_den_standort(welt):
     welt.lies(DRITTE)
     welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
-    assert daten(welt.sende()) == [("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}})]
+    assert daten(welt.sende()) == [
+        ("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}, "eigenes_buch": True})]
     assert welt.lies(DRITTE)["ton"] == "schon"  # kein zweites neues Buch
 
 
