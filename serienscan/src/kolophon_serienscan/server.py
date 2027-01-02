@@ -107,6 +107,13 @@ class Server:
                 return eintraege
             seit = seite["naechste"]
 
+    def regalplan(self) -> dict:
+        """Nur mit der Fähigkeit `shelves`: die geltenden `regale` und alles je `vergeben`e."""
+        antwort = self._json("GET", "/v1/shelves")
+        if not isinstance(antwort.get("regale"), list) or not isinstance(antwort.get("vergeben"), list):
+            raise ServerFehler(200)
+        return antwort
+
     def aenderungen(self) -> list[dict]:
         return self._alle("/v1/changes")
 

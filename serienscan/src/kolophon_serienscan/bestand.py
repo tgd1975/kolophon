@@ -65,6 +65,14 @@ class Bestand:
         for b in sorted(alle, key=lambda b: regalfolge(b.buch.standort, b.buch.exemplar)):
             self._je_kasten.setdefault(b.buch.standort["kasten"], []).append(b)
 
+    def ohne_aufnahmen(self) -> bool:
+        """Kein Buch stammt aus einem Foto: Die Sammlung ist leer oder entsteht allein durch Scans."""
+        return not any(e["aufnahme"] for e in self.exemplare.values())
+
+    def standorte(self) -> list[Mapping]:
+        """Wo Bücher stehen oder zuletzt standen, auch abgegebene."""
+        return [e["standort"] for e in self.exemplare.values()]
+
     def orte(self) -> list[tuple[str, str | None]]:
         """Kasten und Raum je Buch."""
         return [(kasten, b.buch.standort.get("raum"))

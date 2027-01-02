@@ -28,6 +28,53 @@ def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int, hef
     }
 
 
+def _fach(buecher: Mapping[str, Boxbuch], boden: str) -> int:
+    return sum(b.buch.standort.get("boden") == boden for b in buecher.values())
+
+
+def regal(r: Mapping, buecher: Mapping[str, Mapping[str, Boxbuch]]) -> dict:
+    """Ein Regal des Plans, je Fach mit der Zahl seiner Bücher."""
+    return {
+        **{n: r[n] for n in ("regal", "wohnung", "zimmer", "name")},
+        "kaesten": [{
+            **{n: k[n] for n in ("kasten", "buchstabe", "spalte", "ebene", "aufsatz")},
+            "faecher": [{"boden": f["boden"], "buecher": _fach(buecher[k["kasten"]], f["boden"])}
+                        for f in k["faecher"]],
+        } for k in r["kaesten"]],
+    }
+
+
+def bekannter_kasten(code: str, regale: Sequence[Mapping], faecher: Sequence[str], anzahl: int) -> dict:
+    """Ein Kasten, den es schon gibt, zum Wiederverwenden in einem Regal."""
+    for r in regale:
+        for k in r["kaesten"]:
+            if k["kasten"] == code:
+                return {"kasten": code, "regal": r["name"], "regal_id": r["regal"], "aufsatz": k["aufsatz"],
+                        "faecher": list(faecher), "buecher": anzahl}
+    return {"kasten": code, "regal": None, "regal_id": None, "aufsatz": False,
+            "faecher": list(faecher), "buecher": anzahl}
+
+
+def orte(regale: Sequence[Mapping], standorte: Sequence[tuple[str, str | None]]) -> dict:
+    """Bekannte Wohnungen und Zimmer als Vorschläge; Räume an Büchern gehören zu keiner Wohnung."""
+    zimmer = dict.fromkeys((r["wohnung"], r["zimmer"]) for r in regale)
+    belegt = {z for _, z in zimmer}
+    zimmer |= dict.fromkeys((None, raum) for _, raum in standorte if raum and raum not in belegt)
+    return {"wohnungen": sorted({r["wohnung"] for r in regale}),
+            "zimmer": [list(paar) for paar in zimmer]}
+
+
+def ort(code: str, boden: str | None, regale: Sequence[Mapping]) -> dict:
+    """Wo gerade gescannt wird, mit dem ganzen Weg, soweit der Plan ihn kennt."""
+    for r in regale:
+        for k in r["kaesten"]:
+            if k["kasten"] == code:
+                return {"kasten": code, "boden": boden, "buchstabe": k["buchstabe"], "regal": r["regal"],
+                        "name": r["name"], "zimmer": r["zimmer"], "wohnung": r["wohnung"]}
+    return {"kasten": code, "boden": boden, "buchstabe": None, "regal": None, "name": None,
+            "zimmer": None, "wohnung": None}
+
+
 def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
           ohne: Sequence[Boxbuch], neu_moeglich: bool) -> dict:
     """Ein Zweifel mit den Büchern, die in Frage kommen, und allen übrigen ohne Scan."""
