@@ -28,6 +28,10 @@ zu_viele_anfragen_geduld_sekunden = 180
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
 ungueltige_antworten_hoechstens = 2
 
+# Nach so vielen gescheiterten Versuchen gilt ein Rückenvergleich als „unklar“ und wartet niemand
+# mehr auf eine Wahl der Ausgabe (Umgestellt oder doppelt). Annahme bis zum Pilot.
+versuche_bis_aufgegeben = 5
+
 # Lehnt das Modell so viele verschiedene Eingaben ab, bevor es mit diesem Prompt je brauchbar
 # geantwortet hat, liegt es wohl an der Anfrage: Die Aufgabe wartet bis zum nächsten Lauf.
 abgelehnte_eingaben_bis_halt = 2
@@ -56,6 +60,11 @@ ausgabe_token_hoechstens = 8000
 # Der Text an das Modell wird gekürzt: Zeichen je Angabe (`sonst`: alle übrigen) und Personen je Ausgabe
 autoren_je_ausgabe_hoechstens = 4
 zeichen_hoechstens = { autor = 150, autoren = 60, titel = 150, verlag = 80, auflage = 40, band = 80, reihe = 80, untertitel = 80, sonst = 20 }
+
+# Zwei Rückenausschnitte untereinander in einem Bild.
+[aufgaben.ruecken_vergleichen]
+eingabe_token_hoechstens = 6000
+ausgabe_token_hoechstens = 8000
 
 [aufgaben.buch_einordnen]
 eingabe_token_hoechstens = 6000

@@ -32,12 +32,14 @@ def regalplan(angenommene: list[dict]) -> dict:
 
 
 def ablehnungsgrund(ereignis: dict, *, gruende: list[dict], angenommene: list[dict],
-                    bilder: list[str], verarbeitet) -> str | None:
+                    bilder: list[str], verarbeitet, zurueckgehalten: bool = False) -> str | None:
     """None heißt annehmen. `gruende` sind Zeilen aus `besondere` zum Exemplar,
-    `angenommene` alle angenommenen Ereignisse, `bilder` die aus `verkauf.bilder`."""
+    `angenommene` alle angenommenen Ereignisse, `bilder` die aus `verkauf.bilder`,
+    `zurueckgehalten` das aus `verkauf`."""
     return pruefe_ereignis(
         _app_ereignis(ereignis), [_grund(zeile) for zeile in gruende],
-        [_app_ereignis(e) for e in angenommene], bilder=bilder, verarbeitet=verarbeitet)
+        [_app_ereignis(e) for e in angenommene], bilder=bilder, verarbeitet=verarbeitet,
+        zurueckgehalten=zurueckgehalten)
 
 
 def _app_ereignis(e: dict) -> AppEreignis:

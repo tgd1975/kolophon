@@ -114,20 +114,24 @@ def test_zweites_doppelexemplar_bekommt_den_zweiten_scan(welt):
 
 
 def test_scan_ohne_passendes_buch_legt_eines_an_und_es_bleibt(welt):
-    vorher = len(_regal(welt))
-    titel = _titel(welt)
-    ereignis = _scan(welt, titel, standort={"raum": "Keller", "kasten": "K09", "boden": "B3"})
+    _regal(welt)
+    vorher = set(_exemplare(welt))
+    # Diese ISBN hat kein Buch im Regal
+    isbn = nachgestellt.isbn_zu("Nirgends")
+    ereignis = welt.ereignis("isbn_gescannt", {
+        "isbn": isbn, "standort": {"raum": "Keller", "kasten": "K09", "boden": "B3"}})
     welt.lauf()
-    (neu,) = _gescannt(welt, titel)
-    assert neu["aufnahme"] is None
+    (neu,) = [e for e in welt.zeilen("exemplare") if e["isbn_gescannt"] == isbn]
+    assert neu["aufnahme"] is None and neu["exemplar"] not in vorher
     (ort,) = [s for s in welt.zeilen("standorte") if s["exemplar"] == neu["exemplar"]]
     assert (ort["raum"], ort["kasten"], ort["boden"]) == ("Keller", "K09", "B3")
-    # Das Foto kommt erst danach: Beide bleiben, nichts wird verschmolzen
+    # Das Foto kommt erst danach: Das gescannte bleibt, die Bücher darauf gelten als umgestellt
     welt.lege_ab(standort={"raum": "Keller", "kasten": "K09", "boden": "B3"},
                  aufnahme="00000000-0000-4000-8000-0000000000aa", zeit="2026-11-03T10:00:00Z")
     welt.lauf()
     assert neu["exemplar"] in _exemplare(welt) and _zuordnung(welt)[ereignis] == neu["exemplar"]
-    assert len([e for e in welt.zeilen("exemplare") if e["gelesen_titel"]]) > vorher
+    # Keines ist ein zweites Mal angelegt
+    assert set(_exemplare(welt)) == vorher | {neu["exemplar"]}
     stand = welt.abzug()
     welt.lauf()
     assert welt.abzug() == stand

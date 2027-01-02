@@ -118,13 +118,13 @@ def test_ein_ereignis_steht_bei_jedem_buch_das_es_betrifft(gelesen):
 
 
 def test_wechselt_ein_fund_das_buch_steht_er_bei_beiden(gelesen):
-    alt, neu = sorted((e for e in gelesen.zeilen("exemplare") if e["buchruecken"]),
-                      key=lambda e: e["exemplar"])[:2]
-    fund = alt["buchruecken"][0]
-    gelesen.speicher.aendern("probe", "exemplare", [
-        alt | {"buchruecken": [f for f in alt["buchruecken"] if f != fund]},
-        neu | {"buchruecken": [*neu["buchruecken"], fund]}])
+    # `sichtungen` führt, `exemplare.buchruecken` folgt (contracts/, „Umgestellt oder doppelt“)
+    alt, neu = sorted(gelesen.zeilen("sichtungen"), key=lambda z: z["sichtung"])[:2]
+    fund = alt["sichtung"]
+    gelesen.speicher.aendern("probe", "sichtungen", [alt | {"exemplar": neu["exemplar"]}])
     gelesen.lauf()
+    (jetzt,) = [e for e in gelesen.zeilen("exemplare") if e["exemplar"] == neu["exemplar"]]
+    assert fund in jetzt["buchruecken"] and neu["exemplar"] != alt["exemplar"]
     assert {e for e, art, beleg in _spuren(gelesen) if (art, beleg) == ("fund", fund)} == {
         alt["exemplar"], neu["exemplar"]}
 

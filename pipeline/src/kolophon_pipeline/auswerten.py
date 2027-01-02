@@ -1,4 +1,5 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
+from dataclasses import replace
 
 from kolophon_core.hinweise import gruende_von_hand
 from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben, wahl_widerlegt
@@ -24,10 +25,13 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     autor = autor.split(";")[0].strip() if autor else None
     sprache = e.seiten.get("sprache") or sprachkuerzel(e.gelesen.get("sprache")) or None
     offen: list[str] = []
+    fehlend: list[tuple] = []
 
-    def nachschlagen(quelle, suche):
+    def holen(quelle, suche):
         e.nachgeschlagen.add((quelle, suche))
-        return hole(quelle, suche)
+        if (treffer := hole(quelle, suche)) is None:
+            fehlend.append((quelle, suche))
+        return treffer
 
     def fragen(eingabe: str, text: str, anzahl: int):
         e.fragen["ausgabe_waehlen", eingabe] = text
@@ -42,9 +46,12 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
     e.wahl = ausgaben.bestimmen(
-        k.kataloge, nachschlagen, fragen, **angaben,
+        k.kataloge, holen, fragen, **angaben,
         jahr=e.seiten.get("erscheinungsjahr"), auflage=e.seiten.get("auflage"))
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
+    e.abfrage_aufgegeben = bool(fehlend) and all(k.kataloge.aufgegeben(q, s) for q, s in fehlend)
+    e.wahl_aufgegeben = e.wahl_offen and all(
+        k.ki.versuche("ausgabe_waehlen", x) >= k.konfig.ki["versuche_bis_aufgegeben"] for x in offen)
 
 
 def _gewaehlt(e: Exemplar) -> dict | None:
@@ -124,10 +131,10 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
         e.erkennung = "unsicher"
 
     e.verlauf = status_verlauf(e.ereignisse, start)
-    e.angaben = sperrangaben(
+    e.angaben = replace(sperrangaben(
         e.stand, e.verlauf.status, gruende_von_hand(e.ereignisse),
         geprueft=False,  # Ob es eingeordnet ist, sagt `bewerten`
-    )
+    ), offene=e.offene, zurueckgestellt=e.zurueckgestellt)
     e.buch = buch_aus_angaben(e.kennung, ki, e.ereignisse)
 
 
