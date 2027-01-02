@@ -24,6 +24,9 @@ class Bnf:
             abfrage = f'bib.title all "{suchtext(suche.titel)}"'
             if suche.autor:
                 abfrage += f' and bib.author all "{suchtext(suche.autor)}"'
+            # Alle Felder: Am Rücken steht oft die Reihe oder Marke statt des Verlags
+            if suche.verlag:
+                abfrage += f' and bib.anywhere all "{suchtext(suche.verlag)}"'
         werte = {"version": "1.2", "operation": "searchRetrieve", "query": abfrage,
                  "recordSchema": "dublincore", "maximumRecords": treffer}
         return f"https://catalogue.bnf.fr/api/SRU?{urlencode(werte)}"

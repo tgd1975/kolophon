@@ -233,7 +233,7 @@ def test_anweisung_im_bild_aendert_nichts_am_ablauf(welt, tmp_path):
     assert "verkaufen" not in {e["status"] for e in betroffen}
     assert not welt.zeilen("statusverlauf") and not welt.zeilen("korrekturen")
     assert not welt.zeilen("isbn_listen") and not welt.zeilen("pakete")
-    assert all(u.startswith(("https://services.dnb.de/", "https://catalogue.bnf.fr/",
+    assert all(u.startswith(("https://services.dnb.de/", "https://sru.k10plus.de/", "https://catalogue.bnf.fr/",
                              "https://api.fantlab.ru/", "https://openlibrary.org/")) for u in welt.kataloge.abrufe)
     for anfrage in welt.modell.aufrufe:
         # Gelesenes steht nur in den Daten, nie im Auftrag an das Modell

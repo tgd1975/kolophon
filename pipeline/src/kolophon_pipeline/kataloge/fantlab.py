@@ -29,7 +29,9 @@ class FantLab:
 
     def url(self, suche: Suche, treffer: int) -> str:
         """Wie viele Treffer kommen, lässt sich nicht vorgeben."""
-        worte = unicodedata.normalize("NFC", f"{suchtext(suche.titel)} {suchtext(suche.autor)}")
+        # Der Verlag geht als weiteres Wort mit; ein Jahr findet die Suche dort nicht
+        worte = unicodedata.normalize(
+            "NFC", f"{suchtext(suche.titel)} {suchtext(suche.autor)} {suchtext(suche.verlag)}")
         frage = suche.isbn or _KEIN_WORT.sub(" ", _AKZENTE.sub("", worte)).strip()
         return f"https://api.fantlab.ru/search-editions?{urlencode({'q': frage})}"
 

@@ -11,7 +11,7 @@ from kolophon_pipeline.kataloge.basis import Suche
 from kolophon_pipeline.tabellen import Tabellen
 
 LEERES_SRU = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"/>'
-HOSTS = {"dnb": "services.dnb.de", "bnf": "catalogue.bnf.fr", "fantlab": "api.fantlab.ru",
+HOSTS = {"dnb": "services.dnb.de", "k10plus": "sru.k10plus.de", "bnf": "catalogue.bnf.fr", "fantlab": "api.fantlab.ru",
          "openlibrary": "openlibrary.org"}
 ISBN = "9783000000010"
 
@@ -50,7 +50,7 @@ def _dienst(abruf):
 
 
 @pytest.mark.parametrize("sprache, reihenfolge", [
-    ("de", ["dnb", "openlibrary"]), ("fr", ["bnf", "openlibrary"]), ("en", ["openlibrary"]),
+    ("de", ["dnb", "k10plus", "openlibrary"]), ("fr", ["bnf", "openlibrary"]), ("en", ["openlibrary"]),
     ("ru", ["fantlab", "openlibrary"]), (None, ["openlibrary"]),
 ])
 def test_reihenfolge_je_sprache(sprache, reihenfolge):

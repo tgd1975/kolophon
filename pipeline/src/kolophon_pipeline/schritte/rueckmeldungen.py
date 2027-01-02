@@ -112,7 +112,7 @@ def _buch(b: Bestand, e: Exemplar, ausstattung: dict) -> tuple:
     w = e.wahl
     begruendung = {w.kandidaten[w.gewaehlt]["ausgabe"]: w.begruendung} if w.gewaehlt is not None else {}
     vorschlaege = []
-    if e.erkennung != "sicher" and not e.bestaetigt:
+    if (e.erkennung != "sicher" or w.zu_fragen) and not e.bestaetigt:
         reihenfolge = sorted(range(len(w.kandidaten)), key=lambda i: (i != w.gewaehlt, i))
         vorschlaege = [_kandidat(w.kandidaten[i], begruendung.get(w.kandidaten[i]["ausgabe"]), ausstattung)
                        for i in reihenfolge]
@@ -157,6 +157,7 @@ def _vormerkungen(b: Bestand) -> list[tuple]:
 def lauf(k: Kontext) -> None:
     b = bestand.holen(k)
     soll = _fotos(k, b) + _boeden_und_kaesten(k, b)
-    ausstattung = ausgaben.ausstattungen(k.kataloge.gespeicherte_saetze(), k.konfig.kataloge)
+    ausstattung = ausgaben.mit_zusammengelegten(
+        ausgaben.ausstattungen(k.kataloge.gespeicherte_saetze(), k.konfig.kataloge))
     soll += [_buch(b, b.exemplare[n], ausstattung) for n in sorted(b.exemplare)]
     nummern.fortschreiben(k, "rueckmeldungen", soll + _vormerkungen(b))

@@ -335,7 +335,7 @@
           "anyOf": [{ "$ref": "#/$defs/Kandidat" }, { "type": "null" }]
         },
         "vorschlaege": {
-          "description": "bei unsicheren Fällen, beste zuerst",
+          "description": "Nur bei unbestätigten Büchern, beste zuerst: bei unsicheren Fällen, und bei sicher erkannten, wenn es Treffer gibt, aber keine Ausgabe bestimmt ist (ausgabe ist null)",
           "type": "array",
           "items": { "$ref": "#/$defs/Kandidat" }
         },

@@ -71,7 +71,9 @@ In dieser Reihenfolge, jeder wiederholbar:
 `stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
 
 Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
-einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
+einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt. Nennt eine
+Bestätigung oder Freigabe eine Ausgabe, die keine Suche mehr liefert, etwa weil enger gesucht oder anders
+zusammengelegt wird, kommt ihre Zeile aus den gespeicherten Katalogantworten.
 
 Eine Korrektur von Hand ergibt je Exemplar eine eigene Ausgabe (`quelle: hand`). Wird der Titel oder der Autor
 berichtigt, ohne dass eine Ausgabe bestätigt ist, war die gewählte die eines anderen Buchs: Von ihr bleibt nichts, auch
@@ -177,9 +179,59 @@ und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll
 
 ## Kataloge
 
-DNB, BnF, FantLab und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
+DNB, K10plus, BnF, FantLab und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
 Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
+
+**K10plus** (Verbundkatalog von GBV und SWB, [Schnittstelle](https://wiki.k10plus.de/display/K10PLUS/SRU), Daten unter
+CC0) wird für Deutsch nach der DNB gefragt. Die Sätze sind wie dort MARC21, den Leser teilen sich beide (`marc.py`).
+Gesucht werden nur Druckausgaben, keine elektronischen Fassungen und Mikroformen, keine Zeitschriften und Aufsätze.
+
+**Ohne ISBN** engt das Erscheinungsjahr von den Seiten die Suche nach Titel und Autor ein, ohne Jahr der Verlag (von den
+Seiten oder vom Rücken, ohne Wörter wie „Verlag“). Nicht jeder Katalog kann beides:
+
+| Katalog | Jahr | Verlag |
+| --- | --- | --- |
+| DNB | `jhr=` | `vlg=` je Wort, sonst `woe=` (alle Felder) |
+| K10plus | `pica.jah=` | `pica.vlg=` je Wort, sonst `pica.all=` |
+| Open Library | `q=publish_year:` | `publisher=` |
+| BnF | nein, dafür der Verlag | `bib.anywhere` |
+| FantLab | nein, dafür der Verlag | ein Wort mehr in `q` |
+
+Die Reihenfolge: eingeengt, bei DNB und K10plus dann der Verlag in allen Feldern (dort steht auch eine Marke wie
+„rororo“; ein Kürzel wie „dtv“ geht gleich dorthin), dann ohne Einengung. Open Library kommt in allem erst nach den
+Katalogen der Sprache. Das gilt für die genaue Suche und für jede weitere Fassung. Ohne gelesenes Jahr und Verlag und mit
+ISBN sind die Abfragen die bisherigen.
+
+Nennt kein Treffer der Jahressuche den gelesenen Verlag, wird dieselbe Suche auch ohne Jahr gestellt. Steht der Verlag
+dort, ist das Jahr zweifelhaft: Beide Listen gehen an die App, und das Modell wird nicht gefragt. Steht er nirgends,
+gilt das Ergebnis der Jahressuche, ersetzt aber keine zweite Lesung.
+
+Unter den Treffern zählen (`core`, `ausgabenvergleich`), der Reihe nach: Autor, Sprache und Band, dann Verlag, Auflage
+und Jahr. Beim Verlag gelten Schreibweisen wie „Rowohlt-Taschenbuch-Verl.“ als gleich, ebenso „dtv“ und
+„Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf keinen Treffer passt, schließt keinen aus. Das Modell sieht
+Gelesenes und Treffer. Nichts bestimmt ist, wenn es gegen den Vergleich wählt, wenn die gewählte Ausgabe eine andere
+Sprache nennt als die gelesene, oder wenn danach verschiedene Ausgaben mit demselben Titel übrig sind, etwa zwei Auflagen
+desselben Verlags ohne gelesenes Jahr. Dieselbe Ausgabe sind Sätze mit gleicher ISBN und gleichem Band, oder ohne zwei ISBN mit Angaben, die sich nicht widersprechen: Ein fehlendes Jahr widerspricht keinem, eine
+fehlende Auflage der ersten nicht. Auch wenn das Modell selbst keinen Treffer nennt, bekommt die App die Treffer als
+Vorschläge, ebenso bei sicher gelesenem Titel und Autor. Fand erst die eingeengte Suche etwas, das den gelesenen Verlag,
+ohne solchen das Jahr, nicht sichtbar nennt, ersetzt es keine zweite Lesung.
+
+Mehrere Sätze mit derselben ISBN, etwa fünf Auflagen eines Taschenbuchs, werden schon vor der Wahl zu einem Eintrag,
+sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN bleiben einzeln. Es gilt der Satz, der am besten zum
+Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer, und daneben auch das
+andere, wenn es nicht alle nennen. Einband, Seiten und Höhe kommen immer nur von diesem einen Satz.
+
+Ein zusammengelegter Eintrag als einziger Treffer macht ein Buch nur sicher, wenn der Katalog nicht mehr nennt, als
+die Antwort enthält, oder wenn er die gescannte ISBN trägt.
+
+Eine Berichtigung ändert die Suche nicht und damit auch die Wahl nicht. Ist keine Ausgabe gewählt, steht nach der
+Berichtigung nur das Berichtigte und das Gelesene da: keine ISBN, kein Jahr und keine Auflage aus einer Ausgabe, die
+niemand gewählt hat.
+
+Höchstzahl der Katalogabfragen für ein deutsches Buch ohne ISBN, wenn nichts Passendes kommt und alle weiteren
+Fassungen laufen: ohne Jahr und Verlag 12, nur mit Jahr 24, nur mit Verlag 32, mit beidem 34. Gespeicherte Antworten
+werden nie neu gefragt.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch
 in den Namen der Reihen, und liefert die ersten 25 passenden Ausgaben. Die mit ISBN kommen zuerst, denn Hörbücher haben

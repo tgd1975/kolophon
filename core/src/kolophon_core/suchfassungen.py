@@ -111,8 +111,15 @@ def zusammengeschrieben(titel: str | None, autor: str | None, sprache: str | Non
     return Fassung("".join(teile), name)
 
 
-def _ohne_zwischenraum(titel: str | None) -> str:
+def titelform(titel: str | None) -> str:
+    """Zum Vergleichen zweier Titel: ohne Untertitel, Zusätze und Zwischenräume."""
     return vergleichsform(titel_bereinigt(titel) or "", "de").replace(" ", "")
+
+
+def nennt_autor(autor: str | None, katalogautoren: Iterable[str]) -> bool:
+    """Steht der Nachname des gelesenen Autors bei einem Autor des Katalogsatzes? Ohne Namen: nein."""
+    name = set(vergleichsform(nachname(autor) or "").split())
+    return bool(name) and any(name <= set(vergleichsform(a).split()) for a in katalogautoren)
 
 
 def derselbe_titel(titel: str | None, autor: str | None, katalogtitel: str | None,
@@ -122,8 +129,7 @@ def derselbe_titel(titel: str | None, autor: str | None, katalogtitel: str | Non
     Streng, weil ein Nein nur eine Abfrage mehr kostet: Der Titel ohne Untertitel und Zusätze muss
     ganz gleich sein, und ist ein Autor gelesen, muss der Satz dessen Nachnamen nennen.
     """
-    gelesen = _ohne_zwischenraum(titel)
-    if not gelesen or _ohne_zwischenraum(katalogtitel) != gelesen:
+    gelesen = titelform(titel)
+    if not gelesen or titelform(katalogtitel) != gelesen:
         return False
-    name = set(vergleichsform(nachname(autor) or "").split())
-    return not name or any(name <= set(vergleichsform(a).split()) for a in katalogautoren)
+    return not vergleichsform(nachname(autor) or "") or nennt_autor(autor, katalogautoren)

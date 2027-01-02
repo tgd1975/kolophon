@@ -44,6 +44,8 @@ fun BuchKarte(modell: AppModell, buch: Buch) {
                 val marken = listOfNotNull(
                     "unsicher".takeIf { !buch.bestaetigt && buch.erkennung == "unsicher" },
                     "unlesbar".takeIf { !buch.bestaetigt && buch.erkennung == "unlesbar" },
+                    // Sonst trägt ein sicher erkanntes Buch keine Marke, und nichts sagte, warum es hier steht
+                    "Ausgabe offen".takeIf { buch.ausgabeOffen && buch.erkennung == "sicher" },
                     "vorgemerkt".takeIf { buch.vorgemerkt },
                     "wartet auf Versand".takeIf { buch.ausstehend },
                 )
@@ -288,6 +290,7 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             Text(
                 when {
                     buch.bestaetigt -> "Ausgabe bestätigt"
+                    buch.ausgabeOffen && buch.erkennung == "sicher" -> "Ausgabe offen"
                     buch.erkennung == "sicher" -> "Sicher erkannt"
                     buch.erkennung == "unsicher" -> "Unsicher erkannt"
                     else -> "Unlesbar"

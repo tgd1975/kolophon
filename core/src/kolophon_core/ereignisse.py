@@ -124,6 +124,17 @@ def je_exemplar(
     )
 
 
+def genannte_ausgaben(ereignisse: Iterable[AppEreignis]) -> set[str]:
+    """Die Ausgaben, die Bestätigungen und Freigaben nennen: `je_exemplar` braucht ihre Spalten."""
+    genannt = set()
+    for e in filter(_gueltig, ereignisse):
+        if e.art == Ereignisart.AUSGABE_BESTAETIGT:
+            genannt.add(e.daten["ausgabe"])
+        elif e.art == Ereignisart.FREIGEGEBEN:
+            genannt |= {x["ausgabe"] for x in e.daten["exemplare"] if x["ausgabe"]}
+    return genannt
+
+
 def barcode_ereignis(
     kennung: str, geraet: str, zeitpunkt: datetime, barcode: str | None
 ) -> Ereignis | None:
