@@ -164,8 +164,17 @@ als zweites Exemplar (Konzept, „Umgestellt oder doppelt“). Das gilt für Fot
   des Eintreffens.
 - **Platz:** Kasten und Boden. Ein fehlender Boden widerspricht keinem; Reihe und Position zählen nicht.
 - **Alter Platz:** jeder, von dem das Buch umgestellt wurde, seit zuletzt ein Mensch seinen Standort genannt hat
-  (`standort_geaendert`, beantwortete Frage). Er **zeigt es danach noch**, wenn eine Sichtung dort jünger ist als die
-  erste, die es anderswo zeigte, und nach ISBN oder Titel und Rücken dieses Buch meint.
+  (`standort_geaendert`, beantwortete Frage).
+- **Bestätigt** ist ein Umstellen, sobald der alte Platz danach einmal ohne das Buch fotografiert wurde: eine fertig
+  verarbeitete Regalaufnahme dieses Fachs, abgeschlossen nach der ersten Sichtung am neuen Platz, in der es nicht
+  vorkommt und in der an seiner Stelle kein unlesbarer Rücken steht (ist die Stelle unbekannt: im ganzen Fach keiner).
+  War kein Boden bekannt, zählt nur eine Aufnahme des ganzen Kastens. Ein fehlgeschlagenes oder unfertiges Foto
+  bestätigt nichts.
+- **Danach noch zeigen:** Ein alter Platz zeigt das Buch noch, wenn ein Fund auf einem Regalfoto dort nach ISBN oder
+  Titel und Rücken dieses Buch meint, jünger ist als die erste Sichtung am neuen Platz und das Umstellen bis dahin nicht
+  bestätigt war.
+- **Zurückgestellt:** Zeigt der alte Platz das Buch nach der Bestätigung wieder, ist es erneut umgestellt, mit
+  Rückenvergleich und Hinweis wie sonst.
 - **Wohnung:** die `wohnung` des Regals, in dem der Kasten laut geltendem Plan steht. Derselbe Kasten ist immer dieselbe
   Wohnung. Steht von zweien einer in keinem Regal, gilt es nur dann als dieselbe, wenn der Plan der Sammlung höchstens
   eine Wohnung nennt, sonst ist sie unbekannt. Eine Sammlung ohne Regalplan nennt keine: Alle ihre Kästen sind eine
@@ -174,8 +183,11 @@ als zweites Exemplar (Konzept, „Umgestellt oder doppelt“). Das gilt für Fot
   verglichen wie unter „Zweites Exemplar“ (Titel und Autor); nennen beide einen Band und verschiedene, sind es zwei.
   Über den Titel nie ein Buch, dessen gescannte oder von einem Menschen bestimmte ISBN eine andere ist. Unlesbares
   passt zu nichts.
-- **Durchgang:** Aufnahmen (von `begonnen` bis `abgeschlossen`) und Scans einer Sammlung, zwischen denen nie länger als
-  die Pause aus `config/` liegt.
+- **Durchgang:** Regalaufnahmen (`kasten`, `regalfoto`; von `begonnen` bis `abgeschlossen`) einer Sammlung, zwischen
+  denen nie länger als die Pause liegt, ein Wert in `config/`.
+- **Zwei zugleich** belegen nur Fotos: zwei Funde in Aufnahmen desselben Durchgangs an zwei Plätzen. Ein Scan und eine
+  Einzelaufnahme zählen dafür nie, das Buch ist dabei in der Hand. Ein Scan an einem anderen Platz heißt also
+  umgestellt, auch kurz nach dem Foto und auch zurück an einen alten Platz.
 - **Rückenvergleich** (`ki/ruecken_vergleichen`): nur für Paare, die nach ISBN oder Titel schon passen, der ältere
   Rücken zuerst. `gleich` heißt passt, `verschieden` heißt eigenes Buch, `unklar` heißt unklar, ebenso jedes Urteil
   unter der Schwelle aus `config/`. Fehlt an einem Platz das Rückenbild, wird nicht gefragt (`bild_fehlt`). Solange die
@@ -189,8 +201,10 @@ als zweites Exemplar (Konzept, „Umgestellt oder doppelt“). Das gilt für Fot
 | Vergleich unklar | umgestellt, Hinweis im Posteingang | `unklar` |
 | ein Rückenbild fehlt, etwa beim Scan | umgestellt, Hinweis im Posteingang | `bild_fehlt` |
 | Rücken deutlich verschieden | eigenes Buch | – |
-| im selben Durchgang an zwei Plätzen gesehen | zwei Exemplare | – |
-| der alte Platz zeigt das Buch danach noch | zwei Exemplare | – |
+| Scan an einem anderen Platz, auch kurz nach dem Foto | umgestellt, Hinweis im Posteingang | `bild_fehlt` |
+| im selben Durchgang zwei Funde an zwei Plätzen | zwei Exemplare | – |
+| ein Regalfoto des alten Platzes zeigt das Buch noch, Umstellen nicht bestätigt | zwei Exemplare | – |
+| der alte Platz zeigt es wieder, nachdem er ohne es fotografiert war (zurückgestellt) | umgestellt | wie oben |
 | mehrere passen gleich gut | Frage (`mehrere_passen`) | – |
 | nicht sicher dieselbe Wohnung | Frage (`wohnung_unbekannt`) | – |
 | andere Wohnung | eigenes Buch | – |
@@ -199,8 +213,8 @@ als zweites Exemplar (Konzept, „Umgestellt oder doppelt“). Das gilt für Fot
 Entschieden wird über eine Sichtung, die am Platz nichts gefunden hat, in dieser Reihenfolge:
 
 1. In Frage kommen die gleichen Bücher aus derselben oder einer unbekannten Wohnung.
-2. Weg fällt, wer im selben Durchgang an einem anderen Platz gesehen wurde, beim Scan auch, wer in diesem Durchgang
-   schon gescannt wurde, und wessen Rücken deutlich verschieden ist.
+2. Weg fällt, wessen Rücken deutlich verschieden ist, und bei einem Fund auf einem Regalfoto, wer im selben Durchgang
+   mit einem Fund an einem anderen Platz steht.
 3. Bleiben welche aus derselben Wohnung, zählen nur sie; unter ihnen nur die, deren Rücken passen, wenn es solche gibt.
 4. Keines: eigenes Buch. Genau eines aus derselben Wohnung: umgestellt. Sonst Frage.
 
@@ -210,8 +224,8 @@ dasselbe Exemplar: Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status
 
 **Genanntes Buch:** Ein Nachfoto (Aufnahme mit `exemplar`) und ein `isbn_gescannt` mit `exemplar` und `standort` nennen
 ihr Buch; gesucht wird nicht. Liegt der Platz anderswo, ist es umgestellt und trägt den Hinweis; `verschieden` zählt
-hier als `unklar`. Die Regeln für zwei Exemplare gelten auch hier. Wer sendet, nennt nur ein Buch derselben Wohnung
-und lässt bei Zweifeln einen Menschen wählen. Ohne `standort` ändert ein Scan wie bisher keinen Platz.
+hier als `unklar`. Wer sendet, nennt nur ein Buch derselben Wohnung und lässt bei Zweifeln einen Menschen wählen. Ohne
+`standort` ändert ein Scan wie bisher keinen Platz.
 
 ### Hinweis
 
@@ -243,7 +257,9 @@ Die Rückmeldung `umstellfrage` nennt den neuen Platz, das Buch dort und die `ka
 
 `doch_zwei_buecher` mit der `umstellung` aus dem Hinweis trennt an diesem Umstellen, auch wenn das Buch inzwischen
 weitergewandert ist: Spätere Plätze gehören dann dem abgetrennten. Genauso trennt das Programm selbst, wenn ein alter
-Platz das Buch danach noch zeigt oder sich herausstellt, dass es im selben Durchgang an zwei Plätzen gesehen wurde.
+Platz das Buch danach noch zeigt oder zwei Funde desselben Durchgangs an zwei Plätzen stehen. Solange eine früher
+abgeschlossene Aufnahme des alten Fachs noch wartet, trennt es nicht wegen des alten Platzes: Bis dahin gilt das Buch
+als zurückgestellt.
 
 - Das **alte Exemplar** behält seine Kennung und steht wieder am alten Platz. Das **abgetrennte** steht am neuen; seine
   Kennung folgt aus der `umstellung`, gleich in jedem Lauf.
@@ -264,10 +280,11 @@ Platz das Buch danach noch zeigt oder sich herausstellt, dass es im selben Durch
   Reihenfolge ihres Eintreffens. Trifft eine ältere Sichtung erst später ein, sucht sie nach derselben Regel; sie
   ergänzt dann den Verlauf, der Standort bleibt der jüngste.
 - „Zwei“ wird in jedem Lauf neu geprüft: Nachgereichtes kann aus einem Buch zwei machen (trennen wie oben), nie aus
-  zweien eines. Auch vorhandene Exemplare aus der Zeit vor dieser Regel werden nicht zusammengelegt.
+  zweien eines. Trifft die Aufnahme, die ein Umstellen bestätigt hätte, erst nach dem Trennen ein, bleibt es also bei
+  zweien. Auch vorhandene Exemplare aus der Zeit vor dieser Regel werden nicht zusammengelegt.
 - Im Übrigen **bleibt eine getroffene Zuordnung**: Neue Daten, eine neue Antwort des Modells oder ein geänderter Plan
   ordnen keine Sichtung einem anderen vorhandenen Buch zu. Kommt ein zweites passendes Buch erst nach der Entscheidung
-  dazu, wird nicht nachträglich gefragt. Nur dann und in den Kennungen darf sich die Reihenfolge zeigen.
+  dazu, wird nicht nachträglich gefragt. Nur in solchen Fällen und in den Kennungen darf sich die Reihenfolge zeigen.
 - Die Sichtungen eines Laufs werden nach Zeit, dann Kennung entschieden. Ein zweiter Lauf ändert nichts und fragt das
   Modell nicht noch einmal.
 
