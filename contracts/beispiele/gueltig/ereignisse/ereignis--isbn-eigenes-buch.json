@@ -1,0 +1,15 @@
+{
+  "kennung": "00000000-0000-4000-8000-000000000065",
+  "geraet": "00000000-0000-4000-8000-000000000002",
+  "zeitpunkt": "2030-03-05T10:00:00Z",
+  "sammlung": "probe-a",
+  "art": "isbn_gescannt",
+  "daten": {
+    "isbn": "9780000000002",
+    "standort": {
+      "kasten": "R1-B",
+      "boden": "B2"
+    },
+    "eigenes_buch": true
+  }
+}

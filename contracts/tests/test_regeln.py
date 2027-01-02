@@ -21,6 +21,8 @@ ARTEN = {
     "paket_zugeordnet",
     "regal_beschrieben",
     "regal_entfernt",
+    "doch_zwei_buecher",
+    "umstellung_geklaert",
 }
 STATUS_AUFLOESEN = {
     "offen", "zurueckgehalten", "verkaufen", "antiquariat", "spenden", "entnommen", "abgegeben",
@@ -29,7 +31,8 @@ TABELLEN = {
     "bronze": {
         "aufnahmen", "fotos", "buchseiten", "buchruecken", "ki_antworten", "katalogantworten", "ereignisse",
     },
-    "silber": {"ausgaben", "exemplare", "vorschlaege", "standorte", "korrekturen", "statusverlauf"},
+    "silber": {"ausgaben", "exemplare", "vorschlaege", "standorte", "korrekturen", "statusverlauf",
+               "sichtungen"},
     "gold_verkauf": {"verkauf", "besondere", "isbn_listen", "pakete", "kennzahlen"},
     "technik": {"auftraege", "rueckmeldungen", "aenderungen", "verarbeitet"},
 }
@@ -96,7 +99,8 @@ def test_unlesbares_buch_im_posteingang():
 
 
 @pytest.mark.parametrize(
-    "aufgabe", ["buchruecken_finden", "ruecken_lesen", "ausgabe_waehlen", "seite_lesen", "buch_einordnen"]
+    "aufgabe",
+    ["buchruecken_finden", "ruecken_lesen", "ausgabe_waehlen", "seite_lesen", "buch_einordnen", "ruecken_vergleichen"],
 )
 def test_ki_antworten_sind_geschlossen_und_ohne_verweise(aufgabe):
     """Für strukturierte Ausgaben: jedes Objekt geschlossen, jedes Feld Pflicht, kein $ref."""
