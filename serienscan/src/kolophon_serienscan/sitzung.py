@@ -607,17 +607,17 @@ class Sitzung:
 
     def _regalsicht(self, regale: list[dict]) -> dict:
         """Der Plan mit den Büchern je Fach, die Kästen, die es schon gibt, und die bekannten Orte."""
-        buecher = {k["kasten"]: self._buecher((k["kasten"], None))
-                   for r in regale for k in r["kaesten"]}
-        for kasten, raum in self._kaesten():
-            if kasten not in buecher:
-                buecher[kasten] = self._buecher((kasten, raum))
+        # In einem Durchgang gezählt: Die Seite fragt mehrmals je Sekunde, und der Plan hat viele Kästen
+        je_fach = abgleich.je_fach(
+            self._versand.bestand, self._versand.gesendet() + self._versand.offen())
+        codes = dict.fromkeys([k["kasten"] for r in regale for k in r["kaesten"]]
+                              + [kasten for kasten, _ in self._kaesten()])
         je = self._vergeben()
         return {
-            "regale": [anzeige.regal(r, buecher) for r in regale],
+            "regale": [anzeige.regal(r, je_fach) for r in regale],
             "bekannte_kaesten": [anzeige.bekannter_kasten(
-                kasten, regale, plan.bekannte_boeden(kasten, regale, je), len(b))
-                for kasten, b in buecher.items()],
+                code, regale, plan.bekannte_boeden(code, regale, je),
+                sum(n for (kasten, _), n in je_fach.items() if kasten == code)) for code in codes],
             "orte": anzeige.orte(regale, self._versand.bestand.orte()),
         }
 

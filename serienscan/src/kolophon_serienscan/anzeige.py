@@ -28,17 +28,13 @@ def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int, hef
     }
 
 
-def _fach(buecher: Mapping[str, Boxbuch], boden: str) -> int:
-    return sum(b.buch.standort.get("boden") == boden for b in buecher.values())
-
-
-def regal(r: Mapping, buecher: Mapping[str, Mapping[str, Boxbuch]]) -> dict:
+def regal(r: Mapping, je_fach: Mapping[tuple, int]) -> dict:
     """Ein Regal des Plans, je Fach mit der Zahl seiner Bücher."""
     return {
         **{n: r[n] for n in ("regal", "wohnung", "zimmer", "name")},
         "kaesten": [{
             **{n: k[n] for n in ("kasten", "buchstabe", "spalte", "ebene", "aufsatz")},
-            "faecher": [{"boden": f["boden"], "buecher": _fach(buecher[k["kasten"]], f["boden"])}
+            "faecher": [{"boden": f["boden"], "buecher": je_fach.get((k["kasten"], f["boden"]), 0)}
                         for f in k["faecher"]],
         } for k in r["kaesten"]],
     }
