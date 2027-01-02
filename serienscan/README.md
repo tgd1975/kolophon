@@ -193,6 +193,16 @@ scharfstellen“ sucht noch einmal. Verlangt der Browser noch einen Klick für d
 Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“, mit Regalplan „Anderes Fach“, den
 Bestand neu.
 
+## Worauf die Texterkennung rechnet
+
+Die gedruckte ISBN liest das Programm auf der eingebauten Grafikeinheit mit OpenVINO; geht das nicht, auf dem
+Prozessor mit OpenVINO, zuletzt mit onnxruntime, immer mit denselben Modellen. Fällt ein Weg während des Scannens
+aus, übernimmt der nächste, bis zum Beenden. Welcher liest, steht in der Ausgabe. Ändern oder abschalten lässt sich
+das mit `ocr_wege` in `config/serienscan.toml`. Die für das Gerät übersetzten Modelle liegen in
+`~/.cache/kolophon/openvino` (oder unter `KOLOPHON_CACHE`); der Ordner darf jederzeit gelöscht werden, danach dauert
+das erste Lesen einmal länger. Die Meldungen, die OpenVINO sonst beim Laden an Google Analytics schickt, sind
+abgeschaltet.
+
 ## Wie zugeordnet wird
 
 Die Regel steht in [`core/serienscan.py`](../core/src/kolophon_core/serienscan.py): Fachlogik, ohne Kamera und
@@ -287,7 +297,8 @@ Aufrufe anderer Webseiten weist sie ab.
 | opencv-python | Kamera, Strichcode, Bilder | Apache-2.0; bringt unter anderem FFmpeg (LGPL) mit |
 | zxing-cpp | Strichcode | Apache-2.0 |
 | rapidocr-onnxruntime | gedruckte ISBN; Modelle aus PaddleOCR | Apache-2.0 |
-| onnxruntime | rechnet die Modelle | MIT |
+| openvino, openvino-telemetry | rechnet die Modelle, auch auf der Grafikeinheit; Telemetrie abgeschaltet | Apache-2.0 |
+| onnxruntime | rechnet die Modelle, wenn OpenVINO nicht geht | MIT |
 | numpy | Bilddaten | BSD-3-Clause |
 | FastAPI, uvicorn | die Seite | MIT, BSD-3-Clause |
 
