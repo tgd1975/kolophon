@@ -50,8 +50,8 @@ Angaben zum Bestand hat wie `kolophon-lokal status --env`; sonst, auch solange d
 bricht das Programm ab und startet nichts. Auch der selbst gestartete Server wird so geprüft, falls inzwischen ein
 anderer am Port ist; dann endet der eigene wieder, und die Umgebung bleibt, solange der andere läuft. Neben dem
 [Dauerbetrieb](../betrieb/README.md) braucht die Testumgebung einen eigenen Port, etwa
-`--umgebung test --server http://127.0.0.1:8001`. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der
-Server erbt die Umgebung der Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI.
+`--umgebung test --server http://127.0.0.1:8001`; führt der Dauerbetrieb selbst die Testumgebung, `--alles` nicht
+verwenden, während er hochfährt. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI.
 Sammlung und Geräteschlüssel müssen schon angelegt sein.
 
 ### Mehrere Sammlungen
