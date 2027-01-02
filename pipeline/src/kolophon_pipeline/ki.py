@@ -5,6 +5,8 @@ Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eine
 
 Einige Aufrufe laufen gleichzeitig, jeder in einem eigenen Thread. Nur das Warten auf das Modell
 geschieht dort; geprüft, gezählt und gespeichert wird im Thread des Laufs, in fester Reihenfolge.
+Braucht eine Antwort lange, warten die fertigen hinter ihr. Die nächsten Fragen rücken trotzdem nach,
+so viele, wie vorbereitet sind (`VORLAUF_JE_AUFRUF`).
 """
 import json
 import logging
@@ -26,6 +28,10 @@ protokoll = logging.getLogger("kolophon_pipeline")
 KOSTENLIMIT = "kostenlimit"
 NICHT_ERREICHBAR = "ki_nicht_erreichbar"
 UNGUELTIG = "ki_antwort_ungueltig"
+# So viele Fragen je gleichzeitigem Aufruf sind vorbereitet, damit hinter einer langsamen Antwort
+# genug zu tun bleibt. Mehr hielte nur Bilder im Speicher
+VORLAUF_JE_AUFRUF = 4
+SPUELEN_AB = 10  # so viele neue Antworten, dann werden sie geschrieben
 # Was frühere Prompt-Versionen noch nannten: ganze Felder (None) oder einzelne Werte einer Liste.
 # Ihre Antworten bleiben gespeichert und gelten weiter, das Genannte wird überlesen
 _ENTFALLEN = {
@@ -251,23 +257,35 @@ class KiDienst:
         """Zu jedem Ding aus `reihe` `(ding, antwort)`, in dieser Reihenfolge.
 
         `frage_zu(ding)` nennt die `Frage` oder None, dann ist auch die Antwort None. Während die
-        vorderste Antwort aussteht, laufen die nächsten Aufrufe schon. Ausgewertet und festgehalten
-        wird trotzdem eine nach der anderen. Wer die Antworten abholt, darf vorne in `reihe`
-        etwas nachlegen.
+        vorderste Antwort aussteht, laufen die nächsten Aufrufe schon, und für jeden fertigen
+        beginnt der nächste. Ausgewertet und festgehalten wird trotzdem einer nach dem anderen.
+        Wer die Antworten abholt, darf vorne in `reihe` etwas nachlegen. Es kommt nach allem dran,
+        was schon vorbereitet ist; wie viel das ist, hängt nicht vom Tempo des Modells ab.
         """
-        wartend: deque = deque()
+        gleichzeitig = self.konfig.ki["gleichzeitige_aufrufe"]
+        vorlauf = gleichzeitig * VORLAUF_JE_AUFRUF if gleichzeitig > 1 else 1
+        vorbereitet: deque[tuple] = deque()
+        fragen = 0  # so viele davon haben eine Frage, nur die zählen zum Vorlauf
+        zu_beginnen: deque[Frage] = deque()
         while True:
-            while True:
-                if wartend and not self._vorab(wartend[-1][1]):
-                    break
-                if not reihe or len(self._laufend) >= self.konfig.ki["gleichzeitige_aufrufe"]:
-                    break
+            while reihe and fragen < vorlauf:
                 ding = reihe.popleft()
-                wartend.append((ding, frage_zu(ding)))
-            if not wartend:
+                vorbereitet.append((ding, frage := frage_zu(ding)))
+                if frage is not None:
+                    fragen += 1
+                    zu_beginnen.append(frage)
+                self._nachruecken(zu_beginnen)
+            self._nachruecken(zu_beginnen)
+            if not vorbereitet:
                 return
-            ding, frage = wartend.popleft()
-            yield ding, None if frage is None else self._beantworte(frage)
+            ding, frage = vorbereitet.popleft()
+            if frage is None:
+                yield ding, None
+                continue
+            fragen -= 1
+            if zu_beginnen and zu_beginnen[0] is frage:
+                zu_beginnen.popleft()
+            yield ding, self._beantworte(frage, zu_beginnen)
 
     def erledigt(self, aufgabe: str, eingabe: str) -> Ergebnis | None:
         """Die gespeicherte Antwort, wenn sie genügt und niemand mehr gefragt werden muss."""
@@ -275,25 +293,46 @@ class KiDienst:
         # Ein neuer Prompt oder ein neues Modell kostet erst, wenn es mit `neu` verlangt wird
         return da if da is not None and (not self.neu or self._ist_aktuell(da.zeile)) else None
 
-    def _beantworte(self, f: Frage) -> Ergebnis | Offen:
+    def _beantworte(self, f: Frage, zu_beginnen: deque[Frage] | None = None) -> Ergebnis | Offen:
+        """`zu_beginnen`: was nachrückt, sobald beim Warten ein Platz frei wird."""
         while True:
             if f.schluessel not in self._laufend:
                 if (da := self.erledigt(f.aufgabe, f.eingabe)) is not None:
                     return da
+                # Den Platz einer unbrauchbaren Antwort hat vielleicht schon eine andere Frage
+                while len(offen := self._ausstehend()) >= self.konfig.ki["gleichzeitige_aufrufe"]:
+                    wait(offen, return_when=FIRST_COMPLETED)
                 if (hindernis := self._hindernis(f, warten=True)) is not None:
                     return hindernis
                 self._beginne(f)
+            antwort = self._laufend[f.schluessel].antwort
+            while not antwort.done():
+                # Wird einer erst nach dem Nachrücken fertig, kehrt `wait` sofort zurück, und sein Platz füllt sich
+                fertig = {a.antwort for a in self._laufend.values() if a.antwort.done()}
+                self._nachruecken(zu_beginnen)
+                wait({antwort} | {a.antwort for a in self._laufend.values()} - fertig,
+                     return_when=FIRST_COMPLETED)
             if (ergebnis := self._abholen(f.schluessel)) is not None:
                 return ergebnis
 
-    def _vorab(self, f: Frage | None) -> bool:
+    def _ausstehend(self) -> list[Future]:
+        """Die Aufrufe, auf deren Antwort noch zu warten ist. Nur sie belegen einen Platz."""
+        return [a.antwort for a in self._laufend.values() if not a.antwort.done()]
+
+    def _nachruecken(self, zu_beginnen: deque[Frage] | None) -> None:
+        """Beginnt der Reihe nach, bis alle Plätze belegt sind."""
+        while zu_beginnen and self._vorab(zu_beginnen[0]):
+            zu_beginnen.popleft()
+
+    def _vorab(self, f: Frage) -> bool:
         """Beginnt den Aufruf, bevor er an der Reihe ist. False: Das geht gerade nicht."""
-        if f is None or f.schluessel in self._laufend:
-            return True
-        if (len(self._laufend) >= self.konfig.ki["gleichzeitige_aufrufe"]
+        if (f.schluessel in self._laufend
+                or self.erledigt(f.aufgabe, f.eingabe) is not None
+                or self.aufgegeben(f.aufgabe, f.eingabe)):
+            return True  # Es gibt nichts zu beginnen
+        if (len(self._ausstehend()) >= self.konfig.ki["gleichzeitige_aufrufe"]
                 # Passt die Form der Anfrage nicht, soll das ein Aufruf zeigen, nicht mehrere
                 or not self._je_brauchbar(f.aufgabe)
-                or self.erledigt(f.aufgabe, f.eingabe) is not None
                 or self._hindernis(f, warten=False) is not None):
             return False
         self._beginne(f)
@@ -312,8 +351,7 @@ class KiDienst:
                     <= self.konfig.ki["tageslimit_usd"]):
                 return None
             # Meist kosten die laufenden weniger als ihre Reserve
-            ausstehend = [a.antwort for a in self._laufend.values() if not a.antwort.done()]
-            if not (warten and ausstehend):
+            if not (warten and (ausstehend := self._ausstehend())):
                 return Offen(KOSTENLIMIT)
             wait(ausstehend, return_when=FIRST_COMPLETED)
 
@@ -413,6 +451,8 @@ class KiDienst:
                      kosten_usd=kosten, eingabe_token=eingabe_token, ausgabe_token=ausgabe_token)
         self._je_eingabe().setdefault((zeile["aufgabe"], zeile["eingabe"]), []).append(zeile)
         self._puffer.append(zeile)
+        if len(self._puffer) >= SPUELEN_AB:
+            self.spuelen()
         return zeile
 
     def spuelen(self) -> None:
