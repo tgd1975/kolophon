@@ -1,5 +1,7 @@
 """Umgestellt oder doppelt (contracts/, Konzept): Hinweis, Frage, Antwort und Rückenvergleich."""
 
+import json
+
 import pytest
 
 import kolophon_contracts as vertrag
@@ -28,7 +30,7 @@ def buch(**felder) -> dict:
 
 def frage(**felder) -> dict:
     return {
-        "grund": "mehrere_passen", "exemplar": UUID, "standort": NEU, "titel": None, "autor": None, "isbn": None,
+        "grund": "mehrere_passen", "standort": NEU, "titel": None, "autor": None, "isbn": None,
         "ruecken_bild": SHA, "kandidaten": [{"exemplar": UUID, "standort": ALT, "ruecken_bild": None}],
     } | felder
 
@@ -44,9 +46,10 @@ def test_buch_ohne_hinweis_bleibt_gueltig():
 @pytest.mark.parametrize("hinweis", [
     umstellung(),
     umstellung(vergleich="unklar"),
-    umstellung(vergleich="bild_fehlt", ruecken_bild_nachher=None),
-    umstellung(vergleich="bild_fehlt", ruecken_bild_vorher=None),
-    umstellung(vergleich="bild_fehlt", ruecken_bild_vorher=None, ruecken_bild_nachher=None),
+    # Fehlt ein Bild, ist der Vergleich unklar; das null sagt, welches
+    umstellung(vergleich="unklar", ruecken_bild_nachher=None),
+    umstellung(vergleich="unklar", ruecken_bild_vorher=None),
+    umstellung(vergleich="unklar", ruecken_bild_vorher=None, ruecken_bild_nachher=None),
 ], ids=["passt", "unklar", "neu-fehlt", "alt-fehlt", "beide-fehlen"])
 def test_hinweis_umgestellt(hinweis):
     vertrag.pruefe("api/BuchMeldung", buch(umgestellt=hinweis))
@@ -61,10 +64,10 @@ def test_hinweis_nennt_alles(feld):
 @pytest.mark.parametrize("kaputt", [
     {"vergleich": "verschieden"},
     {"vergleich": "passt", "ruecken_bild_vorher": None},
-    {"vergleich": "unklar", "ruecken_bild_nachher": None},
-    {"vergleich": "bild_fehlt"},
+    {"vergleich": "passt", "ruecken_bild_nachher": None},
+    {"vergleich": "bild_fehlt", "ruecken_bild_nachher": None},
     {"von": None},
-], ids=["verschieden", "passt-ohne-bild", "unklar-ohne-bild", "bild-fehlt-mit-beiden", "ohne-alten-platz"])
+], ids=["verschieden", "passt-ohne-altes-bild", "passt-ohne-neues-bild", "bild-fehlt", "ohne-alten-platz"])
 def test_widerspruechlicher_hinweis(kaputt):
     assert gilt(buch(umgestellt=umstellung()))
     assert not gilt(buch(umgestellt=umstellung(**kaputt)))
@@ -80,8 +83,8 @@ def meldung(daten: dict) -> bool:
 @pytest.mark.parametrize("daten", [
     frage(),
     frage(grund="wohnung_unbekannt"),
-    # Ein Scan: noch kein Buch angelegt, kein Rückenbild
-    frage(exemplar=None, ruecken_bild=None, isbn=ISBN),
+    # Ein Scan: kein Rückenbild
+    frage(ruecken_bild=None, isbn=ISBN),
 ], ids=["foto", "wohnung-unbekannt", "scan"])
 def test_umstellfrage(daten):
     assert meldung(daten)
@@ -104,6 +107,12 @@ def test_unbrauchbare_umstellfrage(kaputt):
     assert not meldung(frage(**kaputt))
 
 
+def test_die_frage_legt_kein_vorlaeufiges_buch_an():
+    """Die Sichtung bleibt offen: Die Meldung hat kein eigenes Exemplar."""
+    defs = json.loads((vertrag.WURZEL / "api/schema.json").read_text(encoding="utf-8"))["$defs"]
+    assert "exemplar" not in defs["UmstellfrageMeldung"]["properties"]
+
+
 def ereignis(art: str, daten: dict) -> bool:
     wert = {"kennung": UUID, "geraet": UUID, "zeitpunkt": ZEIT, "sammlung": "probe-a", "art": art, "daten": daten}
     return vertrag.ist_gueltig("ereignisse/ereignis", wert)
@@ -124,6 +133,30 @@ def test_doch_zwei_buecher_nennt_die_umstellung():
 def test_scan_zu_einem_buch_an_einem_platz():
     """Gab es im Vertrag schon; jetzt heißt es: Das Buch wurde dort gesehen."""
     assert ereignis("isbn_gescannt", {"isbn": ISBN, "exemplar": UUID, "standort": NEU})
+
+
+def test_ausdruecklich_neu():
+    assert ereignis("isbn_gescannt", {"isbn": ISBN, "standort": NEU, "eigenes_buch": True})
+
+
+@pytest.mark.parametrize("daten", [
+    {"standort": NEU, "exemplar": UUID, "eigenes_buch": True},
+    {"exemplar": UUID, "eigenes_buch": True},
+    {"eigenes_buch": True},
+    {"standort": NEU, "eigenes_buch": False},
+    {"standort": NEU, "eigenes_buch": None},
+], ids=["mit-exemplar", "nur-exemplar", "ohne-standort", "falsch", "leer"])
+def test_ausdruecklich_neu_nur_mit_standort_und_ohne_exemplar(daten):
+    assert not ereignis("isbn_gescannt", {"isbn": ISBN} | daten)
+
+
+def test_jede_sichtung_hat_eine_zeile():
+    definition = vertrag.tabelle("sichtungen")
+    spalten = {s["name"]: s for s in definition["spalten"]}
+    assert definition["schluessel"] == ["sichtung"]
+    assert {"exemplar", "entscheidung", "umstellung", "von", "nach", "vergleich", "abgetrennt"} <= set(spalten)
+    # Eine offene Frage gehört noch zu keinem Buch
+    assert not spalten["exemplar"]["pflicht"] and spalten["entscheidung"]["pflicht"]
 
 
 @pytest.mark.parametrize("urteil", ["gleich", "verschieden", "unklar"])

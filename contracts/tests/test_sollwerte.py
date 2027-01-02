@@ -156,6 +156,7 @@ TABELLEN = {
     "ausgaben": (["ausgabe"], False),
     "exemplare": (["exemplar"], False),
     "vorschlaege": (["exemplar", "ausgabe"], False),
+    "sichtungen": (["sichtung"], False),
     "standorte": (["exemplar", "gueltig_von"], False),
     "korrekturen": (["ereignis", "exemplar", "feld"], False),
     "statusverlauf": (["exemplar", "zeitpunkt", "status"], False),

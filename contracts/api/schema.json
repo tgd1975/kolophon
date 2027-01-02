@@ -352,7 +352,7 @@
       }
     },
     "Umstellung": {
-      "description": "Das jüngste Umstellen, das das Programm erkannt hat (README, Umgestellt oder doppelt)",
+      "description": "Ein Umstellen, das das Programm erkannt hat (README, Umgestellt oder doppelt, Regel 13)",
       "type": "object",
       "required": ["umstellung", "von", "nach", "vergleich", "ruecken_bild_vorher", "ruecken_bild_nachher"],
       "properties": {
@@ -363,20 +363,14 @@
         "von": { "description": "alter Platz", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
         "nach": { "description": "neuer Platz", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
         "vergleich": {
-          "description": "passt; unklar; bild_fehlt: kein Rückenbild an einem der beiden Plätze. Bei den letzten beiden zeigt die App den Hinweis im Posteingang",
-          "enum": ["passt", "unklar", "bild_fehlt"]
+          "description": "passt; unklar, auch wenn an einem der beiden Plätze das Rückenbild fehlt. Bei unklar zeigt die App den Hinweis im Posteingang",
+          "enum": ["passt", "unklar"]
         },
         "ruecken_bild_vorher": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
         "ruecken_bild_nachher": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
       },
-      "if": { "required": ["vergleich"], "properties": { "vergleich": { "const": "bild_fehlt" } } },
+      "if": { "required": ["vergleich"], "properties": { "vergleich": { "const": "passt" } } },
       "then": {
-        "anyOf": [
-          { "properties": { "ruecken_bild_vorher": { "type": "null" } } },
-          { "properties": { "ruecken_bild_nachher": { "type": "null" } } }
-        ]
-      },
-      "else": {
         "properties": {
           "ruecken_bild_vorher": { "not": { "type": "null" } },
           "ruecken_bild_nachher": { "not": { "type": "null" } }
@@ -384,17 +378,13 @@
       }
     },
     "UmstellfrageMeldung": {
-      "description": "Welches erfasste Buch wurde hier gesehen? Antwort: Ereignis umstellung_geklaert mit der kennung dieses Eintrags",
+      "description": "Welches erfasste Buch wurde hier gesehen? Bis zur Antwort gehört die Sichtung zu keinem. Antwort: Ereignis umstellung_geklaert mit der kennung dieses Eintrags",
       "type": "object",
-      "required": ["grund", "exemplar", "standort", "titel", "autor", "isbn", "ruecken_bild", "kandidaten"],
+      "required": ["grund", "standort", "titel", "autor", "isbn", "ruecken_bild", "kandidaten"],
       "properties": {
         "grund": {
-          "description": "mehrere_passen: mehrere Bücher passen gleich gut, oder es waren mehrere und nur noch eines kommt in Frage; wohnung_unbekannt: nicht sicher dieselbe Wohnung",
+          "description": "mehrere_passen: mehrere Bücher kamen in Frage; wohnung_unbekannt: nicht sicher dieselbe Wohnung",
           "enum": ["mehrere_passen", "wohnung_unbekannt"]
-        },
-        "exemplar": {
-          "description": "das vorerst eigene Buch zu diesem Fund; null: ein Scan, zu dem noch keines angelegt ist",
-          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
         },
         "standort": { "description": "wo es jetzt gesehen wurde", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
         "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },

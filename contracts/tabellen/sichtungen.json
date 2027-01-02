@@ -1,0 +1,21 @@
+{
+  "name": "sichtungen",
+  "schicht": "silber",
+  "beschreibung": "Je Sichtung, welchem Exemplar sie gehört und wie entschieden wurde (README, Umgestellt oder doppelt). Einmal entschieden ändert sie nur eine Eingabe oder das Trennen.",
+  "schluessel": [
+    "sichtung"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "sichtung", "typ": "STRING", "pflicht": true, "beschreibung": "beim Fund die Kennung des Fundes, bei einer Einzelaufnahme die Aufnahme, beim Scan das Ereignis"},
+    {"name": "zeitpunkt", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Zeit am Gerät: Abschluss der Aufnahme oder Zeitpunkt des Scans"},
+    {"name": "exemplar", "typ": "STRING", "pflicht": false, "beschreibung": "wem sie gehört; leer, solange die Frage offen ist"},
+    {"name": "entscheidung", "typ": "STRING", "pflicht": true, "beschreibung": "wie entschieden: platz, fach, umgestellt, neu (eigenes Buch), genannt (Scan mit exemplar), antwort, frage (offen)"},
+    {"name": "umstellung", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: Kennung wie im Hinweis"},
+    {"name": "umgestelltes_exemplar", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: das Exemplar, das umgestellt wurde; diese Kennung behält es beim Trennen"},
+    {"name": "von", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: alter Platz, Standort als JSON"},
+    {"name": "nach", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: neuer Platz, Standort als JSON"},
+    {"name": "vergleich", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: passt oder unklar"},
+    {"name": "abgetrennt", "typ": "STRING", "pflicht": false, "beschreibung": "beim getrennten Umstellen: das abgetrennte Exemplar"}
+  ]
+}

@@ -132,7 +132,7 @@
             "reihe": 1,
             "position": 2
           },
-          "vergleich": "bild_fehlt",
+          "vergleich": "unklar",
           "ruecken_bild_vorher": "1111111111111111111111111111111111111111111111111111111111111111",
           "ruecken_bild_nachher": null
         }
@@ -146,7 +146,6 @@
       "geloescht": false,
       "daten": {
         "grund": "mehrere_passen",
-        "exemplar": "00000000-0000-4000-8000-000000000024",
         "standort": {
           "kasten": "R1-B",
           "boden": "B2",
@@ -187,7 +186,6 @@
       "geloescht": false,
       "daten": {
         "grund": "wohnung_unbekannt",
-        "exemplar": null,
         "standort": {
           "kasten": "K09"
         },

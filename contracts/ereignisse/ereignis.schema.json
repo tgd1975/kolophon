@@ -180,7 +180,7 @@
       ]
     },
     "isbn_gescannt": {
-      "description": "Mit exemplar: Scan zu einem erfassten Buch; mit exemplar und standort: es wurde dort gesehen (README, Umgestellt oder doppelt). Nur mit standort: die Pipeline ordnet zu oder legt an",
+      "description": "Mit exemplar: Scan zu einem erfassten Buch; mit exemplar und standort: es steht jetzt dort. Nur mit standort: die Pipeline ordnet zu oder legt an (README, Umgestellt oder doppelt)",
       "type": "object",
       "additionalProperties": false,
       "required": ["isbn"],
@@ -188,8 +188,14 @@
       "properties": {
         "isbn": { "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" },
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
-        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" }
-      }
+        "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "eigenes_buch": {
+          "description": "ausdrücklich neu: nicht in der Wohnung suchen, ein eigenes Buch anlegen",
+          "const": true
+        }
+      },
+      "if": { "required": ["eigenes_buch"] },
+      "then": { "required": ["standort"], "not": { "required": ["exemplar"] } }
     },
     "freigegeben": {
       "description": "Kasten oder Boden mit einem Tipp freigeben. Es gilt nur für die genannten, also gesehenen Bücher",
