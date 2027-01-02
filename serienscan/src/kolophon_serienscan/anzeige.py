@@ -42,6 +42,15 @@ def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
     }
 
 
+def auswahl(eintrag: Mapping) -> dict:
+    """Die Frage, welche von mehreren ISBN ein Buch hat, mit dem, was der Katalog je Nummer nennt."""
+    return {
+        "kennung": eintrag["kennung"], "isbn": None, "grund": eintrag["grund"], "titel": None,
+        "wahl": [{"isbn": isbn, **{n: eintrag["ausgaben"].get(isbn, {}).get(n) for n in ("titel", "verlag", "jahr")}}
+                 for isbn in eintrag["isbns"]],
+    }
+
+
 def wartend(eintrag: Mapping) -> dict:
     titel, autor = abgleich.laut_katalog(eintrag)
     return {"kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "titel": titel, "autor": autor}

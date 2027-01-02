@@ -24,12 +24,13 @@ _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
                  gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None,
-                 miss: Callable[[dict], None] | None = None, leistung: Leistung | None = None):
+                 miss: Callable[[dict], None] | None = None, leistung: Leistung | None = None,
+                 fragen=None):
         """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
-        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `miss` zu jedem Buch die Zeitmessung.
-        `leistung` gilt, solange die Kamera läuft."""
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `fragen` die mit mehreren (`auswahl`,
+        `geklaert`), `miss` zu jedem Buch die Zeitmessung. `leistung` gilt, solange die Kamera läuft."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
-        self._ocr, self._hefte, self._miss = ocr, hefte, miss
+        self._ocr, self._hefte, self._fragen, self._miss = ocr, hefte, fragen, miss
         self._leistung = leistung or Leistung("")
         self._sperre = threading.RLock()
         self._strom: Neuestes | None = None
@@ -120,10 +121,21 @@ class Kamerabetrieb:
                         self._hefte.heft(leser.heft)
                 if isbn:
                     self._gelesen(isbn)
+                if self._fragen:
+                    if leser.geklaert:  # nach der ISBN: Bricht es dazwischen ab, bleibt die Frage
+                        self._fragen.geklaert(leser.geklaert)
+                    if leser.auswahl:
+                        self._fragen.auswahl(leser.auswahl)
             except Exception as fehler:  # ein Fehler darf das Lesen nicht still beenden
                 self.fehler = f"Fehler beim Lesen ({type(fehler).__name__}). {_NEU_OEFFNEN}"
                 print(self.fehler, flush=True)
                 return
+
+    def beantwortet(self, isbns: frozenset[str]) -> None:
+        """Auf der Seite wurde gewählt: Am liegenden Buch zählt keine dieser Nummern mehr."""
+        with self._sperre:
+            if self._leser:
+                self._leser.beantwortet(isbns)
 
     def neu_scharfstellen(self) -> None:
         with self._sperre:
