@@ -1,12 +1,11 @@
 # TODO
 
-Nächste Kennung: TD-40
+Nächste Kennung: TD-42
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
-- [ ] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** nach [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen. Die normalen Fotos sind vollständig, auch für Englisch, Französisch und Russisch; andere Sprachen werden vorerst nicht getestet.
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
@@ -14,10 +13,13 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
+- [ ] TD-40 - **Abgeschnittene Bücher am Bildrand zählen doppelt** – [#83](https://github.com/tgd1975/kolophon/issues/83)
+- [ ] TD-41 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
+- [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählen noch doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
 - [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]
 - [x] TD-32 - **Keine falsche ISBN nach einer Korrektur von Hand:** wer Titel oder Autor berichtigt, verwirft damit die unbestätigten Angaben der falsch gewählten Ausgabe – [#57](https://github.com/tgd1975/kolophon/issues/57). [2027-01-02]
