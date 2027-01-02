@@ -47,9 +47,9 @@ er nur benützt; ebenso eine laufende Umgebung. `--umgebung test` nimmt die Test
 Bestand. Ist `--umgebung` genannt, wird ein laufender Server nur benützt, wenn sein Prozess nachweislich dieselben
 Angaben zum Bestand hat wie `kolophon-lokal status --env`; sonst, auch solange der Dienst noch nicht antwortet,
 bricht das Programm ab und startet nichts. Auch der selbst gestartete Server wird so geprüft, falls inzwischen ein
-anderer am Port ist; dann wird das Gestartete wieder beendet. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der
-Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI. Sammlung und Geräteschlüssel
-müssen schon angelegt sein.
+anderer am Port ist; dann endet der eigene wieder, und die Umgebung bleibt, solange der andere läuft. Die Ausgabe des
+Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der Befehlszeile, etwa `MISTRAL_API_KEY`;
+selbst lädt `--alles` keinen Schlüssel für die KI. Sammlung und Geräteschlüssel müssen schon angelegt sein.
 
 ### Mehrere Sammlungen
 

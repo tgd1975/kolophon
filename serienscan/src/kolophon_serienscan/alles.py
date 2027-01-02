@@ -170,7 +170,8 @@ class Dienste:
         if self._genannt and not self._gehoert_zur_umgebung():  # inzwischen ein anderer am selben Port?
             raise StartFehler(
                 f"An Port {self._port} antwortet ein Server, der nicht nachweislich zur Umgebung "
-                f"{self._umgebung} gehört. Was hier gestartet wurde, wird wieder beendet.")
+                f"{self._umgebung} gehört. Der hier gestartete Server wird wieder beendet; die Umgebung "
+                "bleibt, solange ein anderer Server am Port ist.")
 
     def _warte(self, fertig, hinweis: str, prozess=None) -> None:
         ende = self._uhr() + _WARTEN_SEKUNDEN
