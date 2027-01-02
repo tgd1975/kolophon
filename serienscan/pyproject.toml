@@ -14,6 +14,7 @@ dependencies = [
     "opencv-python>=4.10,<5",
     "zxing-cpp>=2.2,<4",
     "rapidocr-onnxruntime>=1.4,<2",
+    "openvino>=2025.0,<2027",
 ]
 
 [project.scripts]
