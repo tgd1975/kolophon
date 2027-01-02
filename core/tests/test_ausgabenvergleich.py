@@ -157,6 +157,18 @@ def test_unterschiedliche_angaben_sind_eine_andere_ausgabe(zweite):
     assert gleichwertige(gelesen, [erste, erste | {"isbn": None} | zweite], 0) == (1,)
 
 
+@pytest.mark.parametrize("erste, zweite", [
+    ({"titel": "Der Nebel. Band 1"}, {"titel": "Der Nebel. Band 2"}),
+    ({"bandzaehlung": ["1"]}, {"bandzaehlung": ["2"]}),
+    ({"bandzaehlung": ["1"]}, {"titel": "Der Nebel. Band 2"}),
+    ({"titel": "Der Nebel. Band 1"}, {"bandzaehlung": ["2"]}),
+], ids=["titel", "angabe", "angabe-titel", "titel-angabe"])
+def test_zwei_baende_mit_einer_isbn_sind_nicht_dieselbe_ausgabe(erste, zweite):
+    baende = [_e(isbn="9783000000010", **erste), _e(isbn="9783000000010", **zweite)]
+    assert gleichwertige({"titel": "Der Nebel"}, baende, 0) == (1,)
+    assert len(zusammengelegt({"titel": "Der Nebel"}, baende)) == 2
+
+
 @pytest.mark.parametrize("zweite, gelesen", [
     (_e(titel="Nebel über dem See"), GELESEN),
     (_e(autoren=["Anders, Anton"], erscheinungsjahr=1990), GELESEN),

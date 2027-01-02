@@ -179,10 +179,18 @@ def _vertraegliche_auflagen(a: str | None, b: str | None) -> bool:
     return not (a or b) or auflagennummer(a or b) == 1
 
 
+def _derselbe_band(a: Mapping, b: Mapping) -> bool:
+    """Kein Widerspruch im Band: Ein mehrbändiges Werk kann eine ISBN haben."""
+    # Nennt nur der Titel den Band, fehlt er in `titelform`
+    return (not (anderer_band(a.get("titel"), b) or anderer_band(b.get("titel"), a))
+            and all(_form(a[n]) == _form(b[n]) for n in ("band", "bandzaehlung", "teiltitel") if a.get(n) and b.get(n)))
+
+
 def _dieselbe_ausgabe(a: Mapping, b: Mapping) -> bool:
-    """Gleiche ISBN, oder ohne zwei ISBN Angaben, die sich nicht widersprechen, auch aus zwei Katalogen."""
+    """Gleiche ISBN und derselbe Band, oder ohne zwei ISBN Angaben, die sich nicht widersprechen, auch
+    aus zwei Katalogen."""
     if a.get("isbn") and b.get("isbn"):
-        return a["isbn"] == b["isbn"]
+        return a["isbn"] == b["isbn"] and _derselbe_band(a, b)
     return (_derselbe_verlag(a.get("verlag"), b.get("verlag"))
             and _vertraegliche_auflagen(a.get("auflage"), b.get("auflage"))
             and all(_form(a[n]) == _form(b[n]) for n in _NUR_WENN_BEIDE if a.get(n) and b.get(n)))
@@ -202,14 +210,12 @@ def gleichwertige(gelesen: Mapping, ausgaben: Sequence[Mapping], gewaehlt: int) 
 
 
 def _ein_eintrag(a: Mapping, b: Mapping) -> bool:
-    """Dieselbe ISBN, und auch derselbe Titel und Band: Ein mehrbändiges Werk kann eine ISBN haben.
+    """Dieselbe ISBN, derselbe Titel und derselbe Band.
 
     Sätze ohne ISBN bleiben einzeln: Oft nennen sie so wenig, dass nichts sie zu unterscheiden scheint.
     """
     return (a.get("isbn") is not None and a.get("isbn") == b.get("isbn")
-            and titelform(a.get("titel")) == titelform(b.get("titel"))
-            and not anderer_band(a.get("titel"), b)  # Nennt nur der Titel den Band, fällt er dort weg
-            and all(_form(a[n]) == _form(b[n]) for n in ("band", "bandzaehlung", "teiltitel") if a.get(n) and b.get(n)))
+            and titelform(a.get("titel")) == titelform(b.get("titel")) and _derselbe_band(a, b))
 
 
 # Worin sich die Sätze einer Ausgabe widersprechen können, je mit der Form zum Vergleichen
