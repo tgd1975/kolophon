@@ -149,13 +149,14 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 | der alte Platz zeigt das Buch danach noch, und kein Foto seit der letzten Sichtung dort zeigt ihn ohne | zwei Exemplare |
 | der alte Platz war seither ohne das Buch fotografiert und zeigt es wieder | zurückgestellt, also wieder umgestellt |
 | mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang; bis zur Antwort ist das neu gesehene offen |
-| dasselbe Buch im selben Kasten, nur in einem anderen Fach | neues Fach, ohne Hinweis |
+| der ganze Kasten neu fotografiert, das Buch steht in einem anderen Fach | neues Fach, ohne Hinweis und ohne Vergleich |
 
 - **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
 - **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Das alte behält alle Eingaben und steht wieder am alten Platz. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
 - **Ein Scan beweist kein zweites Buch:** Du hast es dabei in der Hand, es kann eben aus dem fotografierten Kasten kommen. Zugleich gesehen heißt daher immer: auf Fotos desselben Durchgangs, mit höchstens 30 Minuten Pause dazwischen (Annahme, Wert in `config/`).
 - **Ausdrücklich neu:** Wählst du beim Scannen „Neues Buch“, entsteht ein eigenes, ohne Suche.
 - **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
+- **Nicht in Frage kommen** abgegebene Bücher und solche, für die eine andere ISBN gescannt oder von dir genannt ist.
 - **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
 Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird das an Büchern, die schon zweimal fotografiert sind, und an verschiedenen Ausgaben desselben Titels.
@@ -208,6 +209,7 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Silber | `ausgaben` | Autoren, Übersetzer, Illustratoren, Titel, Originaltitel und Originalsprache, Reihe mit Bandnummer, Verlag, Auflage, Erscheinungs- und Druckjahr, ISBN, Sprache, Originalschreibweise, Umschrift, Katalognummer |
 | Silber | `exemplare` | ein Eintrag je physischem Buch: Ausgabe, Sicherheit, Zustand, Status, Maße, signiert, Widmung |
 | Silber | `standorte` | Raum, Kasten, Boden, Reihe, Position, gültig von/bis |
+| Silber | `sichtungen` | wo ein Buch gesehen wurde und wie entschieden: derselbe Platz, umgestellt, eigenes Buch oder Frage |
 | Silber | `korrekturen` | bestätigte Angaben aus der App, haben immer Vorrang |
 | Silber | `vorschlaege` | mögliche Ausgaben je Exemplar aus den Katalogen |
 | Gold Bibliothek | `buecher` | Cover, Klappentext, Autoreninfo, Themen, je Angabe mit Quelle |
