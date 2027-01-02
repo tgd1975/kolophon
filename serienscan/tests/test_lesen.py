@@ -138,6 +138,11 @@ def test_eine_nach_zehn_ziffern_abgeschnittene_ist_keine_zehnstellige(zeile):
     assert halbe_isbn(["Ein Verlag", zeile])  # da wird weitergelesen
 
 
+def test_eine_andere_nummer_allein_in_der_zeile_ist_keine_halbe():
+    """Sonst schöbe jede Bestellnummer das Zählen auf."""
+    assert not halbe_isbn(["Ein Verlag", "3-00-000000-4"])
+
+
 def test_die_abgeschnittene_gilt_auch_beim_lesen_nicht():
     assert lese(["978-3-00000-4"], ["978-3-00000-4"]).isbn is None
 
@@ -306,9 +311,10 @@ def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
     assert leser.isbn == ISBN
 
 
-@pytest.mark.parametrize("seite", [640, 1280])
-def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
+@pytest.mark.parametrize("seite,weg", [(640, "onnxruntime"), (1280, "onnxruntime"), (640, "openvino")])
+def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, tmp_path, seite, weg):
     """Die Bibliothek übergeht ihre eigene Einstellung dafür."""
+    monkeypatch.setenv("KOLOPHON_CACHE", str(tmp_path))
     from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
 
     breiten, vorbereiten = [], DetPreProcess.__call__
@@ -319,7 +325,8 @@ def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
         return ergebnis
 
     monkeypatch.setattr(DetPreProcess, "__call__", gemerkt)
-    rapidocr({"faeden_ocr": 2, "ocr_seite": seite})(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
+    ocr = rapidocr({"faeden_ocr": 2, "ocr_seite": seite, "ocr_wege": [weg]})
+    ocr(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
     assert breiten == [seite]
 
 

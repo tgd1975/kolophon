@@ -16,20 +16,20 @@ BILD = np.zeros((4, 4), np.uint8)
 class Weg:
     """Wird einmal gebaut und liest dann; `kaputt`: ab der wievielten Lesung er scheitert."""
 
-    def __init__(self, name, kaputt=None, baut=True):
-        self.name, self.kaputt, self.baut = name, kaputt, baut
+    def __init__(self, name, kaputt=None, baut=True, fehler=RuntimeError):
+        self.name, self.kaputt, self.baut, self.fehler = name, kaputt, baut, fehler
         self.gebaut, self.gelesen = 0, []
 
     def baue(self):
         self.gebaut += 1
         if not self.baut:
-            raise RuntimeError("lädt nicht")
+            raise self.fehler("lädt nicht")
         return self.lies
 
     def lies(self, bild):
         self.gelesen.append(bild)
         if self.kaputt is not None and len(self.gelesen) >= self.kaputt:
-            raise RuntimeError("rechnet nicht")
+            raise self.fehler("rechnet nicht")
         return self.name
 
 
@@ -69,6 +69,13 @@ def test_faellt_er_mitten_im_scannen_aus_liest_der_naechste_dasselbe_bild(capsys
     assert meldungen(capsys) == [
         "Texterkennung: Erster.",
         "Texterkennung: Erster ist ausgefallen (RuntimeError), weiter geht es mit Zweiter."]
+
+
+@pytest.mark.parametrize("fehler", [ImportError, OSError, MemoryError])
+def test_woran_er_scheitert_ist_gleich(fehler):
+    """Das Paket fehlt, eine Bibliothek lädt nicht, der Speicher ist voll."""
+    assert kette(Weg("Erster", baut=False, fehler=fehler), Weg("Zweiter"))(BILD) == "Zweiter"
+    assert kette(Weg("Erster", kaputt=1, fehler=fehler), Weg("Zweiter"))(BILD) == "Zweiter"
 
 
 def test_scheitert_auch_der_letzte_kommt_die_ausnahme_durch(capsys):
@@ -116,7 +123,7 @@ def test_in_der_konfiguration_stehen_die_wege_der_reihe_nach(konfig):
     assert pruefe(konfig["lesen"]["ocr_wege"]) == konfig["lesen"]["ocr_wege"]
 
 
-@pytest.mark.parametrize("wege", [["openvino", "cuda"], ["openvino-gpu"], [], "onnxruntime"])
+@pytest.mark.parametrize("wege", [["openvino", "cuda"], ["openvino-gpu"], [["openvino"]], [], "onnxruntime"])
 def test_eine_unbekannte_angabe_ist_ein_fehler(wege):
     with pytest.raises(ValueError, match="ocr_wege.*openvino, onnxruntime"):
         pruefe(wege)
