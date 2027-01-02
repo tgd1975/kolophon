@@ -182,28 +182,31 @@ class Sitzung:
         with self._sperre:
             if self.phase != "scannen":
                 return
-            self._doch_kein_heft(isbn)
-            if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
-                self._melde("schon", "Steht schon bei den Zweifeln", isbn)
-                return
-            buecher = self._buecher(self._kasten)
-            z = zuordnen(isbn, [b.buch for b in buecher.values()])
-            if z.art == Art.EINDEUTIG:
-                self._scan(self._eintrag(isbn), isbn, z.exemplar, buecher[z.exemplar])
-            elif z.art == Art.SCHON_GESCANNT:
-                kopf = "Schon gescannt"
-                if z.kandidaten:
-                    self._schlange.lege(self._eintrag(isbn, "zweites"))
-                    kopf = "Schon gescannt – noch eines? Frage am Schluss"
-                self._melde("schon", kopf, isbn, buecher[z.exemplar])
+            self._ordne_ein(isbn)
+            self._doch_kein_heft(isbn)  # erst danach, damit bei einem Abbruch nichts verloren geht
+
+    def _ordne_ein(self, isbn: str) -> None:
+        if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
+            self._melde("schon", "Steht schon bei den Zweifeln", isbn)
+            return
+        buecher = self._buecher(self._kasten)
+        z = zuordnen(isbn, [b.buch for b in buecher.values()])
+        if z.art == Art.EINDEUTIG:
+            self._scan(self._eintrag(isbn), isbn, z.exemplar, buecher[z.exemplar])
+        elif z.art == Art.SCHON_GESCANNT:
+            kopf = "Schon gescannt"
+            if z.kandidaten:
+                self._schlange.lege(self._eintrag(isbn, "zweites"))
+                kopf = "Schon gescannt – noch eines? Frage am Schluss"
+            self._melde("schon", kopf, isbn, buecher[z.exemplar])
+        else:
+            eintrag = self._eintrag(isbn, "mehrere" if z.kandidaten else "keines")
+            self._schlange.lege(eintrag)
+            if not z.kandidaten and self._lohnt_nachschlagen(isbn, buecher.values()):
+                self._melde(None, "Schlage den Titel nach …", isbn)
+                self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
             else:
-                eintrag = self._eintrag(isbn, "mehrere" if z.kandidaten else "keines")
-                self._schlange.lege(eintrag)
-                if not z.kandidaten and self._lohnt_nachschlagen(isbn, buecher.values()):
-                    self._melde(None, "Schlage den Titel nach …", isbn)
-                    self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
-                else:
-                    self._melde("zweifel", "Zweifel – Frage am Schluss", isbn)
+                self._melde("zweifel", "Zweifel – Frage am Schluss", isbn)
 
     def _lohnt_nachschlagen(self, isbn: str, buecher) -> bool:
         """Nur, wenn keine ISBN passt und es ein Buch mit Titel zum Vergleichen gibt."""
@@ -347,7 +350,7 @@ class Sitzung:
                 if heft.get("ereignisse"):
                     try:
                         self._uebertrage(heft)
-                    except OSError as fehler:  # beim nächsten Senden wieder
+                    except (OSError, ValueError, KeyError, TypeError) as fehler:  # bleibt liegen, später wieder
                         print(f"Zuordnung: {type(fehler).__name__}", flush=True)
 
     def _heftkarte(self, eintrag: dict, buecher: dict[str, Boxbuch]) -> dict:

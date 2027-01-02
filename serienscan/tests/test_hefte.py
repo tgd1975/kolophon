@@ -447,6 +447,16 @@ def test_scheitert_schon_das_erste_ablegen_bleibt_alles_wie_es_war(welt, monkeyp
     assert len(neu.sende()) == 4
 
 
+def test_ein_beschaedigter_eintrag_verhindert_den_start_nicht(welt):
+    h = reclam(welt)
+    eintrag = next(e for e in welt.sitzung._schlange.hefte() if e["kennung"] == h["kennung"])
+    for kaputt in ([{"kennung": "keine"}], [{}], 7):
+        welt.sitzung._schlange.lege({**eintrag, "ereignisse": kaputt}, "hefte")
+        neu = Welt(welt.ordner, welt.fern).start()
+        assert neu.sende() == [] and liste(neu) == []
+        assert len(neu.sitzung._schlange.hefte()) == 1  # bleibt liegen
+
+
 # B7: nach dem Zuordnen werden die Zweifel neu verglichen
 def test_nach_dem_zuordnen_kennt_ein_zweifel_den_neuen_titel(welt):
     neuer = "Die Uhr am Fluss"
@@ -517,6 +527,15 @@ def test_die_gescannte_isbn_nimmt_ihr_reclam_heft_aus_der_liste(welt):
     assert [h["nummer"] for h in liste(neu)] == ["ISSN 1234-5679"]
     neu.sitzung.waehle("K02", None)
     assert len(liste(neu)) == 1  # der andere Kasten behält seinen Eintrag
+
+
+def test_scheitert_der_scan_bleibt_das_heft_in_der_liste(welt, monkeypatch):
+    welt.sitzung.heft(RECLAM)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, 1)
+        with pytest.raises(OSError):
+            welt.lies(RECLAM_ISBN)
+    assert len(liste(welt)) == 1
 
 
 def test_doch_eine_isbn_und_der_eintrag_ist_wieder_weg(welt):
