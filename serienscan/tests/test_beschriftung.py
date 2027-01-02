@@ -6,9 +6,10 @@ Alle Nummern und Titel sind erfunden.
 import numpy as np
 import pytest
 
+import bilder
 from bilder import ANDERE, ISBN
 from nachgestellt import DRITTE, TEXT, TEXT_ANDERE, Texterkennung
-from kolophon_serienscan.aufdruck import Textleser, isbns_im_text
+from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
 from kolophon_serienscan.beschriftung import isbns_dieser_ausgabe
 
 A, B = "978-3-00-000000-3", "978-3-00-000001-0"  # ISBN und ANDERE, gedruckt
@@ -30,6 +31,7 @@ def uebrig(*zeilen):
     f"ISBN {B} (E-Book) € 4,99",
     f"ISBN des Gesamtwerks: {B}", f"ISBN Gesamtwerk {B}", f"ISBN {B} (Gesamtausgabe)",
     f"Gesamtwerk: ISBN-13: {B}",
+    f"ISBN {B} (E-B00k)", f"ISBN der Origina1ausgabe: {B}",  # wie die Texterkennung sie liest
 ])
 def test_in_derselben_zeile_faellt_die_andere_ausgabe_weg(zeile):
     assert isbns_im_text([zeile]) == {ANDERE}  # die Nummer wird gelesen
@@ -136,3 +138,20 @@ def test_mehrere_erst_nach_zwei_gleichen_mengen():
     assert lese(zwei, [], zwei).mehrere == frozenset()
     assert lese(zwei, [TEXT], zwei).mehrere == frozenset()
     assert lese(zwei, andere_zwei, andere_zwei).mehrere == {ISBN, DRITTE}
+
+
+@pytest.fixture(scope="module")
+def ocr():
+    return rapidocr({"faeden_ocr": 2, "ocr_seite": 1280})
+
+
+@pytest.mark.parametrize("zeilen,erwartet", [
+    ([f"ISBN {A}", f"ISBN der Originalausgabe: {B}"], {ISBN}),
+    ([f"ISBN {A}", "E-Book:", f"ISBN {B}"], {ISBN}),
+    ([f"ISBN {A}", f"ISBN {B} (E-Book)"], {ISBN}),
+    (["Originalausgabe", f"ISBN {A}", f"ISBN {B}"], {ISBN, ANDERE}),
+], ids=["original", "ebook_davor", "ebook_dahinter", "originalausgabe_allein"])
+def test_die_echte_texterkennung_liefert_die_beschriftung(ocr, zeilen, erwartet):
+    teile = [(bilder.aufdruck(z), 200, 200 + 150 * n) for n, z in enumerate(zeilen)]
+    gelesen = [text for _, text in ocr(bilder.grau_rot(bilder.kamerabild(*teile)))]
+    assert isbns_dieser_ausgabe(gelesen, isbns_im_text) == erwartet, gelesen

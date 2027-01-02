@@ -9,6 +9,9 @@ from collections.abc import Callable, Sequence
 
 Finde = Callable[[Sequence[str]], set[str]]  # die ISBN in diesen Zeilen, als ISBN-13
 
+# Die Texterkennung liest in Wörtern o als Null und l als Eins: „E-B00k“
+_NULL = re.compile(r"(?<=[^\W\d_])0+(?=[^\W\d_])")
+_EINS = re.compile(r"(?<=[a-zäöü])1(?=[a-zäöü])")
 _ZAHL = re.compile(r"\d(?:[\d\s\-‐-―.:]*[\dXx])?")
 _ANDERS = (  # eines davon sagt: eine andere Ausgabe
     r"(?:isbn|nummer|nr)(?:der|des|ofthe)(?:[a-zäöüß]+schen)?original(?:ausgabe|edition|es|s)?",
@@ -28,6 +31,7 @@ _TRENNT = re.compile(r"[;|,/]")  # zwischen zwei Nummern in einer Zeile
 
 def _woerter(text: str) -> str:
     """Nur die Buchstaben, ohne die Zahlen: Die Texterkennung verschluckt oft Leerzeichen."""
+    text = _EINS.sub("l", _NULL.sub(lambda t: "o" * len(t[0]), text))
     buchstaben = "".join(z for z in _ZAHL.sub(" ", text).lower() if z.isalpha())
     return re.sub(r"[il]?sbn", "isbn", buchstaben)
 
