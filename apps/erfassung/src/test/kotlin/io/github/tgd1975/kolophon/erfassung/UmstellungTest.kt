@@ -10,6 +10,7 @@ import io.github.tgd1975.kolophon.erfassung.fach.Sicht
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
@@ -67,18 +68,21 @@ class UmstellungTest {
         for (summe in u.server.bilder.keys) assertTrue(summe, u.dateien.vomServer(summe, "klein").exists())
     }
 
-    /** Das alte Bild nennt nur die Umstellung: Auch dieses Feld wird geholt. */
+    /** Beide Bilder nennt sonst nichts: Auch diese Felder werden geholt. */
     @Test
     fun einRueckenDenNurDieUmstellungNenntWirdGeholt() {
-        val alt = "4".repeat(64)
-        u.server.bilder[alt] = byteArrayOf(1)
-        u.server.rueckmeldungen += Umstellbeispiel.meldungen.first().let { erste ->
-            kotlinx.serialization.json.Json.parseToJsonElement(
-                erste.toString().replace("\"ruecken_bild_vorher\":\"${"1".repeat(64)}\"", "\"ruecken_bild_vorher\":\"$alt\""),
-            ).jsonObject
-        }
+        val summen = listOf("4".repeat(64), "5".repeat(64))
+        summen.forEach { u.server.bilder[it] = byteArrayOf(1) }
+        val umgestellt = Umstellbeispiel.meldung(Umstellbeispiel.UNKLAR)
+            .getValue("daten").jsonObject.getValue("umgestellt").jsonObject
+        val eigene = mapOf(
+            "ruecken_bild_vorher" to JsonPrimitive(summen[0]),
+            "ruecken_bild_nachher" to JsonPrimitive(summen[1]),
+        )
+        u.server.rueckmeldungen +=
+            Umstellbeispiel.meldung(Umstellbeispiel.UNKLAR, "umgestellt" to JsonObject(umgestellt + eigene))
         u.laufe()
-        assertTrue(u.dateien.vomServer(alt, "klein").exists())
+        for (summe in summen) assertTrue(summe, u.dateien.vomServer(summe, "klein").exists())
     }
 
     @Test
@@ -106,6 +110,24 @@ class UmstellungTest {
         assertEquals(
             JsonPrimitive(Umstellbeispiel.UMSTELLUNG_UNKLAR), gesendet.getValue("daten").jsonObject["umstellung"],
         )
+        // Gesendet, aber noch nicht gerechnet: Am Handy gilt es weiter.
+        assertEquals(Zustand.GESENDET, ereignisse().single().zustand)
+        val danach = buecher().getValue(Umstellbeispiel.UNKLAR)
+        assertNull(danach.umgestellt)
+        assertEquals(von, danach.standort)
+        assertTrue(danach.getrennt)
+    }
+
+    /** Regel 13: Der Hinweis entfällt nur mit Standort, Freigabe, Trennen oder Zurückstellen. */
+    @Test
+    fun korrekturUndBestaetigteAusgabeLassenDenHinweisStehen() {
+        hole()
+        gib(Eingabe.AngabeKorrigiert(Umstellbeispiel.UNKLAR, "titel", JsonPrimitive("Ein anderer Titel")))
+        gib(Eingabe.AusgabeBestaetigt(Umstellbeispiel.UNKLAR, Umstellbeispiel.KANDIDAT))
+        val buch = buecher().getValue(Umstellbeispiel.UNKLAR)
+        assertEquals("Ein anderer Titel", buch.titel)
+        assertTrue(buch.bestaetigt)
+        assertNotNull(buch.umgestellt)
     }
 
     @Test
