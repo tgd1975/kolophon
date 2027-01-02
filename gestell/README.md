@@ -4,6 +4,8 @@ Ein umgedrehter Karton als Gestell für die Logitech StreamCam, um ISBN und Stri
 unten durch ein Fenster, das Buch liegt mit der Rückseite nach unten darauf und lässt sich frei verschieben. So bleibt der
 Abstand immer 120 mm, und die Schärfe muss nur einmal eingestellt werden. Im Bild sind 160 × 80 mm vom Buch.
 
+![Fertiger Scan-Karton mit leuchtendem Fenster, vorne die Gegenstreifen und das Drehpoti](../docs/bilder/scan-karton/karton-gebaut.webp)
+
 Alles zusammen zum Ausdrucken: [scan-karton.pdf](scan-karton.pdf)
 
 ![Schnitte und Maße zum Anzeichnen](karton.svg)
@@ -66,6 +68,12 @@ Kante am offenen Rand, an der die Laschen umklappen.
    (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Passt es, unten
    zuklappen. Die Helligkeit stellst du außen am Drehpoti ein.
 
+Von oben durchs Fenster sieht es dann so aus, unten die Kamera im Köcher, oben die Leuchtleiste an der Vorderwand:
+
+![Blick durchs Fenster auf Kamera und eingeschaltete Leuchtleiste](../docs/bilder/scan-karton/blick-durchs-fenster.webp)
+
+Fotos der eingebauten Teile stehen in [TEILE.md](TEILE.md), die der Leuchtleiste in [licht/LOETEN.md](licht/LOETEN.md#fertig).
+
 ## Warum so
 
 - **Kein Anschlag:** Die ISBN steht an vielen verschiedenen Stellen, das Buch muss frei beweglich sein.
@@ -92,3 +100,6 @@ hineinkommen, die kein Hook erkennt.
 `gestell/licht/` `edakit check`, `edakit sim` und `edakit perfboard` zum Prüfen ausführen, dann `edakit schematic draw` und
 `platine.py --schaltplan` für den Schaltplan. Nach jeder Änderung an Texten oder Bildern `pdf.py` noch einmal laufen lassen,
 es braucht Google Chrome.
+
+Die Fotos liegen in `docs/bilder/scan-karton/`, weil `.gitignore` Fotos nur dort zulässt. Neue vorher ansehen und zuschneiden:
+Paketaufkleber, Bildschirme und der Raum dahinter gehören nicht ins Repository. Metadaten entfernen.

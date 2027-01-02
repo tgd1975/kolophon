@@ -1,6 +1,6 @@
 # Die Druckteile
 
-Neun Teile, sieben verschiedene. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
+Neun Teile, sieben verschiedene. Die Zeichnungen entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
 der [Anleitung](README.md#bauen).
 
 | Nr. | Teil | Stück | Platte | Größe in mm |
@@ -19,6 +19,10 @@ der [Anleitung](README.md#bauen).
 
 Zwischen Köcher (1) und Gegenstreifen (2) liegt die Kartonwand, sie ist hier weggelassen. Vier Schrauben M3 × 20 gehen von
 innen durch: in jedem Langloch zwei, eine je Gegenstreifen. Die Kamera (K) steht mit der Linse nach oben im Köcher.
+
+Eingebaut, von der offenen Seite des Köchers gesehen:
+
+![Foto: Köcher an der Kamerawand](../docs/bilder/scan-karton/koecher-eingebaut.webp)
 
 ### 1 – Köcher
 
@@ -60,6 +64,14 @@ Von außen:
 
 ![Lichthalter zusammengebaut, von außen](teile/halter-gesamt-aussen.svg)
 
+Im Karton, mit angestecktem USB-Kabel und dem Drehpoti links:
+
+![Foto: Lichthalter mit Leuchtleiste und Drehpoti an der Vorderwand, von innen](../docs/bilder/scan-karton/licht-eingebaut.webp)
+
+Dieselbe Wand von außen:
+
+![Foto: zwei Gegenstreifen und die Achse des Drehpotis, von außen](../docs/bilder/scan-karton/gegenstreifen-poti.webp)
+
 ### 4 – Lichthalter
 
 ![Lichthalter](teile/halter.svg)
@@ -82,7 +94,7 @@ Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) z
 
 Auseinandergezogen und schräg von der Seite gesehen: links ist das Innere des Kartons, rechts außen. Das Poti (R) wird mit seiner Mutter (M) an der inneren Scheibe (6)
 festgeschraubt und mit ihr von innen an die Pappe (K) geklebt. Die Mutter verschwindet dabei im Loch der Pappe. Die äußere
-Scheibe (7) deckt das Loch ab.
+Scheibe (7) deckt das Loch ab. Der Karton auf den Fotos ist noch ohne die beiden Scheiben gebaut.
 
 ### 6 – Innere Scheibe
 
