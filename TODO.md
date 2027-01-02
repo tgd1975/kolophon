@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-51
+Nächste Kennung: TD-64
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -11,6 +11,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
 - [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
+- [ ] TD-63 - **Anfragen je Minute bei Mistral erhöhen:** im Admin-Bereich von Mistral unter API › Rate limits nachsehen, ob sich die Grenze des Schlüssels anheben lässt – erlaubt sind derzeit 18 Anfragen je Minute, ein Lauf könnte rund 30 brauchen. Ohne das geht alles, nur langsamer. *(Auswertung der Scans)*
 
 ## Phase 1 (lokal)
 
@@ -22,6 +23,16 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
 - [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
+- [ ] TD-53 - **Angeschnittene Nachbarböden am Fotorand nicht als Bücher anlegen** – [#98](https://github.com/tgd1975/kolophon/issues/98).
+- [ ] TD-54 - **Schräg stehende Bücher:** das Foto vor der Frage gerade drehen, ein erfundenes Raster erkennen – [#99](https://github.com/tgd1975/kolophon/issues/99).
+- [ ] TD-55 - **Jeden Buchrücken zweimal lesen:** Abweichungen kommen zur Prüfung – [#100](https://github.com/tgd1975/kolophon/issues/100).
+- [ ] TD-56 - **Steht das Werk fest und nur die Ausgabe ist offen, die gemeinsamen Angaben übernehmen** – [#101](https://github.com/tgd1975/kolophon/issues/101).
+- [ ] TD-57 - **Gewählte Ausgabe bis zum Scan als „wahrscheinlich“ zeigen** – [#102](https://github.com/tgd1975/kolophon/issues/102).
+- [ ] TD-58 - **Serien-Scan: Scan über die Reihenfolge im Regal zuordnen** – [#103](https://github.com/tgd1975/kolophon/issues/103).
+- [ ] TD-59 - **Serien-Scan: Texterkennung mit OpenVINO:** schneller und mit Rückfall – [#104](https://github.com/tgd1975/kolophon/issues/104).
+- [ ] TD-60 - **Serien-Scan: Ziffern neben einem unlesbaren Strichcode lesen:** Fehlbilder nur am eigenen Rechner aufheben – [#105](https://github.com/tgd1975/kolophon/issues/105).
+- [ ] TD-61 - **Serien-Scan im Karton: Schärfe einmal einstellen, dann fest lassen** – [#106](https://github.com/tgd1975/kolophon/issues/106).
+- [ ] TD-62 - **Scan-Karton: kein Schatten der Fensterkante auf dem Strichcode** – [#107](https://github.com/tgd1975/kolophon/issues/107).
 
 ## Betrieb ohne Chat
 
@@ -30,6 +41,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
 - [x] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen:** die Suche nimmt das Jahr, sonst den Verlag, K10plus ist dazugekommen, und was nichts Gelesenes unterscheidet, entscheidet ein Mensch – [#71](https://github.com/tgd1975/kolophon/issues/71). [2027-01-02]
 - [x] TD-43 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
 - [x] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen:** Regale von Hand anlegen, Fach antippen, mehrere Sammlungen, ein Befehl startet alles – [#69](https://github.com/tgd1975/kolophon/issues/69). [2027-01-02]

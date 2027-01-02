@@ -153,12 +153,21 @@ passt er nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Aufrufe, die n
 
 **Gleichzeitig:** Bis zu `gleichzeitige_aufrufe` (`config/ki.toml`) laufen zugleich, 1 heißt einer nach dem anderen.
 Nebenher läuft nur der Aufruf selbst; ausgewertet und gespeichert wird in fester Reihenfolge, das Ergebnis ist dasselbe
-wie nacheinander. Mit einem Tageslimit kann sich nur verschieben, welche Frage noch am selben Tag drankommt, und nach
-einem Ausfall kann eine gedrehte Lesung erst im nächsten Lauf folgen: Sie kommt nach denen dran, die schon laufen. Der
-erste Aufruf einer Aufgabe mit neuem Modell oder Prompt geht allein hinaus, bis es eine brauchbare Antwort gibt. Einzeln
-gefragt wird weiter bei Scans am Regal. Nach einem Ausfall, auch HTTP 402 und 429, beginnt kein Aufruf mehr; was noch
-läuft, wird abgewartet und gespeichert. Nur Strg+C wartet nicht: Dann gehen die Antworten verloren, die noch ausstehen,
-höchstens so viele, wie gleichzeitig laufen, und der nächste Lauf fragt und bezahlt sie noch einmal. Kommt HTTP 429 öfter, weniger gleichzeitig einstellen.
+wie nacheinander. Eine langsame Antwort hält die übrigen nicht auf: Viermal so viele Fragen, wie zugleich laufen, sind
+immer vorbereitet und rücken nach, sobald ein Platz frei wird. Mit einem Tageslimit kann sich nur verschieben, welche
+Frage noch am selben Tag drankommt, und nach einem Ausfall kann eine gedrehte Lesung erst im nächsten Lauf folgen: Sie
+kommt nach denen dran, die schon vorbereitet sind. Der erste Aufruf einer Aufgabe mit neuem Modell oder Prompt geht
+allein hinaus, bis es eine brauchbare Antwort gibt. Einzeln gefragt wird weiter bei Scans am Regal.
+
+**Zu viele Anfragen (HTTP 429):** Wie viele je Minute der Anbieter annimmt, hängt vom Schlüssel ab. Sind es zu viele,
+warten alle Aufrufe gemeinsam und fragen noch einmal, höchstens `zu_viele_anfragen_geduld_sekunden` lang. Mehr Aufrufe
+zugleich machen einen Lauf dann nicht schneller, das kann nur eine höhere Grenze beim Anbieter.
+
+**Ausfall und Abbruch:** Nach einem Ausfall, auch HTTP 402, beginnt kein Aufruf mehr; was noch läuft, wird abgewartet und
+gespeichert. Nur Strg+C wartet nicht: Dann gehen die Antworten verloren, die noch ausstehen, höchstens so viele, wie
+gleichzeitig laufen. Fällt der Strom aus, fehlen auch die fertigen hinter einer langsamen und die letzten noch nicht
+geschriebenen, mit 8 Aufrufen zugleich höchstens 41. Der nächste Lauf fragt und bezahlt sie noch einmal, je Buchrücken
+rund 0,4 Cent.
 
 Mistral Large 4 denkt vor jeder Antwort nach, abschalten lässt sich das nicht. Wie lange (`nachdenken`: `low`, `medium`
 oder `high`), steht mit der Version beim Prompt in `prompts/`. Das Nachdenken zählt als Ausgabe und braucht mehr Token
