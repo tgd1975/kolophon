@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from .titelteile import (
-    BANDANGABE, ORDNUNG, ORDNUNGSWOERTER, RAND, ROEMISCH, ROEMISCHE_ZIFFERN, geordnet, zerlegt,
+    BANDANGABE, ORDNUNG, RAND, ROEMISCH, ROEMISCHE_ZIFFERN, geordnet, ordnungszahl, zerlegt,
 )
 from .vergleich import vergleichsform
 
@@ -31,9 +31,9 @@ _MITTEN = re.compile(rf"\. (?:(?P<zahl>\d{{1,3}})|(?P<wort>{ROEMISCH.upper()})),
 
 def _zahl(wort: str) -> int | None:
     """Eine römische Zahl oder ein Ordnungswort."""
-    wort = wort.casefold()
-    if (nummer := ORDNUNGSWOERTER.get(re.sub(r"e[rsnm]?$", "", wort))) is not None:
+    if (nummer := ordnungszahl(wort)) is not None:
         return nummer
+    wort = wort.casefold()
     # Ohne Beachtung der Schreibweise passt auch „ı“ auf „i“
     if not set(wort) <= ROEMISCHE_ZIFFERN.keys():
         return None

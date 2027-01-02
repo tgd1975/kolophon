@@ -62,11 +62,6 @@ def test_eine_auflage_ohne_passende_ausgabe_schliesst_keine_aus():
     assert passende({"auflage": "5. Auflage"}, ausgaben) == (0, 1)
 
 
-def test_die_seitenzahl_entscheidet_zuletzt():
-    ausgaben = [_a("Suhrkamp", seiten=203), _a("Suhrkamp", seiten=288), _a("Erfunden", seiten=288)]
-    assert passende({"verlag": "Suhrkamp", "seiten": 288}, ausgaben) == (1,)
-
-
 def test_ohne_gelesenes_bleiben_alle():
     assert passende({}, [_a("A"), _a("B")]) == (0, 1)
     assert passende({"verlag": "A"}, []) == ()
@@ -77,6 +72,8 @@ def test_ohne_gelesenes_bleiben_alle():
     ("1. Aufl. [dieser Ausg.]", 1), ("Erste Auflage", 1), ("87. Auflage", 87),
     ("1. - 8. Tsd.", None), ("Sonderausgabe", None), ("47., neu durchgesehene Auflage, 65. Auflage", None),
     (None, None),
+    # Ohne Beachtung der Schreibweise passen auch „ı“ und „İ“ auf „i“: kein Ordnungswort, kein Absturz
+    ("Drıtte Auflage", None), ("Vİerte Auflage", None), ("Drıtte Auflage, 4. Auflage", 4),
 ])
 def test_auflagennummer(text, nummer):
     assert auflagennummer(text) == nummer
@@ -136,26 +133,23 @@ def test_auch_die_gelesenen_tausender_unterscheiden():
     assert gleichwertige(GELESEN | {"auflage": "6. - 8. Tsd."}, ausgaben, 1) == ()
 
 
-def test_die_seitenzahl_unterscheidet():
-    ausgaben = [_e(seiten=200), _e(auflage="2. Aufl.", seiten=300)]
-    assert gleichwertige(GELESEN | {"seiten": 300}, ausgaben, 1) == ()
-
-
 @pytest.mark.parametrize("zweite", [
     _e(),
     # Zwei Kataloge schreiben dieselben Angaben verschieden
     _e(titel="Nebel", verlag="Beispiel-Verlag", auflage=None, reihe=None),
     _e(verlag="Anderer", erscheinungsjahr=1990, auflage="7. Aufl.", isbn="9783000000010"),
-], ids=["zweimal", "zwei-kataloge", "gleiche-isbn"])
+    _e(erscheinungsjahr=None),
+    _e(auflage="[1. Aufl.]"),
+], ids=["zweimal", "zwei-kataloge", "gleiche-isbn", "ohne-jahr", "erste-auflage"])
 def test_dieselbe_ausgabe_zweimal_ist_kein_widerspruch(zweite):
     erste = _e(isbn="9783000000010") if zweite["isbn"] else _e()
     assert gleichwertige(GELESEN, [erste, zweite], 0) == ()
 
 
 @pytest.mark.parametrize("zweite", [
-    _e(auflage="5. Aufl."), _e(erscheinungsjahr=None), _e(verlag=None), _e(reihe="Taschenbuch"),
-    _e(seiten=300), _e(isbn="9783000000027"),
-], ids=["auflage", "ohne-jahr", "ohne-verlag", "reihe", "seiten", "andere-isbn"])
+    _e(auflage="5. Aufl."), _e(erscheinungsjahr=1972), _e(verlag=None), _e(reihe="Taschenbuch"),
+    _e(seiten=300), _e(isbn="9783000000027"), _e(auflage="1. - 5. Tsd."),
+], ids=["auflage", "anderes-jahr", "ohne-verlag", "reihe", "seiten", "andere-isbn", "tausender"])
 def test_unterschiedliche_angaben_sind_eine_andere_ausgabe(zweite):
     erste = _e(reihe="Bibliothek", seiten=200, isbn="9783000000010")
     gelesen = {"titel": "Der Nebel"}
@@ -176,3 +170,38 @@ def test_was_gelesen_ist_unterscheidet(zweite, gelesen):
 def test_ohne_gelesenen_verlag_sind_zwei_verlage_gleichwertig():
     ausgaben = [_e(), _e(verlag="Anderer", erscheinungsjahr=1990)]
     assert gleichwertige({"titel": "Der Nebel", "autor": "Erfunden"}, ausgaben, 0) == (1,)
+
+
+@pytest.mark.parametrize("kurz, lang", [("dtv", "Dt. Taschenbuch-Verl."), ("Dt. Taschenbuch-Verl.", "dtv")])
+def test_ein_kuerzel_ist_derselbe_verlag(kurz, lang):
+    assert gleichwertige({"titel": "Der Nebel"}, [_e(verlag=kurz), _e(verlag=lang)], 0) == ()
+
+
+def test_ohne_jahr_passt_zu_zwei_jahren_macht_sie_aber_nicht_gleich():
+    ausgaben = [_e(erscheinungsjahr=None), _e(erscheinungsjahr=1958), _e(erscheinungsjahr=1972)]
+    assert gleichwertige({"titel": "Der Nebel"}, ausgaben, 0) == (1, 2)
+
+
+# Punkt E
+def test_reihe_band_und_untertitel_zaehlen_ohne_beachtung_der_schreibweise():
+    erste = _e(reihe="Die Bibliothek", band="Bd. 7", untertitel=["Ein Roman"])
+    zweite = _e(reihe="die BIBLIOTHEK.", band="bd 7", untertitel=["ein Roman :"])
+    assert gleichwertige({"titel": "Der Nebel"}, [erste, zweite], 0) == ()
+
+
+# Punkt B: eine Liste, höher passt besser
+@pytest.mark.parametrize("gelesen, ausgaben", [
+    ({"jahr": 1958}, [_e(erscheinungsjahr=1985), _e()]),
+    ({"autor": "Erfunden"}, [_e(autoren=["Anders, Anton"]), _e()]),
+    ({"sprache": "de"}, [_e(sprache="en"), _e(sprache="de")]),
+    ({"sprache": "de"}, [_e(sprache="en"), _e()]),
+    ({"titel": "Der Nebel Band 1"}, [_e(bandzaehlung=["2"]), _e(bandzaehlung=["1"])]),
+], ids=["jahr", "autor", "sprache", "sprache-fehlt", "band"])
+def test_jedes_gelesene_merkmal_filtert(gelesen, ausgaben):
+    assert passende(gelesen, ausgaben) == (1,)
+
+
+@pytest.mark.parametrize("gelesen", [{"jahr": 1900}, {"sprache": "fr"}, {"autor": "Niemand"}],
+                         ids=["jahr", "sprache", "autor"])
+def test_ein_merkmal_das_auf_keine_passt_schliesst_keine_aus(gelesen):
+    assert passende(gelesen, [_e(sprache="en"), _e(sprache="de")]) == (0, 1)

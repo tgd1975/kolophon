@@ -1,19 +1,21 @@
-"""Welche von mehreren Ausgaben zum Gelesenen passen: zuerst nach dem Verlag, dann Auflage, dann Seiten.
+"""Welche von mehreren Ausgaben zum Gelesenen passen: zuerst Autor, Sprache und Band, dann Verlag,
+Auflage und Erscheinungsjahr.
 
+Jedes Merkmal ist eine Funktion in `_MERKMALE`; je höher ihr Rang, desto besser passt die Ausgabe.
 Ein Merkmal, das auf keine Ausgabe passt, schließt keine aus: Am Rücken steht oft eine Reihe oder
-Marke statt des Verlags, und gelesen wird nicht fehlerfrei. Ein weiteres Merkmal ist eine weitere
-Funktion in `_MERKMALE`.
+Marke statt des Verlags, und gelesen wird nicht fehlerfrei.
 
-Gleichwertig sind zwei Ausgaben, die nichts am Buch Gelesene unterscheidet: Dann wählt niemand
-zwischen ihnen, sondern ein Mensch wird gefragt.
+Bleiben danach verschiedene Ausgaben mit demselben Titel übrig, wählt niemand zwischen ihnen,
+sondern ein Mensch wird gefragt (`gleichwertige`).
 """
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
+from itertools import combinations
 
 from .bandvergleich import anderer_band
-from .suchfassungen import nachname, titel_bereinigt
-from .titelteile import ORDNUNG, ORDNUNGSWOERTER
+from .suchfassungen import nennt_autor, titelform
+from .titelteile import ORDNUNG, ordnungszahl
 from .vergleich import vergleichsform
 
 
@@ -90,10 +92,8 @@ def auflagennummer(auflage: str | None) -> int | None:
     """Die eine Auflage, die ein Text nennt. Tausender zählen nicht; zwei verschiedene: None."""
     nummern = set()
     for treffer in _AUFLAGE.finditer(auflage or ""):
-        if treffer["zahl"]:
-            nummern.add(int(treffer["zahl"]))
-        else:
-            nummern.add(ORDNUNGSWOERTER[re.sub(r"e[rsnm]?$", "", treffer["wort"].casefold())])
+        nummern.add(int(treffer["zahl"]) if treffer["zahl"] else ordnungszahl(treffer["wort"]))
+    nummern.discard(None)
     return nummern.pop() if len(nummern) == 1 else None
 
 
@@ -110,15 +110,34 @@ def _rang_verlag(gelesen: Mapping, ausgabe: Mapping) -> int:
 
 
 def _rang_auflage(gelesen: Mapping, ausgabe: Mapping) -> int:
+    """2: die Auflage wörtlich wie gelesen („6.-8. Tsd.“ nennt keine Nummer). 1: dieselbe Nummer."""
+    auflage = vergleichsform(gelesen.get("auflage") or "")
+    if auflage and auflage == vergleichsform(ausgabe.get("auflage") or ""):
+        return 2
     nummer = auflagennummer(gelesen.get("auflage"))
     return int(nummer is not None and nummer == auflagennummer(ausgabe.get("auflage")))
 
 
-def _rang_seiten(gelesen: Mapping, ausgabe: Mapping) -> int:
-    return int(gelesen.get("seiten") is not None and gelesen.get("seiten") == ausgabe.get("seiten"))
+def _rang_jahr(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(gelesen.get("jahr") is not None and gelesen["jahr"] == ausgabe.get("erscheinungsjahr"))
 
 
-_MERKMALE = (_rang_verlag, _rang_auflage, _rang_seiten)
+def _rang_autor(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(nennt_autor(gelesen.get("autor"), ausgabe.get("autoren") or ()))
+
+
+def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
+    """0 nur bei einer genannten anderen Sprache; eine fehlende spricht nicht gegen die Ausgabe."""
+    genannt = gelesen.get("sprache"), ausgabe.get("sprache")
+    return int(not all(genannt) or genannt[0] == genannt[1])
+
+
+def _rang_band(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(not anderer_band(gelesen.get("titel"), ausgabe))
+
+
+# Der Reihe nach: erst, was auf ein anderes Buch deutet, dann, was die Ausgabe unterscheidet
+_MERKMALE = (_rang_autor, _rang_sprache, _rang_band, _rang_verlag, _rang_auflage, _rang_jahr)
 
 
 def verlag_passt(verlag: str | None, ausgabe: Mapping) -> bool:
@@ -129,8 +148,8 @@ def verlag_passt(verlag: str | None, ausgabe: Mapping) -> bool:
 def passende(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[int, ...]:
     """Die Plätze der Ausgaben, die nach dem Gelesenen in Frage bleiben.
 
-    `gelesen` und jede Ausgabe nennen, was sie haben, unter `verlag`, `auflage` und `seiten`, eine
-    Ausgabe auch ihre `reihe`.
+    `gelesen` nennt, was es hat, unter `titel`, `autor`, `sprache`, `verlag`, `auflage` und `jahr`,
+    eine Ausgabe ihre Angaben wie der Katalog, dazu was `bandvergleich` braucht.
     """
     uebrig = list(range(len(ausgaben)))
     for rang in _MERKMALE:
@@ -140,68 +159,42 @@ def passende(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[int, ...]:
     return tuple(uebrig)
 
 
-def _rang_jahr(gelesen: Mapping, ausgabe: Mapping) -> int:
-    return int(gelesen.get("jahr") is not None and gelesen["jahr"] == ausgabe.get("erscheinungsjahr"))
-
-
-def _rang_autor(gelesen: Mapping, ausgabe: Mapping) -> int:
-    name = set(vergleichsform(nachname(gelesen.get("autor")) or "").split())
-    return int(bool(name) and any(name <= set(vergleichsform(a).split()) for a in ausgabe.get("autoren") or ()))
-
-
-def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
-    """Nur eine genannte andere Sprache spricht gegen eine Ausgabe, eine fehlende nicht."""
-    genannt = gelesen.get("sprache"), ausgabe.get("sprache")
-    return int(all(genannt) and genannt[0] != genannt[1])
-
-
-def _rang_wortlaut(gelesen: Mapping, ausgabe: Mapping) -> int:
-    """Die Auflage wörtlich wie gelesen: „6.-8. Tsd.“ nennt keine Auflagennummer."""
-    auflage = vergleichsform(gelesen.get("auflage") or "")
-    return int(bool(auflage) and auflage == vergleichsform(ausgabe.get("auflage") or ""))
-
-
-def _rang_band(gelesen: Mapping, ausgabe: Mapping) -> int:
-    return int(anderer_band(gelesen.get("titel"), ausgabe))
-
-
-# Was am Buch gelesen sein kann und zwei Ausgaben unterscheidet
-_GELESENES = (*_MERKMALE, _rang_wortlaut, _rang_jahr, _rang_autor, _rang_sprache, _rang_band)
-
-
-def _titelform(ausgabe: Mapping) -> str:
-    return vergleichsform(titel_bereinigt(ausgabe.get("titel")) or "", "de").replace(" ", "")
-
-
-def _auflage(ausgabe: Mapping) -> int | str:
-    return auflagennummer(ausgabe.get("auflage")) or vergleichsform(ausgabe.get("auflage") or "")
+def _form(wert) -> str:
+    return vergleichsform(" ".join(wert) if isinstance(wert, (list, tuple)) else str(wert))
 
 
 # Fehlt eine dieser Angaben auf einer Seite, widersprechen sich zwei Sätze darin nicht
-_NUR_WENN_BEIDE = ("reihe", "band", "seiten", "bandzaehlung", "teiltitel", "untertitel")
+_NUR_WENN_BEIDE = ("erscheinungsjahr", "reihe", "band", "seiten", "bandzaehlung", "teiltitel", "untertitel")
+
+
+def _derselbe_verlag(a: str | None, b: str | None) -> bool:
+    return _worte(a) == _worte(b) or _ist_kuerzel(a, b) or _ist_kuerzel(b, a)
+
+
+def _vertraegliche_auflagen(a: str | None, b: str | None) -> bool:
+    if a and b:
+        return (auflagennummer(a) or _form(a)) == (auflagennummer(b) or _form(b))
+    # Die erste Auflage nennt oft niemand
+    return not (a or b) or auflagennummer(a or b) == 1
 
 
 def _dieselbe_ausgabe(a: Mapping, b: Mapping) -> bool:
-    """Gleiche ISBN, oder ohne zwei ISBN dieselben Angaben, auch aus zwei Katalogen."""
+    """Gleiche ISBN, oder ohne zwei ISBN Angaben, die sich nicht widersprechen, auch aus zwei Katalogen."""
     if a.get("isbn") and b.get("isbn"):
         return a["isbn"] == b["isbn"]
-    return (_worte(a.get("verlag")) == _worte(b.get("verlag"))
-            and a.get("erscheinungsjahr") == b.get("erscheinungsjahr")
-            and _auflage(a) == _auflage(b)
-            and all(a[n] == b[n] for n in _NUR_WENN_BEIDE if a.get(n) and b.get(n)))
+    return (_derselbe_verlag(a.get("verlag"), b.get("verlag"))
+            and _vertraegliche_auflagen(a.get("auflage"), b.get("auflage"))
+            and all(_form(a[n]) == _form(b[n]) for n in _NUR_WENN_BEIDE if a.get(n) and b.get(n)))
 
 
 def gleichwertige(gelesen: Mapping, ausgaben: Sequence[Mapping], gewaehlt: int) -> tuple[int, ...]:
-    """Die Plätze anderer Ausgaben, die nichts Gelesenes von der gewählten unterscheidet.
+    """Die Plätze der Ausgaben, die neben der gewählten nach `passende` übrig sind und denselben Titel
+    nennen. Leer, wenn sie mit der gewählten alle dieselbe Ausgabe sind.
 
-    `gelesen` nennt, was es hat, unter `titel`, `autor`, `verlag`, `jahr`, `auflage`, `seiten` und
-    `sprache`, eine Ausgabe ihre Angaben wie in `passende` und `bandvergleich`. Ausgaben mit
-    anderem Titel unterscheidet schon der Titel.
+    Ausgaben mit anderem Titel unterscheidet schon der Titel.
     """
-    wahl = ausgaben[gewaehlt]
-    titel, raenge = _titelform(wahl), [rang(gelesen, wahl) for rang in _GELESENES]
-    return tuple(
-        i for i, andere in enumerate(ausgaben)
-        if i != gewaehlt and _titelform(andere) == titel
-        and [rang(gelesen, andere) for rang in _GELESENES] == raenge
-        and not _dieselbe_ausgabe(wahl, andere))
+    titel = titelform(ausgaben[gewaehlt].get("titel"))
+    uebrig = tuple(i for i in passende(gelesen, ausgaben)
+                   if i != gewaehlt and titelform(ausgaben[i].get("titel")) == titel)
+    alle = [ausgaben[i] for i in (gewaehlt, *uebrig)]
+    return () if all(_dieselbe_ausgabe(a, b) for a, b in combinations(alle, 2)) else uebrig
