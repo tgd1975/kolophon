@@ -622,7 +622,7 @@ def test_ohne_antwort_fragt_das_naechste_mal_wieder(welt):
 
 def test_ueber_die_seite(aufbau):
     seite = aufbau.seite()
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(EAN)))
     m = warte(lambda: seite.get("/api/stand").json()["meldungen"], 60)[-1]
     assert (m["ton"], m["heft"]) == ("ohne", "ISSN 1234-5679")
@@ -644,7 +644,7 @@ def test_die_kamera_nimmt_das_heft_zurueck_wenn_die_isbn_doch_noch_kommt(tmp_pat
     zeilen = [TEXT_ISSN]
     aufbau.betrieb._ocr = lambda bild: Texterkennung(list(zeilen))(bild)
     try:
-        aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None})
+        aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
         warte(aufbau.schlange.hefte, 60)
         zeilen[:] = [TEXT]
         warte(lambda: not aufbau.schlange.hefte(), 60)

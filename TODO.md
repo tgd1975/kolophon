@@ -14,7 +14,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Phase 1 (lokal)
 
 - [ ] TD-42 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
-- [ ] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen** – [#69](https://github.com/tgd1975/kolophon/issues/69).
 - [ ] TD-36 - **Regalplan aus Fotos vorschlagen und berichtigen** – [#70](https://github.com/tgd1975/kolophon/issues/70).
 - [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
 - [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
@@ -26,6 +25,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen:** Regale von Hand anlegen, Fach antippen, mehrere Sammlungen, ein Befehl startet alles – [#69](https://github.com/tgd1975/kolophon/issues/69). [2027-01-02]
 - [x] TD-44 - **Vertrag: umgestellt statt doppelt:** ein Buch an einem anderen Platz derselben Wohnung gilt als umgestellt, mit Hinweis, Frage und „Doch zwei Bücher“ – [#75](https://github.com/tgd1975/kolophon/issues/75). [2027-01-02]
 - [x] TD-41 - **Abgeschnittene Bücher am Bildrand zählen nicht mehr doppelt:** sie gehen in dem Buch auf, das ein anderes Foto derselben Aufnahme ganz zeigt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
 - [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählten doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]

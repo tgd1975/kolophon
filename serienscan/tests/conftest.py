@@ -22,6 +22,12 @@ def kein_netz(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", zu)
 
 
+@pytest.fixture(autouse=True)
+def ohne_echten_schluessel(monkeypatch):
+    """Kein Test sieht den Geräteschlüssel aus der Umgebung dessen, der ihn startet."""
+    monkeypatch.delenv("KOLOPHON_GERAETESCHLUESSEL", raising=False)
+
+
 @pytest.fixture(scope="session")
 def konfig():
     with (WURZEL / "config" / "serienscan.toml").open("rb") as datei:
