@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import cv2
 import uvicorn
 
-from . import alles, einstellungen, kamera
+from . import alles, ausgabe, einstellungen, kamera
 from .betrieb import Kamerabetrieb
 from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
@@ -62,6 +62,8 @@ def _nebenher(sammlungen: Sammlungen, pause: float, ende: threading.Event) -> No
 
 
 def _geordnet_beenden(nummer, rahmen) -> None:
+    for weiteres in (signal.SIGTERM, signal.SIGHUP):  # Das Aufräumen läuft zu Ende
+        signal.signal(weiteres, signal.SIG_IGN)
     raise SystemExit(0)
 
 
@@ -156,9 +158,12 @@ def _scanne(args, konfig: dict, server: list[Server], dateien: list[Path], steck
     signal.signal(signal.SIGTERM, _geordnet_beenden)
     try:
         # Kein Zugriffsprotokoll: Es enthielte den Zufallswert
-        uvicorn.Server(uvicorn.Config(
+        seite = uvicorn.Server(uvicorn.Config(
             app, access_log=False, server_header=False, proxy_headers=False, log_level="warning",
-            timeout_graceful_shutdown=2)).run(sockets=[stecker])
+            timeout_graceful_shutdown=2))
+        if signal.getsignal(signal.SIGHUP) is _geordnet_beenden:  # mit --alles: nicht mitten heraus
+            signal.signal(signal.SIGHUP, lambda *_: setattr(seite, "should_exit", True))
+        seite.run(sockets=[stecker])
     except KeyboardInterrupt:
         pass
     finally:
@@ -171,7 +176,11 @@ def _scanne(args, konfig: dict, server: list[Server], dateien: list[Path], steck
 
 
 def main(argumente: list[str] | None = None) -> int:
-    args = parser().parse_args(argumente)
+    with ausgabe.nachsichtig():
+        return _befehl(parser().parse_args(argumente))
+
+
+def _befehl(args) -> int:
     if args.liste:
         for nummer, name in kamera.kameras():
             print(nummer, name)

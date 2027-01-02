@@ -4,6 +4,7 @@ Beendet wird nur, was hier gestartet wurde. Was schon läuft, von Hand oder als 
 Dauerbetriebs (betrieb/), wird nur benützt. Umgebung und Server werden über ihre Befehle bedient,
 nicht eingebunden: Mit dem Server spricht der Serien-Scan weiter nur über den Vertrag.
 """
+import contextlib
 import os
 import re
 import signal
@@ -62,6 +63,11 @@ class Dienste:
         self._gruppe, self._schlafe, self._uhr, self._melde = gruppe, schlafe, uhr, melde
         self._server = None  # nur der hier gestartete
         self._eigene_umgebung = False
+
+    def _sage(self, text: str) -> None:
+        """Eine Meldung, die nicht mehr hinausgeht, hält nichts auf."""
+        with contextlib.suppress(OSError):
+            self._melde(text)
 
     def _lokal(self, befehl: str, **kw):
         return self._lauf([*_LOKAL, befehl, "--umgebung", self._umgebung], cwd=WURZEL,
@@ -138,14 +144,14 @@ class Dienste:
     def beende(self) -> None:
         """Nur das hier Gestartete: zuerst der Server, dann die Umgebung."""
         if self._server:
-            self._melde("Beende den Server …")
+            self._sage("Beende den Server …")
             self._beende_server()
         if not self._eigene_umgebung:
             return
         self._eigene_umgebung = False
         if self._lauscht(self._port):
-            self._melde(f"An Port {self._port} läuft inzwischen ein anderer Server: Die Umgebung bleibt.")
+            self._sage(f"An Port {self._port} läuft inzwischen ein anderer Server: Die Umgebung bleibt.")
             return
-        self._melde("Beende die Umgebung …")
+        self._sage("Beende die Umgebung …")
         stop = self._lokal("stop", capture_output=True, text=True)
-        self._melde((stop.stdout + stop.stderr).strip())
+        self._sage((stop.stdout + stop.stderr).strip())

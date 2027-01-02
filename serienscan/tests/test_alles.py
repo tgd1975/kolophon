@@ -87,8 +87,7 @@ def ganz(rechner, tmp_path):
         dienste.beende()
 
 
-def test_alles_steht_still_alles_wird_gestartet_und_beendet(tmp_path, monkeypatch):
-    monkeypatch.delenv("KOLOPHON_GERAETESCHLUESSEL", raising=False)
+def test_alles_steht_still_alles_wird_gestartet_und_beendet(tmp_path):
     rechner = Rechner()
     ganz(rechner, tmp_path)
     assert rechner.befehle == ["status", "start", "server", "stop"]
@@ -148,6 +147,20 @@ def test_ein_halber_start_wird_aufgeraeumt(tmp_path):
     with pytest.raises(alles.StartFehler):
         ganz(rechner, tmp_path)
     assert rechner.befehle == ["status", "start", "stop"]
+
+
+def test_eine_ausgabe_die_wirft_haelt_das_aufraeumen_nicht_auf(tmp_path):
+    """Nach dem Schließen des Terminals wirft jede Ausgabe."""
+    rechner = Rechner()
+    dienste = rechner.dienste_(tmp_path)
+    dienste.starte()
+
+    def weg(text):
+        raise OSError(5, "Input/output error")
+
+    dienste._melde = weg
+    dienste.beende()
+    assert rechner.signale == [signal.SIGINT] and rechner.befehle[-1] == "stop"
 
 
 def test_die_option_gibt_es_und_der_bestand_ist_waehlbar():
