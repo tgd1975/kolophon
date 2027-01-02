@@ -1,0 +1,5 @@
+# Werkzeug für den digitalen Zwilling (zwilling/). Jeder Wert ist eine Annahme und darf sich ändern.
+
+# Dieser Anteil der Werke dient nur zum Prüfen, nie zum Lernen. Wird er größer, wandern Werke vom
+# Lernteil in den Prüfteil, nie umgekehrt. Nach einem Training nicht mehr verkleinern.
+pruefteil_anteil = 0.2

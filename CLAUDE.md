@@ -12,6 +12,8 @@ Stand: Phase 1 (lokal) ist gebaut. Es fehlen der Test mit echtem Handy und Regal
 - Pipeline testen, ohne Dienste: `uv run --directory pipeline pytest 2>&1 | cat`
 - Pipeline gegen die lokale Testumgebung: `uv run --directory pipeline pytest -m dienste 2>&1 | cat` – rund 15 Minuten
 - Pilot-Werkzeug testen: `uv run --directory pilot pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen die lokale Testumgebung, rund 3 Minuten
+- Digitalen Zwilling testen: `uv run --directory zwilling pytest 2>&1 | cat` (ohne Dienste); mit `-m dienste` gegen die lokale Testumgebung, einige Minuten
+- Digitalen Zwilling ansehen oder Trainingsdaten ausgeben: `uv run --project zwilling kolophon-zwilling ansehen --sammlung <kennung>` (auch `trainingsdaten`) – `zwilling/README.md`; die Ausgabe zeigt den Bestand, nie veröffentlichen
 - Serien-Scan testen: `uv run --directory serienscan pytest 2>&1 | cat` (ohne Kamera, Netz und Dienste)
 - Serien-Scan starten (Geräteschlüssel davor, `serienscan/README.md`): `uv run --project serienscan kolophon-serienscan`
 - Serien-Scan auswerten (Zeit vom Auflegen bis zum Erkennen, Gründe): `uv run --project serienscan kolophon-serienscan --auswertung` – die Ausgabe enthält ISBN aus dem Bestand, nie veröffentlichen

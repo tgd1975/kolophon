@@ -1,0 +1,40 @@
+[project]
+name = "kolophon-zwilling"
+version = "0.1.0"
+description = "Digitaler Zwilling: Lebenslauf je Buch ansehen, Trainingsdaten ausgeben"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "kolophon-contracts",
+    "kolophon-core",
+    "kolophon-pipeline",
+    "kolophon-lokal",
+]
+
+[project.scripts]
+kolophon-zwilling = "kolophon_zwilling.cli:main"
+
+[tool.uv.sources]
+kolophon-contracts = { path = "../contracts", editable = true }
+kolophon-core = { path = "../core", editable = true }
+kolophon-pipeline = { path = "../pipeline", editable = true }
+kolophon-lokal = { path = "../lokal", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+# Lokal der Weg zu Spark, wie in pipeline/
+spark = ["pyspark-client==4.1.0"]
+
+[tool.uv]
+default-groups = ["dev", "spark"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Nachgestellte Antworten aus pipeline/
+pythonpath = ["../pipeline/tests"]
+addopts = "-m 'not dienste'"
+markers = ["dienste: braucht Java, Docker und die lokale Umgebung"]

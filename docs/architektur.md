@@ -42,7 +42,7 @@ flowchart TB
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
-| `zwilling` | Lebenslauf je Buch ansehen, Trainingsdaten ausgeben; liest nur. Folgt mit [#112](https://github.com/tgd1975/kolophon/issues/112) und [#113](https://github.com/tgd1975/kolophon/issues/113) | Python |
+| `zwilling` | Lebenslauf je Buch ansehen, Trainingsdaten ausgeben; liest nur | Python |
 | `betrieb` | Umgebung und Server am eigenen Rechner als Dienste, Wechsel des Programmstands | Python, systemd |
 
 `betrieb` importiert nur `lokal`. Server, Pipeline und Sicherung kennt es allein über ihre Befehle in der Programmkopie, und kein Baustein kennt `betrieb`.
