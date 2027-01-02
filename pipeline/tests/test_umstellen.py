@@ -9,7 +9,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 import nachgestellt
-from hilfen import Welt
+from hilfen import lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import ids
 from kolophon_pipeline.modell import ModellNichtErreichbar
 
@@ -400,6 +400,21 @@ def test_ein_buch_ohne_fach_bekommt_beim_ersten_foto_seinen_platz(welt):
     (ort,) = [s for s in welt.zeilen("standorte")
               if s["exemplar"] == gescannt and s["gueltig_bis"] is None]
     assert ort["kasten"] == "K01" and ort["boden"]
+    _unveraendert(welt)
+
+
+def test_ein_buch_ohne_fach_bekommt_beim_ersten_scan_am_regal_seinen_platz(welt):
+    isbn = nachgestellt.isbn_zu("Nirgends")
+    lege_buch_ab(welt, [("rueckseite", seitenbild("Rueckseite"), seite(titel="Ein einzelnes Buch"))],
+                 barcode=isbn)
+    welt.lauf()
+    (buch,) = _exemplare(welt)
+    _ereignis(welt, "isbn_gescannt", {"isbn": isbn, "standort": _standort("K01", "B1")})
+    welt.lauf()
+
+    assert list(_exemplare(welt)) == [buch]
+    (ort,) = [s for s in welt.zeilen("standorte") if s["gueltig_bis"] is None]
+    assert (ort["kasten"], ort["boden"]) == ("K01", "B1")
     _unveraendert(welt)
 
 
