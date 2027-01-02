@@ -11,7 +11,9 @@ import numpy as np
 
 from .aufdruck import Textleser, rapidocr
 from .kamera import KeineKamera, Neuestes
+from .leistung import Leistung
 from .leser import Leser
+from .messung import Messung
 from .schaerfe import Schaerfe
 from .strichcode import Strichcodeleser
 from .warteschlange import Warteschlange
@@ -21,10 +23,14 @@ _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
-                 gelesen: Callable[[str], None], ocr: Callable | None = None):
-        """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch."""
+                 gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None,
+                 miss: Callable[[dict], None] | None = None, leistung: Leistung | None = None):
+        """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `miss` zu jedem Buch die Zeitmessung.
+        `leistung` gilt, solange die Kamera läuft."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
-        self._ocr = ocr
+        self._ocr, self._hefte, self._miss = ocr, hefte, miss
+        self._leistung = leistung or Leistung("")
         self._sperre = threading.RLock()
         self._strom: Neuestes | None = None
         self._faden: threading.Thread | None = None
@@ -69,22 +75,27 @@ class Kamerabetrieb:
                 self._merkzettel.gemerkt("schaerfe"),
                 lambda wert: self._merkzettel.merke("schaerfe", wert))
             lesen = self._konfig["lesen"]
-            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"],
+                             lesen["versuche_je_bild"])
             text.starte()
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
-            self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe)
+            self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe,
+                                Messung(self._konfig, self._miss) if self._miss else None)
             self._strom = Neuestes(quelle)
             self._faden = threading.Thread(
                 target=self._lies, args=(self._strom, self._leser, self._halt), daemon=True)
             self._faden.start()
+            self._leistung.an()
 
     def aus(self) -> None:
         with self._sperre:
             if not self._strom:
                 return
             self._halt.set()
+            self._leistung.aus()
             self._faden.join(10)
+            self._leser.ende()
             self._leser.text.ende()
             self._leser.schaerfe.zurueck()
             self._strom.ende()
@@ -101,7 +112,13 @@ class Kamerabetrieb:
                 continue
             letzte = strom.nummer
             try:
-                if isbn := leser.verarbeite(strom.bild, time.monotonic()):
+                isbn = leser.verarbeite(strom.bild, time.monotonic())
+                if self._hefte:
+                    if leser.ueberholt:  # vor der ISBN: Deren Meldung steht dann zuletzt da
+                        self._hefte.heft_mit_isbn(leser.ueberholt)
+                    if leser.heft:
+                        self._hefte.heft(leser.heft)
+                if isbn:
                     self._gelesen(isbn)
             except Exception as fehler:  # ein Fehler darf das Lesen nicht still beenden
                 self.fehler = f"Fehler beim Lesen ({type(fehler).__name__}). {_NEU_OEFFNEN}"

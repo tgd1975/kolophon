@@ -96,9 +96,11 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
-- **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert wird nur die ISBN, kein Bild.
+- **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
+- **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
 - **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel.
-- **Am Schluss:** die Zweifel mit Rückenbild zum Antippen, dann die Bücher ohne Scan mit Platz im Regal. Bücher ohne lesbare ISBN lassen sich dort durch Wahl der Ausgabe klären; als gescannt gelten sie damit nicht.
+- **Hefte ohne ISBN:** Eine ISSN oder eine Reclam-Bestellnummer gibt den Ton „keine ISBN, weglegen“ und kommt in eine private Liste; als gescannt gilt nichts. Zur ISSN nennt die Zeitschriftendatenbank die Reihe. Zur Reclam-Nummer gibt es einen Vorschlag, wenn ein Katalog die errechnete ISBN als Heft dieser Nummer kennt; ein Mensch ordnet ihn einem erfassten Buch zu und bestätigt damit Titel, Autor, Reihe und Nummer.
+- **Am Schluss:** die Zweifel mit Rückenbild zum Antippen, die Hefte ohne ISBN, dann die Bücher ohne Scan mit Platz im Regal. Bücher ohne lesbare ISBN lassen sich dort durch Wahl der Ausgabe klären; als gescannt gelten sie damit nicht.
 
 ### Prüfen
 

@@ -42,7 +42,9 @@ standard = ["openlibrary"]
 "9782" = "fr"
 
 # Mindestabstand zweier Abfragen in Sekunden.
-# DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru).
+# DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru). Am selben Rechner liegt die
+# Zeitschriftendatenbank, die nur der Serien-Scan fragt: Metadaten zum allergrößten Teil unter CC0
+# (dnb.de/zdb), mit demselben Abstand.
 [dnb]
 abstand_sekunden = 1.0
 

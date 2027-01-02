@@ -1,4 +1,6 @@
 """Strichcode und gedruckte ISBN in einem Bild. Was über mehrere Bilder gilt: test_leser.py."""
+import random
+
 import numpy as np
 import pytest
 
@@ -109,11 +111,50 @@ def test_dreizehn_ziffern_in_einer_laengeren_zahl_sind_keine_isbn(zeile):
     assert isbns_im_text([zeile]) == set()
 
 
+# Die ersten zehn Ziffern dieser erfundenen Nummer sind für sich eine gültige ISBN-10
+TAEUSCHEND = "9783000004001"
+
+
+@pytest.mark.parametrize("zeile", [
+    "978-3-000004-00-1", "ISBN 978-3-000004-00-1", "ISBN978-3-000004-00-1", "ISBN 978 3 000004 00 1",
+    "ISBN-13: 978-3-000004-00-1", "ISBN: 978–3–000004–00–1",
+])
+def test_in_der_dreizehnstelligen_steckt_keine_zweite(zeile):
+    assert isbns_im_text([zeile]) == {TAEUSCHEND}
+
+
+@pytest.mark.parametrize("zeile", ["ISBN 978-3-000004-00-2", "978-3-000004-00-2", "ISBN 978-3-000004-0?-1"])
+def test_auch_aus_einer_falsch_gelesenen_dreizehnstelligen_wird_keine_zehnstellige(zeile):
+    assert isbns_im_text([zeile]) == set()
+
+
+def test_eine_zehnstellige_mit_preis_dahinter_zaehlt_weiter():
+    assert isbns_im_text(["ISBN 3-00-000000-3 2 Euro"]) == {ISBN}
+
+
+def test_jede_dreizehnstellige_ergibt_genau_eine_isbn():
+    """Viele erfundene Nummern, gegliedert wie üblich: Präfix, Gruppe, Verlag, Titel, Prüfziffer."""
+    zufall = random.Random(55)
+    falsch = []
+    for _ in range(3000):
+        praefix, gruppe = zufall.choice([("978", "0"), ("978", "1"), ("978", "2"), ("978", "3"), ("979", "10")])
+        verlag = zufall.randint(2, 9 - len(gruppe) - 1)
+        rumpf = "".join(zufall.choice("0123456789") for _ in range(9))[:9 - len(gruppe)]
+        zwoelf = praefix + gruppe + rumpf
+        pruef = str(-sum(int(z) * (3 if i % 2 else 1) for i, z in enumerate(zwoelf)) % 10)
+        t = zufall.choice(["-", " ", "–"])
+        gedruckt = t.join([praefix, gruppe, rumpf[:verlag], rumpf[verlag:], pruef])
+        for zeile in (gedruckt, f"ISBN {gedruckt}", f"ISBN{gedruckt}"):
+            if isbns_im_text([zeile]) != {zwoelf + pruef}:
+                falsch.append(zeile)
+    assert falsch == []
+
+
 LEER = np.zeros((1080, 1920), np.uint8)
 
 
-def lese(*lesungen, gleiche=2, leere=2):
-    leser = Textleser(Texterkennung(*lesungen), gleiche, leere)
+def lese(*lesungen, gleiche=2, leere=2, versuche=3):
+    leser = Textleser(Texterkennung(*lesungen), gleiche, leere, versuche)
     for _ in lesungen:
         leser.lese(LEER)
     return leser
@@ -137,34 +178,107 @@ def test_nach_zwei_leeren_lesungen_ist_das_buch_weg():
     assert lese([TEXT], [TEXT], [], []).isbn is None
 
 
-def test_zur_bestaetigung_wird_nur_die_zeile_von_vorhin_gelesen():
-    """Der Ausschnitt liegt um die Zeile, und seine Koordinaten gelten wieder im ganzen Bild."""
+def test_erst_nach_der_bestaetigung_genuegt_die_zeile():
+    """Bestätigt wird am ganzen Bild. Danach liegt der Ausschnitt um die Zeile, und seine Koordinaten
+    gelten wieder im ganzen Bild."""
     ausschnitte = []
 
     def ocr(bild):
         ausschnitte.append(bild.shape)
-        links, oben = (300, 500) if len(ausschnitte) == 1 else (100, 100)
+        links, oben = (300, 500) if len(ausschnitte) <= 2 else (100, 100)
         ecken = [[links, oben], [links + 400, oben], [links + 400, oben + 40], [links, oben + 40]]
         return [(ecken, TEXT)]
 
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
+    leser.lese(LEER)
     leser.lese(LEER)
     ort = leser._ort
     leser.lese(LEER)
-    assert ausschnitte[1][0] < 400 and leser._ort == ort
+    assert ausschnitte[1] == LEER.shape and leser.isbn == ISBN
+    assert ausschnitte[2][0] < 400 and leser._ort == ort
 
 
 def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
     ocr = Texterkennung([TEXT, TEXT_ANDERE])
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     leser.lese(LEER)
     leser.lese(LEER)
     assert [b.shape for b in ocr.bilder] == [(1080, 1920)] * 2
 
 
+def test_die_zweite_isbn_der_seite_wird_nicht_ueberlesen():
+    """Originalausgabe und Taschenbuch: Sieht die erste Lesung nur eine, bestätigt das ganze Bild."""
+    ocr = Texterkennung([TEXT], [TEXT, TEXT_ANDERE], [TEXT])
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
+    for n in range(3):
+        leser.lese(LEER)
+        assert leser.isbn is None and leser.zwei == (n == 1)
+    assert [b.shape for b in ocr.bilder] == [LEER.shape] * 3
+
+
+HALB = "ISBN 3-00-00?001-O"  # die zweite Nummer unter einem Aufkleber
+
+
+@pytest.mark.parametrize("zeilen", [
+    [HALB], ["ISBN 978-3-00-000001-1"], ["ISBN-13: 978-3-00-0?0001-0"],
+])
+def test_eine_halb_gelesene_isbn_daneben_haelt_zunaechst_alles_offen(zeilen):
+    leser = lese(*[[TEXT, *zeilen]] * 3)
+    assert (leser.isbn, leser.zwei, leser.leerlauf) == (None, False, 3)
+    assert leser.befund.isbn and leser.befund.kennzeichen is None
+
+
+def test_eine_halb_gelesene_isbn_sperrt_nur_einige_lesungen_lang():
+    """Manche zweite Nummer ist falsch gedruckt und wird nie gültig."""
+    seite = [TEXT, "ISBN 978-3-00-000001-1"]
+    assert lese(*[seite] * 4).isbn is None  # drei gesperrt, dann erst eine gezählte Lesung
+    assert lese(*[seite] * 5).isbn == ISBN
+    assert lese(*[seite] * 5, versuche=5).isbn is None
+
+
+def test_zwei_gueltige_sperren_ohne_ende():
+    leser = lese(*[[TEXT, TEXT_ANDERE]] * 40)
+    assert leser.isbn is None and leser.zwei
+    gemischt = [[TEXT, HALB]] * 5 + [[TEXT, TEXT_ANDERE]] * 40
+    assert lese(*gemischt).isbn is None
+
+
+def test_ein_neues_bild_wird_wieder_aufgeschoben():
+    leser = lese(*[[TEXT, HALB]] * 5)
+    leser.neues_bild()
+    leser.vergiss()
+    leser._ocr = Texterkennung(*[[TEXT, HALB]] * 3)
+    for _ in range(3):
+        leser.lese(LEER)
+    assert leser.isbn is None
+
+
+def test_nach_einer_halben_isbn_wird_neu_gezaehlt():
+    assert lese([TEXT], [HALB], [TEXT]).isbn is None
+    assert lese([TEXT], [TEXT, HALB], [TEXT]).isbn is None
+    assert lese([TEXT], [HALB], [TEXT], [TEXT]).isbn == ISBN
+
+
+def test_was_schon_bestaetigt_ist_bleibt_dabei_bestaetigt():
+    """Sonst zählte ein liegendes Buch nach ein paar wackligen Lesungen noch einmal."""
+    assert lese([TEXT], [TEXT], [TEXT, HALB], [TEXT, HALB]).isbn == ISBN
+
+
+@pytest.mark.parametrize("zeilen", [
+    ["ISBN-13: 978-3-00-000000-3", "ISBN-10: 3-00-000000-3"],
+    ["ISBN-10: 3-00-000000-3"], ["ISBN-10 3-00-000000-3"], ["ISBN 13: 978-3-00-000000-3"],
+    ["ISBN-1O: 3-00-000000-3"], ["ISBN-10: 3-00-000000-3", "ISBN-13:", "978-3-00-000000-3"],
+    ["ISBN 978-3-00-00", "0000-3"], ["ISBN 978-3-00-000000-3", "ISBN der gebundenen Ausgabe 2019"],
+    ["ISBN", "978-3-00-000000-3"],
+])
+def test_dieselbe_ausgabe_sperrt_nichts(zeilen):
+    assert isbns_im_text(zeilen) == {ISBN}
+    assert lese(zeilen, zeilen).isbn == ISBN
+
+
 @pytest.fixture(scope="module")
 def ocr():
-    return rapidocr({"faeden_ocr": 2, "ocr_seite": 960})
+    return rapidocr({"faeden_ocr": 2, "ocr_seite": 1280})
 
 
 @pytest.mark.parametrize("bild", [
@@ -172,10 +286,27 @@ def ocr():
     bilder.kamerabild((bilder.gedreht(bilder.aufdruck("ISBN 978-3-00-000000-3"), 8), 40, 830)),
 ], ids=["schwarz_auf_rot", "schraeg_am_rand"])
 def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     for _ in range(2):
         leser.lese(bilder.grau_rot(bild))
     assert leser.isbn == ISBN
+
+
+@pytest.mark.parametrize("seite", [640, 1280])
+def test_die_zeilen_werden_im_verkleinerten_bild_gesucht(monkeypatch, seite):
+    """Die Bibliothek übergeht ihre eigene Einstellung dafür."""
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+    breiten, vorbereiten = [], DetPreProcess.__call__
+
+    def gemerkt(selbst, bild):
+        ergebnis = vorbereiten(selbst, bild)
+        breiten.append(ergebnis.shape[-1])
+        return ergebnis
+
+    monkeypatch.setattr(DetPreProcess, "__call__", gemerkt)
+    rapidocr({"faeden_ocr": 2, "ocr_seite": seite})(bilder.grau_rot(bilder.mittig(bilder.aufdruck(TEXT))))
+    assert breiten == [seite]
 
 
 def test_wie_oft_gelesen_werden_muss_steht_in_der_konfiguration():

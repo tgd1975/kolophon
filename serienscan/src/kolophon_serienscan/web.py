@@ -97,6 +97,11 @@ class _Vergessen(BaseModel):
     kennung: str
 
 
+class _Zuordnung(BaseModel):
+    kennung: str
+    exemplar: str
+
+
 class _Ausgabe(BaseModel):
     exemplar: str
     ausgabe: str
@@ -180,6 +185,16 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     @app.post("/api/ausgabe")
     def ausgabe(a: _Ausgabe):
         sitzung.waehle_ausgabe(a.exemplar, a.ausgabe)
+        return {}
+
+    @app.post("/api/heft/zuordnen")
+    def heft_zuordnen(z: _Zuordnung):
+        sitzung.ordne_zu(z.kennung, z.exemplar)
+        return {}
+
+    @app.post("/api/heft/abhaken")
+    def heft_abhaken(v: _Vergessen):
+        sitzung.hake_ab(v.kennung)
         return {}
 
     @app.post("/api/vergessen")
