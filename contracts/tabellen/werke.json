@@ -1,7 +1,7 @@
 {
   "name": "werke",
   "schicht": "silber",
-  "beschreibung": "Worin die möglichen Ausgaben eines Exemplars übereinstimmen. Eine Zeile nur, solange das Werk feststeht und keine Ausgabe bestimmt ist (README, „Werk und Ausgabe“).",
+  "beschreibung": "Worin die möglichen Ausgaben eines Exemplars übereinstimmen. Eine Zeile nur, solange das Werk feststeht und das Buch keine Ausgabe hat (README, „Werk und Ausgabe“).",
   "schluessel": [
     "exemplar"
   ],

@@ -14,8 +14,11 @@ gewählten waren 28 richtig.
   nur solange keine Ausgabe bestimmt ist. Eine ISBN wird nie übernommen.
 - `exemplare.ausgabe` bleibt dabei leer: Ein Werk ist keine Ausgabe, und niemand kann es als Ausgabe bestätigen.
 - Die API wird nur ergänzt: `Exemplar.werk` und `Exemplar.ausgabe_wahrscheinlich`.
-- Belegt ist eine Ausgabe durch einen Menschen, die gescannte ISBN oder die ISBN auf einem Foto des Buchs. Jede andere
-  gewählte ist wahrscheinlich, und eine Freigabe vieler Bücher bestätigt sie nicht.
+- Belegt ist eine Ausgabe durch die Bestätigung eines Menschen oder durch die ISBN, gescannt, auf einem Foto des Buchs
+  oder von Hand genannt. Jede andere gewählte ist wahrscheinlich, und eine Freigabe vieler Bücher bestätigt sie nicht.
+- Zwei Bücher mit gleichem Titel und Autor, aber verschiedenem Untertitel werden nicht getrennt. Dann gilt nur, was jede
+  Ausgabe nennt: Das stimmt bei beiden.
+- Was nur aus dem Werk oder einer wahrscheinlichen Ausgabe stammt, hebt nie die Sperre eines zweiten Exemplars auf.
 
 Die Regeln stehen im [Vertrag](../../contracts/README.md#werk-und-ausgabe).
 
@@ -24,6 +27,8 @@ Die Regeln stehen im [Vertrag](../../contracts/README.md#werk-und-ausgabe).
 - **Das Werk als Ausgabe ohne ISBN:** Jemand würde es bestätigen, und dann gälte es als die Ausgabe dieses Buchs.
 - **Neue Spalten in `exemplare`:** Im echten Bestand wäre das eine Migration. Eine neue Tabelle legt die Pipeline selbst an.
 - **Die wahrscheinlichste Ausgabe einfach übernehmen:** Mehr als jede vierte gewählte war falsch.
+- **Untertitel und Seitenzahl im Werk:** Auch eine bestimmte Ausgabe hat sie in der Bibliothek noch nicht. Mit dem Scan
+  verschwänden sie wieder.
 
 ## Folgen
 
@@ -31,6 +36,6 @@ Die Regeln stehen im [Vertrag](../../contracts/README.md#werk-und-ausgabe).
   Reihenfolge übereinanderlegen.
 - Das Werk kann falsch sein, wenn die eigene Ausgabe im Katalog fehlt und die gefundenen ein anderes Werk sind.
 - Nennt nur eine Ausgabe den Verlag oder das Jahr, bleibt beides leer.
-- Eine ältere App ignoriert beide Felder; sie bestätigt eine wahrscheinliche Ausgabe bei der Freigabe weiterhin.
+- Eine ältere App ignoriert beide Felder.
 - Nach dem Wechsel zurück auf einen älteren Programmstand bleibt `werke` im Katalog stehen, und eine damit gemachte
   Sicherung lässt sich erst mit dem neueren Stand wiederherstellen.
