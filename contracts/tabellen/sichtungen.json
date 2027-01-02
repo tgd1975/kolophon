@@ -12,7 +12,7 @@
     {"name": "exemplar", "typ": "STRING", "pflicht": false, "beschreibung": "wem sie gehört; leer, solange die Frage offen ist"},
     {"name": "entscheidung", "typ": "STRING", "pflicht": true, "beschreibung": "wie entschieden: platz, fach, umgestellt, neu (eigenes Buch), genannt (Scan mit exemplar), antwort, frage (offen)"},
     {"name": "frage", "typ": "STRING", "pflicht": false, "beschreibung": "Kennung der umstellfrage, auch bei weiteren Funden, die zu einer offenen Sichtung gehören"},
-    {"name": "zugeordnet_um", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "jüngstes empfangen der Ereignisse, die der zuordnende Lauf gelesen hat; keine Uhr. Leer, wenn er keines las; dann ist jede Entscheidung jünger"},
+    {"name": "zugeordnet_um", "typ": "TIMESTAMP", "pflicht": false, "beschreibung": "Startzeit des Laufs, der die Sichtung zugeordnet hat; einmal gespeichert, nie geändert. Leer bei Zeilen, die aus der Zeit vor der Tabelle übernommen sind; dann ist jede Entscheidung jünger"},
     {"name": "umstellung", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: Kennung wie im Hinweis"},
     {"name": "umgestelltes_exemplar", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: das Exemplar, das umgestellt wurde. Getrennt ist das Umstellen, wenn exemplar ein anderes ist; spätere, die beim Trennen zum neuen Exemplar gehen, nennen dann dieses"},
     {"name": "von", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: alter Platz, Standort als JSON"},
