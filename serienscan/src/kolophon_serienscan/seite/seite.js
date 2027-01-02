@@ -3,12 +3,14 @@
 "use strict";
 
 const ABSTAND_MS = 250;
+const TASTE_PAUSE_MS = 800; // ein zweiter Druck gälte sonst schon der nächsten Frage
 const $ = (id) => document.getElementById(id);
 const gezeigt = new Map(); // je Bereich, was zuletzt gezeichnet wurde
 let letzteNummer = null;
 let phase = null;
 let ton = null;
 let meldungBis = 0;
+let tasteBis = 0;
 let tasten = null; // die Auswahl zwischen ISBN, für die gerade die Zifferntasten gelten
 
 function neu(art, eigenschaften, ...kinder) {
@@ -403,9 +405,11 @@ for (const [id, pfad] of [["fertig", "/api/fertig"], ["weiter", "/api/weiter"], 
 $("ton").addEventListener("click", tonAn);
 document.addEventListener("keydown", (e) => {
   if (!tasten || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
+  if (e.target.closest?.("select, input, textarea") || Date.now() < tasteBis) return;
   const w = tasten.wahl[Number(e.key) - 1];
   if (!w) return;
   e.preventDefault();
+  tasteBis = Date.now() + TASTE_PAUSE_MS;
   waehleIsbn(tasten, w);
 });
 frageAb();
