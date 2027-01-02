@@ -22,6 +22,8 @@ class TexteTest {
     fun kuerzelSindAusgeschrieben() {
         assertEquals("Deutsch", spracheText("de"))
         assertEquals("Deutsche Nationalbibliothek", quelleText("dnb"))
+        assertEquals("Bibliothèque nationale de France", quelleText("bnf"))
+        assertEquals("FantLab", quelleText("fantlab"))
         assertEquals("von Hand", quelleText("hand"))
     }
 }
