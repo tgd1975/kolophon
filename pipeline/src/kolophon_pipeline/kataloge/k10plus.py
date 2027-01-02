@@ -1,7 +1,7 @@
 """K10plus, der Verbundkatalog von GBV und SWB, über SRU, Antworten in MARC21-XML."""
 from urllib.parse import urlencode
 
-from .basis import Suche, suchtext
+from .basis import Suche, nach_verlag, suchtext
 from .marc import MarcSru
 
 # Nur Druckausgaben (erste Stelle „A“), also weder elektronische Fassungen noch Mikroformen oder
@@ -22,8 +22,7 @@ class K10plus(MarcSru):
             if suche.jahr:
                 abfrage += f" and pica.jah={int(suche.jahr)}"
             elif suche.verlag:
-                # Alle Felder, wie bei der DNB: auch Reihe und Marke
-                abfrage += f' and pica.all="{suchtext(suche.verlag)}"'
+                abfrage += nach_verlag(suche, "pica.vlg", "pica.all")
         werte = {"version": "1.1", "operation": "searchRetrieve", "query": abfrage + _NUR_BUECHER,
                  "recordSchema": "marcxml", "maximumRecords": treffer}
         return f"https://sru.k10plus.de/opac-de-627?{urlencode(werte)}"

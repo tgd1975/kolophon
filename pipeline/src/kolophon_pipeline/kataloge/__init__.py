@@ -158,7 +158,8 @@ class KatalogDienst:
         """Die Kataloge der Sprache der Reihe nach, bis einer etwas findet.
 
         Ist die Suche eingeengt, zuerst so und erst dann ohne, denn Jahr und Verlag können falsch
-        gelesen sein. Die allgemeinen Kataloge (`standard`) kommen in beidem erst nach denen der
+        gelesen sein. Dazwischen steht der Verlag in allen Feldern: Am Rücken steht oft eine Marke
+        wie „rororo“, die im Verlagsfeld fehlt. Die allgemeinen Kataloge (`standard`) kommen in beidem erst nach denen der
         Sprache, damit ein Treffer dort deren weitere Suche nicht abschneidet.
 
         `hole` ist `frage` oder `gespeichert`. Zurück: die Treffer und ob alle befragten Kataloge
@@ -171,9 +172,14 @@ class KatalogDienst:
         allgemeine = self.konfig["reihenfolge"]["standard"]
         vollstaendig, leer = True, None
         for gruppe in ([q for q in quellen if q not in allgemeine], [q for q in quellen if q in allgemeine]):
-            # Wer nicht einengen kann, hat dieselbe Adresse und kommt erst danach dran
-            enger = [q for q in gruppe if self._url(q, suche) != self._url(q, weit)]
-            for befragte, womit in ((enger, suche), (gruppe, weit)):
+            # Wer nicht einengen kann, hat dieselbe Adresse wie ohne und kommt erst dort dran
+            gesehen = {self._url(q, weit) for q in gruppe}
+            stufen = []
+            for womit in (suche, replace(suche, ueberall=True)):
+                befragte = [q for q in gruppe if self._url(q, womit) not in gesehen]
+                gesehen |= {self._url(q, womit) for q in befragte}
+                stufen.append((befragte, womit))
+            for befragte, womit in (*stufen, (gruppe, weit)):
                 treffer, alle = self._reihum(befragte, womit, hole)
                 vollstaendig = vollstaendig and alle
                 if treffer is not None:

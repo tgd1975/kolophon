@@ -25,12 +25,15 @@ def _werte(url):
 
 
 def _art(url):
-    """Welcher Katalog, und womit die Suche eingeengt ist: "jahr", "verlag" oder "weit"."""
+    """Welcher Katalog, und womit die Suche eingeengt ist: "jahr", "verlag", "alle" (der Verlag in
+    allen Feldern) oder "weit"."""
     quelle, werte = HOSTS[urlsplit(url).netloc], _werte(url)
     abfrage = werte.get("query", "") + " " + werte.get("q", "")
     if any(x in abfrage for x in ("jhr=", "pica.jah=", "publish_year:")):
         return quelle, "jahr"
-    if any(x in abfrage for x in ("woe=", "pica.all=", "bib.anywhere")) or "publisher" in werte:
+    if "woe=" in abfrage or "pica.all=" in abfrage:
+        return quelle, "alle"
+    if any(x in abfrage for x in ("vlg=", "bib.anywhere")) or "publisher" in werte:
         return quelle, "verlag"
     return quelle, "weit"
 
@@ -112,7 +115,11 @@ GENAU = f'tit="{TITEL}" and per="{AUTOR}" and mat=books'
 
 @pytest.mark.parametrize("name, einengung, abfrage", [
     ("dnb", {"jahr": 1958}, {"query": f"{GENAU} and jhr=1958"}),
-    ("dnb", {"verlag": "Beispiel"}, {"query": f'{GENAU} and woe="Beispiel"'}),
+    ("dnb", {"verlag": "Beispiel"}, {"query": f'{GENAU} and vlg="Beispiel"'}),
+    # Je Wort einzeln: Als feste Folge fände die DNB „Hoffmann und Campe“ nicht
+    ("dnb", {"verlag": "Hoffmann Campe"}, {"query": f'{GENAU} and vlg="Hoffmann" and vlg="Campe"'}),
+    # Ein Kürzel steht oft nicht im Verlagsfeld, dort heißt es „Dt. Taschenbuch-Verl.“
+    ("dnb", {"verlag": "dtv"}, {"query": f'{GENAU} and woe="dtv"'}),
     ("dnb", BEIDES, {"query": f"{GENAU} and jhr=1958"}),
     ("openlibrary", {"jahr": 1958}, {"q": "publish_year:1958"}),
     ("openlibrary", {"verlag": "Beispiel"}, {"publisher": "Beispiel"}),
@@ -142,7 +149,22 @@ def test_ohne_jahr_engt_der_verlag_ein():
     ergebnis = _bestimmen(abruf, verlag="Beispiel Taschenbuch Verlag")
     assert abruf.gefragt == [("dnb", "verlag"), ("k10plus", "verlag")]
     assert [k["quelle"] for k in ergebnis.kandidaten] == ["k10plus"]
-    assert _werte(abruf.urls[0])["query"].endswith('woe="Beispiel"')
+    assert _werte(abruf.urls[0])["query"].endswith('vlg="Beispiel"')
+
+
+def test_eine_marke_steht_nicht_im_verlagsfeld_dann_alle_felder():
+    abruf = Kataloge({("dnb", "alle"): [_marc(1, "Beispiel")]})
+    ergebnis = _bestimmen(abruf, verlag="rororo")
+    assert abruf.gefragt == [("dnb", "verlag"), ("k10plus", "verlag"), ("dnb", "alle")]
+    assert len(ergebnis.kandidaten) == 1
+
+
+def test_ein_unbekannter_verlag_kostet_je_katalog_hoechstens_zwei_abfragen_mehr():
+    abruf = Kataloge()
+    _bestimmen(abruf, verlag="Nirgendwo")
+    assert abruf.gefragt == [
+        ("dnb", "verlag"), ("k10plus", "verlag"), ("dnb", "alle"), ("k10plus", "alle"), ("dnb", "weit"),
+        ("k10plus", "weit"), ("openlibrary", "verlag"), ("openlibrary", "weit")]
 
 
 def test_findet_die_enge_suche_nichts_folgt_die_bisherige():

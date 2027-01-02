@@ -58,7 +58,9 @@ def _abfrage(suche):
     (Suche(isbn="9783000000010"), f"pica.isb=9783000000010 and {NUR_BUECHER}"),
     (Suche(titel="Nebel", autor="Erfunden", jahr=1958),
      f'pica.tit="Nebel" and pica.per="Erfunden" and pica.jah=1958 and {NUR_BUECHER}'),
-    (Suche(titel="Nebel", verlag="Erfunden"), f'pica.tit="Nebel" and pica.all="Erfunden" and {NUR_BUECHER}'),
+    (Suche(titel="Nebel", verlag="Erfunden Sohn"),
+     f'pica.tit="Nebel" and pica.vlg="Erfunden" and pica.vlg="Sohn" and {NUR_BUECHER}'),
+    (Suche(titel="Nebel", verlag="dtv"), f'pica.tit="Nebel" and pica.all="dtv" and {NUR_BUECHER}'),
     # Mit Jahr zählt der Verlag nicht mit: Er ist nur der Ersatz
     (Suche(titel="Nebel", jahr=1958, verlag="Erfunden"), f'pica.tit="Nebel" and pica.jah=1958 and {NUR_BUECHER}'),
 ])
@@ -68,8 +70,10 @@ def test_abfrage(suche, abfrage):
 
 def test_gelesenes_baut_die_abfrage_nicht_um():
     boese = 'x" or pica.tit="y\n'
-    abfrage = _abfrage(Suche(titel=boese, autor=boese, verlag=boese))
-    assert abfrage.count('"') == 12 and "\n" not in abfrage
+    harmlos = "x or pica.tit=y"
+    verlag = " and ".join(f'pica.vlg="{w}"' for w in harmlos.split())
+    assert _abfrage(Suche(titel=boese, autor=boese, verlag=boese)) == (
+        f'pica.tit="{harmlos}" and pica.per="{harmlos}" and {verlag} and {NUR_BUECHER}')
 
 
 def test_satz_in_den_spalten_der_ausgaben():

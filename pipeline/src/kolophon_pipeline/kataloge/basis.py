@@ -34,13 +34,14 @@ class Suche:
     isbn: str | None = None
     jahr: int | None = None  # das gelesene Erscheinungsjahr
     verlag: str | None = None  # nur die Wörter, die ihn benennen (`core`, `verlag_suchworte`)
+    ueberall: bool = False  # den Verlag in allen Feldern suchen, wo es ein eigenes Verlagsfeld gibt
 
     @property
     def eingeengt(self) -> bool:
         return any(getattr(self, name) for name in _ENGT_EIN)
 
     def ohne_einengung(self) -> "Suche":
-        return replace(self, **dict.fromkeys(_ENGT_EIN))
+        return replace(self, **dict.fromkeys(_ENGT_EIN), ueberall=False)
 
 
 class Katalog(Protocol):
@@ -59,6 +60,17 @@ def suchtext(wert: str | None) -> str:
     """Als Wert in einer Abfrage: ohne Anführungs- und Steuerzeichen, begrenzt."""
     ohne = "".join(z for z in wert or "" if z not in '"\\' and unicodedata.category(z)[0] != "C")
     return " ".join(ohne.split())[:200]
+
+
+def nach_verlag(suche: Suche, verlagsindex: str, alle_felder: str) -> str:
+    """Bedingungen für DNB und K10plus, je Wort eine: Als feste Folge fände „Hoffmann Campe“ nichts.
+
+    Ein Kürzel wie „dtv“ wird gleich in allen Feldern gesucht, im Verlagsfeld steht es selten.
+    """
+    worte = suchtext(suche.verlag).split()
+    kuerzel = len(worte) == 1 and len(worte[0]) <= 3
+    index = alle_felder if suche.ueberall or kuerzel else verlagsindex
+    return "".join(f' and {index}="{wort}"' for wort in worte)
 
 
 def text(wert: object, hoechstens: int = 500) -> str | None:
