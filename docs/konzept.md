@@ -160,7 +160,9 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 - **Nicht in Frage kommen** abgegebene Bücher und solche, für die eine andere ISBN gescannt oder von dir genannt ist.
 - **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
-Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird das an Büchern, die schon zweimal fotografiert sind, und an verschiedenen Ausgaben desselben Titels.
+**Dasselbe Fach noch einmal:** Ein Fach lässt sich jederzeit neu fotografieren, ohne dass etwas doppelt wird. Auch ein unlesbarer Rücken bleibt dabei dasselbe Buch: Er steht zwischen denselben Nachbarn wie vorher. Wo du selbst etwas eingetragen hast und die Anzahl nicht stimmt, müssen auch die Rückenfotos zusammenpassen.
+
+Gemessen an Paaren aus den Pilotfotos, nach Augenschein festgelegt, an je einem Lauf: Von 60 schwierigen verschiedenen Paaren hielt das Modell keines für gleich. Von 43 gleichen erkannte es 39; die übrigen waren schlecht ausgeschnitten. Ein Vergleich kostet rund 0,24 US-Cent.
 
 ### Technik dahinter
 
