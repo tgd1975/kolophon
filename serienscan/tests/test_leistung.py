@@ -1,4 +1,5 @@
 """Das Energieprofil gilt nur, solange die Kamera läuft. Kein Test stellt am Rechner etwas um."""
+import os
 import subprocess
 
 import pytest
@@ -35,16 +36,25 @@ def test_gilt_von_an_bis_aus():
 
 
 def test_haengt_am_programm_und_endet_mit_ihm():
-    """`tail --pid` endet von selbst, auch wenn das Programm abstürzt."""
+    """Der Halter wartet auf dieses Programm und endet von selbst, auch wenn es abstürzt."""
     statt = Statt()
     leistung = Leistung("performance", statt)
     leistung.an()
     leistung.aus()
-    befehl = statt.gewuenscht[0]
-    nummer = subprocess.Popen(["true"])
-    nummer.wait()
-    halter = [f"--pid={nummer.pid}" if teil.startswith("--pid=") else teil for teil in befehl[befehl.index("tail"):]]
-    assert subprocess.run(halter, timeout=10).returncode == 0
+    halter = statt.gewuenscht[0][statt.gewuenscht[0].index("tail"):]
+    eigene = f"--pid={os.getpid()}"
+    assert eigene in halter
+    programm = subprocess.Popen(["sleep", "60"])
+    wartet = subprocess.Popen([f"--pid={programm.pid}" if teil == eigene else teil for teil in halter])
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            wartet.wait(1.5)
+        programm.kill()
+        programm.wait()
+        assert wartet.wait(10) == 0
+    finally:
+        programm.kill()
+        wartet.kill()
 
 
 def test_abgeschaltet_startet_es_nichts():

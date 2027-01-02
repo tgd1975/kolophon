@@ -67,7 +67,6 @@ class Kamerabetrieb:
                 self.fehler = str(fehler)
                 return
             self.fehler = None
-            self._leistung.an()
             self._halt = threading.Event()
             rahmen, kamera = self._konfig["fenster"]["rahmen"], self._konfig["kamera"]
             schaerfe = Schaerfe(
@@ -87,6 +86,7 @@ class Kamerabetrieb:
             self._faden = threading.Thread(
                 target=self._lies, args=(self._strom, self._leser, self._halt), daemon=True)
             self._faden.start()
+            self._leistung.an()
 
     def aus(self) -> None:
         with self._sperre:
