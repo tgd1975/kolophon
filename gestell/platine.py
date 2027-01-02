@@ -80,4 +80,5 @@ def plan():
     (LICHT / "hardware/boards/main.toml").write_text("\n".join([*b, "", *draehte]) + "\n")
 
 
-(LICHT / "schaltplan.svg").write_text((LICHT / "build/edakit/schematic_main.svg").read_text()) if "--schaltplan" in sys.argv else plan()
+if __name__ == "__main__":  # zeichne.py liest die Spalten der LEDs, ohne etwas zu schreiben
+    (LICHT / "schaltplan.svg").write_text((LICHT / "build/edakit/schematic_main.svg").read_text()) if "--schaltplan" in sys.argv else plan()
