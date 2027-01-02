@@ -39,8 +39,8 @@ _ETIKETT = re.compile(rf"({_WORT})(?: ?[-‐-―] ?1[0Oo3](?![\d‐-―-])| ?1[0
 _AEHNLICH = re.compile(r"[\dIl|SsOoXx]")
 _HALB = 8  # so viele Ziffern oder Ähnliches hinter „ISBN“ sollten eine Nummer sein
 # In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer, auch wenn die Zeile
-# genau danach abbricht. Zehnstellige, die so beginnen, zählen daher nie. Das trifft auch echte nigerianische
-# ISBN-10 (Gruppe 978), in Kauf genommen
+# genau danach abbricht. Zehnstellige, die so beginnen, zählen daher nie. Das trifft auch echte ISBN-10 aus
+# Nigeria (Gruppe 978) und Indonesien (Gruppe 979), in Kauf genommen
 _PRAEFIXE = ("978", "979")
 
 _BUCHSTABEN = re.compile(rf"([Ii1]?{_WORT}|[Ii1]?[Ss][Ss][Nn])|[^\W\d_]{{2,}}")
