@@ -16,6 +16,7 @@
     {"name": "von", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: alter Platz, Standort als JSON"},
     {"name": "nach", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: neuer Platz, Standort als JSON"},
     {"name": "vergleich", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: passt oder unklar"},
-    {"name": "abgetrennt", "typ": "STRING", "pflicht": false, "beschreibung": "beim getrennten Umstellen: das abgetrennte Exemplar"}
+    {"name": "abgetrennt", "typ": "STRING", "pflicht": false, "beschreibung": "beim getrennten Umstellen: das abgetrennte Exemplar"},
+    {"name": "gleich_fuer_sperre", "typ": "ARRAY<STRING>", "pflicht": false, "beschreibung": "Exemplare, die nur wegen des Durchgangs ausschieden; für die Sperre das gleiche Buch"}
   ]
 }

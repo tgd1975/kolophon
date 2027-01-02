@@ -183,7 +183,9 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
    - wer `abgegeben` ist,
    - wer schon eine andere Sichtung derselben Aufnahme ist: Zwei Rücken einer Aufnahme gehen nie an dasselbe Exemplar,
      auf keinem Weg, auch nicht durch eine Antwort,
-   - bei einem Fund, wer im selben Durchgang an einem anderen Platz fotografiert wurde; Scans zählen dafür nie,
+   - bei einem Fund, wer im selben Durchgang an einem anderen Platz fotografiert wurde; Scans zählen dafür nie, und
+     zwischen zwei Aufnahmen desselben ganzen Kastens gilt das nicht. Wer nur deshalb ausscheidet, zählt für die Sperre
+     als das gleiche Buch („Zweites Exemplar“),
    - außer bei Regel 3: wessen Rücken deutlich verschieden ist.
 
    Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung: umgestellt. Sonst Frage. Ein Buch in einer anderen
@@ -231,10 +233,11 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
 ### Hinweis und Tabelle
 
 13. **Hinweis** `umgestellt` in der Rückmeldung `buch`: das jüngste Umstellen mit `unklar`, das noch niemand bestätigt
-    hat, sonst das jüngste. Er entfällt mit `standort_geaendert`, mit `freigegeben` für das Buch oder durch Trennen. Bei
-    `unklar` zeigt die App ihn im Posteingang.
+    hat, sonst das jüngste. Er entfällt mit `standort_geaendert`, mit `freigegeben` für das Buch, durch Trennen oder wenn
+    das Buch wieder am alten Platz steht. Bei `unklar` zeigt die App ihn im Posteingang.
 14. **Tabelle** `sichtungen`: je Sichtung, welchem Exemplar sie gehört und wie entschieden wurde, beim Umstellen auch
-    `umstellung`, von, nach, Vergleich und gegebenenfalls das abgetrennte Exemplar.
+    `umstellung`, von, nach, Vergleich und gegebenenfalls das abgetrennte Exemplar, dazu wer nur wegen des Durchgangs
+    ausschied.
 
 ## Besondere Bücher und Sperre
 
@@ -293,7 +296,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben. Ein Autor nur aus Initialen gilt als unbekannt.
   - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
   - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
-- **Getrenntes Paar:** Dafür gilt zusätzlich Regel 7 unter „Umgestellt oder doppelt“.
+- **Getrenntes Paar und Durchgang:** Dafür gelten zusätzlich die Regeln 7 und 4 unter „Umgestellt oder doppelt“.
 - **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
 - **Ausnahme nach dem Entfernen alter Gründe:** Hält am Gegenstück nur noch die Entscheidung zu einem früheren Grund
   aus Regel oder KI, ist dessen Art nicht mehr bekannt: Das zweite Exemplar bekommt `unbestimmt` und ist wieder

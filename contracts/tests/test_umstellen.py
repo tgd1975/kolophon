@@ -154,7 +154,8 @@ def test_jede_sichtung_hat_eine_zeile():
     definition = vertrag.tabelle("sichtungen")
     spalten = {s["name"]: s for s in definition["spalten"]}
     assert definition["schluessel"] == ["sichtung"]
-    assert {"exemplar", "entscheidung", "umstellung", "von", "nach", "vergleich", "abgetrennt"} <= set(spalten)
+    assert {"exemplar", "entscheidung", "umstellung", "von", "nach", "vergleich", "abgetrennt",
+            "gleich_fuer_sperre"} <= set(spalten)
     # Eine offene Frage gehört noch zu keinem Buch
     assert not spalten["exemplar"]["pflicht"] and spalten["entscheidung"]["pflicht"]
 

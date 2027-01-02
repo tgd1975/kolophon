@@ -8,5 +8,6 @@
   "von": "{\"kasten\": \"R1-A\", \"boden\": \"B1\"}",
   "nach": "{\"kasten\": \"R1-B\", \"boden\": \"B2\"}",
   "vergleich": "passt",
-  "abgetrennt": null
+  "abgetrennt": null,
+  "gleich_fuer_sperre": null
 }
