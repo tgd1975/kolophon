@@ -463,20 +463,8 @@ def test_die_gleiche_isbn_genuegt_auch_bei_anderem_titel(welt):
     titel = _titel(welt)
     alt = _regal(welt)[titel]
     _korrigieren(welt, alt, "titel", "Ganz etwas anderes", 0)
-    # Von Hand: Die ISBN der gewählten Ausgabe fällt mit dem berichtigten Titel weg
-    _korrigieren(welt, alt, "isbn", nachgestellt.isbn_zu(titel), 0)
     _vormerken(welt, alt, 1)
     _nirgends(welt, _scan_am_regal(welt, titel, 2))
-
-
-def test_nach_berichtigtem_titel_zaehlt_die_isbn_der_falschen_ausgabe_nicht(welt):
-    titel = _titel(welt)
-    alt = _regal(welt)[titel]
-    _korrigieren(welt, alt, "titel", "Ganz etwas anderes", 0)
-    _vormerken(welt, alt, 1)
-    neu = _scan_am_regal(welt, titel, 2)
-    assert neu in _gelistet(welt) and not _besondere(welt, neu)
-    _nirgends(welt, alt)
 
 
 def test_nach_bestaetigter_anderer_ausgabe_zaehlt_die_gescannte_isbn_weiter(welt):

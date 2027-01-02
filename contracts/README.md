@@ -95,7 +95,7 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 | `paket_zugeordnet` | `exemplar`, `paket` |
 
 - **Jüngste gewinnt:** je Angabe die jüngste eines Menschen nach `zeitpunkt`, bei Gleichstand die größere Kennung. `ausgabe_bestaetigt` setzt alle Angaben der Ausgabe zu seinem Zeitpunkt; eine jüngere Korrektur gilt darüber.
-- **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. `isbn` auf `null` heißt: Das Buch hat keine.
+- **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt sie Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die eigene Ausgabe nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer die gewählte nennt die gescannte ISBN. `isbn` auf `null` heißt: Das Buch hat keine.
 - **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
 - **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
@@ -151,7 +151,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
 
 **Zweites Exemplar:** Ein gesperrtes Buch kann noch einmal im Bestand stehen, vor allem weil beim Scan am Regal der falsche Standort eingestellt ist. Dann bekommt das andere Exemplar Gründe mit `quelle: regel`.
 
-- **Gleiche ISBN** (geltende oder gescannte): gilt für jedes Exemplar, auch ohne Scan. Auch bei einem echten Doppel fragt die App.
+- **Gleiche ISBN** (geltende, gescannte oder die einer Ausgabe, die eine Korrektur von Titel oder Autor verworfen hat): gilt für jedes Exemplar, auch ohne Scan. Auch bei einem echten Doppel fragt die App.
 - **Titel und Autor:** Gründe bekommt danach nur ein Exemplar mit eigener gescannter ISBN (Scan oder Barcode) oder ein vom Scan am Regal angelegtes, auch nachdem jemand die ISBN geleert hat. Das Gegenstück kann jedes sein.
   - Titel ohne Artikel, Akzente und Satzzeichen, auch in Umschrift. Ein Untertitel nach einem Doppelpunkt, den nur eine Seite hat, zählt nicht.
   - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben. Ein Autor nur aus Initialen gilt als unbekannt.

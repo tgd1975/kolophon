@@ -110,7 +110,8 @@ Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`),
   beenden und [sichern](../sicherung/README.md). Erst dann aktualisieren: Der Server startet beim Hochfahren und nach
   jeder Eingabe selbst einen Lauf. Der erste mit dem neuen Stand entfernt die alten Gründe aus Regeln und KI, und ein
   Buch ohne Vormerkung und ohne Entscheidung ist danach frei.
-- **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN; mit eigener gescannter ISBN
+- **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN, auch die einer
+  verworfenen Ausgabe; mit eigener gescannter ISBN
   auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
   als ungeprüft, ohne Zeile in `besondere`.

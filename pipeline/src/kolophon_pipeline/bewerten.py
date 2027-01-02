@@ -17,7 +17,7 @@ from kolophon_core.zweitexemplar import (
 )
 
 from . import ids
-from .auswerten import angaben_der_ki, geltende_isbn
+from .auswerten import angaben_der_ki, geltende_isbn, verworfene_isbn
 from .exemplar import Exemplar
 from .kontext import Kontext
 from .scanzuordnung import neue_kennung
@@ -120,7 +120,7 @@ def _regalbuecher(b, pruefungen: Mapping) -> dict[str, Regalbuch]:
     buecher = {}
     angelegt = {n for ereignis, n in b.ortsscans.items() if n == neue_kennung(ereignis)}
     for n, e in b.exemplare.items():
-        isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt))
+        isbns = map(isbn13, (geltende_isbn(b, e), e.isbn_gescannt, verworfene_isbn(e)))
         ort = e.standort
         buecher[n] = Regalbuch(
             e.buch, frozenset(filter(None, isbns)), e.angaben, ort["kasten"], ort["boden"], e.zeit,

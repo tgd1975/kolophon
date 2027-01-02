@@ -48,6 +48,14 @@ def _wahl_der_ki(e: Exemplar) -> dict | None:
     return None if wahl_widerlegt(ausgabe, e.ereignisse) else ausgabe
 
 
+def verworfene_isbn(e: Exemplar) -> str | None:
+    """Die der widerlegten Ausgabe. Sie sagt nichts über das Buch, zählt aber beim Schutz vorgemerkter
+    Bücher: Vielleicht war nur ein Tippfehler berichtigt."""
+    if e.wahl.gewaehlt is None or _wahl_der_ki(e) is not None:
+        return None
+    return e.wahl.kandidaten[e.wahl.gewaehlt].get("isbn")
+
+
 def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:
     """Was Lesung, Katalog, Seiten und Einordnung sagen (`core`).
 
