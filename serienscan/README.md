@@ -56,17 +56,29 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    Ton aus; zugeordnet oder bei den offenen Fragen notiert wird im Kasten, in dem gescannt wurde.
 
    **Mehrere ISBN an einem Buch.** Steht direkt bei einer gedruckten Nummer, dass sie zu einer anderen Ausgabe
-   gehört, fällt sie weg: „ISBN der Originalausgabe“, „Nummer des Originals“, E-Book, ePUB, PDF, Gesamtwerk oder
-   Gesamtausgabe, in derselben Zeile oder als Beschriftung mit Doppelpunkt oder „ISBN“ unmittelbar davor. Bleibt
-   eine übrig, zählt sie wie jede andere. „Originalausgabe“ allein, „Titel der Originalausgabe: …“ oder „auch als
-   E-Book erhältlich“ schließen nichts aus: Im Zweifel fragt das Programm.
+   gehört, fällt sie weg: „ISBN der Originalausgabe“, „Nummer des Originals“, E-Book, ePUB, PDF oder
+   Gesamtwerk, in derselben Zeile oder als Beschriftung mit Doppelpunkt oder „ISBN“ unmittelbar davor. Bleibt
+   eine übrig, zählt sie wie jede andere. „Originalausgabe“ allein, „Titel der Originalausgabe: …“, „Gesamtausgabe“
+   oder „auch als E-Book erhältlich“ schließen nichts aus: Im Zweifel fragt das Programm.
 
-   Bleiben mehrere übrig, gedruckt oder als Strichcodes, steht nach zwei gleichen Lesungen je Nummer ein Knopf da,
-   mit Titel, Verlag und Jahr, sobald ein Katalog sie genannt hat. Antippen oder die Taste 1, 2, … wählt; ab da
-   läuft die Nummer wie jeder Scan. Ohne Wahl gilt keine als gescannt, und nichts geht an den Server. Das Scannen
-   läuft weiter: Wer das nächste Buch auflegt, findet die Frage am Schluss wieder. Zeigt dasselbe noch liegende
-   Buch danach nur noch eine der Nummern, als Strichcode oder weil die andere zugehalten ist, erledigt sich die
-   Frage von selbst.
+   Bleiben mehrere übrig, gedruckt oder als Strichcodes, steht nach zwei Lesungen je Nummer ein Knopf da,
+   mit Titel, Verlag und Jahr, sobald ein Katalog sie genannt hat (was fehlt, wird beim Start und bei „Fertig“
+   noch einmal gefragt). Antippen oder die Taste 1, 2, … wählt; ab da läuft die Nummer wie jeder Scan. Ohne Wahl
+   gilt keine als gescannt, und nichts geht an den Server. Das Scannen läuft weiter.
+
+   - **Eine Frage verschwindet nur durch die Wahl oder „Verwerfen“.** Wird danach eine ihrer Nummern einzeln
+     gezählt, zählt sie für das Buch vor der Kamera, und bei der Frage steht neben ihr „schon gescannt“. War es
+     dasselbe Buch, etwa umgedreht, wird die Frage verworfen.
+   - **Hat ein Buch mehrere gezeigt, zählt aus dem Aufdruck keine von selbst**, auch wenn die Texterkennung
+     danach nur noch eine sieht. Das gilt auch, wenn davor schon eine gezählt wurde: Dann kommt die Frage mit
+     „schon gescannt“. Ein einzelner Strichcode zählt weiterhin sofort.
+   - **Beim nächsten Buch gilt alles neu.** Erkannt wird es daran, dass sich etwas bewegt hat und das Bild danach
+     deutlich andere Farben hat, oder daran, dass der leere Karton zu sehen war. Nur zurechtgerückt gibt keine
+     zweite Frage. Zwei gleich aussehende Bücher, etwa zwei weiße Impressumseiten, die direkt getauscht werden,
+     hält das Programm für eines: Dieselben Nummern geben dann keine zweite Frage und keinen Ton. Dazwischen kurz
+     den leeren Karton zeigen.
+   - Nach der Wahl wird das liegende Buch nicht noch einmal gefragt. Wird es wieder aufgelegt oder die Kamera neu
+     gestartet, kann die Frage wiederkommen, mit „schon gescannt“ bei der gewählten Nummer.
 
    **Offene Fragen** stehen während des Scannens als Knopf unter dem Zähler, etwa „2 offene Fragen“. Antippen
    beendet das Scannen wie „Fertig“ und zeigt sie; mit „Weiter scannen“ geht es zurück.
@@ -151,7 +163,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 
 | Ort | Inhalt |
 | --- | --- |
-| `offen/` | je Scan oder Zweifel eine Datei, sofort beim Lesen geschrieben; auch eine offene Auswahl zwischen ISBN |
+| `offen/` | je Scan oder offener Frage eine Datei, sofort beim Lesen geschrieben; auch eine offene Auswahl zwischen ISBN |
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
