@@ -9,8 +9,19 @@ const fachName = (boden) => {
   return nummer ? `Fach ${nummer[1]}` : boden;
 };
 
+// Was in einem Kasten noch zu tun ist
+function offenZeile(k) {
+  const texte = [
+    k.zweifel ? `${k.zweifel} offene ${k.zweifel === 1 ? "Frage" : "Fragen"}` : null,
+    k.hefte ? hefteText(k.hefte) : null,
+    k.ohne_scan ? `${k.ohne_scan} ohne Scan` : null,
+  ].filter(Boolean);
+  return texte.length ? neu("div", { className: "offen" }, ...texte.map((t) => neu("span", {}, t))) : null;
+}
+
 // Ein Regal: Spalten von links, Ebene 1 unten. `tippe(kasten, boden)` fehlt in der Vorschau
 function regalZeichnung(regal, { aktiv, tippe } = {}) {
+  if (!regal.kaesten.length) return neu("p", { className: "klein" }, "Kein Kasten in diesem Regal.");
   const hoch = Math.max(...regal.kaesten.map((k) => k.ebene));
   const breit = Math.max(...regal.kaesten.map((k) => k.spalte));
   const gitter = neu("div", { className: "zeichnung" });
@@ -33,7 +44,8 @@ function regalZeichnung(regal, { aktiv, tippe } = {}) {
           fach.addEventListener("click", () => tippe(k.kasten, f.boden));
         }
         return fach;
-      }));
+      }),
+      offenZeile(k));
     schrank.style.gridColumn = String(k.spalte);
     schrank.style.gridRow = String(hoch - k.ebene + 1);
     gitter.append(schrank);
@@ -66,7 +78,7 @@ let naechsteMarke = 0;
 
 const leererKasten = (faecher) => ({
   marke: ++naechsteMarke, kasten: null, buchstabe: null, aufsatz: false, hatteAufsatz: false,
-  faecher: Array(faecher).fill(null), entfernt: [], auf: null, spalte: 0, ebene: 1, eigen: false,
+  faecher: Array(faecher).fill(null), entfernt: [], auf: null, spalte: 0, ebene: 1, eigen: false, sperre: null,
 });
 
 function ausRegal(r) {
@@ -81,11 +93,12 @@ function ausRegal(r) {
   return kaesten;
 }
 
-// Spalte und Ebene: Was am Boden steht, der Reihe nach; was daraufsteht, über seinem Kasten
+// Spalte und Ebene: Wer eine Spalte hat, behält sie, auch neben einer Lücke. Ein neuer Kasten am Boden
+// kommt hinten dazu; was auf einem anderen steht, steht über ihm
 function plaetze(kaesten) {
-  const boden = kaesten.filter((k) => !k.auf && k.ebene === 1)
-    .sort((a, b) => (a.spalte || 1000) - (b.spalte || 1000));
-  boden.forEach((k, i) => { k.spalte = i + 1; });
+  for (const k of kaesten) {
+    if (!k.auf && !k.spalte) k.spalte = Math.max(0, ...kaesten.map((x) => x.spalte)) + 1;
+  }
   const setze = (k, gesehen) => {
     const unten = kaesten.find((x) => x.marke === k.auf);
     if (!unten || gesehen.has(k.marke)) return;
@@ -98,30 +111,87 @@ function plaetze(kaesten) {
   return kaesten;
 }
 
-// Die Buchstaben der Vorschau; vergeben werden sie beim Speichern
+// Eine Spalte, die das Verstellen oder Entfernen geleert hat, fällt weg; andere Lücken bleiben
+function schliesseSpalte(kaesten, spalte) {
+  if (!spalte || kaesten.some((k) => k.spalte === spalte)) return;
+  for (const k of kaesten) if (k.spalte > spalte) k.spalte -= 1;
+}
+
+// Die Vorschau rechnet wie plan.py, damit sie die Kennungen zeigt, die beim Speichern entstehen
+const ABC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const BUCHSTABEN = [...ABC, ...ABC.flatMap((a) => ABC.map((b) => a + b))];
+const EIGENE_KENNUNG = /^R(\d+)-[A-Z]+$/;
+
+function regalNummer() {
+  for (const [kasten, buchstabe] of editor.hier) {
+    const treffer = EIGENE_KENNUNG.exec(kasten);
+    if (treffer && kasten === `R${Number(treffer[1])}-${buchstabe}`) return Number(treffer[1]);
+  }
+  return 1 + Math.max(0, ...Object.keys(editor.vergeben)
+    .map((kasten) => Number(EIGENE_KENNUNG.exec(kasten)?.[1] || 0)));
+}
+
 function buchstaben(kaesten) {
-  const genutzt = new Set(kaesten.map((k) => k.buchstabe).filter(Boolean));
-  let n = 0;
+  const schon = (k) => editor.hier.get(k.kasten) || k.buchstabe;
+  const genutzt = new Set(kaesten.map(schon).filter(Boolean));
+  const nummer = regalNummer();
   return kaesten.map((k) => {
-    if (k.buchstabe) return k.buchstabe;
-    let b;
-    do { b = String.fromCharCode(65 + (n % 26)).repeat(1 + Math.floor(n / 26)); n += 1; } while (genutzt.has(b));
-    return b;
+    if (schon(k)) return schon(k);
+    const frei = BUCHSTABEN.find((b) => !genutzt.has(b)
+      && (k.kasten || !Object.hasOwn(editor.vergeben, `R${nummer}-${b}`)));
+    genutzt.add(frei);
+    return frei;
   });
 }
 
+// Ein neuer Aufsatz steht oben, sonst wird unten angefügt und weggenommen
+const amAufsatz = (k) => k.aufsatz && !k.hatteAufsatz;
+const erstesFach = (k) => (k.faecher[0] === OBENAUF ? 1 : 0);
+
+// Welches Fach „−“ nimmt: ein noch neues vor jedem, das es schon gibt
+function wegIndex(k) {
+  const ohne = amAufsatz(k) ? k.faecher.indexOf(null, erstesFach(k)) : k.faecher.lastIndexOf(null);
+  if (ohne >= 0) return ohne;
+  return amAufsatz(k) ? erstesFach(k) : k.faecher.length - 1;
+}
+
 function aendereFaecher(k, mehr) {
-  // Ein neuer Aufsatz steht oben, sonst wird unten angefügt und weggenommen
-  const oben = k.aufsatz && !k.hatteAufsatz;
-  const erstes = k.faecher[0] === OBENAUF ? 1 : 0;
+  const erstes = erstesFach(k);
   const zahl = k.faecher.length - erstes;
   if (mehr > 0 && zahl < 30 - erstes) {
-    const boden = k.entfernt.length ? k.entfernt.pop() : null;
-    k.faecher.splice(oben ? erstes : k.faecher.length, 0, boden);
+    // Was weg war, kommt mit seiner Kennung nur dort wieder, wo es war
+    const i = k.entfernt.findLastIndex((e) => e.oben === amAufsatz(k));
+    const boden = i < 0 ? null : k.entfernt.splice(i, 1)[0].boden;
+    k.faecher.splice(amAufsatz(k) ? erstes : k.faecher.length, 0, boden);
   } else if (mehr < 0 && zahl > 1) {
-    const [boden] = k.faecher.splice(oben ? erstes : k.faecher.length - 1, 1);
-    k.entfernt.push(boden);
+    const i = wegIndex(k);
+    const [boden] = k.faecher.splice(i, 1);
+    if (boden) k.entfernt.push({ boden, oben: i === erstes });
   }
+}
+
+// Was Bücher oder wartende Scans trägt, bleibt im Plan; dieselben Sätze wie in plan.py
+function belegtSatz(wo, buecher, wartend) {
+  if (buecher) return `${wo} ${buecher === 1 ? "steht 1 Buch" : `stehen ${buecher} Bücher`}.`;
+  if (wartend) return `${wo} ${wartend === 1 ? "wartet 1 Scan" : `warten ${wartend} Scans`}.`;
+  return null;
+}
+
+const belegt = (kasten) => editor.bekannte.find((b) => b.kasten === kasten)?.belegt || [];
+
+function fachBleibt(k, boden) {
+  const zahlen = belegt(k.kasten).find(([b]) => b === boden);
+  if (!zahlen) return null;
+  const nummer = /^B(\d+)$/.exec(boden);
+  const wo = boden === OBENAUF ? "Obenauf" : nummer ? `In Fach ${nummer[1]}` : `In ${boden}`;
+  return belegtSatz(wo, zahlen[1], zahlen[2]);
+}
+
+// Nur ein Kasten, der schon in diesem Regal steht, kann aus ihm verschwinden
+function kastenBleibt(kasten) {
+  if (!editor.hier.has(kasten)) return null;
+  const summe = (i) => belegt(kasten).reduce((s, zahlen) => s + zahlen[i], 0);
+  return belegtSatz(`In Kasten ${editor.hier.get(kasten)}`, summe(1), summe(2));
 }
 
 function oeffneEditor(stand, regal) {
@@ -132,7 +202,11 @@ function oeffneEditor(stand, regal) {
     wohnung: regal ? regal.wohnung : wohnung, zimmer: regal ? regal.zimmer : zimmer,
     name: regal ? regal.name : `Regal ${stand.regale.length + 1}`,
     je: 5, kaesten: regal ? ausRegal(regal) : [leererKasten(5)],
-    bekannte: stand.bekannte_kaesten, orte: stand.orte, warnung: null, fehler: null,
+    // Was beim Öffnen galt: Name und Kästen dieses Regals
+    bisher: regal ? regal.name : null,
+    hier: new Map((regal ? regal.kaesten : []).map((k) => [k.kasten, k.buchstabe])),
+    bekannte: stand.bekannte_kaesten, vergeben: stand.vergeben, orte: stand.orte,
+    warnung: null, fehler: null, frage: false, laeuft: false,
   };
   zeichneEditor();
   $("editor").hidden = false;
@@ -157,6 +231,8 @@ function knopf(text, tu, eigenschaften = {}) {
 function dann(tu) {
   return () => {
     const war = document.activeElement && document.activeElement.id;
+    for (const k of editor.kaesten) k.sperre = null;
+    editor.frage = false;
     tu();
     editor.warnung = editor.fehler = null;
     zeichneEditor();
@@ -223,6 +299,7 @@ function kennungen(k) {
 }
 
 function waehleKennung(k, code) {
+  if (code !== k.kasten && (k.sperre = kastenBleibt(k.kasten))) return;
   const b = editor.bekannte.find((x) => x.kasten === code);
   k.kasten = b ? b.kasten : null;
   k.buchstabe = null;
@@ -237,38 +314,51 @@ function kastenKarte(k, i, namen) {
   const obenauf = k.faecher[0] === OBENAUF;
   return neu("fieldset", { className: "kasten-karte" },
     neu("legend", {}, `Kasten ${namen[i]}`),
-    zaehlwerk(`${id}-faecher`, "Fächer", k.faecher.length - (obenauf ? 1 : 0),
-      () => { aendereFaecher(k, -1); k.eigen = true; }, () => { aendereFaecher(k, 1); k.eigen = true; }),
+    zaehlwerk(`${id}-faecher`, "Fächer", k.faecher.length - (obenauf ? 1 : 0), () => {
+      if (k.faecher.length - erstesFach(k) > 1 && (k.sperre = fachBleibt(k, k.faecher[wegIndex(k)]))) return;
+      aendereFaecher(k, -1);
+      k.eigen = true;
+    }, () => { aendereFaecher(k, 1); k.eigen = true; }),
     haken(`${id}-aufsatz`, "mit Aufsatz (seine Fächer zählen oben mit)", k.aufsatz, (an) => { k.aufsatz = an; }),
     haken(`${id}-obenauf`, "Bücher obenauf", obenauf, (an) => {
       if (an) k.faecher.unshift(OBENAUF);
-      else k.faecher.shift();
+      else if (!(k.sperre = fachBleibt(k, OBENAUF))) k.faecher.shift();
     }),
     wahlfeld(`${id}-auf`, "Steht", k.auf ? String(k.auf) : "", standorte(k, namen), (wert) => {
+      const alt = k.spalte;
       k.auf = Number(wert) || null;
       k.ebene = 1;
       k.spalte = 0;
+      plaetze(editor.kaesten);
+      schliesseSpalte(editor.kaesten, alt);
     }),
     editor.bekannte.length
       ? wahlfeld(`${id}-kennung`, "Gibt es schon?", k.kasten || "", kennungen(k), (c) => waehleKennung(k, c))
       : null,
     editor.kaesten.length > 1
       ? knopf("Kasten entfernen", dann(() => entferne(k)), { id: `${id}-weg`, className: "leise" })
-      : null);
+      : null,
+    k.sperre ? neu("p", { className: "warnung", role: "alert" }, k.sperre) : null);
 }
 
 // Was daraufstand, steht danach dort, wo der entfernte Kasten stand
 function entferne(k) {
+  if ((k.sperre = kastenBleibt(k.kasten))) return;
   for (const x of editor.kaesten) {
     if (x.auf === k.marke) Object.assign(x, { auf: k.auf, ebene: k.ebene, spalte: k.spalte });
   }
   editor.kaesten = editor.kaesten.filter((x) => x !== k);
+  plaetze(editor.kaesten);
+  schliesseSpalte(editor.kaesten, k.spalte);
 }
 
-// Noch ohne Kennung: weiterzählen wie beim Speichern
-function vorschauFaecher(faecher) {
-  let hoechste = Math.max(0, ...faecher.map((b) => Number(/^B(\d+)$/.exec(b || "")?.[1] || 0)));
-  return faecher.map((boden) => {
+// Noch ohne Kennung: die nächste Nummer, die in diesem Kasten noch nie vorkam, wie beim Speichern
+function vorschauFaecher(k) {
+  const schon = [...(editor.vergeben[k.kasten] || []), ...k.faecher,
+    ...(k.kasten && !editor.hier.has(k.kasten)
+      ? editor.bekannte.find((b) => b.kasten === k.kasten)?.faecher || [] : [])];
+  let hoechste = Math.max(0, ...schon.map((b) => Number(/^B(\d+)$/.exec(b || "")?.[1] || 0)));
+  return k.faecher.map((boden) => {
     if (boden) return { boden };
     hoechste += 1;
     return { boden: `B${hoechste}` };
@@ -277,7 +367,7 @@ function vorschauFaecher(faecher) {
 
 function vorschau(namen) {
   return regalZeichnung({
-    kaesten: editor.kaesten.map((k, i) => ({ ...k, buchstabe: namen[i], faecher: vorschauFaecher(k.faecher) })),
+    kaesten: editor.kaesten.map((k, i) => ({ ...k, buchstabe: namen[i], faecher: vorschauFaecher(k) })),
   });
 }
 
@@ -305,7 +395,14 @@ function zeichneEditor() {
   if (editor.warnung) {
     ende.push(neu("div", { className: "warnung", role: "alert" },
       neu("p", {}, editor.warnung),
-      knopf("Trotzdem umstellen", () => speichereRegal(true))));
+      knopf("Trotzdem umstellen", () => speichereRegal(true), { disabled: editor.laeuft })));
+  }
+  if (editor.frage) {
+    ende.push(neu("div", { className: "warnung", role: "alert" },
+      neu("p", {}, `Regal „${editor.bisher}“ wirklich entfernen?`),
+      neu("p", { className: "knoepfe" },
+        knopf("Ja, entfernen", entferneRegal, { id: "regal-weg-ja" }),
+        knopf("Nein", dann(() => {}), { id: "regal-weg-nein" }))));
   }
   $("editor").replaceChildren(
     neu("h2", {}, editor.regal ? "Regal ändern" : "Regal anlegen"),
@@ -325,44 +422,62 @@ function zeichneEditor() {
     neu("p", {}, knopf("Kasten dazu", dann(dazu), { id: "kasten-dazu", disabled: editor.kaesten.length >= 50 })),
     ...ende,
     neu("p", { className: "knoepfe" },
-      neu("button", { type: "submit", className: "haupt" }, "Speichern"),
-      knopf("Abbrechen", schliesseEditor)));
+      neu("button", { type: "submit", className: "haupt", disabled: editor.laeuft }, "Speichern"),
+      knopf("Abbrechen", schliesseEditor),
+      editor.regal
+        ? knopf("Regal entfernen", frageEntfernen, { id: "regal-weg", className: "leise", disabled: editor.laeuft })
+        : null));
 }
 
-async function speichereRegal(umstellen) {
+function frageEntfernen() {
+  const satz = [...editor.hier.keys()].map(kastenBleibt).find(Boolean);
+  editor.fehler = satz || null;
+  editor.warnung = null;
+  editor.frage = !satz;
+  zeichneEditor();
+}
+
+// Eine Eingabe zur Zeit: Solange sie läuft, sind die Knöpfe gesperrt. Eine Antwort nach „Abbrechen“
+// ändert nichts mehr
+async function schicke(pfad, daten, geklappt) {
   const entwurf = editor;
-  plaetze(entwurf.kaesten);
-  const daten = {
-    regal: entwurf.regal, wohnung: entwurf.wohnung, zimmer: entwurf.zimmer, name: entwurf.name,
-    sammlung: entwurf.sammlung, umstellen,
-    kaesten: entwurf.kaesten.map((k) => ({
-      kasten: k.kasten, buchstabe: k.buchstabe, spalte: k.spalte, ebene: k.ebene, aufsatz: k.aufsatz,
-      faecher: k.faecher,
-    })),
-  };
+  if (entwurf.laeuft) return;
+  Object.assign(entwurf, { laeuft: true, fehler: null, warnung: null, frage: false });
+  zeichneEditor();
   let fehler = "Das hat nicht geklappt.";
+  let warnung = null;
   try {
-    const antwort = await fetch("/api/regal", {
+    const antwort = await fetch(pfad, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten),
     });
     if (editor !== entwurf) return;
     if (antwort.ok) {
-      zuletztGespeichert = [entwurf.wohnung.trim(), entwurf.zimmer.trim()];
+      geklappt(entwurf);
       schliesseEditor();
       return;
     }
     const inhalt = await antwort.json().catch(() => ({}));
-    if (inhalt.umstellen) {
-      entwurf.warnung = inhalt.meldung;
-      entwurf.fehler = null;
-      zeichneEditor();
-      return;
-    }
-    if (typeof inhalt.meldung === "string") fehler = inhalt.meldung;
+    if (inhalt.umstellen) [fehler, warnung] = [null, inhalt.meldung];
+    else if (typeof inhalt.meldung === "string") fehler = inhalt.meldung;
   } catch {
     fehler = "Das Programm ist nicht erreichbar.";
   }
-  entwurf.fehler = fehler;
-  entwurf.warnung = null;
+  if (editor !== entwurf) return;
+  Object.assign(entwurf, { laeuft: false, fehler, warnung });
   zeichneEditor();
+}
+
+const entferneRegal = () => schicke("/api/regal/entfernen",
+  { regal: editor.regal, sammlung: editor.sammlung }, () => {});
+
+function speichereRegal(umstellen) {
+  plaetze(editor.kaesten);
+  return schicke("/api/regal", {
+    regal: editor.regal, wohnung: editor.wohnung, zimmer: editor.zimmer, name: editor.name,
+    sammlung: editor.sammlung, umstellen,
+    kaesten: editor.kaesten.map((k) => ({
+      kasten: k.kasten, buchstabe: k.buchstabe, spalte: k.spalte, ebene: k.ebene, aufsatz: k.aufsatz,
+      faecher: k.faecher,
+    })),
+  }, (entwurf) => { zuletztGespeichert = [entwurf.wohnung.trim(), entwurf.zimmer.trim()]; });
 }

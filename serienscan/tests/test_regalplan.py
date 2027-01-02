@@ -125,6 +125,15 @@ def test_nie_eine_kennung_die_je_vergeben_war(tmp_path):
     assert [kaesten(d)[0][0] for d in angelegt(welt)] == ["R6-A", "R7-A"]
 
 
+def test_die_seite_kennt_alles_je_vergebene(leer):
+    """Damit die Vorschau im Formular zeigt, was beim Speichern entsteht."""
+    leer.sitzung.speichere_regal(entwurf(kasten(faecher=2)))
+    (r,) = leer.sitzung.ansicht()["regale"]
+    leer.sitzung.entferne_regal(r["regal"])
+    assert leer.sitzung.ansicht()["regale"] == []
+    assert leer.sitzung.ansicht()["vergeben"] == {"R1-A": ["B1", "B2"]}
+
+
 def test_ein_neuer_kasten_und_ein_neues_fach_bekommen_die_naechste_freie(tmp_path):
     fern = plane(Server([exemplar(1, kasten="R1-A", boden="B6")]),
                  regal(1, regalkasten("R1-A", faecher=("B1", "B2", "B3")), regalkasten("R1-B", "B", 2)))

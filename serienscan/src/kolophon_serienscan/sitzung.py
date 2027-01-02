@@ -696,6 +696,7 @@ class Sitzung:
         }
         belegung = self._belegung()
         return {
+            "vergeben": {kasten: sorted(boeden) for kasten, boeden in je.items()},
             "regale": [anzeige.regal(r, je_fach, offen) for r in regale],
             "bekannte_kaesten": [anzeige.bekannter_kasten(
                 code, regale, plan.bekannte_boeden(code, regale, je), belegung) for code in codes],
@@ -731,7 +732,7 @@ class Sitzung:
                 "server_hinweis": self._versand.hinweis, "meldungen": list(self._meldungen),
                 "kaesten": [], "kasten": None, "zaehler": None, "zweifel": [], "auswahl": None, "ohne_scan": [],
                 "wartet_am_server": [], "hefte": [], "hefte_offen": 0, "andere_fragen": [],
-                "plan_moeglich": self._versand.kann_plan, "regale": [], "bekannte_kaesten": [],
+                "plan_moeglich": self._versand.kann_plan, "regale": [], "bekannte_kaesten": [], "vergeben": {},
                 "orte": {"wohnungen": [], "zimmer": []}, "ort": None,
                 "gemerkter_kasten": gemerkt and gemerkt[:2],
                 "gemerktes_fach": gemerkt[2] if gemerkt and len(gemerkt) > 2 else None,

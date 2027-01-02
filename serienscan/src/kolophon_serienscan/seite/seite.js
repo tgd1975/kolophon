@@ -304,8 +304,7 @@ function wahl(stand) {
       zuletztGewaehlt(stand)));
   const plaene = stand.abgelehnt.filter((a) => a.art.startsWith("regal_"));
   $("wahl-abgelehnt").hidden = !plaene.length;
-  zeichne("wahl-abgelehnt", plaene, () => plaene.map((a) =>
-    neu("li", {}, `Vom Server abgelehnt: ${abgelehntText(a)}`)));
+  zeichne("wahl-abgelehnt", plaene, () => plaene.map((a) => abgelehntZeile(a, "Vom Server abgelehnt: ")));
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
@@ -324,6 +323,17 @@ const abgelehntText = (a) => {
     : a.isbn ? `ISBN ${a.isbn}` : a.art === "angabe_korrigiert" ? "Angabe" : "Ausgabe";
   return `${was}: ${a.meldung}`;
 };
+
+// Ein abgelehnter Regalplan lässt sich ausblenden; abgelehnte Scans bleiben stehen
+function abgelehntZeile(a, vorsatz = "") {
+  const zeile = neu("li", {}, `${vorsatz}${abgelehntText(a)}`);
+  if (a.art.startsWith("regal_")) {
+    const knopf = neu("button", { type: "button", className: "leise" }, "Ausblenden");
+    knopf.addEventListener("click", () => sende("/api/abgelehnt/weg", { kennung: a.kennung }));
+    zeile.append(" ", knopf);
+  }
+  return zeile;
+}
 
 // Der ganze Weg zum gewählten Fach, groß über dem Kamerabild
 function fachGross(stand) {
@@ -392,8 +402,23 @@ function scannen(stand) {
   $("wartend").textContent = z.wartend ? wartenText(z.wartend) : "";
 }
 
+// Der Weg zu den offenen Fragen anderer Kästen
+function andereFragen(stand) {
+  $("andere-fragen").hidden = !stand.andere_fragen.length;
+  zeichne("andere-fragen", stand.andere_fragen, () => [neu("span", {}, "Offene Fragen in anderen Kästen:"),
+    ...stand.andere_fragen.map((a) => {
+      const knopf = neu("button", { type: "button" }, `${a.name}: ${a.zahl}`);
+      knopf.addEventListener("click", () =>
+        sende("/api/fragen", { kasten: a.kasten, raum: a.raum, sammlung: kennungGezeigt }));
+      return knopf;
+    })]);
+}
+
 function abschluss(stand) {
   const z = stand.zaehler;
+  // Nur die Fragen eines Kastens im Plan angesehen: Ohne Fach lässt sich nicht weiterscannen
+  $("weiter").hidden = Boolean(stand.ort && stand.ort.buchstabe && !stand.ort.boden);
+  andereFragen(stand);
   $("anderer").textContent = mitPlan ? "Anderes Fach" : "Anderer Kasten";
   $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher + z.neu} gescannt` +
     (z.wartend ? `, ${wartenText(z.wartend)}` : "");
@@ -412,8 +437,7 @@ function abschluss(stand) {
   $("wartet-teil").hidden = !stand.wartet_am_server.length;
   zeichne("wartet", stand.wartet_am_server, () => stand.wartet_am_server.map(wartetZeile));
   $("abgelehnt-teil").hidden = !stand.abgelehnt.length;
-  zeichne("abgelehnt", stand.abgelehnt, () => stand.abgelehnt.map((a) =>
-    neu("li", {}, abgelehntText(a))));
+  zeichne("abgelehnt", stand.abgelehnt, () => stand.abgelehnt.map((a) => abgelehntZeile(a)));
 }
 
 function toene(stand) {
@@ -427,7 +451,8 @@ let zuletztGesehen = null;
 function ortKurz(stand) {
   if (!stand.kasten || stand.phase === "scannen") return ""; // beim Scannen steht er groß da
   const o = stand.ort;
-  return o && o.buchstabe ? `${o.name} · Kasten ${o.buchstabe} · ${fachName(o.boden)}`
+  return o && o.buchstabe
+    ? [o.name, `Kasten ${o.buchstabe}`, o.boden && fachName(o.boden)].filter(Boolean).join(" · ")
     : `Kasten ${kastenName(stand.kasten)}`;
 }
 
