@@ -1,19 +1,17 @@
 """Schärfe: einmal sorgfältig einstellen, merken, danach nie mehr suchen. Den Abstand gleicht die Hand aus.
 
 Eingestellt wird auf das, was nahe vor der Kamera ist, mit oder ohne Strichcode: erst grob, dann rund um
-die beste Stufe zweimal fein, einmal abwärts und einmal aufwärts, damit ein träges Objektiv oder eines
-mit Spiel auffällt. Stimmen zwei feine Runden überein, steht der Wert und ist gemerkt. Sonst, etwa bei
-einem Buch in der Hand, gilt er vorläufig und wird erst gemerkt, sobald damit wirklich eine ISBN oder
-die Nummer eines Hefts gelesen wurde.
+die beste Stufe fein, abwechselnd abwärts und aufwärts, damit ein träges Objektiv oder eines mit Spiel
+auffällt. Fest steht der Wert, und ist damit gemerkt, nur wenn zwei aufeinanderfolgende Runden dasselbe
+ergeben und er nah genug für ein Buch ist. Sonst, etwa beim bloßen Hintergrund oder einem Buch in der
+Hand, gilt er vorläufig und wird erst gemerkt, sobald damit wirklich eine ISBN oder die Nummer eines
+Hefts gelesen wurde.
 """
 from collections import deque
 from collections.abc import Callable
-from itertools import combinations
 
 import cv2
 import numpy as np
-
-_RUNDEN = 3  # so viele feine Runden höchstens; zwei davon müssen zusammenpassen
 
 
 def feinheit(grau: np.ndarray, bereich: tuple[float, float], konfig) -> np.ndarray:
@@ -37,18 +35,28 @@ class Schaerfe:
         self._quelle, self._konfig, self._bereich, self._merke = quelle, konfig, bereich, merke
         self._grob = list(range(konfig["stufen_von"], konfig["stufen_bis"] - 1, -konfig["stufen_schritt"]))
         quelle.set(cv2.CAP_PROP_AUTOFOCUS, 0)
-        self.sucht = self.vorlaeufig = gemerkt is None
+        self._verlangt = False  # von außen neu verlangt, beim nächsten Bild
+        self._sucht = self.vorlaeufig = gemerkt is None
         if gemerkt is None:
-            self.neu()
+            self._beginne()
         else:
             self._stelle(gemerkt)
+
+    @property
+    def sucht(self) -> bool:
+        return self._sucht or self._verlangt
 
     def _stelle(self, wert: int) -> None:
         self.wert = wert
         self._quelle.set(cv2.CAP_PROP_FOCUS, wert)
 
     def neu(self) -> None:
-        self.sucht = self.vorlaeufig = True
+        """Noch einmal einstellen, auch aus einem anderen Faden: Hier wird es nur vorgemerkt. Umgestellt
+        und geändert wird allein in `schritt`."""
+        self._verlangt = True
+
+    def _beginne(self) -> None:
+        self._sucht = self.vorlaeufig = True
         self._messungen: list[tuple[int, bool]] = []  # je feine Runde: bester Wert, und ob am Rand
         self._runde(self._grob, None)
 
@@ -59,18 +67,21 @@ class Schaerfe:
 
     def schritt(self, grau: np.ndarray, gelesen: object | None, jetzt: float) -> None:
         """Je Bild einmal. `gelesen`: die ISBN oder das Kennzeichen eines Hefts aus diesem Bild."""
+        if self._verlangt:  # auch wenn der Wert schon feststeht
+            self._beginne()  # erst suchen, dann die Vormerkung löschen: `sucht` bleibt durchgehend wahr
+            self._verlangt = False
         if not self.vorlaeufig:
             return
         if self._seit is None:
             self._seit = jetzt
             return
         vergangen = jetzt - self._seit
-        if not self.sucht:
+        if not self._sucht:
             if gelesen:
                 self.vorlaeufig = False
                 self._merke(self.wert)
             elif vergangen > self._konfig["probe_sekunden"]:
-                self.neu()
+                self._beginne()
             return
         je_stufe, werte = self._konfig["je_stufe_sekunden"], self._werte[self._stufe]
         if vergangen > je_stufe / 2:
@@ -100,7 +111,7 @@ class Schaerfe:
                     and kurve.max() > self._konfig["nah_faktor"] * np.median(kurve):
                 nah[n] = int(kurve.argmax())
         if not nah:
-            self.neu()
+            self._beginne()
             return
         vorn = min(nah.values())  # das Nächste im Bild ist das Buch
         felder = [n for n, stufe in nah.items() if stufe <= vorn + self._konfig["nah_stufen"]]
@@ -110,16 +121,18 @@ class Schaerfe:
     def _fein_fertig(self, kurven: np.ndarray, jetzt: float) -> None:
         self._messungen.append(self._scheitel(kurven))
         einig = self._einig()
-        if einig is None and len(self._messungen) < _RUNDEN:
+        if einig is None and len(self._messungen) < self._konfig["runden_hoechstens"]:
             self._runde(self._stufen[::-1], self._felder)  # dieselben Stufen, andersherum
             return
-        self.sucht, self._seit = False, jetzt
-        if einig is None:  # vorläufig: die mittlere aller Messungen
-            self._stelle(round(float(np.median([wert for wert, _ in self._messungen]))))
-        else:
+        self._sucht, self._seit = False, jetzt
+        if einig is not None and einig >= self._konfig["fest_ab"]:  # höher heißt näher
             self.vorlaeufig = False
             self._stelle(einig)
             self._merke(einig)
+        elif einig is not None:  # gleich gemessen, für ein Buch aber zu weit: erst eine Lesung zählt
+            self._stelle(einig)
+        else:  # vorläufig: die mittlere aller Messungen
+            self._stelle(round(float(np.median([wert for wert, _ in self._messungen]))))
 
     def _scheitel(self, kurven: np.ndarray) -> tuple[int, bool]:
         """Der schärfste Wert einer feinen Runde, und ob er am Rand liegt: Dann ist es kein Gipfel."""
@@ -136,12 +149,14 @@ class Schaerfe:
         return beste, False
 
     def _einig(self) -> int | None:
-        """Die Mitte der zwei Messungen, die am nächsten beisammen liegen, wenn nah genug."""
-        gipfel = [wert for wert, am_rand in self._messungen if not am_rand]
-        if len(gipfel) < 2:
+        """Die Mitte der letzten zwei Runden, eine abwärts und eine aufwärts, wenn nah genug. Zwei in
+        dieselbe Richtung zählen nicht: Ihnen sieht man das Spiel im Objektiv nicht an."""
+        if len(self._messungen) < 2:
             return None
-        a, b = min(combinations(gipfel, 2), key=lambda paar: abs(paar[0] - paar[1]))
-        return round((a + b) / 2) if abs(a - b) <= self._konfig["einig_hoechstens"] else None
+        (a, a_am_rand), (b, b_am_rand) = self._messungen[-2:]
+        if a_am_rand or b_am_rand or abs(a - b) > self._konfig["einig_hoechstens"]:
+            return None
+        return round((a + b) / 2)
 
     def zurueck(self) -> None:
         self._quelle.set(cv2.CAP_PROP_AUTOFOCUS, 1)

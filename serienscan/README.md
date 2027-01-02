@@ -188,11 +188,11 @@ Stehen zwei gleiche Bücher ohne Scan im Kasten, fragt das Programm am Schluss, 
 „Weiter scannen“ noch einmal hinhalten und am Schluss ebenso antippen.
 
 „Spiegeln“ dreht nur die Anzeige. Die Schärfe wird beim ersten Buch einmal eingestellt: dafür das Buch rund zehn
-Sekunden still liegen lassen oder halten. Passen die Messungen zusammen, ist der Wert gemerkt, auch ohne gelesene
-ISBN, und gesucht wird nie mehr von selbst. Sonst gilt er vorläufig: gemerkt erst nach einer gelesenen Nummer, ohne
-die wird nach kurzer Zeit noch einmal gesucht. „Neu scharfstellen“ stellt neu ein; dazu rät das Programm, wenn
-mehrere Bücher hintereinander unscharf waren. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton
-einschalten“.
+Sekunden still liegen lassen oder halten. Fest wird nur, was nah genug für ein Buch ist (bis rund 15 cm) und in
+beide Richtungen gleich gemessen wurde; das ist dann gemerkt, auch ohne gelesene ISBN, und gesucht wird nie mehr von
+selbst. Sonst gilt der Wert vorläufig: gemerkt erst nach einer gelesenen Nummer, ohne die wird nach kurzer Zeit noch
+einmal gesucht. „Neu scharfstellen“ stellt neu ein; dazu rät das Programm, wenn mehrere Bücher hintereinander
+unscharf waren. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton einschalten“.
 
 Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“, mit Regalplan „Anderes Fach“, den
 Bestand neu.

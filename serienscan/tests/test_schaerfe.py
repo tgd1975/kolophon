@@ -186,6 +186,44 @@ def test_zwei_von_drei_messungen_genuegen(konfig):
     assert len(gemerkt) == 1 and abs(gemerkt[0] - 84) <= 3 and not schaerfe.vorlaeufig
 
 
+@pytest.mark.parametrize("versatz", [12, 20])
+def test_zwei_runden_in_dieselbe_richtung_genuegen_nicht(konfig, versatz):
+    """Viel Spiel: Abwärts kommt zweimal derselbe Wert heraus, aufwärts ein anderer. Dann steht nichts fest."""
+    quelle, gemerkt = Objektiv(versatz), []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+    einstellen(schaerfe, lambda: klein(quelle.steht, 90))
+    assert gemerkt == [] and schaerfe.vorlaeufig
+
+
+@pytest.mark.parametrize("fern", [30, 45])
+def test_ohne_buch_legt_der_hintergrund_nichts_fest(konfig, fern):
+    """Im Zimmer dahinter misst es sich in beide Richtungen gleich, für ein Buch ist es aber zu weit."""
+    quelle, gemerkt = Objektiv(), []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+    einstellen(schaerfe, lambda: klein(quelle.steht, None, fern=fern))
+    assert gemerkt == [] and schaerfe.vorlaeufig
+
+
+def test_ein_buch_weiter_weg_gilt_vorlaeufig_bis_eine_nummer_gelesen_ist(konfig):
+    quelle, gemerkt = Objektiv(), []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+    jetzt = einstellen(schaerfe, lambda: klein(quelle.steht, 45))
+    assert gemerkt == [] and schaerfe.vorlaeufig and abs(quelle.fokus - 45) <= 3
+    schaerfe.schritt(klein(quelle.fokus, 45), "9783000000003", jetzt + 0.1)
+    assert gemerkt == [quelle.fokus] and not schaerfe.vorlaeufig
+
+
+def test_die_taste_stellt_selbst_nichts_um(konfig):
+    """Sie kommt aus dem Faden der Seite: Umgestellt wird erst beim nächsten Bild, vom Lesefaden."""
+    quelle = Objektiv()
+    schaerfe = neue_schaerfe(konfig, quelle, 120, lambda wert: None)
+    gestellt = quelle.gestellt
+    schaerfe.neu()
+    assert schaerfe.sucht and quelle.gestellt == gestellt and quelle.fokus == 120
+    schaerfe.schritt(klein(120, 75), None, 1.0)
+    assert schaerfe.sucht and quelle.fokus == konfig["schaerfe"]["stufen_von"]
+
+
 def test_gemessen_wird_erst_wenn_das_objektiv_steht(konfig, monkeypatch):
     """In der ersten Hälfte jeder Stufe bewegt es sich noch: Die ersten zwei Bilder zählen nicht."""
     quelle, gesehen, gemessen = Objektiv(), [], []
@@ -208,6 +246,22 @@ def test_neu_scharfstellen_misst_ganz_von_vorn(konfig):
     schaerfe.neu()
     einstellen(schaerfe, lambda: klein(quelle.steht, 120))
     assert len(gemerkt) == 2 and abs(gemerkt[1] - 120) <= 3 and quelle.fokus == gemerkt[1]
+
+
+def test_neu_scharfstellen_mitten_in_einer_messung(konfig, monkeypatch):
+    """Die Taste kommt aus dem Faden der Seite, während der Lesefaden das letzte Bild einer Stufe misst."""
+    quelle, gemerkt, gemessen = Objektiv(), [], []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+
+    def misst(*args):
+        gemessen.append(1)
+        if len(gemessen) == konfig["schaerfe"]["bilder_je_stufe"]:
+            schaerfe.neu()
+        return feinheit(*args)
+
+    monkeypatch.setattr("kolophon_serienscan.schaerfe.feinheit", misst)
+    einstellen(schaerfe, lambda: klein(quelle.steht, 75), abstand=0.5)
+    assert len(gemerkt) == 1 and abs(gemerkt[0] - 75) <= 3
 
 
 def test_ein_gestoertes_bild_je_stufe_entscheidet_nicht(konfig):
