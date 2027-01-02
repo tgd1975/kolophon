@@ -46,6 +46,26 @@ def test_die_schaerfe_wird_auf_der_platte_gemerkt(aufbau):
     assert aufbau.schlange.gemerkt("schaerfe") == 77
 
 
+def test_nach_unscharfen_buechern_raet_der_hinweis_zum_scharfstellen(aufbau):
+    zeilen = []
+    aufbau.betrieb._miss = zeilen.append
+    aufbau.betrieb.an()
+    unscharf = {"schaerfe": 0.5, "ergebnis": "nichts", "gruende": ["unscharf"]}
+    for _ in range(3):
+        aufbau.betrieb._gemessen(unscharf)  # so kommt jedes Buch aus der Zeitmessung
+    assert zeilen == [unscharf] * 3  # gemessen wird weiter wie bisher
+    warte(lambda: "Neu scharfstellen" in aufbau.betrieb.hinweis)
+
+    aufbau.betrieb.aus()
+    aufbau.kamera.zu = False  # die nachgestellte lässt sich wieder öffnen
+    aufbau.betrieb.an()  # gilt über das Aus- und Einschalten hinweg
+    warte(lambda: "Neu scharfstellen" in aufbau.betrieb.hinweis)
+
+    aufbau.betrieb.neu_scharfstellen()
+    warte(lambda: "Einmal einstellen" in aufbau.betrieb.hinweis)
+    assert aufbau.betrieb._unschaerfen.rat == ""
+
+
 def test_scharfstellen_weiter_und_anderer_kasten_ueber_die_seite(aufbau):
     seite = aufbau.seite()
     seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})

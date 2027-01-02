@@ -15,7 +15,7 @@ from .kamera import KeineKamera, Neuestes
 from .leistung import Leistung
 from .leser import Leser
 from .messung import Messung
-from .schaerfe import Schaerfe
+from .schaerfe import Schaerfe, Unschaerfen
 from .strichcode import Strichcodeleser
 from .warteschlange import Warteschlange
 
@@ -60,6 +60,7 @@ class Kamerabetrieb:
         self._leser: Leser | None = None
         self._halt = threading.Event()
         self.fehler: str | None = None
+        self._unschaerfen = Unschaerfen(konfig)  # gilt über das Aus- und Einschalten hinweg
 
     @property
     def laeuft(self) -> bool:
@@ -104,13 +105,19 @@ class Kamerabetrieb:
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
             self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe,
-                                Messung(self._konfig, self._miss) if self._miss else None,
+                                Messung(self._konfig, self._gemessen) if self._miss else None,
                                 wechsel=self._wechsel, zuletzt=self._zuletzt)
+            self._leser.rat = lambda: self._unschaerfen.rat
             self._strom = Neuestes(quelle)
             self._faden = threading.Thread(
                 target=self._lies, args=(self._strom, self._leser, self._halt), daemon=True)
             self._faden.start()
             self._leistung.an()
+
+    def _gemessen(self, zeile: dict) -> None:
+        """Jedes Buch der Zeitmessung: geschrieben wird es, und die Schärfe wird mitverfolgt."""
+        self._miss(zeile)
+        self._unschaerfen.buch(zeile)
 
     def aus(self) -> None:
         with self._sperre:
@@ -163,6 +170,7 @@ class Kamerabetrieb:
         with self._sperre:
             if self._leser:
                 self._leser.schaerfe.neu()
+                self._unschaerfen.vergiss()
 
     def jpeg(self) -> bytes | None:
         strom = self._strom
