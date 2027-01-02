@@ -74,6 +74,11 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 - **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Finde-Antwort (`ki_antwort_finden`) höchstens ein Fund je Exemplar. Die Antworten werden in der Reihenfolge von `gefunden` zugeordnet, bei Gleichstand nach Kennung. Erst sonst wird zwischen Bildern zusammengeführt, gesucht („Umgestellt oder doppelt“) oder neu angelegt; passen dabei mehrere Exemplare, geht eines mit einem ganz gesehenen Fund vor. Ein Anschnitt (Fund am linken oder rechten Bildrand), dessen Buch erst ein späteres Foto ganz zeigt, ergibt zunächst ein eigenes Exemplar. Sobald die erste Antwort zu jedem Bild seiner Aufnahme zugeordnet ist, geht ein neues Exemplar, das allein aus Anschnitten dieser Antworten besteht, in dem auf, das denselben Rücken ganz zeigt; gesucht wird erst danach. Schon vergebene Exemplare bleiben; zeigt erst eine spätere Aufnahme das Buch ganz, bleiben beide. Die Kennung folgt aus dem Fund, mit dem das Exemplar angelegt wurde, ohne Fund (Buchaufnahme, ISBN-Scan mit Standort) aus Aufnahme oder Ereignis; das aufnehmende Exemplar behält seine, auch wenn ein aufgegangener Anschnitt älter ist. Den Platz am Boden bekommt ein Exemplar, das den Rücken ganz zeigt, vor einem, das nur Anschnitte kennt. Ein neuer Prompt entfernt kein Exemplar.
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
 - **Gedrehte Lesung:** Bleibt die erste Lesung eines Rückens leer, wird er um 180° gedreht noch einmal gelesen. Die `eingabe` dieser Lesung ist die Prüfsumme (SHA-256) aus der Prüfsumme des Ausschnitts und dem Zusatz `gewendet`, unabhängig davon, wie das gedrehte Bild gerechnet wird.
+- **Gegenprobe:** Bestätigt nichts den gelesenen Titel, wird das Bild der geltenden Lesung, bei einer gedrehten das gedrehte, ein zweites Mal gelesen, mit derselben Frage. In `config/` ausgeschaltet, wird weder gefragt noch verglichen.
+  - **Bestätigt** ist er durch eine gewählte Ausgabe, ein feststehendes Werk („Werk und Ausgabe“), eine gescannte ISBN, einen Titel von Vorderseite, Rückseite oder Impressum, ein zweites Foto des Rückens, auf dem derselbe Titel gelesen wurde, und immer, wenn `bestaetigt` wahr ist, also durch jede Bestätigung oder Berichtigung von Hand. Stimmt die erste Lesung, schickt die App `angabe_korrigiert` mit dem unveränderten Titel.
+  - **Gefragt** wird erst, wenn keine Antwort eines Katalogs und keine Wahl des Modells mehr aussteht, und nur, wenn die geltende Lesung vom aktuellen Modell und Prompt stammt. Die `eingabe` ist die Prüfsumme (SHA-256) aus `eingabe`, `modell` und `prompt_version` dieser Lesung und dem Zusatz `gegenprobe`. Fehlt die zweite Antwort, gilt die erste wie bisher, und nichts wartet darauf.
+  - **Verglichen** werden die Wörter von Titel und Autor zusammen, ohne Groß- und Kleinschreibung, Akzente, Satzzeichen und Reihenfolge; nennt eine Lesung nur weniger vom Autor, ist das keine Abweichung.
+  - **Weichen sie ab,** ist das Buch `unsicher`, und `BuchMeldung.gegenprobe` nennt, was beim zweiten Mal herauskam; `gelesen` bleibt die erste Lesung. Das gilt nur, solange nichts den Titel bestätigt. Übereinstimmung macht nichts sicherer.
 - **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. An dieser Form hängt, dass gespeicherte Antworten wiedergefunden werden.
 - **Scan am Regal** und **Foto am Regal:** Beide sind Sichtungen; zu welchem Exemplar sie gehören, steht unter „Umgestellt oder doppelt“. Die Zuordnung eines Scans steht auch in `korrekturen` (`feld: isbn_gescannt`).
 
@@ -99,10 +104,61 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 | `umstellung_geklaert` | `frage`, `gemeint` („Umgestellt oder doppelt“) |
 
 - **Jüngste gewinnt:** je Angabe die jüngste eines Menschen nach `zeitpunkt`, bei Gleichstand die größere Kennung. `ausgabe_bestaetigt` setzt alle Angaben der Ausgabe zu seinem Zeitpunkt; eine jüngere Korrektur gilt darüber.
-- **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt die Korrektur Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die Ausgabe `hand` nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer deren ISBN ist die gescannte. Die gescannte ISBN bleibt stehen, außer ein Mensch nennt selbst eine ISBN: Dann steht diese in der Ausgabe `hand`. `isbn` auf `null` heißt: Das Buch hat keine.
-- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
+- **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt die Korrektur Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die Ausgabe `hand` nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer deren ISBN ist die gescannte. Steht nur das Werk fest („Werk und Ausgabe“), übernimmt sie dessen Angaben, außer die Korrektur nennt Titel oder Autor. Ein Titel oder Autor, der dem Gelesenen gleicht, bestätigt es nur und verwirft nichts. Die gescannte ISBN bleibt stehen, außer ein Mensch nennt selbst eine ISBN: Dann steht diese in der Ausgabe `hand`. `isbn` auf `null` heißt: Das Buch hat keine.
+- **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`), aber nur, wenn diese Ausgabe auch ohne jede Freigabe belegt ist („Werk und Ausgabe“); sonst wirkt sie wie mit `null`, auch eine frühere. Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
 - **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
+
+## Werk und Ausgabe
+
+Oft passen mehrere Ausgaben zu einem Buch. Sind sie alle dasselbe Werk, gilt schon, worin sie übereinstimmen
+([Entscheidung 0022](../docs/entscheidungen/0022-werk-vor-der-ausgabe.md)). Und eine bestimmte Ausgabe ist belegt oder
+nur wahrscheinlich.
+
+- **Möglich** sind die Katalogtreffer mit dem gelesenen Titel, die auch sonst am besten zum Gelesenen passen, nach
+  demselben Vergleich wie bei der Wahl der Ausgabe; ein Untertitel, den nur eine Seite nennt, zählt nicht. Gelesen ist,
+  womit gesucht wird: was auf den Seiten des Buchs steht, sonst am Rücken. Auch was erst eine lockerere Suche fand, ist
+  möglich.
+- **Bestimmt** ist eine Ausgabe, die das Modell gewählt oder ein Mensch bestätigt hat; die von Hand berichtigte
+  (`quelle: hand`) zählt dafür nicht. Nennt eine gewählte nur andere ISBN als die gescannte, ist sie es nicht, und keine
+  ist bestimmt.
+- **Das Werk steht fest,** wenn keine Ausgabe bestimmt ist, keine Antwort eines Katalogs und keine Wahl des Modells
+  aussteht, mindestens eine Ausgabe möglich ist und für alle möglichen gilt:
+  - Der gelesene Autor steht bei jeder. Ist keiner gelesen, nennen alle denselben, und der Katalog hat nicht mehr
+    Treffer als abgerufen.
+  - Keine nennt eine andere Sprache als gelesen, untereinander auch keine verschiedenen.
+  - Keine nennt einen anderen Band als gelesen, untereinander auch keine verschiedenen Bände oder Teiltitel. Ist ein
+    Band gelesen, nennt ihn jede. Band ist hier die Zählung des Werks: im Titel, als Bandzählung oder als Nummer einer
+    Reihe, die wie das Werk heißt. Die Nummer in einer Verlagsreihe zählt nicht.
+- **Zum Werk** gehören Titel, Autoren, Originaltitel, Originalsprache, Originalschreibweise, Umschrift, Themen und Orte.
+  Übernommen wird, worin alle übereinstimmen, die es nennen; bei Listen, was alle gemeinsam haben, die etwas nennen.
+  Nennen sie verschiedene Untertitel oder Originaltitel, können es zwei Bücher mit gleichem Titel sein: Dann zählt nur,
+  was jede nennt. Lauten die Titel nur im Untertitel verschieden, gilt der Titel ohne ihn.
+- **Zur Ausgabe** gehört alles andere: Übersetzer, Illustratoren, Reihe, Band, Bände der Reihe, Verlag, Auflage,
+  Erscheinungsjahr, Sprache. Übernommen nur, wenn es mindestens zwei Ausgaben sind, jede es nennt, alle übereinstimmen
+  und der Katalog nicht mehr Treffer hat als abgerufen. Ist eine ISBN gescannt oder auf einem Foto gelesen und nennt
+  keine der möglichen sie, gilt davon nichts. Eine ISBN wird nie übernommen.
+- **Verglichen** wird ohne Groß- und Kleinschreibung, Akzente und Satzzeichen, Verlage wie bei der Wahl der Ausgabe;
+  geschrieben wird es wie beim ersten Treffer, der es nennt. Widerspricht eine Angabe dem, was am Rücken oder auf den
+  Seiten gelesen ist, bleibt ihr Feld im Werk leer, und das Gelesene gilt.
+- **Rang der Angaben,** aufsteigend: vom Rücken Gelesenes, Werk, bestimmte Ausgabe, Seiten des Buchs, Mensch. `gelesen`
+  bleibt, was am Rücken steht.
+- **Tabelle** `werke`: je Exemplar eine Zeile, solange das Werk feststeht; `ausgaben` nennt darin die verglichenen.
+  `exemplare.ausgabe` bleibt leer: Ein Werk ist nie eine Ausgabe, und niemand kann es als Ausgabe bestätigen. Berichtigt
+  jemand das Buch, entfällt die Zeile: Dann stehen die Angaben in der Ausgabe `hand`.
+- **API:** `Exemplar.werk` hat die Felder von `Ausgabe` außer `ausgabe`, `isbn`, `quelle`, `katalognummer` und
+  `druckjahr`. Es steht nur da, solange es die Zeile in `werke` gibt, und ist nie `null`. Themen, Orte und die Bände der
+  Reihe stehen wie bei `ausgaben` nur in der Tabelle. `BuchMeldung` und `Kandidat` bleiben, wie sie sind: Die App führt
+  beide Meldungen zusammen.
+- **Belegt** ist eine Ausgabe, wenn ein Mensch sie bestätigt hat oder wenn sie die ISBN nennt, die gescannt ist, auf
+  einem Foto des Buchs steht (Impressum, Rückseite) oder von einem Menschen kommt. Auch eine von Hand berichtigte ohne
+  ISBN ist belegt; stammt ihre ISBN nur aus der gewählten, bleibt sie so wahrscheinlich wie diese. Jede andere gewählte
+  ist **wahrscheinlich**: Dann ist `Exemplar.ausgabe_wahrscheinlich` `true`, sonst fehlt das Feld. So bekommt nur ein
+  betroffenes Exemplar eine neue Änderungsnummer.
+- **Freigabe vieler Bücher** bestätigt keine wahrscheinliche Ausgabe („Freigabe“ unter „Ereignisse“). Das entscheidet
+  die Pipeline, nur sie kennt die Belege. Die App zeigt das Buch danach weiter als wahrscheinlich. Bestätigen geht
+  einzeln.
+- **Verkauf:** In eine ISBN-Liste kommt wie bisher nur eine gescannte ISBN, in ein Paket nur, was ein Mensch zuordnet.
 
 ## Regalplan
 
@@ -185,10 +241,10 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
      fertige Aufnahme des Durchgangs (eine des ganzen Kastens für alle seine Fächer), Scans zählen nie,
    - außer bei Regel 3: wessen Rücken deutlich verschieden ist.
 
-   Wer nur wegen des Durchgangs oder des Rückens ausscheidet, zählt für die Sperre als das gleiche Buch („Zweites
-   Exemplar“). Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung: umgestellt. Sonst Frage. Ein Buch in einer
-   anderen Wohnung ist kein Kandidat. Ist die Sichtung älter als die letzte des Kandidaten, gehört sie zu ihm, stellt
-   aber nichts um und trennt nichts; das gilt auch in den Regeln 3, 6 und 8.
+   Wer nur wegen des Durchgangs, des Rückens oder einer Angabe aus Werk oder wahrscheinlicher Ausgabe ausscheidet, zählt
+   für die Sperre als das gleiche Buch („Zweites Exemplar“). Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung:
+   umgestellt. Sonst Frage. Ein Buch in einer anderen Wohnung ist kein Kandidat. Ist die Sichtung älter als die letzte
+   des Kandidaten, gehört sie zu ihm, stellt aber nichts um und trennt nichts; das gilt auch in den Regeln 3, 6 und 8.
 5. **Rückenvergleich** `passt` oder `unklar`. Fehlt an einem Platz das Rückenbild, etwa beim Scan, ist er `unklar`; das
    `null` beim Bild sagt, wo. Ergebnis und beide Bilder stehen dann fest; ein späteres Foto ändert den Hinweis nicht.
    Solange die Antwort des Modells fehlt, bleibt die Sichtung offen; ist der Aufruf aufgegeben (Regel 12), ist er
@@ -300,6 +356,7 @@ Verarbeitet ist ein Ereignis, wenn seine Kennung in `verarbeitet` steht. Die Pip
   - Autoren widersprechen einander nur, wenn beide bekannt sind und kein Wort mit mehr als einem Buchstaben gemeinsam haben. Ein Autor nur aus Initialen gilt als unbekannt.
   - Zwei Bände sind es nur, wenn beide dieselbe Reihe nennen und verschiedene Nummern in Ziffern haben.
   - Ohne Titel zählt nur die ISBN. Ein noch nicht gelesenes Buch lässt sich nicht vergleichen.
+  - Was nur aus dem Werk oder einer wahrscheinlichen Ausgabe stammt („Werk und Ausgabe“), kann hier eine Übereinstimmung schaffen, aber keine aufheben, auch wenn es inzwischen in einer Ausgabe `hand` steht: Ein falsches höbe sonst eine Sperre auf. Beim Suchen nach umgestellten Büchern zählt es wie jede Angabe.
 - **Getrenntes Paar, Durchgang und Rücken:** Dafür gelten zusätzlich die Regeln 7 und 4 unter „Umgestellt oder doppelt“.
 - **Gegenstück** heißt das gesperrte Buch. Es zählt nur, was auch ohne die Gründe aus diesem Absatz gesperrt ist. Ein Exemplar ohne eigenen Grund, das wegen A gesperrt wurde, ist nie das Gegenstück zu A, auch nicht nach `behalten`.
 - **Ausnahme nach dem Entfernen alter Gründe:** Hält am Gegenstück nur noch die Entscheidung zu einem früheren Grund

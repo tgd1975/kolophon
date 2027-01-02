@@ -6,12 +6,15 @@ from nachgestellt import ISBN, TEXT, exemplar, warte
 
 
 def test_eine_abgezogene_kamera_laesst_sich_neu_oeffnen(aufbau):
+    oeffne = aufbau.betrieb._oeffne
     aufbau.betrieb.an()
     warte(aufbau.betrieb.jpeg)
     aufbau.kamera.zu = True
     warte(lambda: aufbau.betrieb.fehler)
-    aufbau.kamera.zu = False
+    # `an` schließt zuerst die alte Quelle: Die nachgestellte ist erst beim Öffnen wieder da
+    aufbau.betrieb._oeffne = lambda: setattr(aufbau.kamera, "zu", False) or oeffne()
     aufbau.betrieb.an()
+    warte(aufbau.betrieb.jpeg)
     assert aufbau.betrieb.fehler is None and aufbau.betrieb.laeuft
 
 
@@ -44,6 +47,26 @@ def test_die_schaerfe_wird_auf_der_platte_gemerkt(aufbau):
     aufbau.betrieb.an()
     aufbau.betrieb._leser.schaerfe._merke(77)
     assert aufbau.schlange.gemerkt("schaerfe") == 77
+
+
+def test_nach_unscharfen_buechern_raet_der_hinweis_zum_scharfstellen(aufbau):
+    zeilen = []
+    aufbau.betrieb._miss = zeilen.append
+    aufbau.betrieb.an()
+    unscharf = {"schaerfe": 0.5, "ergebnis": "nichts", "gruende": ["unscharf"]}
+    for _ in range(3):
+        aufbau.betrieb._leser._messung._schreibe(unscharf)  # so kommt jedes Buch aus der Zeitmessung
+    assert zeilen == [unscharf] * 3  # gemessen wird weiter wie bisher
+    warte(lambda: "Neu scharfstellen" in aufbau.betrieb.hinweis)
+
+    aufbau.betrieb.aus()
+    aufbau.kamera.zu = False  # die nachgestellte lässt sich wieder öffnen
+    aufbau.betrieb.an()  # gilt über das Aus- und Einschalten hinweg
+    warte(lambda: "Neu scharfstellen" in aufbau.betrieb.hinweis)
+
+    aufbau.betrieb.neu_scharfstellen()
+    warte(lambda: "Einmal einstellen" in aufbau.betrieb.hinweis)
+    assert aufbau.betrieb._unschaerfen.rat == ""
 
 
 def test_scharfstellen_weiter_und_anderer_kasten_ueber_die_seite(aufbau):
