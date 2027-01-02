@@ -20,7 +20,7 @@ SEITE = Path(__file__).resolve().parents[1] / "src" / "kolophon_serienscan" / "s
 
 def test_ohne_den_zufallswert_dieses_starts_gibt_es_nichts(aufbau):
     seite = aufbau.seite(angemeldet=False)
-    for pfad in ("/", "/seite.js", "/api/stand", f"/bild/{BILD}", "/kamera", "/start?zufall=falsch"):
+    for pfad in ("/", "/seite.js", "/regal.js", "/api/stand", f"/bild/{BILD}", "/kamera", "/start?zufall=falsch"):
         assert seite.get(pfad).status_code == 403, pfad
     assert seite.post("/api/fertig").status_code == 403
     antwort = seite.get(f"/start?zufall={ZUFALL}")
@@ -42,7 +42,7 @@ def test_fremde_seiten_und_namen_werden_abgewiesen(aufbau, kopf):
 def test_eine_aenderung_ohne_herkunft_wird_abgewiesen(aufbau):
     seite = aufbau.seite()
     del seite.headers["Origin"]
-    assert seite.post("/api/start", json={"kasten": "K01", "raum": None}).status_code == 403
+    assert seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"}).status_code == 403
     assert seite.get("/api/stand").status_code == 200
 
 
@@ -61,7 +61,7 @@ def test_vom_strichcode_vor_der_kamera_bis_zum_ereignis(aufbau, tmp_path):
     assert not aufbau.betrieb.laeuft
 
     assert not stand["kamera"]["laeuft"]
-    assert seite.post("/api/start", json={"kasten": "K01", "raum": None}).status_code == 200
+    assert seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"}).status_code == 200
     assert seite.get("/api/stand").json()["kamera"]["laeuft"]
     assert seite.get("/favicon.ico").status_code == 204
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(ISBN)))
@@ -90,7 +90,7 @@ def test_vom_strichcode_vor_der_kamera_bis_zum_ereignis(aufbau, tmp_path):
 
 def test_falsche_wahl_ist_ein_fehler_mit_meldung(aufbau):
     seite = aufbau.seite()
-    antwort = seite.post("/api/start", json={"kasten": "K99", "raum": None})
+    antwort = seite.post("/api/start", json={"kasten": "K99", "raum": None, "sammlung": "probe"})
     assert (antwort.status_code, antwort.json()["meldung"]) == (409, "Diesen Kasten gibt es nicht.")
     assert not aufbau.betrieb.laeuft
 
@@ -102,10 +102,10 @@ def test_ohne_kamera_steht_die_ursache_da(tmp_path, konfig):
         raise KeineKamera("Keine angesteckte Webcam gefunden, nur die eingebaute.")
 
     aufbau.betrieb = Kamerabetrieb(konfig, keine, aufbau.schlange, aufbau.sitzung.lies, ocr=lambda b: [])
-    app = create_app(aufbau.sitzung, aufbau.betrieb, konfig, port=8765, zufall=ZUFALL)
+    app = create_app(aufbau.sammlungen, aufbau.betrieb, konfig, port=8765, zufall=ZUFALL)
     seite = TestClient(app, base_url=ADRESSE)
     seite.get(f"/start?zufall={ZUFALL}")
-    seite.post("/api/start", json={"kasten": "K01", "raum": None}, headers={"Origin": ADRESSE})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"}, headers={"Origin": ADRESSE})
     assert "Webcam" in seite.get("/api/stand").json()["kamera"]["fehler"]
 
 
@@ -142,8 +142,9 @@ def test_rueckenbilder_kommen_ueber_das_programm(aufbau):
     assert nachgestellt.SCHLUESSEL not in seite.get("/api/stand").text
 
 
-def test_texte_werden_nie_als_html_eingesetzt():
-    skript = (SEITE / "seite.js").read_text(encoding="utf-8")
+@pytest.mark.parametrize("datei", ["seite.js", "regal.js"])
+def test_texte_werden_nie_als_html_eingesetzt(datei):
+    skript = (SEITE / datei).read_text(encoding="utf-8")
     for verboten in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
         assert verboten not in skript
     html = (SEITE / "index.html").read_text(encoding="utf-8")
@@ -152,8 +153,9 @@ def test_texte_werden_nie_als_html_eingesetzt():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node fehlt")
-def test_das_skript_ist_gueltiges_javascript():
-    subprocess.run(["node", "--check", str(SEITE / "seite.js")], check=True)
+@pytest.mark.parametrize("datei", ["seite.js", "regal.js"])
+def test_das_skript_ist_gueltiges_javascript(datei):
+    subprocess.run(["node", "--check", str(SEITE / datei)], check=True)
 
 
 def test_kekse_anderer_programme_am_rechner_stoeren_nicht(aufbau):
@@ -191,7 +193,7 @@ def test_abrufe_anderer_seiten_werden_abgewiesen(aufbau, herkunft, status):
 
 def test_nicht_mehr_merken_ueber_die_seite(aufbau):
     seite = aufbau.seite()
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     aufbau.sitzung.lies(ANDERE)
     aufbau.betrieb.aus()
     stand = seite.get("/api/stand").json()
@@ -208,7 +210,7 @@ def test_nicht_mehr_merken_ueber_die_seite(aufbau):
 
 def test_stirbt_die_kamera_sagt_die_seite_was_zu_tun_ist(aufbau):
     seite = aufbau.seite()
-    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    seite.post("/api/start", json={"kasten": "K01", "raum": None, "sammlung": "probe"})
     aufbau.kamera.release()
     fehler = warte(lambda: seite.get("/api/stand").json()["kamera"]["fehler"])
     assert "„Fertig“ antippen, dann „Weiter scannen“" in fehler

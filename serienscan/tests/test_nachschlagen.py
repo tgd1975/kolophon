@@ -76,7 +76,7 @@ def test_eine_spaete_antwort_schweigt_nach_dem_kastenwechsel(tmp_path, wechsel, 
 
 
 @pytest.mark.parametrize("wahl,erwartet", [
-    ("neu", [("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}})]),
+    ("neu", [("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}, "eigenes_buch": True})]),
     ("verwerfen", []),
     ("exemplar", [("isbn_gescannt", {"isbn": DRITTE, "exemplar": kennung(1)})]),
 ])

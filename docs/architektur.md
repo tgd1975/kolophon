@@ -44,7 +44,7 @@ flowchart TB
 
 `betrieb` importiert nur `lokal`. Server, Pipeline und Sicherung kennt es allein über ihre Befehle in der Programmkopie, und kein Baustein kennt `betrieb`.
 
-`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
+`serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`. Mit `--alles` startet es `lokal` und `server` über deren Befehle; es bindet sie nicht ein.
 
 ### Austauschbare Anschlüsse
 
