@@ -5,6 +5,8 @@ import pytest
 import kolophon_contracts as vertrag
 
 UUID = "00000000-0000-4000-8000-000000000001"
+AUSGABE = dict.fromkeys(["katalognummer", "titel", "verlag", "auflage", "erscheinungsjahr", "isbn", "sprache",
+                         "begruendung"]) | {"ausgabe": UUID, "quelle": "dnb", "autoren": []}
 
 
 def buch(**felder) -> dict:
@@ -33,9 +35,9 @@ def test_gegenprobe_nennt_immer_beides_und_wird_sonst_weggelassen(kaputt):
     assert not gilt(gegenprobe=kaputt)
 
 
-@pytest.mark.parametrize("bestaetigt", [
-    {"erkennung": "sicher"}, {"erkennung": "unlesbar"}, {"bestaetigt": True},
-], ids=["sicher", "unlesbar", "bestaetigt"])
-def test_gegenprobe_steht_nur_bei_unsicheren_unbestaetigten_buechern(bestaetigt):
-    assert gilt(**bestaetigt)
-    assert not gilt(**bestaetigt, gegenprobe={"autor": None, "titel": None})
+@pytest.mark.parametrize("felder", [
+    {"erkennung": "sicher"}, {"erkennung": "unlesbar"}, {"bestaetigt": True}, {"ausgabe": AUSGABE},
+], ids=["sicher", "unlesbar", "bestaetigt", "ausgabe"])
+def test_gegenprobe_steht_nur_bei_unsicheren_buechern_ohne_ausgabe_und_bestaetigung(felder):
+    assert gilt(**felder)
+    assert not gilt(**felder, gegenprobe={"autor": None, "titel": None})
