@@ -467,6 +467,18 @@ def test_die_gleiche_isbn_genuegt_auch_bei_anderem_titel(welt):
     _nirgends(welt, _scan_am_regal(welt, titel, 2))
 
 
+@pytest.mark.parametrize("isbn", ["9783161484100", None])
+def test_mit_einer_isbn_von_hand_zaehlt_die_verworfene_nicht(welt, isbn):
+    titel = _titel(welt)
+    alt = _regal(welt)[titel]
+    _korrigieren(welt, alt, "titel", "Ganz etwas anderes", 0)
+    _korrigieren(welt, alt, "isbn", isbn, 0)
+    _vormerken(welt, alt, 1)
+    neu = _scan_am_regal(welt, titel, 2)
+    assert neu in _gelistet(welt) and not _besondere(welt, neu)
+    _nirgends(welt, alt)
+
+
 def test_nach_bestaetigter_anderer_ausgabe_zaehlt_die_gescannte_isbn_weiter(welt):
     buecher = _regal(welt)
     titel = _titel(welt)

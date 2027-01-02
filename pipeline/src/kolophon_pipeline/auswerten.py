@@ -40,20 +40,22 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
 
 
-def _wahl_der_ki(e: Exemplar) -> dict | None:
-    """Die gewählte Ausgabe, solange keine Berichtigung sie widerlegt."""
-    if e.wahl.gewaehlt is None:
-        return None
-    ausgabe = e.wahl.kandidaten[e.wahl.gewaehlt]
-    return None if wahl_widerlegt(ausgabe, e.ereignisse) else ausgabe
+def _gewaehlt(e: Exemplar) -> dict | None:
+    return None if e.wahl.gewaehlt is None else e.wahl.kandidaten[e.wahl.gewaehlt]
+
+
+def _widerlegt(e: Exemplar) -> bool:
+    """Eine Ausgabe ist gewählt, und eine Berichtigung verwirft sie."""
+    ausgabe = _gewaehlt(e)
+    return ausgabe is not None and wahl_widerlegt(ausgabe, e.ereignisse)
 
 
 def verworfene_isbn(e: Exemplar) -> str | None:
-    """Die der widerlegten Ausgabe. Sie sagt nichts über das Buch, zählt aber beim Schutz vorgemerkter
-    Bücher: Vielleicht war nur ein Tippfehler berichtigt."""
-    if e.wahl.gewaehlt is None or _wahl_der_ki(e) is not None:
+    """Die der widerlegten Ausgabe, solange niemand die ISBN von Hand nennt. Sie sagt nichts über das
+    Buch, zählt aber beim Schutz vorgemerkter Bücher: Vielleicht war nur ein Tippfehler berichtigt."""
+    if not _widerlegt(e) or any(x.feld == "isbn" for x in e.ereignisse):
         return None
-    return e.wahl.kandidaten[e.wahl.gewaehlt].get("isbn")
+    return _gewaehlt(e).get("isbn")
 
 
 def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:
@@ -63,7 +65,7 @@ def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe
     sagt die Wahl der KI nichts mehr.
     """
     bestaetigt = any(x.feld == "ausgabe" for x in e.ereignisse)
-    gewaehlt = None if bestaetigt else _wahl_der_ki(e)
+    gewaehlt = None if bestaetigt or _widerlegt(e) else _gewaehlt(e)
     return ki_angaben(
         e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
         einordnung=einordnung)
@@ -76,7 +78,7 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.zeit = max([e.zeit, *(x.zeitpunkt for x in e.ereignisse)])
     gewaehlt = None if e.wahl.gewaehlt is None else e.wahl.kandidaten[e.wahl.gewaehlt]["ausgabe"]
     bestaetigte = e.menschlich("ausgabe")
-    widerlegt = gewaehlt is not None and _wahl_der_ki(e) is None
+    widerlegt = _widerlegt(e)
     basis = bestaetigte or (None if widerlegt else gewaehlt)
     e.ausgabe = basis
     korrigiert = {
