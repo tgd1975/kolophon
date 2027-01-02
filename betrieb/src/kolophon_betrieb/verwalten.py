@@ -22,9 +22,10 @@ class Welt:
     systemd: Systemd
     uv: Callable
     melde: Callable[[str], None]
-    pruefe: Callable  # (inst, ordner) -> None oder warum nicht gewechselt wird
+    pruefe: Callable  # (inst, ordner, wechsel=True) -> None oder was ansteht
     im_weg: Callable  # (inst) -> was die Dienste am Start hindert
     delegiere: Callable  # (inst, commit) -> Rückgabewert von `umschalten` aus der Kopie
+    warte_bereit: Callable  # (inst) -> True, sobald sich nach Migrationen fragen lässt
 
 
 @contextlib.contextmanager
@@ -46,55 +47,99 @@ def einrichten(inst, welt):
             if getattr(vorhanden, name) != getattr(inst, name):
                 raise Abgelehnt(f"Schon eingerichtet mit anderem Wert für {name}: {getattr(vorhanden, name)}. "
                                 "Erst 'kolophon-betrieb entfernen', die Daten bleiben.")
+        if anders := sorted(n for n, w in inst.variablen.items() if vorhanden.variablen.get(n) != w):
+            welt.melde(f"Die Dienste behalten die gespeicherten Werte, dieser Aufruf hat andere für: "
+                       f"{', '.join(anders)}. Zum Ändern: entfernen, dann neu einrichten.")
         inst = vorhanden
     orte.pruefe(inst)
     with _sperre(inst):
         orte.speichere(inst)
         commit = inst.aktuell or programm.neuester(inst.repo)
         programm.baue(inst, commit, welt.uv, welt.melde)
-        return welt.delegiere(inst, commit)
+        if rc := welt.delegiere(inst, commit):
+            return rc
+        _sage_was_ansteht(orte.lade(inst.ziel), welt)
+        return 0
+
+
+def _sage_was_ansteht(inst, welt):
+    """Bei leerer Datenbank oder anstehender Migration startet nichts von selbst zu Ende."""
+    welt.melde("Warte auf die Umgebung, um zu prüfen, ob eine Migration ansteht ...")
+    if not welt.warte_bereit(inst):
+        welt.melde("Ob eine Migration ansteht, ließ sich noch nicht prüfen. 'kolophon-betrieb status' sagt es, "
+                   "sobald die Umgebung läuft.")
+        return
+    if grund := welt.pruefe(inst, inst.programm(inst.aktuell), wechsel=False):
+        welt.melde(grund)
 
 
 def umschalten(inst, commit, welt):
-    """Lässt die Dienste aus dem Stand `commit` laufen. Ist das schon so, ändert sich nichts."""
+    """Lässt die Dienste aus dem Stand `commit` laufen. Ist das schon so, ändert sich nichts.
+
+    Bricht es irgendwo ab, bringt der nächste Aufruf es zu Ende: `offen` bleibt bis zum Schluss gesetzt.
+    """
     ordner = inst.programm(commit)
     ziel = welt.systemd.ordner(inst.fluechtig)
     texte = units.texte(inst, ordner)
-    anders = any(not (ziel / n).exists() or (ziel / n).read_text() != t for n, t in texte.items())
-    namen = [inst.unit(d) for d in units.DIENSTE]
+    namen = list(texte)
+    fremde = [n for n in inst.units if n not in texte]  # von einem anderen Stand
+    anders = (any(not (ziel / n).exists() or (ziel / n).read_text() != t for n, t in texte.items())
+              or any((ziel / n).exists() or welt.systemd.aktiv(n) for n in fremde))
+    wechsel = anders or commit != inst.aktuell or inst.offen
 
-    if anders:
-        vorhandene = [n for n in namen if (ziel / n).exists()]
-        if vorhandene:  # vor dem Schreiben: Beim Beenden gelten noch die alten Dateien
-            welt.melde("Beende die Dienste ...")
-            welt.systemd.muss("stop", *reversed(vorhandene))
+    if anders:  # vor dem Schreiben: Beim Beenden gelten noch die alten Dateien
+        _beende(welt, [*namen, *fremde])
     if not any(welt.systemd.aktiv(n) for n in namen):
         for hindernis in welt.im_weg(inst):
             welt.melde(hindernis)
-    if commit != inst.aktuell:
-        inst = dataclasses.replace(inst, aktuell=commit, voriger=inst.aktuell)
+    if wechsel:
+        voriger = inst.aktuell if commit != inst.aktuell else inst.voriger
+        inst = dataclasses.replace(inst, aktuell=commit, voriger=voriger, offen=True,
+                                   units=sorted({*inst.units, *texte}))
         orte.speichere(inst)
     verweis = inst.ziel / "aktuell"
     if not verweis.is_symlink() or verweis.resolve() != ordner.resolve():
         verweis.unlink(missing_ok=True)
         verweis.symlink_to(ordner.relative_to(inst.ziel))
-    if anders:
+    if wechsel:
+        _nimm_weg(inst, welt, ziel, fremde)
         ziel.mkdir(parents=True, exist_ok=True)
         for name, text in texte.items():
             (ziel / name).write_text(text)
+        # Auch wenn die Dateien schon stimmen: Ein früherer Aufruf kann genau hier gescheitert sein
         welt.systemd.muss("daemon-reload")
-        # Nur beim Wechsel: Eine wegen einer Migration vorbereitete Kopie bleibt bis dahin liegen
-        programm.raeume_auf(inst)
-    welt.systemd.muss("enable", *(["--runtime"] if inst.fluechtig else []), *namen)
+    welt.systemd.muss("enable", *_fluechtig(inst), *namen)
     welt.systemd.muss("start", "--no-block", *namen)
+    if wechsel:
+        # Nur beim Wechsel: Eine wegen einer Migration vorbereitete Kopie bleibt bis dahin liegen
+        programm.raeume_auf(inst, welt.melde)
+        orte.speichere(dataclasses.replace(inst, offen=False, units=sorted(texte)))
     welt.melde(f"Die Dienste laufen aus {programm.beschreibung(inst, commit)}. "
                "Ob alles angekommen ist, zeigt 'kolophon-betrieb status'.")
     return 0
 
 
+def _fluechtig(inst):
+    return ["--runtime"] if inst.fluechtig else []
+
+
+def _beende(welt, namen):
+    if laufende := [n for n in reversed(namen) if welt.systemd.aktiv(n)]:
+        welt.melde("Beende die Dienste ...")
+        # Scheitert das, bleibt alles stehen: Laufendes verlöre sonst sein Programm
+        welt.systemd.muss("stop", *laufende)
+
+
+def _nimm_weg(inst, welt, ziel, namen):
+    if vorhandene := [n for n in namen if (ziel / n).exists()]:
+        welt.systemd.muss("disable", *_fluechtig(inst), *vorhandene)
+        for name in vorhandene:
+            (ziel / name).unlink()
+
+
 def _wechsle(inst, commit, welt):
     ordner = programm.baue(inst, commit, welt.uv, welt.melde)
-    welt.melde("Prüfe, ob eine Migration ansteht. Läuft gerade ein Lauf der Pipeline, dauert das, bis er fertig ist ...")
+    welt.melde("Prüfe, ob eine Migration ansteht ...")
     if grund := welt.pruefe(inst, ordner):
         welt.melde(f"Nicht gewechselt, es läuft weiter {programm.beschreibung(inst, inst.aktuell)}.\n{grund}")
         return 1
@@ -104,10 +149,12 @@ def _wechsle(inst, commit, welt):
 def aktualisieren(inst, welt):
     with _sperre(inst):
         commit = programm.neuester(inst.repo)
-        if commit == inst.aktuell:
-            welt.melde(f"Schon auf dem neuesten Stand von main: {programm.beschreibung(inst, commit)}")
-            return 0
-        return _wechsle(inst, commit, welt)
+        if commit != inst.aktuell:
+            return _wechsle(inst, commit, welt)
+        welt.melde(f"Schon auf dem neuesten Stand von main: {programm.beschreibung(inst, commit)}")
+        # Trotzdem umschalten: Ein früherer Wechsel kann nach dem Vormerken gescheitert sein
+        programm.baue(inst, commit, welt.uv, welt.melde)
+        return welt.delegiere(inst, commit)
 
 
 def zurueck(inst, welt):
@@ -118,22 +165,39 @@ def zurueck(inst, welt):
 
 
 def entfernen(inst, welt):
-    """Nimmt Dienste und Programmkopie weg. Daten und Zugangsdaten bleiben."""
+    """Nimmt Dienste und Programmkopie weg. Daten und Zugangsdaten bleiben.
+
+    Bricht es ab, lässt es sich wiederholen: betrieb.json geht zuletzt.
+    """
     orte.pruefe(inst)
     ziel = welt.systemd.ordner(inst.fluechtig)
-    namen = [inst.unit(d) for d in units.DIENSTE]
+    namen = sorted({*(inst.unit(d) for d in units.DIENSTE), *inst.units},
+                   key=lambda n: n != inst.unit(units.DIENSTE[0]))  # die Umgebung zuerst, beendet wird sie zuletzt
     with _sperre(inst):
-        vorhandene = [n for n in namen if (ziel / n).exists()]
-        if vorhandene:
-            welt.melde("Beende die Dienste ...")
-            # Scheitert das, bleibt alles stehen: Laufendes verlöre sonst sein Programm
-            welt.systemd.muss("disable", *(["--runtime"] if inst.fluechtig else []), "--now", *reversed(vorhandene))
-            for name in vorhandene:
-                (ziel / name).unlink()
-            welt.systemd.muss("daemon-reload")
-            welt.systemd.rufe("reset-failed", *vorhandene)  # scheitert, wenn nichts zurückzusetzen ist
-        shutil.rmtree(inst.ziel)
-        with contextlib.suppress(OSError):
-            inst.ziel.parent.rmdir()  # nur, wenn leer
+        _beende(welt, namen)
+        _nimm_weg(inst, welt, ziel, namen)
+        welt.systemd.muss("daemon-reload")
+        welt.systemd.rufe("reset-failed", *namen)  # scheitert, wenn nichts zurückzusetzen ist
+        _loesche_programm(inst, welt.melde)
     welt.melde(f"Dienste und Programmkopie sind weg. Die Daten bleiben in {inst.wurzel}.")
     return 0
+
+
+def _loesche_programm(inst, melde):
+    for eintrag in inst.ziel.iterdir():
+        if eintrag.name in (orte.DATEI, "sperre"):
+            continue
+        if eintrag == inst.staende:
+            for stand in eintrag.iterdir():
+                programm.loesche_stand(stand, melde)
+            with contextlib.suppress(OSError):
+                eintrag.rmdir()  # bleibt, wenn Daten darin liegen
+        elif eintrag.is_dir() and not eintrag.is_symlink():
+            shutil.rmtree(eintrag)
+        else:
+            eintrag.unlink()
+    inst.datei.unlink(missing_ok=True)
+    (inst.ziel / "sperre").unlink(missing_ok=True)
+    with contextlib.suppress(OSError):
+        inst.ziel.rmdir()
+        inst.ziel.parent.rmdir()  # nur, wenn leer

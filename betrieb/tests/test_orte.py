@@ -1,4 +1,5 @@
 import dataclasses
+import json
 from pathlib import Path
 
 import pytest
@@ -61,3 +62,22 @@ def test_pfade_die_systemd_falsch_liest(inst, zeichen):
 def test_name_der_dienste_ist_eng(inst, name):
     with pytest.raises(Abgelehnt, match="Name"):
         orte.pruefe(dataclasses.replace(inst, name=name))
+
+
+@pytest.mark.parametrize("was", ["KOLOPHON_CONFIG", "KOLOPHON_CACHE"])
+@pytest.mark.parametrize("wie", ["darin", "darum"])
+def test_programm_und_zugangsdaten_liegen_getrennt(inst, was, wie):
+    """`entfernen` nähme sie sonst mit."""
+    pfad = inst.ziel / "x" if wie == "darin" else inst.ziel.parent
+    if wie == "darum":
+        inst = dataclasses.replace(inst, ziel=pfad / "betrieb")
+    with pytest.raises(Abgelehnt, match="getrennte"):
+        orte.pruefe(dataclasses.replace(inst, variablen=inst.variablen | {was: str(pfad)}))
+
+
+def test_unbekannte_angaben_eines_anderen_stands_stoeren_nicht(inst):
+    orte.speichere(inst)
+    daten = json.loads(inst.datei.read_text())
+    inst.datei.write_text(json.dumps(daten | {"kommt_erst_spaeter": [1]}))
+    orte.speichere(orte.lade(inst.ziel))
+    assert json.loads(inst.datei.read_text())["kommt_erst_spaeter"] == [1]

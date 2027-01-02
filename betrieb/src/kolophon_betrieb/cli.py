@@ -3,10 +3,12 @@
 `umschalten` und `dienst` ruft nur der Betrieb selbst auf, immer mit dem Programm aus der Kopie.
 """
 import argparse
+import contextlib
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from kolophon_lokal import dienste, docker, einstellungen
@@ -85,9 +87,22 @@ def _melde(text):
     print(text, flush=True)
 
 
+def warte_bereit(inst, frist=300):
+    """True, sobald sich die Datenbank fragen lässt: Die Umgebung läuft, vom Dienst oder von Hand."""
+    ende = time.monotonic() + frist
+    while not zustand.bereit(inst):
+        with contextlib.suppress(docker.DockerFehler, OSError):
+            if not zustand.selbst_gestartet(inst) and all(z.laeuft for z in dienste.status(inst.lokal())):
+                return True
+        if time.monotonic() > ende:
+            return False
+        time.sleep(3)
+    return True
+
+
 def _welt():
     return verwalten.Welt(systemd=Systemd(), uv=programm.uv_aufruf, melde=_melde, pruefe=migration.hindernis,
-                          im_weg=im_weg, delegiere=_delegiere)
+                          im_weg=im_weg, delegiere=_delegiere, warte_bereit=warte_bereit)
 
 
 def _lokal(inst, befehl):
@@ -102,6 +117,8 @@ def _lokal(inst, befehl):
 
 
 def _dienst(inst, welcher):
+    if welcher not in ("server", "umgebung", "umgebung-ende"):
+        raise Abgelehnt(f"Unbekannter Dienst {welcher!r}.")
     os.environ.update(inst.variablen)
     if welcher == "server":
         server_dienst.starte(inst, inst.programm(inst.aktuell))
@@ -109,7 +126,9 @@ def _dienst(inst, welcher):
     dienst = umgebung_dienst.Umgebungsdienst(
         inst, lokal=lambda befehl: _lokal(inst, befehl), zustaende=lambda: dienste.status(inst.lokal()),
         docker_da=umgebung_dienst.docker_da, systemd=Systemd())
-    return dienst.laufe() if welcher == "umgebung" else dienst.ende()
+    if welcher == "umgebung":
+        return dienst.laufe()
+    return dienst.ende()
 
 
 def _ausfuehren(args):

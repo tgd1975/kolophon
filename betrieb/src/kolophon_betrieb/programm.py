@@ -3,6 +3,7 @@
 Die Kopie ist ein kleines eigenes Git-Verzeichnis ohne Verlauf: Ein Zweigwechsel im Arbeitsordner erreicht sie
 nicht, und die Sicherung kann trotzdem den Commit nennen.
 """
+import contextlib
 import os
 import shutil
 import subprocess
@@ -36,11 +37,32 @@ def uv_aufruf(argumente):
 
 def neuester(repo):
     """Der Commit, auf dem main am Ursprung steht. Der Arbeitsordner bleibt, wie er ist."""
+    # Genau dieser Verweis: FETCH_HEAD gehört allen im selben Ordner, und `main` kann auch ein Tag sein
+    verweis = "refs/remotes/origin/main"
     try:
-        _git(repo, "fetch", "--quiet", "origin", "main")
+        _git(repo, "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/main:{verweis}")
     except Abgelehnt as fehler:
         raise Abgelehnt(f"main ließ sich nicht von origin holen (ohne Netz?).\n{fehler}") from None
-    return _git(repo, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+    return _git(repo, "rev-parse", "--verify", verweis + "^{commit}")
+
+
+def loesche_stand(ordner, melde=lambda text: None):
+    """Löscht eine Programmkopie, aber nie ein data/ darin: Dort kann Bestand liegen, etwa nach einem Aufruf der
+    Kopie ohne --wurzel."""
+    if not ordner.is_dir():
+        return
+    daten = ordner / "data"
+    if not daten.exists() and not daten.is_symlink():
+        shutil.rmtree(ordner)
+        return
+    for eintrag in ordner.iterdir():
+        if eintrag == daten:
+            continue
+        if eintrag.is_dir() and not eintrag.is_symlink():
+            shutil.rmtree(eintrag)
+        else:
+            eintrag.unlink()
+    melde(f"In der Programmkopie liegen Daten, sie bleiben: {daten}")
 
 
 def baue(inst, commit, uv=uv_aufruf, melde=lambda text: None):
@@ -48,8 +70,8 @@ def baue(inst, commit, uv=uv_aufruf, melde=lambda text: None):
     if (ordner / _FERTIG).exists():
         return ordner
     melde(f"Baue die Programmkopie {commit[:7]} (einige Minuten beim ersten Mal) ...")
-    shutil.rmtree(ordner, ignore_errors=True)  # ein abgebrochener Versuch
-    ordner.mkdir(parents=True)
+    loesche_stand(ordner, melde)  # ein abgebrochener Versuch
+    ordner.mkdir(parents=True, exist_ok=True)
     try:
         _git(ordner, "init", "--quiet")
         _git(ordner, "fetch", "--quiet", "--depth", "1", str(inst.repo), commit)
@@ -64,7 +86,8 @@ def baue(inst, commit, uv=uv_aufruf, melde=lambda text: None):
                 raise Abgelehnt(f"uv sync für {baustein} ist gescheitert:\n{ausgabe[-2000:]}")
         (ordner / _FERTIG).touch()
     except BaseException:
-        shutil.rmtree(ordner, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            loesche_stand(ordner, melde)
         raise
     return ordner
 
@@ -76,10 +99,10 @@ def beschreibung(inst, commit):
         return f"{commit[:7]} (Programmkopie fehlt)"
 
 
-def raeume_auf(inst):
+def raeume_auf(inst, melde=lambda text: None):
     """Behält den laufenden und den vorigen Stand. Nur Ordner unter staende/."""
     if not inst.staende.is_dir():
         return
     for ordner in inst.staende.iterdir():
         if ordner.name not in (inst.aktuell, inst.voriger):
-            shutil.rmtree(ordner)
+            loesche_stand(ordner, melde)

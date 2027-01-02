@@ -33,6 +33,9 @@ class Installation:
     fluechtig: bool = False  # Dienste nur bis zum Neustart des Rechners
     aktuell: str | None = None  # Commit
     voriger: str | None = None
+    offen: bool = False  # ein Wechsel ist noch nicht zu Ende gebracht
+    units: list = field(default_factory=list)  # Namen der geschriebenen Dienstdateien
+    rest: dict = field(default_factory=dict)  # Angaben eines neueren Stands, unverändert zurückgeschrieben
 
     @property
     def datei(self):
@@ -73,6 +76,16 @@ def _in(pfad, ordner):
     return Path(pfad).resolve().is_relative_to(Path(ordner).resolve())
 
 
+def _nur_reste(ziel):
+    """Was `entfernen` absichtlich liegen lässt: die Sperre und Datenordner in Programmkopien."""
+    for eintrag in ziel.iterdir():
+        if eintrag.name == "sperre":
+            continue
+        if eintrag.name != "staende" or any({p.name for p in stand.iterdir()} - {"data"} for stand in eintrag.iterdir()):
+            return False
+    return True
+
+
 def pruefe(inst):
     if not _NAME.fullmatch(inst.name):
         raise Abgelehnt(f"Der Name {inst.name!r} taugt nicht: Kleinbuchstaben, Ziffern und Bindestriche.")
@@ -84,14 +97,21 @@ def pruefe(inst):
         raise Abgelehnt(f"Programm ({inst.ziel}) und Daten ({inst.wurzel}) müssen getrennte Ordner sein.")
     if _in(inst.ziel, inst.repo) or _in(inst.repo, inst.ziel):
         raise Abgelehnt(f"Die Programmkopie ({inst.ziel}) gehört außerhalb des Arbeitsordners ({inst.repo}).")
-    if inst.ziel.exists() and not inst.datei.exists() and {p.name for p in inst.ziel.iterdir()} - {"sperre"}:
+    e = inst.lokal()
+    for ordner in (e.konfig, e.cache):
+        if _in(inst.ziel, ordner) or _in(ordner, inst.ziel):
+            raise Abgelehnt(f"Programm ({inst.ziel}) sowie Zugangsdaten und Zwischenablage ({ordner}) müssen "
+                            "getrennte Ordner sein.")
+    if inst.ziel.exists() and not inst.datei.exists() and not _nur_reste(inst.ziel):
         raise Abgelehnt(f"{inst.ziel} ist nicht leer und stammt nicht von kolophon-betrieb.")
 
 
 def speichere(inst):
     inst.ziel.mkdir(parents=True, exist_ok=True)
     inst.ziel.chmod(0o700)
-    daten = {k: str(v) if isinstance(v, Path) else v for k, v in dataclasses.asdict(inst).items() if k != "ziel"}
+    eigene = {k: str(v) if isinstance(v, Path) else v
+              for k, v in dataclasses.asdict(inst).items() if k not in ("ziel", "rest")}
+    daten = inst.rest | eigene
     neu = inst.datei.with_suffix(".neu")
     neu.write_text(json.dumps(daten, indent=2) + "\n")
     neu.replace(inst.datei)
@@ -104,6 +124,8 @@ def lade(ziel):
         return None
     except (OSError, ValueError) as fehler:
         raise Abgelehnt(f"{Path(ziel) / DATEI} ist nicht lesbar: {fehler}") from None
+    bekannt = {f.name for f in dataclasses.fields(Installation)} - {"ziel", "rest"}
+    eigene = {k: v for k, v in daten.items() if k in bekannt}
     for name in ("wurzel", "repo"):
-        daten[name] = Path(daten[name])
-    return Installation(ziel=Path(ziel), **daten)
+        eigene[name] = Path(eigene[name])
+    return Installation(ziel=Path(ziel), **eigene, rest={k: v for k, v in daten.items() if k not in bekannt})

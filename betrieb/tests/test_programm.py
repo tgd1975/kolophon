@@ -75,3 +75,40 @@ def test_beschreibung_eines_stands(inst, quelle, uv):
     programm.baue(inst, quelle.commit, uv)
     text = programm.beschreibung(inst, quelle.commit)
     assert text.startswith(quelle.commit[:7]) and "erster Stand" in text
+
+
+def test_weder_ein_tag_main_noch_ein_zweiter_chat_lenken_den_stand_um(inst, quelle, monkeypatch):
+    git(quelle.ursprung, "tag", "main", quelle.commit)  # neben dem Zweig mehrdeutig
+    neu = quelle.neu("zweiter Stand", {"marke.txt": "zwei\n"})
+    git(quelle.ursprung, "branch", "anderer", quelle.commit)
+    echt = programm._git
+
+    def dazwischen(ordner, *argumente):
+        aus = echt(ordner, *argumente)
+        if argumente[0] == "fetch":  # ein anderer Chat im selben Ordner: FETCH_HEAD zeigt woandershin
+            git(quelle.haupt, "fetch", "-q", "origin", "anderer")
+        return aus
+
+    monkeypatch.setattr(programm, "_git", dazwischen)
+    assert programm.neuester(inst.repo) == neu
+
+
+def test_hart_abgebrochener_bau_gilt_nicht_als_fertig(inst, quelle, uv):
+    """Etwa SIGKILL oder Stromausfall: Es wird nichts aufgeräumt."""
+    ordner = inst.programm(quelle.commit)
+    (ordner / "server" / ".venv").mkdir(parents=True)
+    (ordner / "rest").write_text("halb")
+    programm.baue(inst, quelle.commit, uv)
+    assert not (ordner / "rest").exists() and (ordner / "marke.txt").exists() and len(uv.aufrufe) == 5
+
+
+def test_daten_in_einer_kopie_werden_nie_geloescht(inst, quelle, uv):
+    datei = inst.programm(quelle.commit) / "data" / "bestand"
+    datei.parent.mkdir(parents=True)
+    datei.write_text("bleibt")
+    programm.baue(inst, quelle.commit, uv)  # baut den halben Rest neu
+    assert datei.read_text() == "bleibt"
+    gemeldet = []
+    programm.raeume_auf(inst, gemeldet.append)  # weder aktuell noch voriger
+    assert datei.read_text() == "bleibt" and str(datei.parent) in gemeldet[0]
+    assert not (inst.programm(quelle.commit) / "marke.txt").exists()
