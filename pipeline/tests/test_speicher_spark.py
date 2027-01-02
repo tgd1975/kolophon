@@ -107,9 +107,10 @@ def test_je_art_des_schreibens_die_passende_klausel(art, erwartet):
 class MitTabellen(Spark):
     """Die vorhandenen Tabellen mit ihren Spalten; `SHOW TABLES` und `table().columns`."""
 
-    def __init__(self, tabellen: dict[str, list[str]]):
+    def __init__(self, tabellen: dict[str, list[str]], schema_da: bool = True):
         super().__init__()
         self.tabellen, self._ergebnis = tabellen, []
+        self.catalog = SimpleNamespace(databaseExists=lambda name: schema_da)
 
     def sql(self, text):
         self.sql_texte.append(text)
@@ -153,6 +154,21 @@ def test_anpassen_nennt_ohne_schalter_nur_was_fehlt():
     """S3: Eine Migration geschieht nie nebenbei."""
     spark = MitTabellen({"verkauf": _spalten("verkauf", "gruppe")})
     assert SparkSpeicher(spark, "kolophon_test").anpassen("probe") == {"verkauf": ["gruppe"]}
+    assert not spark.aenderungen()
+
+
+def test_anpassen_ohne_schema_hat_nichts_zu_tun():
+    """Eine angelegte Sammlung, für die noch nie ein Lauf durchging."""
+    spark = MitTabellen({}, schema_da=False)
+    speicher = SparkSpeicher(spark, "kolophon_test")
+    assert speicher.anpassen("probe") == {} and speicher.unbekannte("probe") == {}
+    assert not spark.sql_texte
+
+
+def test_unbekannte_spalten_werden_genannt():
+    """Mit ihnen scheitert jedes Schreiben dieses Stands (MERGE mit `UPDATE SET *` und `INSERT *`)."""
+    spark = MitTabellen({"verkauf": [*_spalten("verkauf"), "spaeter"], "pakete": _spalten("pakete")})
+    assert SparkSpeicher(spark, "kolophon_test").unbekannte("probe") == {"verkauf": ["spaeter"]}
     assert not spark.aenderungen()
 
 

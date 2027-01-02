@@ -12,6 +12,8 @@ kennung = "catalog-client/1.0"
 # Bandangabe, Untertitel und Zusätze, nur mit dem Nachnamen des ersten Autors, (2) ohne Autor.
 # (3) Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, beide als eines.
 # 3 lässt alle zu, 0 schaltet alle ab.
+# Jede Fassung geht wieder durch alle Kataloge der Sprache, mit gelesenem Jahr oder Verlag auch eingeengt:
+# je Buch bis zu 34 Abfragen für Deutsch, Aufschlüsselung in pipeline/README.md.
 fassungen_hoechstens = 3
 
 # Gesucht wird nur, wenn genug Wörter des bereinigten Titels etwas sagen: mindestens so viele Zeichen,
@@ -30,10 +32,12 @@ nichtssagend = [
 ]
 
 [reihenfolge]
-de = ["dnb", "openlibrary"]
+de = ["dnb", "k10plus", "openlibrary"]
 en = ["openlibrary"]
 fr = ["bnf", "openlibrary"]
 ru = ["fantlab", "openlibrary"]
+# Gilt ohne bekannte Sprache. Die Kataloge hier gelten als allgemein: Bei einer mit Jahr oder Verlag
+# eingeengten Suche kommen sie in allen Stufen erst nach den Katalogen der Sprache.
 standard = ["openlibrary"]
 
 # Ist keine Sprache erkannt, ordnet die Ländergruppe am Anfang der ISBN die Kataloge: 978-3 ist der
@@ -54,6 +58,24 @@ abstand_sekunden = 1.0
 # Groß und Klein. Nennt eine Ausgabe Wörter beider Listen, bleibt der Einband leer. Je Katalog, weil
 # „kart.“ deutsch weich und „cart.“ französisch fest ist. Open Library liefert keine solche Angabe.
 [dnb.einband]
+gebunden = [
+  "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
+  "gewebe", "ldr", "leder", "halbleder", "hldr", "hardcover", "hardback", "hbk",
+]
+broschiert = [
+  "broschiert", "brosch", "br", "broschur", "klappenbroschur", "klappenbr", "kart", "kartoniert", "kt",
+  "taschenbuch", "paperback", "pb", "softback", "softcover", "pbk",
+]
+
+# K10plus, der Verbundkatalog von GBV und SWB: SRU ohne Anmeldung (wiki.k10plus.de/display/K10PLUS/SRU),
+# „Die Katalogdaten werden der Öffentlichkeit unter Maßgabe der Creative Commons Lizenz CC0
+# veröffentlicht“ (wiki.k10plus.de/display/K10PLUS/Open+Data), Stand 2027-01-02. Kein Abfragelimit
+# genannt.
+[k10plus]
+abstand_sekunden = 1.0
+
+# Dieselben Wörter wie bei der DNB: Die Sätze sind gleich aufgebaut
+[k10plus.einband]
 gebunden = [
   "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
   "gewebe", "ldr", "leder", "halbleder", "hldr", "hardcover", "hardback", "hbk",

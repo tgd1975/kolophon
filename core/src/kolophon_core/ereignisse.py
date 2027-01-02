@@ -20,8 +20,16 @@ class Ereignisart(StrEnum):
     STANDORT_GEAENDERT = "standort_geaendert"
     ANKAUF_GEMELDET = "ankauf_gemeldet"
     PAKET_ZUGEORDNET = "paket_zugeordnet"
+    REGAL_BESCHRIEBEN = "regal_beschrieben"
+    REGAL_ENTFERNT = "regal_entfernt"
+    DOCH_ZWEI_BUECHER = "doch_zwei_buecher"
+    UMSTELLUNG_GEKLAERT = "umstellung_geklaert"
 
 
+# Der Regalplan (`regalplan`) betrifft kein Buch
+REGAL_ARTEN = (Ereignisart.REGAL_BESCHRIEBEN, Ereignisart.REGAL_ENTFERNT)
+# Wertet noch niemand aus (#76): Sie gelten als abgelehnt
+_UNAUSGEWERTET = (Ereignisart.DOCH_ZWEI_BUECHER, Ereignisart.UMSTELLUNG_GEKLAERT)
 # Art: Name des Felds im Stand und Name des Werts in `daten`
 _FELDER = {
     Ereignisart.AUSGABE_BESTAETIGT: ("ausgabe", "ausgabe"),
@@ -116,6 +124,17 @@ def je_exemplar(
     )
 
 
+def genannte_ausgaben(ereignisse: Iterable[AppEreignis]) -> set[str]:
+    """Die Ausgaben, die Bestätigungen und Freigaben nennen: `je_exemplar` braucht ihre Spalten."""
+    genannt = set()
+    for e in filter(_gueltig, ereignisse):
+        if e.art == Ereignisart.AUSGABE_BESTAETIGT:
+            genannt.add(e.daten["ausgabe"])
+        elif e.art == Ereignisart.FREIGEGEBEN:
+            genannt |= {x["ausgabe"] for x in e.daten["exemplare"] if x["ausgabe"]}
+    return genannt
+
+
 def barcode_ereignis(
     kennung: str, geraet: str, zeitpunkt: datetime, barcode: str | None
 ) -> Ereignis | None:
@@ -159,10 +178,12 @@ def _gueltig(e: AppEreignis) -> bool:
     if not (
         _ist_name(e.kennung) and _ist_name(e.geraet) and isinstance(e.daten, Mapping)
         and _mit_zone(e.zeitpunkt) and (e.empfangen is None or _mit_zone(e.empfangen))
-        and e.art in tuple(Ereignisart)
+        and e.art in tuple(Ereignisart) and e.art not in _UNAUSGEWERTET
     ):
         return False
     daten = e.daten
+    if e.art in REGAL_ARTEN:
+        return True  # was darin steht, prüft der Vertrag; `regalplan` rechnet damit
     if e.art == Ereignisart.FREIGEGEBEN:
         eintraege = daten.get("exemplare")
         return isinstance(eintraege, list) and all(
@@ -211,6 +232,8 @@ def _ziele(
 ) -> tuple[list[tuple[str, str | None]], bool]:
     """Betroffene Exemplare mit freigegebener Ausgabe, und ob das Ereignis offen bleibt."""
     daten = e.daten
+    if e.art in REGAL_ARTEN:
+        return [], False
     if e.art == Ereignisart.FREIGEGEBEN:
         return [(x["exemplar"], x["ausgabe"]) for x in daten["exemplare"]], False
     if _ist_name(daten.get("exemplar")):

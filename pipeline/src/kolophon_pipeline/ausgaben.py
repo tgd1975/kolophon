@@ -1,7 +1,10 @@
 """Welche Ausgaben für ein Exemplar in Frage kommen und welche gewählt ist."""
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from kolophon_core.ausgabenvergleich import (
+    andere_sprache, gleichwertige, leerfelder, passende, verlag_passt, verlag_suchworte, zusammengelegt,
+)
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
 from kolophon_core.suchfassungen import derselbe_titel
@@ -17,12 +20,16 @@ class Wahl:
     gewaehlt: int | None = None
     begruendung: str | None = None
     katalogantworten: tuple[str, ...] = ()  # je Kandidat die Antwort, aus der er stammt
-    # Mindestens ein Kandidat kam erst aus einer weiteren Fassung der Suche: Dann bestätigt keiner die Lesung
+    # Mindestens ein Kandidat kam erst aus einer weiteren Fassung der Suche, oder die eingeengte Suche
+    # fand nur, was weder Verlag noch Jahr sichtbar nennt: Dann bestätigt keiner die Lesung
     locker: bool = False
     # Wie weit die Kataloge sind: keine_suche (weder Titel noch ISBN), keine_quelle (keiner für
     # die Sprache), offen (angefragt oder gescheitert), beantwortet
     abfrage: str = "keine_suche"
     weitere: bool = False  # der Katalog nennt mehr Treffer als die `kandidaten`
+    # Es gibt Treffer, aber keinen bestimmten: Ein Mensch wählt, auch bei sicher gelesenem Buch
+    zu_fragen: bool = False
+    zusammengelegt: bool = False  # mindestens ein Kandidat steht für mehrere Sätze
 
 
 def zeile(saetze: dict) -> dict:
@@ -58,6 +65,41 @@ def ausstattungen(saetze: Iterable[dict], kataloge: Mapping) -> dict[str, dict]:
         }
         ergebnis[ausgabe] = {n: w for n, w in bekannt.items() if w is not None}
     return ergebnis
+
+
+def mit_zusammengelegten(je: Mapping[str, dict]) -> dict[str, dict]:
+    """`ausstattungen` auch für zusammengelegte Einträge: Sie sehen aus wie der Satz, aus dem sie sind."""
+    ergebnis = dict(je)
+    for ausgabe, werte in je.items():
+        for leer in leerfelder():
+            ergebnis[_kennung_mit_leeren(ausgabe, leer)] = werte
+    return ergebnis
+
+
+def _kennung_mit_leeren(ausgabe: str, leer: tuple[str, ...]) -> str:
+    return ids.kennung("ausgabe", ausgabe, *leer)
+
+
+def _mit_leeren(z: dict, leer: tuple[str, ...]) -> dict:
+    """Die Zeile eines zusammengelegten Eintrags: eine eigene, damit die des Satzes unberührt bleibt."""
+    if not leer:
+        return z
+    return z | dict.fromkeys(leer) | {"ausgabe": _kennung_mit_leeren(z["ausgabe"], leer)}
+
+
+def nachschlagen(gesucht: set[str], saetze: Iterable[dict]) -> dict[str, dict]:
+    """Die Zeilen zu diesen Kennungen aus gespeicherten Katalogsätzen, auch zusammengelegte Einträge."""
+    je: dict[str, list[dict]] = {}
+    for roh in saetze:
+        z = zeile(_spalten(roh))
+        for leer in ((), *leerfelder()):
+            eintrag = _mit_leeren(z, leer)
+            if eintrag["ausgabe"] in gesucht:
+                je.setdefault(eintrag["ausgabe"], []).append(eintrag)
+    # Nennen mehrere Antworten denselben Satz verschieden, gilt der vollständigste, gleich in welcher
+    # Reihenfolge die Antworten gespeichert sind
+    return {n: min(alle, key=lambda z: (-sum(map(bool, z.values())), ids.kanonisch(z)))
+            for n, alle in je.items()}
 
 
 def von_hand(exemplar: str, werte: dict) -> dict:
@@ -109,7 +151,10 @@ def _ausgaben(treffer) -> dict[str, tuple[dict, dict, str]]:
     je = {}
     for roh in treffer.saetze:
         z = zeile(_spalten(roh))
-        je[z["ausgabe"]] = z, {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}, treffer.katalogantwort
+        zusatz = {n: roh[n] for n in NUR_FUER_DIE_WAHL if n in roh}
+        if umfang := seiten(roh.get("ausstattung", {}).get("umfang", ())):
+            zusatz["seiten"] = umfang
+        je[z["ausgabe"]] = z, zusatz, treffer.katalogantwort
     return je
 
 
@@ -125,10 +170,43 @@ def _gereiht(bisher: list, neu: list, passt: Callable, plaetze: int) -> list:
     return bisher[:plaetze - 1] + rest[:1] + bisher[plaetze - 1:] + rest[1:]
 
 
+def _je_einmal(gelesen: Mapping, reihe: list) -> list:
+    """Jede ISBN nur einmal: An mehreren Sätzen derselben Ausgabe scheitert die Wahl. Worin sie sich
+    widersprechen, bleibt leer; so ein Eintrag bekommt eine eigene Kennung, der Satz bleibt unberührt."""
+    ergebnis = []
+    for platz, leer in zusammengelegt(gelesen, [z | zusatz for z, zusatz, _ in reihe]):
+        z, zusatz, antwort = reihe[platz]
+        ergebnis.append((_mit_leeren(z, leer), zusatz, antwort))
+    return ergebnis
+
+
+def _ohne_jahr(kataloge, hole: Callable, sprache: str | None, suchen: list[Suche],
+               bekannt: set[str]) -> tuple[list, bool, bool]:
+    """Dieselben Suchen ohne das Jahr: die neuen Ausgaben, ob alle Kataloge geantwortet haben und ob
+    sie mehr Treffer nennen."""
+    neu, vollstaendig, weitere = {}, True, False
+    for suche in suchen:
+        treffer, alle = kataloge.suchen(replace(suche, jahr=None), sprache, hole)
+        vollstaendig = vollstaendig and alle
+        if treffer is not None:
+            neu |= {a: v for a, v in _ausgaben(treffer).items() if a not in bekannt}
+            weitere = weitere or treffer.weitere
+    return list(neu.values()), vollstaendig, weitere
+
+
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
-              grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN") -> Wahl:
+              grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN", jahr: int | None = None,
+              auflage: str | None = None) -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
+
+    Ohne ISBN engt das gelesene Jahr die Suche nach dem Titel ein, ohne Jahr der Verlag; findet das
+    nichts, folgt sie ohne beides. Nennt kein Treffer der Jahressuche den gelesenen Verlag, wird auch
+    ohne Jahr gesucht; steht er dort, wählt ein Mensch aus beiden. Unter den Treffern entscheidet das
+    Gelesene (`core`, `ausgabenvergleich`): Wählt das Modell gegen den Vergleich oder lässt er
+    mehrere Ausgaben übrig, ist nichts gewählt.
+
+    Mehrere Sätze mit derselben ISBN, etwa Auflagen eines Taschenbuchs, stehen nur einmal zur Wahl.
 
     Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
     noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
@@ -143,11 +221,14 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if not kataloge.quellen(ordnung):
         return Wahl(abfrage="keine_quelle")
     treffer, vollstaendig, nach_isbn, fassung, zweite = None, True, False, None, None
+    # Mit ISBN bleibt alles, wie es ohne Jahr, Verlag und Auflage ist
+    eng = {} if isbn else {"jahr": jahr, "verlag": verlag_suchworte(verlag)}
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
     if not nach_isbn and titel:
-        treffer, auch = kataloge.suchen(Suche(titel=titel, autor=autor), ordnung, hole)
+        suche = Suche(titel=titel, autor=autor, **eng)
+        treffer, auch = kataloge.suchen(suche, ordnung, hole)
         vollstaendig = vollstaendig and auch
         verbraucht = 0
         for lockerer in kataloge.fassungen(titel, autor):
@@ -155,7 +236,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
             if not vollstaendig or treffer.saetze:
                 break
             verbraucht += 1
-            treffer, vollstaendig = kataloge.suchen(lockerer, ordnung, hole)
+            suche = replace(lockerer, **eng)
+            treffer, vollstaendig = kataloge.suchen(suche, ordnung, hole)
             if treffer and treffer.saetze:
                 fassung = lockerer
 
@@ -165,10 +247,10 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         # Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen
         eines = kataloge.zusammengeschrieben(titel, autor, sprache, verbraucht)
         if eines and vollstaendig and not any(map(passt, treffer.saetze)):
-            zweite, vollstaendig = kataloge.suchen(eines, ordnung, hole)
-    abfrage = "beantwortet" if vollstaendig else "offen"
+            zusammen = replace(eines, **eng)
+            zweite, vollstaendig = kataloge.suchen(zusammen, ordnung, hole)
     if treffer is None:
-        return Wahl(abfrage=abfrage)
+        return Wahl(abfrage="beantwortet" if vollstaendig else "offen")
     je, weitere = _ausgaben(treffer), treffer.weitere
     # Nur was neu ist: Wiederholt die zweite Suche bloß Bekanntes, bleibt alles wie ohne sie
     neu = {a: v for a, v in _ausgaben(zweite).items() if a not in je} if zweite else {}
@@ -180,23 +262,69 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         reihe = _gereiht(reihe, list(neu.values()), passt, hoechstens)
         weitere = weitere or zweite.weitere or len(reihe) > hoechstens
         reihe = reihe[:hoechstens]
+    # Das Jahr kann falsch gelesen sein: Nennt kein Treffer der Jahressuche den gelesenen Verlag, wird
+    # auch ohne Jahr gesucht
+    anderswo, steht_aus = False, False
+    eingeengt = treffer.eingeengt or bool(neu) and zweite.eingeengt
+    if eingeengt and eng.get("jahr") and eng.get("verlag") and not any(
+            verlag_passt(verlag, z) for z, _, _ in reihe):
+        dazu, alle, mehr = _ohne_jahr(
+            kataloge, hole, ordnung, [suche, *([zusammen] if neu else [])], {z["ausgabe"] for z, _, _ in reihe})
+        vollstaendig = vollstaendig and alle
+        mit_verlag = [v for v in dazu if verlag_passt(verlag, v[0])]
+        if mit_verlag:
+            anderswo = True
+            # Aus beiden Listen steht etwas zur Wahl
+            reihe = [*mit_verlag[:hoechstens - 1], *reihe, *(v for v in dazu if v not in mit_verlag),
+                     *mit_verlag[hoechstens - 1:]]
+            weitere = weitere or mehr
+        else:
+            steht_aus = not alle
+    abfrage = "beantwortet" if vollstaendig else "offen"
     if not (reihe or vollstaendig):
         return Wahl(abfrage=abfrage)
+    gelesen = {"titel": titel, "autor": autor, "sprache": sprache, "verlag": verlag,
+               "auflage": auflage, "jahr": jahr}
+    saetze = len(reihe)
+    reihe = _je_einmal(gelesen, reihe)
+    zusammen_gelegt = len(reihe) < saetze
+    if anderswo:
+        weitere = weitere or len(reihe) > hoechstens
+        reihe = reihe[:hoechstens]
     kandidaten = tuple(z for z, _, _ in reihe)
     zusaetze = [zusatz for _, zusatz, _ in reihe]
+    # Ist ein Verlag gelesen, belegt nur er die eingeengte Suche, sonst das Jahr
+    unbelegt = treffer.eingeengt and not any(
+        verlag_passt(verlag, k) if verlag_suchworte(verlag) else jahr and k["erscheinungsjahr"] == jahr
+        for k in kandidaten)
     wahl = dict(kandidaten=kandidaten, katalogantworten=tuple(antwort for _, _, antwort in reihe),
-                abfrage=abfrage, locker=fassung is not None, weitere=weitere)
+                abfrage=abfrage, locker=fassung is not None or unbelegt, weitere=weitere,
+                zusammengelegt=zusammen_gelegt)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
         return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
-    text = _auswahltext(
-        {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}, kandidaten,
-        grenzen, zusaetze if fassung else None)
+    if anderswo:
+        return Wahl(**wahl, zu_fragen=True)
+    if steht_aus:
+        return Wahl(**wahl)  # Erst wenn auch die Suche ohne Jahr beantwortet ist
+    buch = {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}
+    # Nur was gelesen ist: Sonst bleibt der Text Zeichen für Zeichen gleich
+    merkmale = {} if isbn else {"erscheinungsjahr": jahr, "auflage": auflage}
+    buch |= {n: w for n, w in merkmale.items() if w}
+    text = _auswahltext(buch, kandidaten, grenzen, zusaetze if fassung else None)
     antwort = waehle(ids.sha256(text), text, len(kandidaten))
     if antwort is None:
         return Wahl(**wahl)
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
     if fassung and index is not None and anderer_band(titel, kandidaten[index] | zusaetze[index]):
         index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
-    return Wahl(**wahl, gewaehlt=index, begruendung=begruendung)
+    if not isbn and index is not None:
+        ganz = [k | zusatz for k, zusatz in zip(kandidaten, zusaetze)]
+        # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet. Eine Übersetzung
+        # ist ein anderes Buch, auch wenn keine Ausgabe in der gelesenen Sprache dabei ist
+        if (index not in passende(gelesen, ganz) or andere_sprache(gelesen, ganz[index])
+                or gleichwertige(gelesen, ganz, index)):
+            index = begruendung = None
+    # Auch wenn das Modell selbst keine nennt: Der Mensch bekommt die Treffer
+    return Wahl(**wahl, gewaehlt=index, begruendung=begruendung, zu_fragen=index is None)

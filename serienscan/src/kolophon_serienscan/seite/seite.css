@@ -66,7 +66,9 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .treffer p { margin: 0 0 .3rem; overflow-wrap: anywhere; }
 .zaehler { font-size: 2rem; margin: 1rem 0 0; }
 .zaehler strong { font-size: 3.5rem; }
-.zweifel-zahl { font-size: 1.8rem; margin: .25rem 0; color: var(--frage); }
+button.zweifel-zahl { display: block; font-size: 1.8rem; font-weight: 600; margin: .5rem 0;
+  color: var(--frage); background: var(--frage-grund); border-color: var(--frage); }
+button.zweifel-zahl:hover, button.zweifel-zahl:focus-visible { border-color: var(--haupt); }
 .hefte-zahl { font-size: 1.4rem; margin: .25rem 0; color: var(--ohne); }
 .liste { padding-left: 1.2rem; margin: .25rem 0; }
 .liste button { margin: .2rem 0; }
@@ -74,6 +76,12 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .frage { border: 2px solid var(--frage); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem 1rem; margin-bottom: 1rem; }
 .frage h3 { margin: .25rem 0; font-size: 1.3rem; }
+.wahl-isbn { display: flex; flex-direction: column; gap: .6rem; margin: .75rem 0 .25rem; }
+button.isbn { display: flex; gap: 1rem; align-items: center; text-align: left; overflow-wrap: anywhere; }
+button.isbn span { display: block; min-width: 0; }
+button.isbn .gescannt { color: var(--gut); font-weight: 700; }
+button.isbn kbd { font: 700 2rem/1 system-ui, sans-serif; border: 2px solid var(--rand); border-radius: .4rem;
+  padding: .35rem .7rem; }
 .heft { border: 2px solid var(--ohne); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .heft h3 { margin: .25rem 0; font-size: 1.3rem; }
@@ -87,3 +95,57 @@ button.buch { font-size: 1rem; }
 .buch .ohne-bild { height: 6rem; display: flex; align-items: center; color: var(--leise); }
 .buch select, .buch button.klein-knopf { width: 100%; font-size: .95rem; padding: .35rem; }
 details summary { cursor: pointer; margin: .75rem 0; }
+
+/* Die aktive Sammlung steht immer groß da */
+.sammlung { font-size: 1.8rem; color: var(--haupt); overflow-wrap: anywhere; }
+.sammlungen { align-items: center; margin-top: .25rem; }
+
+/* Regalplan: Kästen neben- und übereinander, Fächer von oben nach unten */
+h3.zimmer { margin: 1.25rem 0 .25rem; font-size: 1.2rem; color: var(--leise); }
+.regal { margin-bottom: 1.25rem; }
+.regal-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: .4rem; }
+.regal-kopf strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+button.leise { font-size: 1rem; padding: .3rem .7rem; }
+.zeichnung { display: grid; gap: .3rem; align-items: end; justify-content: start; overflow-x: auto;
+  padding-bottom: .25rem; }
+.schrank { display: flex; flex-direction: column; border: 3px solid var(--rand); border-radius: .4rem;
+  background: var(--flaeche); }
+.schrank-name { padding: .15rem .25rem; text-align: center; font-weight: 700; border-bottom: 3px solid var(--rand); }
+.schrank-name span { font-weight: 400; }
+.fach { display: flex; justify-content: space-between; gap: .5rem; width: 100%; min-height: 2.6rem;
+  align-items: center; padding: .35rem .6rem; font-size: 1rem; border: 0; border-bottom: 3px solid var(--rand); }
+.fach:last-child { border-bottom: 0; }
+.fach.obenauf { border-bottom-style: dashed; color: var(--leise); }
+button.fach { border-radius: 0; text-align: left; }
+button.fach:hover, button.fach:focus-visible { outline: 3px solid var(--haupt); outline-offset: -3px; }
+.fach.aktiv { background: var(--haupt); color: var(--haupt-text); font-weight: 700; }
+.anzahl { font-variant-numeric: tabular-nums; }
+.offen { display: flex; flex-direction: column; padding: .2rem .6rem; font-size: .9rem; color: var(--frage); }
+.andere-fragen { align-items: center; margin-top: 1rem; }
+.kasten-karte .warnung { margin: 0; }
+
+.fach-gross { grid-column: 1 / -1; border: 4px solid var(--haupt); border-radius: .75rem;
+  background: var(--flaeche); padding: .5rem 1.25rem; overflow-wrap: anywhere; }
+.fach-gross p { margin: 0; }
+/* Breit unter dem Kamerabild, schmal erst nach der Meldung zum Buch */
+.regal-klein { grid-column: 1; min-width: 0; }
+.fach-name { font-size: 2.6rem; font-weight: 700; line-height: 1.2; }
+
+/* Regal anlegen und ändern */
+.felder { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; align-items: flex-end; }
+.feld { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1 1 14rem; max-width: 24rem; }
+.feld .name, .zaehlwerk .name { font-size: 1rem; color: var(--leise); }
+input[type="text"], select { font: inherit; color: var(--text); background: var(--flaeche);
+  border: 2px solid var(--rand); border-radius: .5rem; padding: .45rem .6rem; width: 100%; min-width: 0; }
+input:focus-visible, select:focus-visible { border-color: var(--haupt); }
+.zaehlwerk { display: flex; align-items: center; gap: .5rem; }
+.zaehlwerk button { min-width: 2.8rem; padding: .35rem .6rem; }
+.zaehlwerk output { min-width: 2ch; text-align: center; font-weight: 700; }
+.kasten-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; }
+.kasten-karte { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; min-width: 0;
+  background: var(--flaeche); border: 2px solid var(--rand); border-radius: .5rem; padding: .6rem 1rem 1rem; }
+.kasten-karte legend { font-weight: 700; }
+.kasten-karte .feld { flex: none; width: 100%; }
+.haken { display: flex; gap: .5rem; align-items: baseline; }
+#editor > .warnung { margin-inline: 0; }
+ul.warnung { margin-inline: 0; padding-left: 2rem; }

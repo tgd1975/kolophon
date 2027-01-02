@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ruecken_vergleichen",
+  "description": "Zwei Buchrücken nebeneinander, der ältere zuerst: derselbe? Im Zweifel unklar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["urteil", "selbsteinschaetzung"],
+  "properties": {
+    "urteil": { "enum": ["gleich", "verschieden", "unklar"] },
+    "selbsteinschaetzung": { "description": "0 bis 1", "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}

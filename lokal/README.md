@@ -23,6 +23,9 @@ uv run --project lokal kolophon-lokal stop     # beendet nur selbst Gestartetes,
 | `--umgebung test` (Vorgabe) oder `echt` | getrennte Ordner, Kataloge und Ports |
 | `--wurzel <Ordner>` oder `KOLOPHON_DATA` | Datenordner; Vorgabe `data/` im Haupt-Ordner, auch aus einem Worktree |
 
+Dauerhaft, nach jedem Anmelden, startet die Umgebung mit [`betrieb/`](../betrieb/README.md). Läuft sie so, nicht von
+Hand stoppen oder starten.
+
 **Vor einem Wechsel der Version oder der Ports:** `stop`, dann `start`. Ein laufender Spark-Server behält seine
 alten Einstellungen.
 

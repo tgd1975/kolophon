@@ -33,8 +33,8 @@ class BeispieleLesenTest {
         "Fehler" to serializer<Fehler>(),
     )
 
-    /** Kennzahlen zeigt die App nicht, EreignisStapel schickt sie nur. */
-    private val ungenutzt = setOf("Kennzahlen", "EreignisStapel")
+    /** Kennzahlen und den Regalplan zeigt die App nicht, EreignisStapel schickt sie nur. */
+    private val ungenutzt = setOf("Kennzahlen", "EreignisStapel", "Regale")
 
     @Test
     fun alleBeispieleDerApiLassenSichLesen() {

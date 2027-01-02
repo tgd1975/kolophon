@@ -12,10 +12,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import kolophon_contracts as vertrag
 from fastapi.testclient import TestClient
+from kolophon_core.ereignisse import AppEreignis
+from kolophon_core.regalplan import regalplan, stimmig, vergebene_kennungen
 
 import bilder
 
 from kolophon_serienscan.betrieb import Kamerabetrieb
+from kolophon_serienscan.sammlungen import Sammlungen
 from kolophon_serienscan.server import NichtErreichbar
 from kolophon_serienscan.server import Server as Anschluss
 from kolophon_serienscan.sitzung import Sitzung
@@ -82,7 +85,12 @@ def meldung(e: dict, vorschlaege=(), ausgabe_=None, titel=None, autor=None) -> d
 class Server:
     def __init__(self, exemplare=(), ausgaben=(), meldungen=()):
         self.exemplare, self.ausgaben, self.meldungen = list(exemplare), list(ausgaben), list(meldungen)
-        self.zweck, self.sammlung = "aufloesen", "probe"
+        self.zweck, self.sammlung, self.name = "aufloesen", "probe", "Probe"
+        self.schluessel = SCHLUESSEL
+        self.plan = False  # Fähigkeit `shelves`
+        self.regale_weg = False  # nur /v1/shelves antwortet nicht
+        self.regale_kaputt: bytes | None = None  # oder so etwas
+        self.regal_ereignisse: list[dict] = []  # was vorher schon angenommen war
         self.datenbestand = kennung(500)
         self.stand: str | None = ZEIT  # Beginn des letzten Laufs
         self.uhr = datetime(2027, 1, 1, 10, 0, 10, tzinfo=UTC)  # Kopf `Date` seiner Antworten
@@ -98,10 +106,10 @@ class Server:
             raise NichtErreichbar("ConnectionRefusedError")
         teile = urlsplit(url)
         self.anfragen.append((methode, url))
-        assert SCHLUESSEL not in url and SCHLUESSEL.encode() not in (koerper or b"")
+        assert self.schluessel not in url and self.schluessel.encode() not in (koerper or b"")
         if self.fehlerstatus:
             return self.fehlerstatus, "", b"", None
-        if koepfe.get("X-Kolophon-Geraet") != SCHLUESSEL:
+        if koepfe.get("X-Kolophon-Geraet") != self.schluessel:
             return self._json(401, "api/Fehler", {"fehler": {
                 "code": "nicht_angemeldet", "meldung": "Der Geräteschlüssel gilt nicht.", "details": None}})
         pfad, frage = teile.path, parse_qs(teile.query)
@@ -109,6 +117,13 @@ class Server:
             return self._json(200, "api/Info", self._info())
         if pfad in ("/v1/changes", "/v1/results"):
             return self._seite(pfad, int(frage.get("since", ["0"])[0]))
+        if pfad == "/v1/shelves":
+            assert self.plan, "Ohne die Fähigkeit shelves fragt niemand danach"
+            if self.regale_weg:
+                raise NichtErreichbar("TimeoutError")
+            if self.regale_kaputt is not None:
+                return 200, "application/json", self.regale_kaputt, None
+            return self._json(200, "api/Regale", self._regale())
         if pfad.startswith("/v1/images/"):
             if pfad.rsplit("/", 1)[1] != BILD:
                 return 404, "application/json", b"{}", None
@@ -128,11 +143,26 @@ class Server:
     def _info(self):
         return {
             "backend": "lokal", "version": "1.0.0", "api": "v1", "mindestversion_app": "0.1.0",
-            "faehigkeiten": ["captures", "results", "changes", "events", "images"],
-            "sammlung": {"kennung": self.sammlung, "name": "Probe", "zweck": self.zweck},
+            "faehigkeiten": ["captures", "results", "changes", "events", "images", *["shelves"] * self.plan],
+            "sammlung": {"kennung": self.sammlung, "name": self.name, "zweck": self.zweck},
             "stand": self.stand, "datenbestand": self.datenbestand, "letzte_aenderung": 100,
             "letzte_rueckmeldung": 100,
             "grenzen": {"bild_bytes": 1, "bild_pixel": 1, "bilder_je_aufnahme": 1, "json_bytes": 1_000_000},
+        }
+
+    def _regale(self):
+        """Wie der echte Server: aus den angenommenen Ereignissen, mit der Funktion aus core/."""
+        angenommene = self.regal_ereignisse + [
+            e for e in self.ereignisse.values() if e["art"].startswith("regal_")]
+        zeitpunkte = {e["kennung"]: e["zeitpunkt"] for e in angenommene}
+        ereignisse = [AppEreignis(
+            kennung=e["kennung"], geraet=e["geraet"], zeitpunkt=datetime.fromisoformat(e["zeitpunkt"]),
+            art=e["art"], daten=e["daten"]) for e in angenommene]
+        return {
+            "regale": [dict(r.daten) | {"zeitpunkt": zeitpunkte[r.ereignis.kennung],
+                                        "kaesten": list(r.kaesten)} for r in regalplan(ereignisse)],
+            "vergeben": [{"kasten": k, "boeden": list(b)}
+                         for k, b in vergebene_kennungen(ereignisse).items()],
         }
 
     def _alle(self, pfad):
@@ -158,11 +188,13 @@ class Server:
         ergebnisse = []
         for stelle, e in enumerate(stapel["ereignisse"]):
             vertrag.pruefe("ereignisse/ereignis", e)
+            assert e["sammlung"] == self.sammlung, "Eingabe einer anderen Sammlung"
+            widerspruch = e["art"] == "regal_beschrieben" and not stimmig(e["daten"])
             if e["kennung"] in self.ereignisse:
                 assert self.ereignisse[e["kennung"]] == e, "gleiche Kennung, anderer Inhalt"
                 ergebnis, grund = "bekannt", None
-            elif self.ablehnen:
-                ergebnis, grund = "abgelehnt", self.ablehnen
+            elif self.ablehnen or widerspruch:
+                ergebnis, grund = "abgelehnt", self.ablehnen or "plan_widerspruechlich"
             else:
                 self.ereignisse[e["kennung"]] = e
                 ergebnis, grund = "angenommen", None
@@ -239,8 +271,9 @@ class Aufbau:
         self.kamera = kamera or Kunstkamera([LEER])
         self.betrieb = Kamerabetrieb(
             konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [],
-            hefte=self.sitzung)
-        self.app = create_app(self.sitzung, self.betrieb, konfig, port=8765, zufall=ZUFALL)
+            hefte=self.sitzung, fragen=self.sitzung, noch=self.sitzung.liegt_noch)
+        self.sammlungen = Sammlungen([self.sitzung], self.schlange)
+        self.app = create_app(self.sammlungen, self.betrieb, konfig, port=8765, zufall=ZUFALL)
 
     def seite(self, angemeldet=True):
         seite = TestClient(self.app, base_url=ADRESSE, follow_redirects=False)
@@ -257,6 +290,28 @@ def warte(bedingung, sekunden=8.0):
             return ergebnis
         time.sleep(0.02)
     raise AssertionError("nicht eingetreten")
+
+
+def regal(n=1, *kaesten, wohnung="Wohnung 1", zimmer="Zimmer 1", name="Regal 1") -> dict:
+    """`daten` eines schon angenommenen `regal_beschrieben`."""
+    return {"regal": kennung(3000 + n), "wohnung": wohnung, "zimmer": zimmer, "name": name,
+            "kaesten": list(kaesten)}
+
+
+def regalkasten(code, buchstabe="A", spalte=1, ebene=1, faecher=("B1", "B2"), aufsatz=False) -> dict:
+    return {"kasten": code, "buchstabe": buchstabe, "spalte": spalte, "ebene": ebene, "aufsatz": aufsatz,
+            "faecher": [{"boden": b} for b in faecher]}
+
+
+def plane(fern: Server, *regale) -> Server:
+    """Der Server kann Regalpläne und hat diese schon angenommen."""
+    fern.plan = True
+    for daten_ in regale:
+        n = len(fern.regal_ereignisse) + 1
+        fern.regal_ereignisse.append({
+            "kennung": kennung(4000 + n), "geraet": kennung(1), "zeitpunkt": f"2026-12-01T10:00:{n:02d}Z",
+            "sammlung": fern.sammlung, "art": "regal_beschrieben", "daten": daten_})
+    return fern
 
 
 class Welt:

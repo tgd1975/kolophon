@@ -20,6 +20,8 @@ uv run --project server kolophon-server start --anmeldung geraeteschluessel
 
 Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 
+Dauerhaft und ohne offenes Terminal läuft er als Dienst: [`betrieb/`](../betrieb/README.md).
+
 - Ohne `--anmeldung` (oder `KOLOPHON_ANMELDUNG`) startet nichts. Bisher gibt es nur `geraeteschluessel`.
 - Eine andere Adresse als der eigene Rechner geht nur mit `--adresse`, `--tls-zertifikat` und `--tls-schluessel`.
 - Solange die Pipeline für eine Sammlung nie gelaufen ist, fehlt `stand.json`: `info`, `results`, `changes` und die
@@ -34,6 +36,7 @@ Der Server lauscht dann auf `http://127.0.0.1:8000` (anderer Port: `--port`).
 | Befehl | Wirkung |
 | --- | --- |
 | `migrieren` | Datenbank auf den Stand des Programms bringen; ein zweiter Lauf ändert nichts. Liegen Aufnahmen oder Ereignisse vor, verweigert er eine anstehende Migration: [`kolophon-sicherung migrieren`](../sicherung/README.md#migration-der-datenbank) sichert vorher |
+| `migrationsstand` | nur lesen, als JSON: anstehende Migrationen (`offen`), solche, die dieses Programm nicht kennt (`zu_neu`), die `sammlungen` und ob `daten` da sind. Für [`betrieb/`](../betrieb/README.md) vor einem Wechsel des Stands |
 | `sammlung-anlegen <kennung> --name … --zweck aufloesen\|bibliothek` | Sammlung samt Ordnern anlegen, dann ein Lauf der Pipeline |
 | `schluessel-erzeugen <sammlung> --name …` | neuer Geräteschlüssel, im Klartext nur dieses eine Mal |
 | `schluessel-liste [<sammlung>]` | Kennungen, ohne die Schlüssel |
@@ -72,6 +75,8 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   `upload_stueck_sekunden` oder dauert er länger als `upload_sekunden`, antwortet der Server mit 503 und gibt den
   Platz frei. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
+- **Regalplan:** `GET /v1/shelves` rechnet aus den eigenen angenommenen Ereignissen, ohne Pipeline und Spark. Er ist
+  damit sofort und auch in einer leeren Sammlung da; die Regel steht in `core/` (`regalplan.py`).
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt
   (offene Ereignisse und abgeschlossene Nachfotos), steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
 - **Parameter in Spark:** Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter, weil der Parser von

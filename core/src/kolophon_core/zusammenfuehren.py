@@ -5,6 +5,7 @@ mehrbändige Werke erhalten, egal wie gleich ihre Titel sind.
 
 Ein Fund am Bildrand kann ein Anschnitt sein. Gegen einen ganzen Fund zählt dann, wie viel des
 Anschnitts auf ihm liegt, und was auf dem Anschnitt steht, bestätigt nur, es widerspricht nie.
+Verfehlt ein Anschnitt so jeden ganzen Rücken, zählt seine Lage neben dem Nachbarn im selben Foto.
 """
 import math
 from collections.abc import Iterable
@@ -12,6 +13,7 @@ from dataclasses import replace
 from itertools import combinations
 from statistics import median
 
+from .anschnitt import freier_teil
 from .funde import Erkennung, Fund, Ruecken, eindeutig
 from .geometrie import ueberlappung
 from .schwellen import Schwellen
@@ -40,7 +42,7 @@ def zusammenfuehren(funde: Iterable[Fund], schwellen: Schwellen) -> tuple[Ruecke
         for fund in andere:
             gruppe[fund.kennung] = eine
 
-    gruppen = {id(g): g for g in gruppe.values()}.values()
+    gruppen = _anschnitte_anschliessen(list({id(g): g for g in gruppe.values()}.values()), schwellen)
     ruecken = (_ruecken(g, schwellen) for g in gruppen)
     return tuple(sorted(ruecken, key=lambda r: (r.links + r.rechts, r.kennung)))
 
@@ -59,11 +61,9 @@ def deckung(a: Fund, b: Fund, schwellen: Schwellen) -> float:
     """Wie gut zwei Funde verschiedener Fotos auf gleicher Skala aufeinander liegen, 0 bis 1."""
     if a.angeschnitten != b.angeschnitten:
         teil, ganz = (a, b) if a.angeschnitten else (b, a)
-        breite = teil.rechts - teil.links
-        # Breiter als das Ganze (bis auf den Maßstab) ist kein Anschnitt davon
-        grenze = (ganz.rechts - ganz.links) * (1 + schwellen.massstab_abweichung_hoechstens)
-        if 0 < breite <= grenze:
-            return max(0.0, min(teil.rechts, ganz.rechts) - max(teil.links, ganz.links)) / breite
+        if _kein_breiterer(teil, ganz, schwellen):
+            schnitt = min(teil.rechts, ganz.rechts) - max(teil.links, ganz.links)
+            return max(0.0, schnitt) / (teil.rechts - teil.links)
     return ueberlappung(a.links, a.rechts, b.links, b.rechts)
 
 
@@ -82,12 +82,74 @@ def _ganze(funde: list[Fund]) -> list[Fund]:
 def _passen(funde: list[Fund], schwellen: Schwellen) -> bool:
     if len({f.foto for f in funde}) < len(funde):
         return False
-    ganze = _ganze(funde)
-    if len({vergleichsform(f.band) for f in ganze if f.band}) > 1:
+    if len({vergleichsform(f.band) for f in _ganze(funde) if f.band}) > 1:
         return False
-    mitte = replace(
-        ganze[0], links=median(f.links for f in ganze), rechts=median(f.rechts for f in ganze))
+    mitte = _mitte(funde)
     return all(deckung(f, mitte, schwellen) >= schwellen.ueberlappung_mindestens for f in funde)
+
+
+def _mitte(funde: list[Fund]) -> Fund:
+    """Ein Fund dort, wo der Rücken nach seinen ganzen Funden steht."""
+    ganze = _ganze(funde)
+    return replace(
+        ganze[0], links=median(f.links for f in ganze), rechts=median(f.rechts for f in ganze))
+
+
+def _anschnitte_anschliessen(gruppen: list[list[Fund]], schwellen: Schwellen) -> list[list[Fund]]:
+    """Was nur aus Anschnitten besteht, sucht sein ganzes Buch neben den Nachbarn noch einmal."""
+    ganze = sorted((g for g in gruppen if not all(f.angeschnitten for f in g)),
+                   key=lambda g: min(f.kennung for f in g))
+    nur_anschnitte = sorted((g for g in gruppen if all(f.angeschnitten for f in g)),
+                            key=lambda g: min(f.kennung for f in g))
+    mitten = [_mitte(g) for g in ganze]  # Anschnitte verschieben sie nicht
+    nachbarn: dict[str, list[tuple[Fund, tuple[float, float] | None]]] = {}
+    for gruppe in ganze:
+        for f in gruppe:
+            if not f.angeschnitten:
+                nachbarn.setdefault(f.foto, []).append((f, _ohne_foto(gruppe, f.foto)))
+
+    offen = []
+    for gruppe in nur_anschnitte:
+        teile = [(f, freier_teil(f, nachbarn.get(f.foto, ()))) for f in gruppe]
+        fotos = {f.foto for f in gruppe}
+        passende = []
+        for i, (ziel, mitte) in enumerate(zip(ganze, mitten)):
+            if fotos & {f.foto for f in ziel}:
+                continue
+            anteile = [_deckung_neben(f, teil, mitte, schwellen) for f, teil in teile]
+            if min(anteile) >= schwellen.ueberlappung_mindestens:
+                passende.append((-sum(anteile), i))
+        if passende:
+            ganze[min(passende)[1]].extend(gruppe)
+        else:
+            offen.append(gruppe)
+    return ganze + offen
+
+
+def _ohne_foto(gruppe: list[Fund], foto: str) -> tuple[float, float] | None:
+    """Wo der Rücken nach den anderen Fotos steht; None, wenn ihn keines davon ganz zeigt."""
+    andere = [f for f in gruppe if not f.angeschnitten and f.foto != foto]
+    if not andere:
+        return None
+    mitte = _mitte(andere)
+    return mitte.links, mitte.rechts
+
+
+def _deckung_neben(
+    anschnitt: Fund, teil: tuple[float, float] | None, ganz: Fund, schwellen: Schwellen
+) -> float:
+    """Wie `deckung`, auch an der Lage, die der Nachbar dem Anschnitt gibt."""
+    direkt = deckung(anschnitt, ganz, schwellen)
+    if teil is None or not _kein_breiterer(anschnitt, ganz, schwellen):
+        return direkt
+    links, rechts = teil
+    return max(direkt, (min(rechts, ganz.rechts) - max(links, ganz.links)) / (rechts - links))
+
+
+def _kein_breiterer(teil: Fund, ganz: Fund, schwellen: Schwellen) -> bool:
+    """Breiter als das Ganze (bis auf den Maßstab) ist kein Anschnitt davon."""
+    grenze = (ganz.rechts - ganz.links) * (1 + schwellen.massstab_abweichung_hoechstens)
+    return 0 < teil.rechts - teil.links <= grenze
 
 
 def _ruecken(funde: list[Fund], schwellen: Schwellen) -> Ruecken:

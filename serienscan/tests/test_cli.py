@@ -100,6 +100,6 @@ def test_zwei_laeufe_zugleich_gibt_es_nicht_ein_absturz_sperrt_nicht(tmp_path):
 def test_die_schlussmeldung_nennt_alles_wartende():
     assert schlussmeldung({"wartend": 0, "zweifel": 0, "fremd": 0}) == []
     eins = " ".join(schlussmeldung({"wartend": 1, "zweifel": 1, "fremd": 1}))
-    assert "1 Eingabe wartet" in eins and "1 Zweifel ist offen" in eins and "1 Eintrag" in eins
+    assert "1 Eingabe wartet" in eins and "1 Frage ist offen" in eins and "1 Eintrag" in eins
     zwei = " ".join(schlussmeldung({"wartend": 2, "zweifel": 3, "fremd": 4}))
-    assert "2 Eingaben warten" in zwei and "3 Zweifel sind offen" in zwei and "4 Einträge" in zwei
+    assert "2 Eingaben warten" in zwei and "3 Fragen sind offen" in zwei and "4 Einträge" in zwei

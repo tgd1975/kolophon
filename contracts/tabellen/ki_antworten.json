@@ -12,8 +12,8 @@
   "anhaengen": true,
   "spalten": [
     {"name": "ki_antwort", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung des Aufrufs"},
-    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "buchruecken_finden, ruecken_lesen, ausgabe_waehlen, seite_lesen, buch_einordnen"},
-    {"name": "eingabe", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme der Eingabe: Bild, Ausschnitt oder Liste; bei buch_einordnen halb die des Exemplars, halb die von Text und Bild"},
+    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "buchruecken_finden, ruecken_lesen, ausgabe_waehlen, seite_lesen, buch_einordnen, ruecken_vergleichen"},
+    {"name": "eingabe", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme der Eingabe: Bild, Ausschnitt oder Liste; bei buch_einordnen halb die des Exemplars, halb die von Text und Bild; bei ruecken_vergleichen aus beiden Rücken, der ältere zuerst"},
     {"name": "aufnahme", "typ": "STRING", "pflicht": false, "beschreibung": "Aufnahme"},
     {"name": "modell", "typ": "STRING", "pflicht": true, "beschreibung": "Modell"},
     {"name": "prompt_version", "typ": "STRING", "pflicht": true, "beschreibung": "Prompt-Version"},

@@ -1,7 +1,7 @@
 {
   "name": "ausgaben",
   "schicht": "silber",
-  "beschreibung": "Ausgaben, bestimmte und vorgeschlagene. Die Kennung ist aus Quelle und Katalognummer oder Inhalt abgeleitet, bei quelle hand aus dem Exemplar.",
+  "beschreibung": "Ausgaben, bestimmte und vorgeschlagene. Die Kennung ist aus Quelle und Katalognummer oder Inhalt abgeleitet, bei quelle hand aus dem Exemplar. Mehrere Sätze derselben ISBN stehen als ein Eintrag da; bleiben darin Felder leer, bekommt er eine eigene Kennung, dann können zwei Zeilen dieselbe Quelle und Katalognummer tragen.",
   "schluessel": [
     "ausgabe"
   ],

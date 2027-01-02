@@ -74,6 +74,13 @@ def test_sammlung_bleibt_auch_ohne_lauf(welt_cli, befehl):
     assert [s.kennung for s in welt_cli.speicher.sammlungen()] == ["probe-a"]
 
 
+def test_migrationsstand_als_json(welt_cli):
+    anlegen(welt_cli)
+    code, aus, _ = welt_cli("migrationsstand")
+    assert code == 0
+    assert json.loads(aus) == {"offen": [], "zu_neu": [], "sammlungen": ["probe-a"], "daten": False}
+
+
 def test_sammlung_anlegen(welt_cli):
     assert anlegen(welt_cli)[0] == 0
     ordner = welt_cli.ordner / "bilder" / "probe_a"

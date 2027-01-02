@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kolophon_core.ereignisse import AppEreignis, Ereignisart, Rahmen, je_exemplar
+from kolophon_core.ereignisse import AppEreignis, Ereignisart, Rahmen, genannte_ausgaben, je_exemplar
 from kolophon_core.korrekturen import aktueller_stand
 
 T = datetime(2030, 1, 1, tzinfo=timezone.utc)
@@ -66,6 +66,15 @@ def test_freigabe_gilt_fuer_die_genannten():
 
 def test_freigabe_ohne_ausgabe_heisst_nur_gesehen():
     assert set(stand([freigabe(("e1", None))])) == {"freigegeben"}
+
+
+def test_welche_ausgaben_die_ereignisse_nennen():
+    assert genannte_ausgaben([
+        freigabe(("e1", None), ("e2", "x1")),
+        app("a", "ausgabe_bestaetigt", exemplar="e1", ausgabe="x2"),
+        app("b", "ausgabe_bestaetigt", exemplar="e1", ausgabe=None),  # fehlerhaft
+        app("c", "angabe_korrigiert", exemplar="e1", feld="titel", wert="x3"),
+    ]) == {"x1", "x2"}
 
 
 def test_freigabe_mit_ausgabe_wirkt_wie_die_bestaetigung():
@@ -154,8 +163,23 @@ def test_arten_wie_im_vertrag():
     assert [a.value for a in Ereignisart] == [
         "ausgabe_bestaetigt", "angabe_korrigiert", "isbn_gescannt", "freigegeben", "vorgemerkt",
         "entscheidung_besonders", "status_geaendert", "standort_geaendert", "ankauf_gemeldet",
-        "paket_zugeordnet",
+        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt", "doch_zwei_buecher", "umstellung_geklaert",
     ]
+
+
+@pytest.mark.parametrize("art", ["doch_zwei_buecher", "umstellung_geklaert"])
+@pytest.mark.parametrize("daten", [{}, {"exemplar": "e1"}], ids=["ohne-exemplar", "mit-exemplar"])
+def test_was_noch_niemand_auswertet_ist_abgelehnt(art, daten):
+    """Bis die Pipeline diese Arten auswertet (#76): abgelehnt, auch mit einem Feld zu viel."""
+    zuordnung = verteile([app("a", art, **daten)])
+    assert zuordnung.abgelehnt == ("a",) and not zuordnung.je_exemplar and not zuordnung.offen
+
+
+@pytest.mark.parametrize("art", ["regal_beschrieben", "regal_entfernt"])
+def test_der_regalplan_betrifft_kein_buch(art):
+    """Weder offen noch abgelehnt: Er gilt als berücksichtigt und ändert nichts."""
+    zuordnung = verteile([app("a", art, regal="r1", kaesten=[{"kasten": "K01"}])])
+    assert not zuordnung.je_exemplar and not zuordnung.offen and not zuordnung.abgelehnt
 
 
 def fehlerhaft(kennung, art="status_geaendert", zeitpunkt=T, **daten):

@@ -15,8 +15,10 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from pydantic import BaseModel
 
 from .betrieb import Kamerabetrieb
+from .plan import Umstellen
+from .sammlungen import Sammlungen
 from .server import NichtErreichbar, ServerFehler
-from .sitzung import Sitzung, SitzungsFehler
+from .sitzung import SitzungsFehler
 
 _SEITE = Path(__file__).parent / "seite"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -85,12 +87,55 @@ class _Wache:
 class _Start(BaseModel):
     kasten: str
     raum: str | None = None
+    boden: str | None = None
+    sammlung: str  # was die Seite zeigt, als sie gefragt wurde
+
+
+class _Sammlung(BaseModel):
+    nummer: int
+
+
+class _Kasten(BaseModel):
+    kasten: str | None = None
+    buchstabe: str | None = None
+    spalte: int
+    ebene: int
+    aufsatz: bool = False
+    faecher: list[str | None]
+
+
+class _Regal(BaseModel):
+    """Ein Entwurf (`plan`)."""
+
+    regal: str | None = None
+    wohnung: str
+    zimmer: str
+    name: str
+    kaesten: list[_Kasten]
+    umstellen: bool = False
+    sammlung: str
+
+
+class _Entfernen(BaseModel):
+    regal: str
+    sammlung: str
+
+
+class _Fragen(BaseModel):
+    kasten: str
+    raum: str | None = None
+    sammlung: str
 
 
 class _Klaerung(BaseModel):
     kennung: str
     wahl: str
     exemplar: str | None = None
+
+
+class _Isbn(BaseModel):
+    kennung: str
+    isbn: str
 
 
 class _Vergessen(BaseModel):
@@ -107,7 +152,8 @@ class _Ausgabe(BaseModel):
     ausgabe: str
 
 
-def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, zufall: str) -> FastAPI:
+def create_app(sammlungen: Sammlungen, betrieb: Kamerabetrieb, konfig, *, port: int,
+               zufall: str) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     keks, wert = f"serienscan_{port}", secrets.token_urlsafe(32)
     app.add_middleware(_Wache, port=port, keks=keks, wert=wert, zufall=zufall)
@@ -137,6 +183,10 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     def skript():
         return FileResponse(_SEITE / "seite.js", media_type="text/javascript")
 
+    @app.get("/regal.js")
+    def regalskript():
+        return FileResponse(_SEITE / "regal.js", media_type="text/javascript")
+
     @app.get("/seite.css")
     def stil():
         return FileResponse(_SEITE / "seite.css", media_type="text/css")
@@ -144,28 +194,67 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     @app.get("/api/stand")
     def stand():
         return {
-            **sitzung.ansicht(), "fenster": fenster,
-            "spiegeln": sitzung.gemerkt("spiegeln") or 0,
+            **sammlungen.ansicht(), "fenster": fenster,
+            "spiegeln": sammlungen.gemerkt("spiegeln") or 0,
             "kamera": {"laeuft": betrieb.laeuft, "fehler": betrieb.fehler, "hinweis": betrieb.hinweis,
                        "liegt": betrieb.liegt},
         }
 
     @app.post("/api/start")
     def start(wahl: _Start):
-        sitzung.waehle(wahl.kasten, wahl.raum)
+        sammlungen.pruefe(wahl.sammlung)
+        sammlungen.aktiv.waehle(wahl.kasten, wahl.raum, wahl.boden)
+        sammlungen.halte_fest()
         betrieb.an()
+        return {}
+
+    @app.post("/api/sammlung")
+    def sammlung(wahl: _Sammlung):
+        betrieb.aus()
+        betrieb.vergiss_zuletzt()
+        sammlungen.wechsle(wahl.nummer)
+        ruecken.cache_clear()
+        sammlungen.aktiv.verbinde()
+        return {}
+
+    @app.post("/api/regal")
+    def regal(r: _Regal):
+        sammlungen.pruefe(r.sammlung)
+        entwurf = r.model_dump(exclude={"umstellen", "sammlung"})
+        try:
+            sammlungen.aktiv.speichere_regal(entwurf, r.umstellen)
+        except Umstellen as warnung:
+            return JSONResponse({"meldung": str(warnung), "umstellen": True}, 409)
+        return {}
+
+    @app.post("/api/regal/entfernen")
+    def regal_entfernen(w: _Entfernen):
+        sammlungen.pruefe(w.sammlung)
+        sammlungen.aktiv.entferne_regal(w.regal)
+        return {}
+
+    @app.post("/api/abgelehnt/weg")
+    def abgelehnt_weg(v: _Vergessen):
+        sammlungen.aktiv.blende_aus(v.kennung)
+        return {}
+
+    @app.post("/api/fragen")
+    def fragen(w: _Fragen):
+        sammlungen.pruefe(w.sammlung)
+        betrieb.aus()
+        sammlungen.aktiv.zeige_fragen(w.kasten, w.raum)
         return {}
 
     @app.post("/api/fertig")
     def fertig():
         betrieb.aus()
-        sitzung.fertig()
+        sammlungen.aktiv.fertig()
         return {}
 
     @app.post("/api/weiter")
     def weiter():
-        sitzung.weiter()
-        if sitzung.phase == "scannen":
+        sammlungen.aktiv.weiter()
+        if sammlungen.aktiv.phase == "scannen":
             betrieb.an()
         return {}
 
@@ -173,38 +262,43 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     def kaesten():
         """Zurück zur Wahl, mit frischem Bestand."""
         betrieb.aus()
-        sitzung.zur_wahl()
-        sitzung.verbinde()
+        sammlungen.aktiv.zur_wahl()
+        sammlungen.aktiv.verbinde()
         return {}
 
     @app.post("/api/klaeren")
     def klaeren(k: _Klaerung):
-        sitzung.klaere(k.kennung, k.wahl, k.exemplar)
+        sammlungen.aktiv.klaere(k.kennung, k.wahl, k.exemplar)
+        return {}
+
+    @app.post("/api/isbn")
+    def isbn(w: _Isbn):
+        betrieb.beantwortet(sammlungen.aktiv.waehle_isbn(w.kennung, w.isbn), w.isbn)
         return {}
 
     @app.post("/api/ausgabe")
     def ausgabe(a: _Ausgabe):
-        sitzung.waehle_ausgabe(a.exemplar, a.ausgabe)
+        sammlungen.aktiv.waehle_ausgabe(a.exemplar, a.ausgabe)
         return {}
 
     @app.post("/api/heft/zuordnen")
     def heft_zuordnen(z: _Zuordnung):
-        sitzung.ordne_zu(z.kennung, z.exemplar)
+        sammlungen.aktiv.ordne_zu(z.kennung, z.exemplar)
         return {}
 
     @app.post("/api/heft/abhaken")
     def heft_abhaken(v: _Vergessen):
-        sitzung.hake_ab(v.kennung)
+        sammlungen.aktiv.hake_ab(v.kennung)
         return {}
 
     @app.post("/api/vergessen")
     def vergessen(v: _Vergessen):
-        sitzung.vergiss(v.kennung)
+        sammlungen.aktiv.vergiss(v.kennung)
         return {}
 
     @app.post("/api/spiegeln")
     def spiegeln():
-        sitzung.merke("spiegeln", ((sitzung.gemerkt("spiegeln") or 0) + 1) % 4)
+        sammlungen.merke("spiegeln", ((sammlungen.gemerkt("spiegeln") or 0) + 1) % 4)
         return {}
 
     @app.post("/api/schaerfe")
@@ -214,7 +308,7 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
 
     @lru_cache(maxsize=256)
     def ruecken(sha256: str) -> tuple[str, bytes]:
-        return sitzung.server.bild(sha256)
+        return sammlungen.aktiv.server.bild(sha256)
 
     @app.get("/bild/{sha256}")
     def bild(sha256: str):

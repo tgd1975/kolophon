@@ -180,8 +180,9 @@ paths:
       summary: Rückmeldungen für den Posteingang
       description: |
         Liefert Einträge mit nummer größer als since, eigene Nummernfolge je Sammlung. Auch sicher
-        erkannte Bücher kommen als buch. Es kommen nur Nummern bis letzte_rueckmeldung aus
-        stand.json. Ist info.letzte_rueckmeldung kleiner als since, beginnt die App bei 0.
+        erkannte Bücher kommen als buch; umstellfrage ist eine offene Frage, welches erfasste Buch
+        gesehen wurde. Es kommen nur Nummern bis letzte_rueckmeldung aus stand.json. Ist
+        info.letzte_rueckmeldung kleiner als since, beginnt die App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"
@@ -244,6 +245,27 @@ paths:
         "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "413": { $ref: "#/components/responses/ZuGross" }
         "422": { $ref: "#/components/responses/Ungueltig" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
+
+  /v1/shelves:
+    get:
+      operationId: regalplan
+      summary: Der geltende Regalplan der Sammlung
+      description: |
+        Aus den angenommenen Ereignissen regal_beschrieben und regal_entfernt. Ein Backend, das die
+        Ereignisse selbst auswertet, zeigt den Plan sofort nach der Annahme, ohne Lauf der Pipeline
+        und auch in einer leeren Sammlung. Ohne Plan ist regale leer. Kästen, die in keinem Regal
+        stehen, fehlen in regale; ihre Bücher bleiben, wie sie sind. vergeben nennt jede je
+        vergebene Kennung.
+      responses:
+        "200":
+          description: alle Regale
+          content:
+            application/json:
+              schema: { $ref: "./schema.json#/$defs/Regale" }
+        "401": { $ref: "#/components/responses/NichtAngemeldet" }
         "429": { $ref: "#/components/responses/ZuViele" }
         "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
