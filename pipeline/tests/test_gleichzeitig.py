@@ -4,6 +4,7 @@ import shutil
 import threading
 import time
 from collections import Counter, deque
+from concurrent.futures import wait
 from dataclasses import replace
 
 import pytest
@@ -240,6 +241,106 @@ def test_was_keine_frage_hat_haelt_die_uebrigen_nicht_auf(tmp_path, kleiner_kast
     assert da == [True] and fertig == set(range(40)) and s.zaehler.hoechstens <= 3
 
 
+def test_hinter_einer_langsamen_antwort_bleibt_kein_platz_leer(tmp_path, kleiner_kasten, monkeypatch):
+    """Zwei von drei Aufrufen hängen, einer davon steht vorne: Über den dritten Platz kommt der ganze Vorlauf.
+
+    Jeder andere wird erst fertig, wenn der Lauf schon wartet: Antwortet er sofort, sind die Plätze nie
+    voll, und alles geht hinaus, bevor es etwas nachzurücken gibt.
+    """
+    letzter, da, frei, echt = 1 + 3 * ki.VORLAUF_JE_AUFRUF, [], [0], ki.wait
+
+    def warten(*args, **kwargs):
+        with s.zaehler.sperre:
+            frei[0] = s.zaehler.begonnen  # wer bis jetzt begonnen hat, darf fertig werden
+            s.zaehler.sperre.notify_all()
+        return echt(*args, **kwargs)
+
+    def warte(nummer, anfrage):
+        with s.zaehler.sperre:
+            if nummer in (2, 3):
+                da.append(s.zaehler.sperre.wait_for(lambda: s.zaehler.begonnen == letzter, WARTEN))
+            else:
+                assert s.zaehler.sperre.wait_for(lambda: frei[0] >= nummer, WARTEN)
+
+    monkeypatch.setattr(ki, "wait", warten)
+    s = Schlange(tmp_path, kleiner_kasten, 3, warte)
+    for _ in s.ki.der_reihe_nach(deque(range(30)), s.frage):
+        pass
+    assert da == [True, True] and s.zaehler.hoechstens == 3
+
+
+def test_ein_platz_der_gleich_nach_dem_nachruecken_frei_wird_bleibt_nicht_leer(tmp_path, kleiner_kasten, monkeypatch):
+    da, darf = [], threading.Event()
+
+    def warte(nummer, anfrage):
+        if nummer == 2:
+            with s.zaehler.sperre:
+                da.append(s.zaehler.sperre.wait_for(lambda: s.zaehler.begonnen == 4, WARTEN))
+        elif nummer == 3:
+            assert darf.wait(WARTEN)
+
+    s = Schlange(tmp_path, kleiner_kasten, 2, warte)
+    erste, langsame, schnelle, naechste = map(s.frage, range(4))
+    s.ki.frage(erste.aufgabe, erste.eingabe, erste.aufnahme, bild=erste.bild)
+    s.ki._beginne(langsame)
+    s.ki._beginne(schnelle)
+    nachruecken = s.ki._nachruecken
+
+    def nachruecken_und_einer_wird_fertig(zu_beginnen):
+        nachruecken(zu_beginnen)
+        if not darf.is_set():
+            darf.set()
+            wait([s.ki._laufend[schnelle.schluessel].antwort], WARTEN)
+
+    monkeypatch.setattr(s.ki, "_nachruecken", nachruecken_und_einer_wird_fertig)
+    s.ki._beantworte(langsame, deque([naechste]))
+    assert da == [True]
+
+
+def test_mit_einem_aufruf_zugleich_kommt_nachgelegtes_sofort_dran(tmp_path, kleiner_kasten):
+    s = Schlange(tmp_path, kleiner_kasten, 1)
+    reihe, folge = deque(range(6)), []
+    for ding, _ in s.ki.der_reihe_nach(reihe, s.frage):
+        folge.append(ding)
+        if type(ding) is int:
+            reihe.appendleft(str(ding))
+    assert folge == [0, "0", 1, "1", 2, "2", 3, "3", 4, "4", 5, "5"]
+
+
+def test_bis_zur_ersten_brauchbaren_antwort_laeuft_einer_allein(tmp_path, kleiner_kasten):
+    """Nicht nur der allererste: Die ersten beiden Antworten sind unbrauchbar, auch der dritte geht allein."""
+    daneben = {}
+
+    def warte(nummer, anfrage):
+        if nummer <= 3:
+            time.sleep(0.05)  # Zeit für einen Aufruf, der nicht beginnen darf
+            daneben[nummer] = s.zaehler.begonnen - nummer
+
+    s = Schlange(tmp_path, kleiner_kasten, 5, warte)
+    brauchbar = s.zaehler.echtes
+    s.zaehler.echtes = lambda a: brauchbar(a) if s.zaehler.begonnen > 2 else Antwort("kein JSON", 10, 10)
+    for _ in s.ki.der_reihe_nach(deque(range(12)), s.frage):
+        pass
+    assert daneben == {1: 0, 2: 0, 3: 0}
+
+
+def test_eine_aufgegebene_frage_haelt_die_hinter_ihr_nicht_auf(tmp_path, kleiner_kasten):
+    vorher, da = 99, []
+
+    def warte(nummer, anfrage):
+        if nummer == vorher + 2:  # steht vorne; Ding 3 wurde früher aufgegeben
+            with s.zaehler.sperre:
+                da.append(s.zaehler.sperre.wait_for(lambda: s.zaehler.begonnen >= vorher + 6, WARTEN))
+
+    s = Schlange(tmp_path, kleiner_kasten, 3, warte)
+    brauchbar, s.zaehler.echtes = s.zaehler.echtes, lambda a: Antwort("kein JSON", 10, 10)
+    f = s.frage(3)
+    assert s.ki.frage(f.aufgabe, f.eingabe, f.aufnahme, bild=f.bild).endgueltig
+    s.zaehler.echtes, vorher = brauchbar, s.zaehler.begonnen
+    ergebnisse = dict(s.ki.der_reihe_nach(deque(range(12)), s.frage))
+    assert da == [True] and [d for d, e in ergebnisse.items() if isinstance(e, ki.Offen)] == [3]
+
+
 def test_ohne_brauchbare_antwort_geht_jeder_aufruf_allein_hinaus(tmp_path, kasten_vorlage):
     """Passt die Form der Anfrage nicht, soll das nicht gleich mehrere Aufrufe kosten."""
     welt = _welt(tmp_path, kasten_vorlage, 5)
@@ -414,10 +515,11 @@ def _abgebrochen(tmp_path, kasten, fehler, warte, vorher):
     welt.lauf()  # damit es schon eine brauchbare Antwort gibt
     bisher = len(welt.modell.aufrufe)
     welt.lege_ab(kasten[1:], zeit="2026-11-01T12:00:00Z")
-    speicher.fehler, speicher.vorher = fehler, vorher
-    zaehler = Zaehlend(welt, warte)
+    zaehler, beim_abbruch = Zaehlend(welt, warte), []
+    speicher.fehler, speicher.vorher = fehler, lambda: (vorher(), beim_abbruch.append(zaehler.begonnen))
     with pytest.raises(type(fehler)):
         welt.lauf()
+    assert beim_abbruch == [zaehler.begonnen], "Danach beginnt kein Aufruf mehr"
     return welt, zaehler, bisher
 
 

@@ -1,7 +1,10 @@
 """Modell und Kataloge: Anfrageform, Antworten lesen, Ausfälle. Kein Aufruf geht ins Netz."""
+import heapq
 import io
+import itertools
 import json
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -394,6 +397,113 @@ def test_mistral_waehrend_einer_wartet_fragt_auch_kein_anderer(monkeypatch):
     mistral._schlaf = schlaf
     assert mistral.frage(ANFRAGE).inhalt == "{}"
     assert netz_ersatz.pausen == [5] and netz_ersatz.gesendet == 3
+
+
+def test_nach_einem_erfolg_waechst_die_pause_wieder_und_die_geduld_laeuft_ab(monkeypatch):
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=1)
+    mistral = netz_ersatz.mistral(geduld=60)
+
+    def schlaf(sekunden):
+        netz_ersatz.schlaf(sekunden)
+        if len(netz_ersatz.pausen) == 1:
+            mistral.frage(ANFRAGE)  # einmal kommt ein anderer durch, danach niemand mehr
+            netz_ersatz.mal = 99
+
+    mistral._schlaf = schlaf
+    with pytest.raises(ModellNichtErreichbar, match="HTTP 429"):
+        mistral.frage(ANFRAGE)
+    assert netz_ersatz.pausen == [5, 5, 10, 20]
+
+
+def test_die_geduld_zaehlt_die_wirkliche_zeit_nicht_nur_die_eigenen_pausen(monkeypatch):
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=99)
+    echt = netz_ersatz.antworte
+
+    def antworte():
+        netz_ersatz.zeit += 30  # auch das Absagen dauert
+        return echt()
+
+    netz_ersatz.antworte = antworte
+    with pytest.raises(ModellNichtErreichbar, match="HTTP 429"):
+        netz_ersatz.mistral(geduld=60).frage(ANFRAGE)
+    assert netz_ersatz.pausen == [5, 10]
+
+
+class _Zeit:
+    """Künstliche Zeit für echte Threads: Immer läuft genau einer, und schlafen alle, springt die Uhr."""
+
+    def __init__(self):
+        self.jetzt, self._sperre, self._schlafend, self._nr = 0.0, threading.Lock(), [], itertools.count()
+
+    def _wecke(self):
+        if self._schlafend:
+            self.jetzt, _, wecker = heapq.heappop(self._schlafend)
+            wecker.set()
+
+    def _stelle(self, sekunden) -> threading.Event:
+        wecker = threading.Event()
+        heapq.heappush(self._schlafend, (self.jetzt + sekunden, next(self._nr), wecker))
+        return wecker
+
+    def schlaf(self, sekunden):
+        with self._sperre:
+            wecker = self._stelle(sekunden)
+            self._wecke()
+        assert wecker.wait(20)
+
+    def lauf(self, aufrufe):
+        """`aufrufe`: je Name `(Beginn, Funktion)`; kehrt zurück, wenn alle fertig sind."""
+        def rahmen(wecker, arbeit):
+            assert wecker.wait(20)
+            try:
+                arbeit()
+            finally:
+                with self._sperre:
+                    self._wecke()
+
+        faeden = [threading.Thread(target=rahmen, name=name, args=(self._stelle(beginn), arbeit), daemon=True)
+                  for name, (beginn, arbeit) in aufrufe.items()]
+        for f in faeden:
+            f.start()
+        self._wecke()
+        for f in faeden:
+            f.join(20)
+            assert not f.is_alive()
+
+
+def _sendungen(monkeypatch, beginn, dauer, erst_ab):
+    """Wann wer fragt. `dauer`: bis die Antwort da ist; vor `erst_ab` ist jede ein „zu viele Anfragen“."""
+    zeit, gesendet = _Zeit(), {name: [] for name in beginn}
+
+    def sende(*_, **__):
+        name = threading.current_thread().name
+        gesendet[name].append(round(zeit.jetzt, 1))
+        gut = zeit.jetzt >= erst_ab.get(name, 0)
+        zeit.schlaf(dauer[name] if len(gesendet[name]) == 1 else 0.1)
+        if not gut:
+            raise _http(429)
+        return io.BytesIO(b'{"choices": [{"message": {"content": "{}"}}]}')
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", sende)
+    m = Mistral("https://api.example.invalid/v1", "nur-ein-testwert", 5, geduld=180, uhr=lambda: zeit.jetzt,
+                schlaf=zeit.schlaf)
+    zeit.lauf({name: (wann, lambda: m.frage(ANFRAGE)) for name, wann in beginn.items()})
+    return gesendet
+
+
+def test_kommt_einer_durch_beginnt_die_pause_fuer_alle_wieder_kurz(monkeypatch):
+    """A und B werden zugleich abgelehnt, C bekommt dazwischen seine Antwort."""
+    gesendet = _sendungen(monkeypatch, {"A": 0, "B": 0, "C": 0}, {"A": 1, "B": 1, "C": 20}, {"A": 45, "B": 45})
+    assert gesendet["A"] == gesendet["B"] == [0, 6, 16.1, 36.2, 41.3, 51.4]
+
+
+def test_eine_spaete_absage_verlaengert_die_pause_und_verkuerzt_sie_nie(monkeypatch):
+    """B war schon unterwegs: Die Absage kommt, während A wartet. C kommt erst später dazu."""
+    gesendet = _sendungen(monkeypatch, {"A": 0, "B": 0, "C": 9}, {"A": 1, "B": 4, "C": 0.1}, {"A": 9, "B": 9})
+    assert gesendet == {"A": [0, 9], "B": [0, 9], "C": [9]}
+    # A wartet schon 20 Sekunden, B bekommt seine erste Absage: Auch C fragt erst nach den 20
+    gesendet = _sendungen(monkeypatch, {"A": 0, "B": 0, "C": 24}, {"A": 1, "B": 18, "C": 0.1}, {"A": 30, "B": 30})
+    assert gesendet == {"A": [0, 6, 16.1, 36.2], "B": [0, 36.2], "C": [36.2]}
 
 
 def test_die_geduld_steht_in_der_konfiguration(monkeypatch):

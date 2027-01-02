@@ -307,8 +307,11 @@ class KiDienst:
                 self._beginne(f)
             antwort = self._laufend[f.schluessel].antwort
             while not antwort.done():
+                # Wird einer erst nach dem Nachrücken fertig, kehrt `wait` sofort zurück, und sein Platz füllt sich
+                fertig = {a.antwort for a in self._laufend.values() if a.antwort.done()}
                 self._nachruecken(zu_beginnen)
-                wait([antwort, *self._ausstehend()], return_when=FIRST_COMPLETED)
+                wait({antwort} | {a.antwort for a in self._laufend.values()} - fertig,
+                     return_when=FIRST_COMPLETED)
             if (ergebnis := self._abholen(f.schluessel)) is not None:
                 return ergebnis
 
