@@ -12,6 +12,8 @@ import io.github.tgd1975.kolophon.api.Exemplar
 import io.github.tgd1975.kolophon.api.IsbnListe
 import io.github.tgd1975.kolophon.api.Kandidat
 import io.github.tgd1975.kolophon.api.Standort
+import io.github.tgd1975.kolophon.api.UmstellfrageMeldung
+import io.github.tgd1975.kolophon.api.Umstellung
 import io.github.tgd1975.kolophon.api.VerkaufsVorschlag
 import io.github.tgd1975.kolophon.api.VertragJson
 import io.github.tgd1975.kolophon.api.Zeit
@@ -70,6 +72,10 @@ data class Buch(
     val korrekturen: Map<String, String> = emptyMap(),
     /** Eine eigene Eingabe ist noch nicht beim Server. */
     val ausstehend: Boolean = false,
+    /** Das jüngste Umstellen, das die App noch zeigt. */
+    val umgestellt: Umstellung? = null,
+    /** „Doch zwei Bücher“ ist gemeldet; das zweite gibt es erst nach dem nächsten Lauf. */
+    val getrennt: Boolean = false,
 ) {
     /** Gesperrt und noch ohne Entscheidung. */
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
@@ -188,6 +194,7 @@ object Sicht {
             sprache = waehle(k?.sprache, m.sprache),
             isbn = k?.isbn,
             ausgabe = k, vorschlaege = m.vorschlaege, mehrAusgaben = m.mehr_ausgaben, vorgemerkt = m.vorgemerkt, rueckenBild = m.ruecken_bild,
+            umgestellt = m.umgestellt,
             korrigiert = vonHand,
             vorgaben = when {
                 k == null -> gelesen
@@ -252,7 +259,7 @@ object Sicht {
             "freigegeben" -> daten["exemplare"]?.jsonArray?.forEach { eintrag ->
                 val gesehen = eintrag.jsonObject
                 aendere(gesehen.text("exemplar")) { buch ->
-                    gesehen.text("ausgabe")?.let { bestaetige(buch, it) } ?: buch
+                    (gesehen.text("ausgabe")?.let { bestaetige(buch, it) } ?: buch).copy(umgestellt = null)
                 }
             }
             "vorgemerkt" -> (exemplar?.let(::listOf) ?: imBild(buecher, bilder, daten.text("bild"))).forEach {
@@ -265,7 +272,16 @@ object Sicht {
             "status_geaendert" -> aendere(exemplar) { it.copy(status = daten.text("status")) }
             "standort_geaendert" -> aendere(exemplar) { buch ->
                 val neu = daten["standort"]?.let { VertragJson.decodeFromJsonElement(Standort.serializer(), it) }
-                buch.copy(standort = neu ?: buch.standort)
+                buch.copy(standort = neu ?: buch.standort, umgestellt = null)
+            }
+            // Das alte Buch steht wieder am alten Platz; das zweite legt erst die Pipeline an.
+            "doch_zwei_buecher" -> {
+                val umstellung = daten.text("umstellung")
+                buecher.values.firstOrNull { it.umgestellt?.umstellung == umstellung }?.let { alt ->
+                    aendere(alt.exemplar) {
+                        it.copy(standort = it.umgestellt?.von ?: it.standort, umgestellt = null, getrennt = true)
+                    }
+                }
             }
             "ankauf_gemeldet" -> aendere(exemplar) {
                 it.copy(angenommen = (daten["angenommen"] as? JsonPrimitive)?.booleanOrNull)
@@ -273,6 +289,11 @@ object Sicht {
             "paket_zugeordnet" -> aendere(exemplar) { it.copy(paket = daten.text("paket")) }
         }
     }
+
+    /** Umstellfragen mit eigener, nicht abgelehnter Antwort: Es zählt die erste, gefragt wird nur einmal. */
+    fun beantwortet(ereignisse: List<EreignisZeile>): Set<String> = geltende(ereignisse)
+        .filter { it.first.art == "umstellung_geklaert" }
+        .mapNotNullTo(mutableSetOf()) { it.second.text("frage") }
 
     /**
      * doch_verkaufen gilt nur für die genannten Arten. Deckt es nicht alle bekannten Gründe, bleibt
@@ -495,6 +516,7 @@ object Sicht {
             Quelle.RUECKMELDUNG to "kasten" -> KastenMeldung.serializer()
             Quelle.RUECKMELDUNG to "buch" -> BuchMeldung.serializer()
             Quelle.RUECKMELDUNG to "vormerkung" -> VormerkungsMeldung.serializer()
+            Quelle.RUECKMELDUNG to "umstellfrage" -> UmstellfrageMeldung.serializer()
             Quelle.AENDERUNG to "ausgabe" -> Ausgabe.serializer()
             Quelle.AENDERUNG to "exemplar" -> Exemplar.serializer()
             // Eine Art, die diese App noch nicht kennt, ist kein Fehler.

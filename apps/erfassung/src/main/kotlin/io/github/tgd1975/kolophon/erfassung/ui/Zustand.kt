@@ -114,7 +114,7 @@ private fun baue(
         bilder = bilder,
         ereignisse = ereignisse,
         buecher = buecher,
-        posteingang = Posteingang.aus(eintraege, buecher),
+        posteingang = Posteingang.aus(eintraege, buecher, ereignisse),
         neu = eintraege.count { it.neu },
         info = lies(werte, Ablage.INFO, Info.serializer()),
         listen = Sicht.listen(listen?.listen.orEmpty(), ohne + Sicht.nichtInListen(ereignisse), buecher),
