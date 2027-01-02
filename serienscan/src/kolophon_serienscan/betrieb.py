@@ -12,6 +12,7 @@ import numpy as np
 from .aufdruck import Textleser, rapidocr
 from .kamera import KeineKamera, Neuestes
 from .leser import Leser
+from .messung import Messung
 from .schaerfe import Schaerfe
 from .strichcode import Strichcodeleser
 from .warteschlange import Warteschlange
@@ -21,11 +22,12 @@ _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
-                 gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None):
+                 gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None,
+                 miss: Callable[[dict], None] | None = None):
         """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
-        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`)."""
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `miss` zu jedem Buch die Zeitmessung."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
-        self._ocr, self._hefte = ocr, hefte
+        self._ocr, self._hefte, self._miss = ocr, hefte, miss
         self._sperre = threading.RLock()
         self._strom: Neuestes | None = None
         self._faden: threading.Thread | None = None
@@ -75,7 +77,8 @@ class Kamerabetrieb:
             text.starte()
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
-            self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe)
+            self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe,
+                                Messung(self._konfig, self._miss) if self._miss else None)
             self._strom = Neuestes(quelle)
             self._faden = threading.Thread(
                 target=self._lies, args=(self._strom, self._leser, self._halt), daemon=True)
@@ -87,6 +90,7 @@ class Kamerabetrieb:
                 return
             self._halt.set()
             self._faden.join(10)
+            self._leser.ende()
             self._leser.text.ende()
             self._leser.schaerfe.zurueck()
             self._strom.ende()

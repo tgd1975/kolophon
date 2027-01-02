@@ -7,6 +7,8 @@ Originalausgabe und die des Taschenbuchs.
 """
 import re
 import threading
+import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
@@ -34,6 +36,11 @@ _HALB = 8  # so viele Ziffern oder Ähnliches hinter „ISBN“ sollten eine Num
 # In einer 13-stelligen stecken zufällig manchmal zehn Ziffern mit gültiger Prüfziffer
 _PRAEFIX = re.compile(rf"9{_TRENNER}7{_TRENNER}[89]")
 _ES_GEHT_WEITER = re.compile(rf"{_TRENNER}\d")
+
+_BUCHSTABEN = re.compile(rf"([Ii1]?{_WORT}|[Ii1]?[Ss][Ss][Nn])|[^\W\d_]{{2,}}")
+# Sieht nach einer ISBN aus, auch wenn sie nicht stimmt
+_NACH_ISBN = re.compile(rf"{_WORT}\W{{0,5}}\d|97[89][-‐-―\s]?\d{{1,5}}[-‐-―\s]?\d{{3}}|"
+                        r"(?<!\d)\d{1,5}[-‐-―]\d{2,7}[-‐-―]\d{1,7}[-‐-―][\dXx]")
 
 
 def _alte_ziffern(zeilen: Sequence[str]) -> list[str]:
@@ -85,6 +92,40 @@ class Befund(NamedTuple):
     kennzeichen: Kennzeichen | None = None
 
 
+class Lesung(NamedTuple):
+    """Eine Textlesung für die Messung (messung.py)."""
+
+    gegeben: float  # wann das Bild kam
+    beginn: float
+    ende: float
+    befund: str  # „gelesen“ oder ein Schlüssel aus gruende.GRUENDE
+    isbn: str | None
+    roh: str  # was nach einer Nummer aussah, siehe `nur_nummern`
+    heft: Kennzeichen | None = None
+
+
+def befund_im_text(texte: Sequence[str], isbns: set[str], kennzeichen: Kennzeichen | None) -> str:
+    if isbns:
+        return "gelesen" if len(isbns) == 1 else "zwei_isbn"
+    if kennzeichen:
+        return kennzeichen.art
+    if not texte:
+        return "kein_text"
+    return "nummer_ungueltig" if any(map(_NACH_ISBN.search, _alte_ziffern(texte))) else "keine_nummer"
+
+
+def nur_nummern(texte: Sequence[str]) -> str:
+    """Zeilen mit vielen Ziffern, ohne die übrigen Wörter: In einem Buch kann auch ein Name stehen, und
+    die Texterkennung klebt ihn manchmal an eine Zahl."""
+    def ohne_wort(t: re.Match) -> str:
+        return t[0] if t[1] or not _AEHNLICH.sub("", t[0]) else "…"
+
+    zeilen = [" ".join(_BUCHSTABEN.sub(ohne_wort, w) if re.search(rf"\d|{_WORT}|[Ss][Ss][Nn]", w) else "…"
+                       for w in t.split())
+              for t in texte if sum(map(str.isdigit, t)) > 5]
+    return " | ".join(zeilen)[:80]
+
+
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
     """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
     from rapidocr_onnxruntime import RapidOCR
@@ -112,11 +153,14 @@ class Textleser:
     `ocr` darf auch eine Funktion sein, die den Leser erst beim ersten Bild baut.
     """
 
-    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int, versuche: int):
+    def __init__(self, ocr: Callable[[np.ndarray], list], gleiche: int, leere: int, versuche: int,
+                 uhr: Callable[[], float] = time.monotonic):
         self._ocr, self._gleiche, self._leere, self._male = ocr, gleiche, leere, 0
         self._versuche, self._halbe = versuche, 0  # Lesungen dieses Bilds mit einer halben
+        self._uhr = uhr
         self._auftrag: tuple | None = None
         self.gruen = False  # die nächste Lesung nimmt den Grünkanal
+        self.lesungen: deque[Lesung] = deque(maxlen=50)  # für die Messung, sie holt sie ab
         self.isbn: str | None = None
         self.befund = Befund()
         self.zwei = False  # zwei verschiedene im letzten Bild
@@ -139,7 +183,7 @@ class Textleser:
             self._faden.join(5)
 
     def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None) -> None:
-        self._auftrag = (bild, gruen)
+        self._auftrag = (bild, gruen, self._uhr())
         self._neu.set()
 
     def neues_bild(self) -> None:
@@ -162,7 +206,8 @@ class Textleser:
             if not self._aus:
                 self.abarbeiten()
 
-    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None) -> None:
+    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None) -> None:
+        beginn = self._uhr()
         war_gruen = self.gruen and gruen is not None
         if war_gruen:
             bild = gruen
@@ -177,6 +222,7 @@ class Textleser:
         da = bool(isbns) or halb  # Auch eine unlesbare ISBN heißt: kein Heft ohne ISBN
         kennzeichen = None if da else kennzeichen_im_text(_alte_ziffern(texte))
         self.befund = Befund(self.befund.nummer + 1, da, kennzeichen)
+        self._halte_fest(beginn if gegeben is None else gegeben, beginn, texte, isbns, halb)
         zwei = len(isbns) > 1
         if zwei:
             self.vergiss()
@@ -204,6 +250,16 @@ class Textleser:
         elif self.isbn != isbn:
             self.isbn = None
         self._ort = self._zeile(zeilen, {isbn}, (l, o), (b, h)) if self.isbn == isbn else None
+
+    def _halte_fest(self, gegeben: float, beginn: float, texte: list[str], isbns: set[str], halb: bool) -> None:
+        try:
+            befund = "nummer_ungueltig" if halb and len(isbns) < 2 else befund_im_text(
+                texte, isbns, self.befund.kennzeichen)
+            self.lesungen.append(Lesung(gegeben, beginn, self._uhr(), befund,
+                                        next(iter(isbns)) if len(isbns) == 1 else None, nur_nummern(texte),
+                                        self.befund.kennzeichen))
+        except Exception as fehler:  # nur die Messung: Das Lesen geht weiter
+            print(f"Zeitmessung: eine Lesung fehlt ({type(fehler).__name__}).", flush=True)
 
     @staticmethod
     def _zeile(zeilen: list, isbns: set[str], versatz: tuple, maße: tuple):

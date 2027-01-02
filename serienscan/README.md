@@ -101,6 +101,31 @@ zweites Buch ohne Scan, wird am Schluss gefragt. Bücher ohne Raumangabe gehöre
 Für Hefte ohne ISBN stehen die Regeln in [`core/hefte.py`](../core/src/kolophon_core/hefte.py). Zur Reclam-Nummer
 rechnet das Programm die ISBN nur, um die Kataloge zu fragen; als ISBN des Hefts sendet es sie nie.
 
+## Wie lange das Erkennen dauert
+
+Bei jedem Buch läuft eine Zeitmessung mit, vom Auflegen bis zum Erkennen, auch wenn nichts erkannt wurde. Einzuschalten
+ist nichts. So zeigt sich, wo das Lesen besser werden kann und ob eine Änderung etwas gebracht hat:
+
+```sh
+uv run --project serienscan kolophon-serienscan --auswertung
+```
+
+Je Tag steht da, wie viele Bücher erkannt wurden und wie schnell, getrennt nach Strichcode und gedruckter ISBN, welche am
+längsten gebraucht haben und woran es lag. Gründe nennt das Programm ab 3 Sekunden und wenn nichts erkannt wurde:
+
+- **am Buch:** zwei verschiedene ISBN, nur eine ISSN oder Reclam-Nummer, Text ohne Nummer, gar kein Text
+- **am Bild:** unscharf, zu dunkel, Lichtfleck, nicht ruhig, Strichcode zu klein, zu groß oder unlesbar
+- **am Lesen:** Nummer falsch oder unvollständig gelesen, Texterkennung zu langsam, Rechner ausgelastet, Schärfe gesucht
+
+Die Ausgabe und die Dateien in `messung/` nennen ISBN aus dem Bestand: nicht veröffentlichen, auch nicht in einem Issue.
+
+Dass ein Buch daliegt, erkennt das Programm am Unterschied zum leeren Karton, ohne Strichcode. Das leere Bild lernt es
+selbst. Liegt beim Start schon ein Buch da, fehlt dieses in der Messung. Bücher dürfen ohne Pause aufeinander folgen.
+Wird ein noch nicht erkanntes Buch umgedreht, stehen dafür zwei Einträge da. Liegt ein ähnlich gefärbtes Buch ohne
+Pause auf einem nicht erkannten, zählen beide als eines; kurz den leeren Karton zeigen trennt sie. Ruht die Hand
+länger als 2 Sekunden über dem Buch, kann sie als eigener Eintrag dastehen. Aus der Hand, mit bewegtem Hintergrund,
+ist die Messung ungenauer.
+
 ## Was gespeichert wird
 
 Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich lesbar):
@@ -111,6 +136,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
+| `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und was zuletzt nach einer Nummer aussah, ohne die übrigen Wörter – das kann auch eine Telefonnummer oder ein Datum sein; gesendet wird sie nie, löschen darf man sie jederzeit |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |
@@ -130,6 +156,7 @@ die Kataloge aus [`config/kataloge.toml`](../config/kataloge.toml), die ISSN an 
 | `--daten` | Vorgabe `data/serienscan`; im Repository nur unter `data/` erlaubt |
 | `--port` | der Seite, Vorgabe 8765, immer nur auf 127.0.0.1 |
 | `--kamera`, `--liste` | andere Kamera als die angesteckte Webcam; die eingebaute wird nie von selbst genommen |
+| `--auswertung` | zeigen, wie lange das Erkennen gedauert hat und woran es lag; braucht weder Kamera noch Server |
 | `--kein-browser` | die Seite nicht selbst öffnen, die Adresse steht in der Ausgabe |
 
 Fenstergrößen, Schwellen und Zeitgrenzen stehen in [`config/serienscan.toml`](../config/serienscan.toml).
