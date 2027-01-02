@@ -72,6 +72,22 @@ class BeispieleLesenTest {
     }
 
     @Test
+    fun umstellungenUndUmstellfragenLassenSichLesen() {
+        val beispiel = Vertrag.beispiel("api/Rueckmeldungen--umgestellt.json")
+        val eintraege = VertragJson.decodeFromString<Rueckmeldungen>(beispiel).eintraege.filterNot { it.geloescht }
+        val umgestellt = eintraege.filter { it.art == "buch" }
+            .map { VertragJson.decodeFromJsonElement(serializer<BuchMeldung>(), it.daten!!).umgestellt!! }
+        assertEquals(listOf("passt", "unklar", "unklar"), umgestellt.map { it.vergleich })
+        assertEquals("R1-A", umgestellt.first().von.kasten)
+        assertEquals("R1-B", umgestellt.first().nach.kasten)
+        assertEquals(null, umgestellt.last().ruecken_bild_nachher)
+        val fragen = eintraege.filter { it.art == "umstellfrage" }
+            .map { VertragJson.decodeFromJsonElement(serializer<UmstellfrageMeldung>(), it.daten!!) }
+        assertEquals(listOf("mehrere_passen", "wohnung_unbekannt"), fragen.map { it.grund })
+        assertEquals(listOf(2, 1), fragen.map { it.kandidaten.size })
+    }
+
+    @Test
     fun unbekannteFelderUndWerteStoerenNicht() {
         val text = """{"aufnahme":"00000000-0000-4000-8000-000000000001","art":"neu","stand":"anders",
             "bilder":[],"zusatz":{"a":1}}"""
@@ -166,8 +182,11 @@ class ErzeugteKoerperTest {
             Eingabe.AnkaufGemeldet(buch, false),
             Eingabe.PaketZugeordnet(buch, "P1"),
             Eingabe.PaketZugeordnet(buch, null),
+            Eingabe.DochZweiBuecher(ausgabe),
+            Eingabe.UmstellungGeklaert(ausgabe, buch),
+            Eingabe.UmstellungGeklaert(ausgabe, null),
         )
-        assertEquals(10, alle.map { it.art }.toSet().size)
+        assertEquals(12, alle.map { it.art }.toSet().size)
         alle.forEach(::pruefe)
     }
 

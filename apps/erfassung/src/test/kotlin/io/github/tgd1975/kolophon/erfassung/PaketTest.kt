@@ -37,9 +37,9 @@ class PaketTest {
 
     private fun stand(): Stand = runBlocking { beobachte(u.db).first() }
 
-    private fun buch(n: Int, aufnahme: String? = null): JsonObject {
+    private fun buch(n: Int, aufnahme: String? = null, kasten: String = "K03"): JsonObject {
         val daten = """{"exemplar":"${id(n)}","aufnahme":${aufnahme?.let { "\"$it\"" } ?: "null"},
-            "standort":{"kasten":"K03"},"erkennung":"sicher","bestaetigt":false,"autor":null,"titel":null,
+            "standort":{"kasten":"$kasten"},"erkennung":"sicher","bestaetigt":false,"autor":null,"titel":null,
             "verlag":null,"sprache":null,"schrift":null,"ausgabe":null,"vorschlaege":[],"vorgemerkt":false,
             "ruecken_bild":null}"""
         return JsonObject(
@@ -89,15 +89,30 @@ class PaketTest {
         assertEquals(listOf(id(1)), gesperrt())
     }
 
+    /**
+     * Buch 2 trägt nicht die Kennung des Fotos, steht aber in dessen Kasten K03: Ein neues Foto kann es
+     * zeigen, ohne dass das Handy es weiß. Buch 3 steht anderswo.
+     */
     @Test
-    fun vormerkungImFotoSperrtAlleBuecherDesFotos() {
+    fun vormerkungImFotoSperrtAlleBuecherDesFotosUndSeinesKastens() {
         val aufnahme = u.aufnahme()
-        server.rueckmeldungen += listOf(buch(1, aufnahme), buch(2))
+        server.rueckmeldungen += listOf(buch(1, aufnahme), buch(2), buch(3, kasten = "K04"))
         u.laufe()
-        inPaket(1, 2)
+        inPaket(1, 2, 3)
         gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme).single().id))
         assertTrue(stand().buecher.getValue(id(1)).vorgemerkt)
-        assertEquals(mapOf("P1" to listOf(id(2))), inhalt())
+        assertEquals(mapOf("P1" to listOf(id(3))), inhalt())
+        assertEquals(listOf(id(1), id(2)), gesperrt())
+    }
+
+    /** Auch wenn das Buch inzwischen woanders steht. */
+    @Test
+    fun vormerkungImFotoTrifftDieBuecherDerAufnahmeImmer() {
+        val aufnahme = u.aufnahme()
+        server.rueckmeldungen += buch(1, aufnahme, kasten = "K04")
+        u.laufe()
+        inPaket(1)
+        gib(Eingabe.Vorgemerkt(bild = stand().bilderVon(aufnahme).single().id))
         assertEquals(listOf(id(1)), gesperrt())
     }
 

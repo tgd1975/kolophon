@@ -20,7 +20,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
 - [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
 - [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
-- [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 - [ ] TD-53 - **Angeschnittene Nachbarböden am Fotorand nicht als Bücher anlegen** – [#98](https://github.com/tgd1975/kolophon/issues/98).
 - [ ] TD-54 - **Schräg stehende Bücher:** das Foto vor der Frage gerade drehen, ein erfundenes Raster erkennen – [#99](https://github.com/tgd1975/kolophon/issues/99).
@@ -43,6 +42,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Erledigt
 
 - [x] TD-59 - **Serien-Scan liest die gedruckte ISBN mit OpenVINO:** dieselben Ergebnisse mit weniger als der halben Rechenarbeit, fällt es aus, liest der bisherige Weg weiter – [#104](https://github.com/tgd1975/kolophon/issues/104). [2027-01-02]
+- [x] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern:** alter und neuer Platz mit beiden Rückenbildern, Fragen zur Wahl und „Doch zwei Bücher“, auch ohne Verbindung – [#78](https://github.com/tgd1975/kolophon/issues/78). [2027-01-02]
 - [x] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen:** ein Buch an einem anderen Platz derselben Wohnung wird umgestellt, und ein Fach lässt sich noch einmal fotografieren, ohne dass etwas doppelt wird – [#76](https://github.com/tgd1975/kolophon/issues/76). [2027-01-02]
 - [x] TD-67 - **Digitaler Zwilling, Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand werden bei jedem Lauf aufgehoben – [#111](https://github.com/tgd1975/kolophon/issues/111). [2027-01-02]
 - [x] TD-61 - **Serien-Scan im Karton stellt die Schärfe einmal ein und lässt sie dann fest:** gemessen wird in beide Richtungen, nach drei unscharfen Büchern rät die Seite zu „Neu scharfstellen“ – [#106](https://github.com/tgd1975/kolophon/issues/106). [2027-01-02]
