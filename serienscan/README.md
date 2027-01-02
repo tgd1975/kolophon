@@ -2,6 +2,7 @@
 
 Ein Buch nach dem anderen vor die Webcam halten, ohne dazwischen etwas anzutippen. Das Programm liest den
 Strichcode oder die gedruckte ISBN, ordnet sie dem schon erfassten Buch im Kasten zu und meldet das an den Server.
+Ohne Fotos, in einer leeren Sammlung, legt jede ISBN ein neues Buch im gewählten Fach an.
 Stehen mehrere ISBN am Buch, fragt es kurz, welche gilt.
 Hefte ohne ISBN erkennt es an der ISSN oder der Reclam-Nummer und sammelt sie für den Schluss.
 Läuft unter Linux. Solange die Kamera läuft, schaltet es das Notebook auf das Energieprofil „performance“, der Lüfter
@@ -10,7 +11,7 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
 
 ## Starten
 
-1. Der Server läuft ([server/README.md](../server/README.md)).
+1. Der Server läuft ([server/README.md](../server/README.md)), oder `--alles` startet ihn mit (siehe unten).
 2. Einmal je Sammlung einen eigenen Geräteschlüssel erzeugen. Er bestimmt die Sammlung.
 
    ```sh
@@ -21,7 +22,8 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    ```
 
    Die Datei in einem Editor öffnen und den Schlüssel hineinschreiben, sonst nichts. Nie auf der Befehlszeile
-   eingeben: Er bliebe in ihrem Verlauf.
+   eingeben: Er bliebe in ihrem Verlauf. Der Schlüssel einer weiteren Sammlung kommt in eine eigene Datei, deren
+   Name ebenso beginnt und endet, etwa `serienscan-zweite.token`.
 3. Im Haupt-Ordner:
 
    ```sh
@@ -32,9 +34,51 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    Browser geht es danach ohne sie unter `http://127.0.0.1:8765`, sonst das Programm neu starten. Ein zweiter Lauf
    mit demselben Datenordner wird abgewiesen.
 
+### Alles mit einem Befehl
+
+```sh
+uv run --project serienscan kolophon-serienscan --alles
+```
+
+Das startet die [lokale Umgebung](../lokal/README.md) und den Server, falls sie nicht laufen, dann den Serien-Scan.
+Beim Beenden, auch durch Schließen des Terminals, endet nur, was dieser Befehl gestartet hat: zuerst der Server, dann
+die Umgebung. Läuft am Port aus `--server` schon ein Server oder führt ihn ein Benutzerdienst `kolophon-server`, wird
+er nur benützt; ebenso eine laufende Umgebung. `--umgebung test` nimmt die Testumgebung, ohne Angabe ist es der echte
+Bestand. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der
+Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI. Sammlung und Geräteschlüssel
+müssen schon angelegt sein.
+
+### Mehrere Sammlungen
+
+Mit mehreren Schlüsseln stehen die Sammlungen zur Wahl, und die aktive steht groß in der Kopfzeile. Vorgewählt ist die
+zuletzt gewählte. Gewechselt wird in der Auswahl, also nicht während des Scannens. Was für eine Sammlung wartet,
+geht nur mit ihrem Schlüssel hinaus, auch wenn inzwischen eine andere gewählt ist. Ein von selbst gefundener
+Schlüssel, der nicht gilt, etwa der zum anderen Datenbestand, wird mit einer Meldung übergangen, solange ein anderer
+gilt.
+
+## Regal anlegen
+
+„Regal anlegen“ fragt nach Wohnung, Zimmer, Name, der Zahl der Kästen und der Fächer je Kasten. Bekannte Wohnungen und
+Zimmer werden vorgeschlagen, neue lassen sich eintippen. Eine Zeichnung zeigt, wie das Regal wird. Jeder Kasten lässt
+sich einzeln berichtigen:
+
+- **Fächer** und **Aufsatz:** Ein Aufsatz verlängert seinen Kasten, seine Fächer zählen oben mit.
+- **Bücher obenauf:** ein eigenes Fach „obenauf“.
+- **Steht** am Boden oder auf einem anderen Kasten: Ein daraufgestellter Kasten ist ein eigener.
+- **Gibt es schon?** Ein Kasten, den es schon gibt, etwa einer mit Büchern, wird mit seinen Fächern übernommen. Steht
+  er in einem anderen Regal, warnt das Programm und stellt ihn erst mit „Trotzdem umstellen“ um.
+
+Die Kennungen von Kasten und Fach, etwa `R1-A` und `B3`, vergibt das Programm, nie eine, die je vergeben war
+([Vertrag](../contracts/README.md)). „Regal ändern“ berichtigt ein Regal. Der Plan geht wie jeder Scan über die
+Warteschlange; lehnt ihn der Server ab, steht das bei der Auswahl. Ein ganzes Regal entfernen kann die Seite nicht.
+Während des Scannens ändert sich der Plan nicht. Kennt der Server keinen Regalplan, fehlt „Regal anlegen“.
+
 ## Scannen
 
-1. **Kasten antippen.** Ab hier ist nichts mehr zu tun als Bücher hinzuhalten.
+1. **Fach antippen**, in der Zeichnung des Regals. Alle folgenden Bücher gehören dorthin, bis ein anderes Fach
+   angetippt wird, auch während des Scannens unter dem Kamerabild. Das gewählte Fach steht groß darüber. Kästen, die
+   in keinem Regal stehen, und Sammlungen ohne Plan haben je Kasten einen Knopf. Ab hier ist nichts mehr zu tun als
+   Bücher hinzuhalten.
 2. **Buch vor die Kamera:** am besten ins Kernfenster („am besten hier“), der größere Rahmen geht auch. Aus der
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
@@ -121,7 +165,8 @@ Stehen zwei gleiche Bücher ohne Scan im Kasten, fragt das Programm am Schluss, 
 „Spiegeln“ dreht nur die Anzeige. Die Schärfe wird beim ersten Buch einmal eingestellt und gemerkt; „Neu
 scharfstellen“ sucht noch einmal. Verlangt der Browser noch einen Klick für den Ton, steht oben „Ton einschalten“.
 
-Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“ den Bestand neu.
+Werden neue Fotos erst während des Scannens verarbeitet, holt „Anderer Kasten“, mit Regalplan „Anderes Fach“, den
+Bestand neu.
 
 ## Wie zugeordnet wird
 
@@ -130,7 +175,14 @@ Server testbar; soll das Handy sie bekommen, kommt die Regel vorher in den [Vert
 Reihe nach: die geltende ISBN, die möglichen Ausgaben, Titel und Autor laut Katalog. Von selbst zugeordnet wird nur,
 wenn genau ein Buch ohne Scan passt; über den Titel nur, wenn auf beiden Seiten ein Autor bekannt ist und kein Mensch
 dem Buch eine Ausgabe mit anderer ISBN bestätigt hat. Dieselbe ISBN noch einmal ändert nichts. Passt dann noch ein
-zweites Buch ohne Scan, wird am Schluss gefragt. Bücher ohne Raumangabe gehören zu jedem Raum ihres Kastens.
+zweites Buch ohne Scan, wird am Schluss gefragt. Gesucht wird im ganzen Kasten, nicht nur im gewählten Fach. Bücher
+ohne Raumangabe gehören zu jedem Raum ihres Kastens; gibt es einen Regalplan, wird der Raum weder gesendet noch
+verglichen.
+
+**Ohne Fotos** gibt es nichts zuzuordnen: Hat kein Buch der Sammlung eine Aufnahme, legt eine ISBN, die im Kasten
+noch nicht steht, ein neues Buch im gewählten Fach an („Neues Buch“). Dieselbe ISBN noch einmal im selben Kasten ist
+„Schon gescannt“; ein zweites Exemplar lässt sich so nicht anlegen. Sobald die Sammlung fotografierte Bücher hat,
+fragt das Programm bei einer unbekannten ISBN, auch in einem leeren Fach.
 
 Für Hefte ohne ISBN stehen die Regeln in [`core/hefte.py`](../core/src/kolophon_core/hefte.py). Zur Reclam-Nummer
 rechnet das Programm die ISBN nur, um die Kataloge zu fragen; als ISBN des Hefts sendet es sie nie.
@@ -168,11 +220,12 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | --- | --- |
 | `offen/` | je Scan oder offener Frage eine Datei, sofort beim Lesen geschrieben; auch eine offene Auswahl zwischen ISBN |
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
-| `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
+| `abgelehnt/` | endgültig abgelehnt, mit der Meldung, auch ein widersprüchlicher Regalplan |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
 | `messung/` | je Tag eine Datei, je aufgelegtem Buch eine Zeile: ISBN, Zeiten, Gründe, Bildwerte und was zuletzt nach einer Nummer aussah, ohne die übrigen Wörter – das kann auch eine Telefonnummer oder ein Datum sein; gesendet wird sie nie, löschen darf man sie jederzeit |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
-| `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
+| `einstellungen.json` | Schärfe, Spiegelung, zuletzt gewählte Sammlung und je Sammlung Kasten und Fach |
+| `server.log` | mit `--alles`: die Ausgabe des Servers, bei jedem Start neu, nur für dich lesbar |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |
 
 Beim Beenden nennt das Programm, was noch offen ist, auch jede Auswahl zwischen ISBN. Nach einem Abbruch macht ein
@@ -187,7 +240,9 @@ die Kataloge aus [`config/kataloge.toml`](../config/kataloge.toml), die ISSN an 
 | Option | Bedeutung |
 | --- | --- |
 | `--server` | Vorgabe `http://127.0.0.1:8000`; ein anderer Rechner nur mit `https` |
-| `--schluesseldatei` | Vorgabe `~/.config/kolophon/serienscan.token`; statt der Datei geht `KOLOPHON_GERAETESCHLUESSEL` |
+| `--schluesseldatei` | je Sammlung eine Angabe; Vorgabe alle `~/.config/kolophon/serienscan*.token`; statt der Dateien geht `KOLOPHON_GERAETESCHLUESSEL`, dann nur diese eine Sammlung |
+| `--alles` | Umgebung und Server mitstarten, falls sie nicht laufen, und nur das selbst Gestartete beenden |
+| `--umgebung` | mit `--alles`: `test` oder `echt` (Vorgabe) |
 | `--daten` | Vorgabe `data/serienscan`; im Repository nur unter `data/` erlaubt |
 | `--port` | der Seite, Vorgabe 8765, immer nur auf 127.0.0.1 |
 | `--kamera`, `--liste` | andere Kamera als die angesteckte Webcam; die eingebaute wird nie von selbst genommen |
