@@ -208,6 +208,7 @@ def _ein_eintrag(a: Mapping, b: Mapping) -> bool:
     """
     return (a.get("isbn") is not None and a.get("isbn") == b.get("isbn")
             and titelform(a.get("titel")) == titelform(b.get("titel"))
+            and not anderer_band(a.get("titel"), b)  # Nennt nur der Titel den Band, fällt er dort weg
             and all(_form(a[n]) == _form(b[n]) for n in ("band", "bandzaehlung", "teiltitel") if a.get(n) and b.get(n)))
 
 

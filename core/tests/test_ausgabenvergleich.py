@@ -238,6 +238,13 @@ def test_was_nicht_dieselbe_ausgabe_ist_bleibt_getrennt(zweite):
     assert zusammengelegt({}, [erste, zweite]) == ((0, ()), (1, ()))
 
 
+def test_zwei_baende_mit_einer_isbn_bleiben_getrennt_auch_wenn_nur_der_titel_den_band_nennt():
+    erste, zweite = _e(isbn=ISBN, titel="Der Nebel. Band 1"), _e(isbn=ISBN, titel="Der Nebel. Band 2")
+    assert zusammengelegt({"titel": "Der Nebel"}, [erste, zweite]) == ((0, ()), (1, ()))
+    # Nennt eine Seite keinen Band, ist es kein Widerspruch
+    assert zusammengelegt({}, [erste, _e(isbn=ISBN)]) == ((0, ()),)
+
+
 def test_vom_doppelten_gilt_der_vollstaendigere_satz():
     ausgaben = [_e(isbn=ISBN, erscheinungsjahr=None), _e(isbn=ISBN)]
     assert zusammengelegt({}, ausgaben) == ((1, ()),)
