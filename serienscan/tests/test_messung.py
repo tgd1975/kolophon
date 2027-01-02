@@ -1,6 +1,7 @@
 """Zeit vom Auflegen bis zum Erkennen: was gemessen wird, welcher Grund dabeisteht, was der Bericht sagt."""
 import json
 import stat
+from datetime import datetime
 from types import SimpleNamespace
 
 import cv2
@@ -9,7 +10,7 @@ import pytest
 
 import bilder
 from bilder import ANDERE, ISBN
-from nachgestellt import TEXT, Fest, Strichcodes, Texterkennung, warte
+from nachgestellt import TEXT, TEXT_ANDERE, Fest, Strichcodes, Texterkennung, warte
 from kolophon_serienscan import aufdruck, cli, einstellungen
 from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text, nur_nummern
 from kolophon_serienscan.auswertung import Messprotokoll, bericht
@@ -30,27 +31,30 @@ def _buch(*farbe):
 BUCH, ZWEITES, DRITTES = _buch(200, 60, 40), _buch(40, 190, 60), _buch(60, 60, 210)
 VERSCHOBEN = np.roll(BUCH, (7, 20), (0, 1))
 GRAU = np.full((1080, 1920), 120, np.uint8)
+LEERBILD = bilder.kamerabild()
 PAUSE = (LEER, 2, None, 0)
 
 
 def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
-    """`plan`: (Bild, Dauer, ISBN oder None, Sekunden bis erkannt). Zurück: die Einträge."""
-    eintraege, t, vorher, liegt = [], 0.0, None, None
+    """`plan`: (Bild, Dauer, ISBN, „issn“ oder None, Sekunden bis erkannt). Zurück: die Einträge."""
+    eintraege, t, vorher, liegt, gelesen = [], 0.0, None, None, 0.0
     messung, offen = Messung(konfig, eintraege.append), list(lesungen)
     for bild, dauer, isbn, nach in plan:
         ab = t
-        if bild is LEER:
-            liegt = None
         while t < ab + dauer - 1e-9:
             code = isbn if isbn and t - ab >= nach else None
+            if code:
+                gelesen = t
+            elif t - gelesen > konfig["lesen"]["weg_sekunden"]:
+                liegt = None
             neu = [z for z in offen if z.ende <= t]
             offen = [z for z in offen if z.ende > t]
             # Nach jedem Wechsel regelt die Kamera die Helligkeit nach
             hell = bild * (0.9 + 0.1 * min(1.0, t - ab)) + ZUFALL.uniform(-rauschen, rauschen, bild.shape)
             messung.bild(Blick(hell, GRAU, bild is not vorher or unruhig and bild is not LEER,
-                               liegt is not None, sucht, 0, code, 0.02), neu, t)
+                               liegt is not None, sucht, 0, None if code == "issn" else code, 0.02), neu, t)
             if code and code != liegt:
-                messung.erkannt(code, "strichcode", t)
+                messung.heft(code, t) if code == "issn" else messung.erkannt(code, "strichcode", t)
                 liegt = code
             vorher, t = bild, t + 1 / JE_S
     messung.ende()
@@ -127,6 +131,81 @@ def test_der_leere_karton_darf_rauschen(konfig):
     assert kurz(spiele(konfig, plan, rauschen=12.0)) == [(ISBN, 1, 4, False), (ANDERE, 1, 4, False)]
 
 
+def _form_abstand(a, b):
+    return float(abs(a.mean(axis=2) / a.mean() - b.mean(axis=2) / b.mean()).mean())
+
+
+def test_ein_fast_leeres_bild_beendet_das_buch_nicht(konfig):
+    """Zwischen `frei` und `belegt` bleibt es, wie es war."""
+    k = konfig["messung"]
+    halb = next(b for b in (LEER + a * (BUCH - LEER) for a in np.linspace(0, 1, 50))
+                if k["frei"] + 0.02 < _form_abstand(b, LEER) < k["belegt"] - 0.02)
+    plan = [PAUSE, (BUCH, 3, ISBN, 1), (halb, 1, None, 0), (BUCH, 3, None, 0), PAUSE]
+    assert kurz(spiele(konfig, plan)) == [(ISBN, 1, 7, False)]
+
+
+def test_aendert_sich_langsam_das_licht_liegt_kein_buch_da(konfig):
+    schraeg = np.linspace(-50, 50, 64)[None, :, None]
+    plan = [PAUSE, *((LEER + schraeg * n / 40, 0.5, None, 0) for n in range(41))]
+    assert _form_abstand(plan[-1][0], LEER) > konfig["messung"]["belegt"]
+    assert spiele(konfig, plan) == []
+
+
+HAND = np.where(np.arange(64)[None, :, None] < 40, _buch(150, 170, 220), BUCH)  # ruht über dem Buch
+RUECKEN = _buch(90, 160, 200)
+
+
+def _text(ab):
+    return Lesung(ab, ab, ab + 0.4, "keine_nummer", None, "")
+
+
+@pytest.mark.parametrize("plan,lesungen,erwartet", [
+    ([(BUCH, 5, None, 0), (HAND, 1, None, 0), (BUCH, 3, None, 0)], [_text(3)], [(None, None, 9)]),
+    ([(BUCH, 5, None, 0), (HAND, 1, None, 0), (BUCH, 3, ISBN, 1)], [], [(ISBN, 7, 9)]),
+    ([(BUCH, 5, None, 0), (HAND, 1, ISBN, 0.4), (BUCH, 3, ISBN, 0)], [], [(ISBN, 5, 9)]),
+    ([(BUCH, 5, None, 0), (HAND, 1, ISBN, 0.4), (BUCH, 3, ISBN, 0.5)], [], [(ISBN, 5, 9)]),
+    ([(BUCH, 3, ISBN, 1), (HAND, 1, None, 0), (BUCH, 3, None, 0)], [], [(ISBN, 1, 7)]),
+    ([(BUCH, 5, None, 0), (DRITTES, 4, ISBN, 1), (BUCH, 4, None, 0)], [_text(3)],
+     [(None, None, 5), (ISBN, 1, 4), (None, None, 4)]),
+    ([(BUCH, 5, None, 0), (RUECKEN, 4, None, 0), (BUCH, 3, None, 0)], [_text(3), _text(8)], [(None, None, 12)]),
+    ([(BUCH, 5, None, 0), (VERSCHOBEN, 4, ISBN, 0)], [], [(ISBN, 5, 9)]),
+    ([(BUCH, 5, None, 0), (VERSCHOBEN, 4, ISBN, 0.1)], [], [(ISBN, 5, 9)]),
+    ([(BUCH, 5, None, 0), (np.roll(HAND, 3, 1), 0.2, None, 0), (VERSCHOBEN, 4, ISBN, 0.1)], [], [(ISBN, 5, 9)]),
+], ids=["hand_unerkannt", "hand_dann_erkannt", "gezaehlt_mit_der_hand_im_bild",
+        "mit_der_hand_gezaehlt_danach_kurz_nichts", "hand_nach_dem_erkennen", "wieder_dasselbe_lesbare_buch",
+        "umgedreht_und_zurueck", "gerueckt_und_sofort_gezaehlt", "gerueckt_und_gleich_gezaehlt", "gerueckt_mit_hand"])
+def test_hand_und_zurechtruecken_machen_aus_einem_buch_keine_zwei(konfig, plan, lesungen, erwartet):
+    """Danach stimmt auch der leere Karton noch: Das nächste Buch wird richtig gemessen."""
+    eintraege = spiele(konfig, [PAUSE, *plan, PAUSE, (ZWEITES, 4, ANDERE, 1), PAUSE], lesungen)
+    assert [k[:3] for k in kurz(eintraege)] == [*erwartet, (ANDERE, 1, 4)]
+
+
+def test_ohne_text_und_ohne_gezaehltes_buch_gilt_kein_buch_als_leerer_karton(konfig):
+    plan = [PAUSE, (BUCH, 5, None, 0), (HAND, 1, None, 0), (BUCH, 3, None, 0), PAUSE, (ZWEITES, 4, ANDERE, 1), PAUSE]
+    eintraege = kurz(spiele(konfig, plan))
+    assert eintraege[0][2] == 5 and eintraege[-1][:3] == (ANDERE, 1, 4)
+
+
+@pytest.mark.parametrize("nummer,lesung_danach", [
+    (ISBN, Lesung(6.5, 6.5, 7.0, "gelesen", ISBN, TEXT)),
+    ("issn", Lesung(6.5, 6.5, 7.0, "issn", None, "ISSN 1234-5679")),
+])
+def test_stark_verschoben_und_wieder_gelesen_bleibt_ein_eintrag(konfig, nummer, lesung_danach):
+    (e,) = spiele(konfig, [PAUSE, (BUCH, 4, nummer, 1), (DRITTES, 4, None, 0), PAUSE], [lesung_danach])
+    assert (e["isbn"] or e["art"], round(e["bis_erkannt"]), round(e["lag"])) == (nummer, 1, 8)
+
+
+def test_die_werte_im_eintrag_stimmen(konfig):
+    lesungen = [Lesung(2.5, 2.6, 3.6, "kein_text", None, ""), Lesung(4.0, 4.1, 5.1, "gelesen", ISBN, TEXT)]
+    (e,) = spiele(konfig, [PAUSE, (BUCH, 6, ISBN, 5), PAUSE], lesungen)
+    zeiten = [e[n] for n in ("bis_ruhig", "bis_erste_lesung", "bis_erster_text", "bis_erkannt", "lesezeit", "lag")]
+    assert zeiten == pytest.approx([0.13, 0.6, 3.1, 5.0, 2.0, 6.0], abs=0.07)
+    assert (e["lesungen"], e["befunde"], e["text"]) == (2, ["kein_text", "gelesen"], TEXT)
+    assert (e["bewegungen"], e["nochmals"], e["bildzeit_ms"], e["scharfstellen"]) == (0, 0, 20, 0)
+    # Aufgelegt bei Sekunde 2 von 10
+    assert (datetime.now().astimezone() - datetime.fromisoformat(e["zeit"])).total_seconds() == pytest.approx(8, abs=2)
+
+
 @pytest.mark.parametrize("umstand,grund", [({}, None), ({"unruhig": True}, "verwackelt"), ({"sucht": True}, "scharfstellen")])
 def test_gruende_kommen_aus_dem_was_zu_sehen_war(konfig, umstand, grund):
     """Eine Bewegung am Anfang genügt nicht für „lag nicht ruhig“."""
@@ -195,6 +274,7 @@ def test_grund(konfig, felder, lesungen, erwartet):
     (["Der Garten der Zahlen"], None, "keine_nummer"),
     (["Tel. 01 000 00 00"], None, "keine_nummer"),
     ([TEXT], None, "gelesen"),
+    ([TEXT, TEXT_ANDERE], None, "zwei_isbn"),
     (["ISBN 978-3-00-000000-4"], None, "nummer_ungueltig"),  # falsche Prüfziffer
     (["ISBN 978-3-00-0"], None, "nummer_ungueltig"),
     (["ISSN 1234-5679"], SimpleNamespace(art="issn"), "issn"),
@@ -237,6 +317,21 @@ def test_leser_misst_was_der_aufdruck_zeigt(konfig, zeile, ergebnis, nummer, art
     (e,) = eintraege
     assert (e["ergebnis"], e["isbn"], e["art"]) == (ergebnis, nummer, art)
     assert 0.4 < e["bis_erkannt"] < 1.5 and 2.5 < e["lag"] < 3.3
+
+
+def test_der_leser_gibt_der_messung_alles_weiter(konfig):
+    """Daran hängen die Gründe: Bewegung, Schärfesuche, Strichcode, Rechenzeit."""
+    kasten = np.array([[700, 200], [1100, 200], [1100, 400], [700, 400]], float)
+    _, _, leser = leser_mit(konfig, None, Texterkennung(), Strichcodes(kasten=kasten))
+    blicke = []
+    leser._messung.bild = lambda blick, lesungen, jetzt: blicke.append(blick)
+    buch = bilder.kamerabild((np.full((700, 1900, 3), 240, np.uint8), 0, 0))
+    for n, (bild, sucht) in enumerate([(LEERBILD, False), (LEERBILD, True), (buch, False), (buch, False)]):
+        leser.schaerfe.sucht = sucht
+        leser.verarbeite(bild, n * 0.1)
+    assert [b.bewegt for b in blicke[1:]] == [False, True, False]
+    assert [b.sucht for b in blicke] == [False, True, False, False]
+    assert all(b.code_breite == pytest.approx(400) and b.code_isbn is None and b.rechenzeit > 0 for b in blicke)
 
 
 def test_ein_fehler_in_der_messung_haelt_das_scannen_nicht_auf(konfig, capsys):

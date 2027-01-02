@@ -80,6 +80,11 @@ class Auflage:
     def fertig(self) -> bool:
         return self.erkannt is not None
 
+    @property
+    def ist_buch(self) -> bool:
+        """Es war etwas zu lesen; der leere Karton zeigt nie Text."""
+        return self.fertig or bool(self.breiten) or any(z.befund != "kein_text" for z in self.lesungen)
+
     def mittel(self, n: int) -> float | None:
         return statistics.median(g[n] for g in self.guete) if self.guete else None
 
@@ -183,17 +188,22 @@ class Messung:
         if len(self._anfang) >= self._k["leer_bilder"]:
             self._leer, self._anfang = np.mean(self._anfang, axis=0), []
 
-    def _kehrt_wieder(self, da: Auflage) -> bool:
-        """Sah es hier schon einmal so aus, mit etwas anderem dazwischen und ohne dass das gelernte
-        leere Bild je zu sehen war? Dann ist das der leere Karton und das gelernte Bild falsch."""
-        for frueher in self._offen[:-1]:
-            if (not frueher.fertig and frueher.form is not None and frueher.ab > self._leer_gesehen
+    def _kehrt_wieder(self, blick: Blick) -> None:
+        """Sah es hier schon einmal so aus, mit einem gezählten Buch dazwischen und ohne dass das gelernte
+        leere Bild je zu sehen war? Dann ist das der leere Karton und das gelernte Bild falsch. Auch ein
+        Buch kann wiederkehren, etwa wenn die Hand weggeht oder es umgedreht wird: Dann war etwas zu
+        lesen, oder es ist noch als gezählt bekannt."""
+        da = self._da
+        if blick.liegt or da.ist_buch:
+            return
+        for n, frueher in enumerate(self._offen[:-1]):
+            if (not frueher.ist_buch and frueher.form is not None and frueher.ab > self._leer_gesehen
+                    and any(a.fertig for a in self._offen[n + 1:])
                     and _abstand(frueher.form, da.form) < self._k["frei"]):
                 self._leer, self._da = da.form, None
                 self._offen = [a for a in self._offen
-                               if a.fertig or a.form is None or _abstand(a.form, self._leer) >= self._k["frei"]]
-                return True
-        return False
+                               if a.ist_buch or a.form is None or _abstand(a.form, self._leer) >= self._k["frei"]]
+                return
 
     # Ein Buch kommt, liegt, geht
 
@@ -225,36 +235,73 @@ class Messung:
         if da.form is None:
             if ruhig:
                 da.form, da.farben = form, _farben(blick.winzig)
-                self._kehrt_wieder(da) or self._doch_dasselbe(blick)
+                self._vergleiche(blick)
             return
         if _abstand(form, da.form) <= self._k["belegt"]:
             self._seit_anders = None
-            self._doch_dasselbe(blick)
+            self._vergleiche(blick)
             return
         self._seit_anders = jetzt if self._seit_anders is None else self._seit_anders
         if not ruhig or jetzt - self._seit_anders < pause:
             return
         farben = _farben(blick.winzig)
-        if float(np.minimum(farben, da.farben).sum()) >= self._k["gleiche_farben"]:  # nur verschoben
+        if self._gleiche_farben(farben, da.farben):  # nur verschoben
             da.form, da.farben, self._seit_anders = form, farben, None
             return
         ab = self._seit_anders
         self._schliesse(ab)
         self._oeffne(ab, ohne_luecke=True)
         self._da.form, self._da.farben = form, farben
-        self._kehrt_wieder(self._da)
+        self._vergleiche(blick)
 
-    def _doch_dasselbe(self, blick: Blick) -> None:
-        """Sah nach einem neuen Buch aus, zeigt aber die Nummer des vorigen: nur stark verschoben."""
-        da = self._da
-        if not da.ohne_luecke or da.fertig or not self._offen or not self._offen[-1].fertig:
-            return
-        vorige = self._offen[-1]
-        if (vorige.isbn and vorige.isbn in (blick.code_isbn, *(z.isbn for z in da.lesungen))
-                or vorige.heft and vorige.heft in (z.befund for z in da.lesungen)):
-            self._offen.pop()
-            vorige.bis, vorige.form, vorige.farben = None, da.form, da.farben
-            self._da = vorige
+    def _gleiche_farben(self, a: np.ndarray | None, b: np.ndarray | None) -> bool:
+        return a is not None and b is not None and float(np.minimum(a, b).sum()) >= self._k["gleiche_farben"]
+
+    def _vergleiche(self, blick: Blick) -> None:
+        """Ist das, was daliegt, wirklich neu? Mit dem, was davor war; bei jedem Bild, denn eine Lesung
+        kann es auch später noch zeigen."""
+        if self._offen and self._da.ohne_luecke:
+            if n := self._doch_dasselbe(blick):
+                self._verbinde(n)
+            else:
+                self._kehrt_wieder(blick)
+
+    def _doch_dasselbe(self, blick: Blick) -> int:
+        """So viele der letzten Einträge sind noch dieses Buch: Es wurde verschoben, oder die Hand lag
+        ruhig im Bild und sah wie ein eigenes Buch aus."""
+        da, vorige = self._da, self._offen[-1]
+        if vorige.fertig:
+            nummern = (da.isbn, blick.code_isbn, *(z.isbn for z in da.lesungen))
+            return int(bool(vorige.isbn and vorige.isbn in nummern
+                            or vorige.heft and vorige.heft in (da.heft, *(z.befund for z in da.lesungen))))
+        if da.fertig and self._gleiche_farben(vorige.farben, da.farben):
+            return 1  # gerückt und gleich gezählt, bevor das ruhige Bild da war
+        davor = self._offen[-2] if len(self._offen) > 1 and vorige.ohne_luecke else None
+        if (davor and davor.form is not None and (davor.ist_buch or da.ist_buch)
+                and not (davor.isbn and da.isbn and davor.isbn != da.isbn)
+                and _abstand(davor.form, da.form) <= self._k["belegt"]):
+            return 2  # nur die Hand dazwischen
+        return 0
+
+    def _verbinde(self, n: int) -> None:
+        erste, *weitere = [*self._offen[-n:], self._da]
+        del self._offen[-n:]
+        for a in weitere:
+            if not erste.fertig:  # danach gehört nichts mehr zur Wartezeit
+                erste.isbn, erste.heft, erste.art, erste.erkannt = a.isbn, a.heft, a.art, a.erkannt
+                erste.ruhig = a.ruhig if erste.ruhig is None else erste.ruhig
+                erste.ruhezeit += a.ruhezeit
+                erste.sucht += a.sucht
+                erste.bewegungen += a.bewegungen
+                erste.bildzeiten += a.bildzeiten
+                erste.breiten += a.breiten
+                erste.guete += a.guete
+                erste.lesungen += a.lesungen
+            erste.nochmals += a.nochmals
+        letzte = weitere[-1]
+        erste.bis, erste.form, erste.farben = None, letzte.form, letzte.farben
+        erste.vorher, erste.still, erste.guete_bei = letzte.vorher, letzte.still, letzte.guete_bei
+        self._da = erste
 
     def _ordne_zu(self, lesungen: list[Lesung]) -> None:
         """Eine Lesung gehört zu dem Buch auf ihrem Bild, nicht zu dem, das jetzt daliegt."""
@@ -270,7 +317,7 @@ class Messung:
         da.bildzeiten.append(blick.rechenzeit)
         if blick.sucht:
             da.sucht += seit
-        if blick.code_breite:
+        if blick.code_breite and self._seit_anders is None:  # sonst vielleicht schon vom nächsten Buch
             da.breiten.append(blick.code_breite)
         if blick.bewegt:
             da.bewegungen += da.still

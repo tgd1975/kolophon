@@ -117,7 +117,8 @@ Die Ausgabe und die Dateien in `messung/` nennen ISBN aus dem Bestand: nicht ver
 
 Dass ein Buch daliegt, erkennt das Programm am Unterschied zum leeren Karton, ohne Strichcode. Das leere Bild lernt es
 selbst. Liegt beim Start schon ein Buch da, fehlt dieses in der Messung. Bücher dürfen ohne Pause aufeinander folgen.
-Wird ein noch nicht erkanntes Buch stark verschoben oder umgedreht, stehen dafür zwei Einträge da. Aus der Hand, mit
+Wird ein noch nicht erkanntes Buch umgedreht, stehen dafür zwei Einträge da. Liegt ein ähnlich gefärbtes Buch ohne
+Pause auf einem nicht erkannten, zählen beide als eines; kurz den leeren Karton zeigen trennt sie. Aus der Hand, mit
 bewegtem Hintergrund, ist die Messung ungenauer.
 
 ## Was gespeichert wird
