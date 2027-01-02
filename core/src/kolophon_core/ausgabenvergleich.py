@@ -127,10 +127,14 @@ def _rang_autor(gelesen: Mapping, ausgabe: Mapping) -> int:
     return int(nennt_autor(gelesen.get("autor"), ausgabe.get("autoren") or ()))
 
 
-def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
-    """0 nur bei einer genannten anderen Sprache; eine fehlende spricht nicht gegen die Ausgabe."""
+def andere_sprache(gelesen: Mapping, ausgabe: Mapping) -> bool:
+    """Nur eine genannte andere Sprache; eine fehlende spricht nicht gegen die Ausgabe."""
     genannt = gelesen.get("sprache"), ausgabe.get("sprache")
-    return int(not all(genannt) or genannt[0] == genannt[1])
+    return all(genannt) and genannt[0] != genannt[1]
+
+
+def _rang_sprache(gelesen: Mapping, ausgabe: Mapping) -> int:
+    return int(not andere_sprache(gelesen, ausgabe))
 
 
 def _rang_band(gelesen: Mapping, ausgabe: Mapping) -> int:

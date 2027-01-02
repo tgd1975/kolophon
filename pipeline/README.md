@@ -210,9 +210,9 @@ gilt das Ergebnis der Jahressuche, ersetzt aber keine zweite Lesung.
 Unter den Treffern zählen (`core`, `ausgabenvergleich`), der Reihe nach: Autor, Sprache und Band, dann Verlag, Auflage
 und Jahr. Beim Verlag gelten Schreibweisen wie „Rowohlt-Taschenbuch-Verl.“ als gleich, ebenso „dtv“ und
 „Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf keinen Treffer passt, schließt keinen aus. Das Modell sieht
-Gelesenes und Treffer. Nichts bestimmt ist, wenn es gegen den Vergleich wählt, oder wenn danach verschiedene Ausgaben mit
-demselben Titel übrig sind, etwa zwei Auflagen desselben Verlags ohne gelesenes Jahr. Dieselbe Ausgabe sind Sätze mit
-gleicher ISBN, oder ohne zwei ISBN mit Angaben, die sich nicht widersprechen: Ein fehlendes Jahr widerspricht keinem, eine
+Gelesenes und Treffer. Nichts bestimmt ist, wenn es gegen den Vergleich wählt, wenn die gewählte Ausgabe eine andere
+Sprache nennt als die gelesene, oder wenn danach verschiedene Ausgaben mit demselben Titel übrig sind, etwa zwei Auflagen
+desselben Verlags ohne gelesenes Jahr. Dieselbe Ausgabe sind Sätze mit gleicher ISBN und gleichem Band, oder ohne zwei ISBN mit Angaben, die sich nicht widersprechen: Ein fehlendes Jahr widerspricht keinem, eine
 fehlende Auflage der ersten nicht. Auch wenn das Modell selbst keinen Treffer nennt, bekommt die App die Treffer als
 Vorschläge, ebenso bei sicher gelesenem Titel und Autor. Fand erst die eingeengte Suche etwas, das den gelesenen Verlag,
 ohne solchen das Jahr, nicht sichtbar nennt, ersetzt es keine zweite Lesung.

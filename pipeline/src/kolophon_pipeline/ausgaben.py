@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from kolophon_core.ausgabenvergleich import (
-    gleichwertige, leerfelder, passende, verlag_passt, verlag_suchworte, zusammengelegt,
+    andere_sprache, gleichwertige, leerfelder, passende, verlag_passt, verlag_suchworte, zusammengelegt,
 )
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
@@ -321,8 +321,10 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
     if not isbn and index is not None:
         ganz = [k | zusatz for k, zusatz in zip(kandidaten, zusaetze)]
-        # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet
-        if index not in passende(gelesen, ganz) or gleichwertige(gelesen, ganz, index):
+        # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet. Eine Übersetzung
+        # ist ein anderes Buch, auch wenn keine Ausgabe in der gelesenen Sprache dabei ist
+        if (index not in passende(gelesen, ganz) or andere_sprache(gelesen, ganz[index])
+                or gleichwertige(gelesen, ganz, index)):
             index = begruendung = None
     # Auch wenn das Modell selbst keine nennt: Der Mensch bekommt die Treffer
     return Wahl(**wahl, gewaehlt=index, begruendung=begruendung, zu_fragen=index is None)

@@ -42,7 +42,7 @@ def _sru(saetze, nennt=None):
             f'</numberOfRecords>{"".join(saetze)}</searchRetrieveResponse>')
 
 
-def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL, isbn=None):
+def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL, isbn=None, sprache=None):
     def feld(tag, ind2=" ", **unter):
         teile = "".join(f'<subfield code="{c}">{w}</subfield>' for c, w in unter.items() if w)
         return f'<datafield tag="{tag}" ind1=" " ind2="{ind2}">{teile}</datafield>'
@@ -50,7 +50,7 @@ def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL
     return ('<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{nummer}</controlfield>'
             f'<datafield tag="100" ind1="1" ind2=" "><subfield code="a">{AUTOR}, Erna</subfield></datafield>'
-            + feld("020", a=isbn) + feld("245", a=titel) + feld("250", a=auflage) + feld("264", "1", b=verlag, c=jahr)
+            + feld("020", a=isbn) + feld("041", a=sprache) + feld("245", a=titel) + feld("250", a=auflage) + feld("264", "1", b=verlag, c=jahr)
             + feld("300", a=seiten and f"{seiten} Seiten") + "</record></recordData>")
 
 
@@ -292,6 +292,16 @@ def test_eine_wahl_gegen_das_gelesene_jahr_gilt_nicht():
     abruf = Kataloge({("dnb", "weit"): [_marc(1, "Beispiel", "1958"), _marc(2, "Beispiel", "1985")]})
     ergebnis = _bestimmen(abruf, Wahl(1), jahr=1958, verlag="Beispiel")
     assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (None, True)
+
+
+@pytest.mark.parametrize("sprachen, isbn, gewaehlt", [
+    (["dut", "eng"], None, None), (["dut"], None, None), ([None, "eng"], None, 0), (["ger", "eng"], None, 0),
+    (["dut", "eng"], "9783000000010", 0),
+], ids=["nur-andere", "nur-eine-andere", "ohne-angabe", "richtige", "mit-isbn"])
+def test_eine_uebersetzung_gilt_nicht_auch_wenn_nichts_besseres_da_ist(sprachen, isbn, gewaehlt):
+    saetze = [_marc(n, "Beispiel", sprache=s) for n, s in enumerate(sprachen)]
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): saetze}), Wahl(0), isbn=isbn)
+    assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (gewaehlt, gewaehlt is None)
 
 
 @pytest.mark.parametrize("isbn", [None, "9783000000010"], ids=["ohne-isbn", "mit-isbn"])
