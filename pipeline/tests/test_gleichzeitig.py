@@ -11,7 +11,7 @@ import pytest
 from hilfen import CONFIG, WURZEL, Speicher, Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import cli, ids, konfiguration
 from kolophon_pipeline.kataloge.netz import KatalogNichtErreichbar
-from kolophon_pipeline.modell import ModellNichtErreichbar
+from kolophon_pipeline.modell import Antwort, ModellNichtErreichbar
 
 WARTEN = 20  # Sekunden; nur ein Fehler lässt einen Test so lange stehen
 
@@ -239,6 +239,32 @@ def test_am_limit_zaehlt_was_die_laufenden_wirklich_kosten(tmp_path, kasten_vorl
     assert _staende(welt) == {"verarbeitet"} and zaehler.hoechstens > 1
 
 
+def test_am_limit_wartet_eine_wiederholung_auf_die_laufenden(tmp_path, kasten_vorlage):
+    """Die unbrauchbare Antwort war so teuer, dass die Wiederholung neben einer Reserve nicht mehr passt."""
+    welt = _welt(tmp_path, kasten_vorlage, 5)
+    k = welt.kontext().ki
+    _stelle(welt, tageslimit_usd=2.5 * k.teuerster_aufruf("buchruecken_finden"))
+    grenzen = welt.konfig.ki["aufgaben"]["buchruecken_finden"]
+    echtes, zweites = welt.modell.frage, []
+
+    def warte(nummer, anfrage):
+        if nummer == 2:
+            zweites.append(anfrage)
+        elif nummer == 3:
+            time.sleep(0.5)  # läuft noch, wenn die zweite Antwort ausgewertet ist
+
+    def frage(anfrage):
+        if zweites and anfrage is zweites[0]:
+            return Antwort("kein JSON", grenzen["eingabe_token_hoechstens"], grenzen["ausgabe_token_hoechstens"])
+        return replace(echtes(anfrage), eingabe_token=10, ausgabe_token=10)
+
+    welt.modell.frage = frage
+    Zaehlend(welt, warte)
+    welt.lauf()
+    assert _staende(welt) == {"verarbeitet"}
+    assert [z["versuch"] for z in welt.zeilen("ki_antworten") if not z["gueltig"]] == [1]
+
+
 @pytest.mark.parametrize("ausfall", [
     ModellNichtErreichbar("HTTP 402"),
     ModellNichtErreichbar("HTTP 429"),
@@ -285,14 +311,16 @@ def test_fallen_alle_laufenden_aus_steht_es_einmal_im_protokoll(tmp_path, kasten
 
     def alle_scheitern(nummer, anfrage):
         if nummer > funde + 1:
+            with zaehler.sperre:  # erst, wenn alle vier unterwegs sind
+                assert zaehler.sperre.wait_for(lambda: zaehler.begonnen == funde + 5, WARTEN)
             raise ModellNichtErreichbar("HTTP 429")
 
     zaehler = Zaehlend(welt, alle_scheitern)
     welt.lauf()
-    assert funde + 2 <= zaehler.begonnen <= funde + 1 + 4
+    assert zaehler.begonnen == funde + 5
     assert len([r for r in caplog.records if r.levelname == "WARNING"]) == 1
     offene = [z for z in welt.zeilen("ki_antworten") if not z["gueltig"]]
-    assert len(offene) == zaehler.begonnen - funde - 1
+    assert len(offene) == 4
 
 
 class Scheiternd(Speicher):
@@ -500,6 +528,8 @@ def test_nach_einem_ausfall_in_jeder_aufgabe_holt_der_naechste_lauf_nach(tmp_pat
     welt.modell.frage = frage
     welt.lauf()
     assert 3 <= gesehen[aufgabe] <= 3 + 3
+    if aufgabe == "seite_lesen":
+        assert ("wartet", "ki_nicht_erreichbar") in {(z["stand"], z["fehler"]) for z in welt.zeilen("auftraege")}
     beantwortet = len(welt.modell.aufrufe)
     assert sum(_gueltige(welt).values()) == beantwortet
     welt.modell.frage = echtes
