@@ -5,6 +5,7 @@ Was schon so dasteht, wird nicht noch einmal geschrieben; deshalb ändert ein zw
 """
 from collections.abc import Iterable
 from datetime import datetime
+from functools import cache
 from typing import Protocol
 
 import kolophon_contracts as vertrag
@@ -54,9 +55,16 @@ _TYPEN = {
 }
 
 
+@cache
+def _aufbau(tabelle: str) -> tuple[tuple[dict, ...], tuple[str, ...]]:
+    """Spalten und Schlüssel. `vertrag.tabelle` kopiert bei jedem Aufruf, das summiert sich je Zeile."""
+    definition = vertrag.tabelle(tabelle)
+    return tuple(definition["spalten"]), tuple(definition["schluessel"])
+
+
 def zeile(tabelle: str, werte: dict) -> dict:
     """Alle Spalten in der Reihenfolge des Vertrags, mit geprüften Typen."""
-    spalten = vertrag.tabelle(tabelle)["spalten"]
+    spalten = _aufbau(tabelle)[0]
     if unbekannt := set(werte) - {s["name"] for s in spalten}:
         raise ValueError(f"{tabelle}: unbekannte Spalten {sorted(unbekannt)}")
     ergebnis = {}
@@ -82,7 +90,7 @@ def zeile(tabelle: str, werte: dict) -> dict:
 
 
 def schluessel(tabelle: str, werte: dict) -> tuple:
-    return tuple(werte[s] for s in vertrag.tabelle(tabelle)["schluessel"])
+    return tuple(werte[s] for s in _aufbau(tabelle)[1])
 
 
 class Tabellen:
@@ -123,12 +131,15 @@ class Tabellen:
         return len(neu)
 
     def ergaenzen(self, tabelle: str, zeilen: Iterable[dict]) -> int:
-        """Wie `anhaengen`, liest aber nur die Schlüssel: für große Tabellen, die der Lauf nicht braucht."""
+        """Wie `anhaengen`, liest aber nur die Schlüssel: für große Tabellen, die der Lauf nicht braucht.
+
+        Nie beides für dieselbe Tabelle: `lesen` sähe die neuen Zeilen nicht.
+        """
         zeilen = [zeile(tabelle, werte) for werte in zeilen]
         if not zeilen:
             return 0
         if tabelle not in self._schluessel:
-            spalten = ", ".join(vertrag.tabelle(tabelle)["schluessel"])
+            spalten = ", ".join(_aufbau(tabelle)[1])
             self._schluessel[tabelle] = {
                 schluessel(tabelle, z) for z in self.abfragen(f"SELECT {spalten} FROM {{{tabelle}}}")}
         da = self._schluessel[tabelle]

@@ -1,7 +1,7 @@
 {
   "name": "laeufe",
   "schicht": "technik",
-  "beschreibung": "Jeder Lauf der Pipeline, der etwas geändert hat. Eine Nummer in rueckmeldungen oder aenderungen stammt vom Lauf, bei dem sie größer als vorige_ und höchstens letzte_ ist; ohne so einen ist sie älter als die Tabelle.",
+  "beschreibung": "Jeder Lauf der Pipeline, der etwas geändert hat. Eine Nummer in rueckmeldungen oder aenderungen stammt vom Lauf, bei dem sie größer als vorige_ und höchstens letzte_ ist; ohne so einen ist der Lauf unbekannt, etwa weil er vor der Tabelle war.",
   "schluessel": [
     "lauf"
   ],

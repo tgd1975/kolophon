@@ -8,6 +8,10 @@ import pytest
 from hilfen import Speicher, Welt
 
 
+# Scheitert eine davon, geht der Lauf weiter (Entscheidung 0023)
+NUR_MITGESCHRIEBEN = {"ki_eingaben", "ki_prompts", "ki_aufrufe", "spuren", "laeufe"}
+
+
 class Abbrechend(Speicher):
     """Der `bei`-te Schreibzugriff scheitert, einmal."""
 
@@ -63,10 +67,15 @@ def test_abbruch_bei_jedem_schreiben_endet_im_selben_stand(tmp_path, kleiner_kas
 
     for bei in range(1, schreibzugriffe + 1):
         welt = _welt(tmp_path / str(bei), kleiner_kasten, Abbrechend(bei))
-        with pytest.raises(RuntimeError):
+        try:
             welt.lauf()
+        except RuntimeError:
+            assert welt.stand()["stand"] is None, "der Stand kommt zuletzt"
+            weiter = False
+        else:
+            weiter = True
         wo = welt.speicher.abgebrochen
-        assert welt.stand()["stand"] is None, f"Abbruch bei {wo}: der Stand kommt zuletzt"
+        assert weiter == (wo in NUR_MITGESCHRIEBEN), f"Abbruch bei {wo}"
         welt.lauf()
         assert _ohne_stand(welt) == soll, f"Abbruch beim {bei}. Schreiben ({wo})"
         # Nichts wird zweimal bezahlt oder abgefragt, außer das Festhalten selbst ist gescheitert

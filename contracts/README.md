@@ -84,8 +84,8 @@ Die Geschichte eines Buchs entsteht aus den Tabellen ([Entscheidung 0023](../doc
 - **`ki_eingaben`**, **`ki_prompts`**, **`ki_aufrufe`:** was ein Aufruf genau bekam und was das Modell dabei überlegte. Das verschickte Bild liegt unverändert unter seiner Prüfsumme in `bilder/`. Ein Text, der vor diesen Tabellen gefragt wurde, kommt mit `nachgetragen` dazu, solange er sich noch rechnen lässt.
 - **`spuren`:** welcher Beleg zu einem Exemplar gehörte oder gehört. Eine Zeile verschwindet nie, auch nicht, wenn der Beleg an ein anderes Exemplar geht.
 - **`laeufe`:** eine Zeile nur für einen Lauf, der etwas geändert hat. `beginn` ist neben `zeitpunkt` in Bronze die einzige Zeit aus der Uhr.
-- **Nur mitgeschrieben:** Kein Ergebnis hängt von diesen Tabellen ab. Fehlen sie, rechnet die Pipeline dasselbe.
-- **Privat:** `gedanken` und `text` können Titel und Namen enthalten. Sie gehören in kein Protokoll und auf kein Synology.
+- **Nur mitgeschrieben:** Kein Ergebnis hängt von diesen Tabellen ab. Fehlen sie oder lassen sie sich nicht schreiben, rechnet die Pipeline dasselbe und läuft weiter.
+- **Privat:** `gedanken` und `text` können Titel und Namen enthalten. Sie gehören in kein Protokoll und nicht in den Abgleich mit dem Synology.
 
 ## Ereignisse
 

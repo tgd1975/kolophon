@@ -10,7 +10,7 @@ from ..bewerten import AUFGABE as EINORDNEN
 from ..bewerten import anfrage, nichts_zu_fragen
 from ..exemplar import Exemplar
 from ..kontext import Kontext
-from ..mitschrift import eingabe_zeile
+from ..mitschrift import eingabe_zeile, spur_der_frage
 
 
 def _fragen(k: Kontext, e: Exemplar) -> dict[tuple[str, str], str]:
@@ -33,6 +33,7 @@ def _belege(b, e: Exemplar, buchaufnahmen: set[str]) -> Iterator[tuple[str, str]
 
 def lauf(k: Kontext) -> None:
     b = bestand.holen(k)
+    k.ki.spuelen(alles=True)  # Was schon mitgeschrieben ist, wird nicht nachgetragen
     buchaufnahmen = {a["aufnahme"] for a in b.aufnahmen if a["art"] == "buch"}
     beantwortet = {(z["aufgabe"], z["eingabe"]) for z in k.tabellen.lesen("ki_antworten")}
     mitgeschrieben = {(z["aufgabe"], z["eingabe"]) for z in k.tabellen.abfragen(
@@ -48,7 +49,7 @@ def lauf(k: Kontext) -> None:
         for (aufgabe, eingabe), text in _fragen(k, e).items():
             if (aufgabe, eingabe) not in beantwortet:
                 continue
-            spur(kennung, "ki_eingabe", f"{aufgabe}/{eingabe}")
+            spuren.append(spur_der_frage(kennung, aufgabe, eingabe))
             if (aufgabe, eingabe) not in mitgeschrieben:
                 nachtrag.append(eingabe_zeile(aufgabe, eingabe, text, nachgetragen=True))
     bekannt = {x.kennung for x in b.ereignisse}

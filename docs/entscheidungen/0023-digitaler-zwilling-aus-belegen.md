@@ -31,7 +31,11 @@ gehörte, bevor sich die Zuordnung änderte, und mit welchem Programmstand gerec
 
 ## Folgen
 
-- Der Speicherbedarf wächst: je Regalfoto kommt das verkleinerte Bild dazu, je Aufruf einige Kilobyte Text.
+- Der Speicherbedarf und jede Sicherung wachsen: Zu jedem Regalfoto, jeder Buchseite und jedem eingeordneten Rücken
+  kommt das verschickte Bild dazu, je Aufruf einige Kilobyte Text.
+- Das Mitschreiben hält keinen Lauf auf: Scheitert es, steht eine Warnung im Protokoll, und der Lauf geht weiter.
+  Geschrieben wird gebündelt, nach den bezahlten Antworten. Nach einem Absturz können deshalb einige Überlegungen
+  fehlen.
 - Für Aufrufe vor dieser Änderung fehlen die Überlegungen für immer. Fragen werden nachgetragen, soweit sie sich noch
   rechnen lassen.
 - Jede neue KI-Aufgabe muss sagen, zu welchem Buch sie gehört, sonst fehlt sie im Lebenslauf.

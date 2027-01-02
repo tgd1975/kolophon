@@ -14,6 +14,6 @@
     {"name": "inhalt", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme aus Text und Prüfsumme des Bilds; anders, wenn dieselbe Eingabe anders verschickt wird, etwa nach geänderter Bildgröße"},
     {"name": "text", "typ": "STRING", "pflicht": false, "beschreibung": "Text der Frage, unverändert"},
     {"name": "bild_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "das verschickte Bild, bilder/<sha256>.jpg; leer ohne Bild und bei Nachgetragenem"},
-    {"name": "nachgetragen", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "true: später nachgerechnet, nicht beim Fragen festgehalten"}
+    {"name": "nachgetragen", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "true: zuerst nachgerechnet und nicht beim Fragen festgehalten; bleibt so, auch wenn dieselbe Frage später noch einmal gestellt wird"}
   ]
 }

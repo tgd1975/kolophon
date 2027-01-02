@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from hilfen import lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import ids, programm
+from hilfen import Speicher, Welt, lege_buch_ab, seite, seitenbild
+from kolophon_pipeline import ids, lauf, programm
 from kolophon_pipeline.mistral import lies_antwort
 from kolophon_pipeline.modell import Antwort
 
@@ -116,6 +116,19 @@ def test_funde_und_katalogantworten_auch_ohne_treffer(gelesen):
     assert _spuren(gelesen, "katalogantwort") == antworten, "jede Abfrage gehört zu einem Buch"
 
 
+def test_auch_gescheiterte_katalogabfragen_gehoeren_zum_buch(welt):
+    antwort, scheitert = welt.kataloge.__call__, [True] * 3
+
+    def abruf(url):
+        return (500, "") if scheitert and scheitert.pop() else antwort(url)
+
+    welt.lege_ab()
+    welt.lauf(abruf=abruf)
+    zeilen = welt.zeilen("katalogantworten")
+    assert sum(z["status"] == 500 for z in zeilen) == 3
+    assert _spuren(welt, "katalogantwort") == {z["katalogantwort"] for z in zeilen}
+
+
 def test_ein_einzeln_aufgenommenes_buch(welt):
     aufnahme = lege_buch_ab(welt, [
         ("vorderseite", seitenbild("vorn"), seite(titel="Der erfundene Garten"))])
@@ -210,3 +223,100 @@ def test_ohne_git_bleibt_der_programmstand_leer(monkeypatch):
 
     monkeypatch.setattr(programm.subprocess, "run", fehlt)
     assert programm.stand() is None
+
+
+def test_git_sieht_weder_schluessel_noch_fremdes_verzeichnis(monkeypatch, tmp_path):
+    erwartet = programm.stand()
+    monkeypatch.setenv("GIT_DIR", str(tmp_path))
+    assert programm.stand() == erwartet
+    gesehen = {}
+    monkeypatch.setenv("MISTRAL_API_KEY", "erfunden")
+    monkeypatch.setattr(programm.subprocess, "run", lambda *a, env, **k: gesehen.update(env) or _fertig())
+    assert programm.stand() == "abc"
+    assert set(gesehen) <= {"PATH", "HOME"}
+
+
+def _fertig():
+    return programm.subprocess.CompletedProcess([], 0, "abc\n", "")
+
+
+def test_programmstand_gilt_ab_beginn(welt, monkeypatch):
+    monkeypatch.setattr(programm, "stand", lambda: "vorher")
+    welt.lege_ab()
+    welt.lauf(lambda schritt: monkeypatch.setattr(programm, "stand", lambda: "nachher"))
+    assert [z["programm"] for z in welt.zeilen("laeufe")] == ["vorher"]
+
+
+class Gesperrt(Speicher):
+    """Die Tabellen des Zwillings lassen sich weder lesen noch schreiben."""
+
+    def einfuegen(self, schema, tabelle, zeilen):
+        if tabelle in NEU:
+            raise RuntimeError("gesperrt")
+        super().einfuegen(schema, tabelle, zeilen)
+
+
+def test_scheitert_das_mitschreiben_bleibt_das_ergebnis_gleich(tmp_path, kleiner_kasten, caplog):
+    def abzug(name, speicher, speichern_scheitert=False):
+        w = Welt(tmp_path / name, kleiner_kasten, speicher=speicher)
+        w.lege_ab()
+        k = w.kontext()
+        if speichern_scheitert:
+            def voll(sha, bild):
+                raise OSError("voll")
+            k.ki._mitschrift.ablegen = voll
+        lauf.lauf(k)
+        assert w.stand()["stand"] is not None
+        return {t: z for t, z in w.abzug()["tabellen"].items() if t not in NEU}
+
+    assert abzug("mit", Gesperrt(), True) == abzug("ohne", Speicher())
+    assert "ki_eingaben nicht geschrieben (RuntimeError)" in caplog.text
+    assert "gesperrt" not in caplog.text and "voll" not in caplog.text
+
+
+def test_abbruch_vor_dem_stand_vergibt_keine_nummer_zweimal(welt):
+    def nach(schritt):
+        if schritt == "laeufe":
+            raise KeyboardInterrupt
+
+    welt.lege_ab()
+    with pytest.raises(KeyboardInterrupt):
+        welt.lauf(nach)
+    (erster,) = welt.zeilen("laeufe")
+    welt.uhr.weiter(hours=1)
+    welt.lauf()
+    assert welt.zeilen("laeufe") == [erster]
+    assert welt.stand()["letzte_aenderung"] == erster["letzte_aenderung"]
+
+
+def test_bricht_ein_lauf_vor_den_spuren_ab_ist_die_frage_trotzdem_zugeordnet(welt):
+    def nach(schritt):
+        if schritt == "bestimmen":
+            raise KeyboardInterrupt
+
+    welt.lege_ab()
+    with pytest.raises(KeyboardInterrupt):
+        welt.lauf(nach)
+    gefragt = {f"{z['aufgabe']}/{z['eingabe']}" for z in welt.zeilen("ki_antworten")
+               if z["aufgabe"] == "ausgabe_waehlen"}
+    assert gefragt and _spuren(welt, "ki_eingabe") == gefragt
+    welt.lauf()
+    assert {z["exemplar"] for z in welt.zeilen("spuren")} == {e["exemplar"] for e in welt.zeilen("exemplare")}
+
+
+def test_geschrieben_wird_gebuendelt(welt):
+    welt.lege_ab()
+    k = welt.kontext()
+    gebuendelt = k.ki._mitschrift.gebuendelt
+    assert gebuendelt == welt.konfig.pipeline["mitschrift_gebuendelt"] > 1
+    schreiben, schuebe = welt.speicher.einfuegen, []
+
+    def einfuegen(schema, tabelle, zeilen):
+        if tabelle == "ki_aufrufe":
+            schuebe.append(len(zeilen))
+        schreiben(schema, tabelle, zeilen)
+
+    welt.speicher.einfuegen = einfuegen
+    lauf.lauf(k)
+    assert sum(schuebe) == len(welt.zeilen("ki_antworten"))
+    assert len(schuebe) <= 1 + sum(schuebe) // gebuendelt + 1
