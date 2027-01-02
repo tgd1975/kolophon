@@ -118,6 +118,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 - **Sichere Treffer:** gelten ohne Bestätigung. Ein ganzer Boden lässt sich mit einem Tipp freigeben.
 - **Nichts geht verloren:** Unbeantwortete Fragen bleiben offen und halten die übrigen Bücher nicht auf.
 - **Korrekturen haben Vorrang:** Ein später eintreffendes KI-Ergebnis überschreibt keine bestätigte Angabe.
+- **Falsche Ausgabe:** Wer Titel oder Autor berichtigt, ohne eine Ausgabe zu bestätigen, verwirft damit die gewählte: Ihre ISBN, Verlag, Jahr und der Rest bleiben leer, außer die gescannte ISBN gehört zu ihr.
 
 ### Technik dahinter
 

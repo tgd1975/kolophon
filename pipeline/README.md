@@ -65,6 +65,12 @@ In dieser Reihenfolge, jeder wiederholbar:
 Silber wird aus Bronze neu gerechnet; dafür geht kein Aufruf hinaus. Eine gespeicherte Antwort gilt weiter, auch nach
 einem neuen Prompt, bis `--neu-lesen` sie ersetzt. Was ein Mensch bestätigt hat, bleibt.
 
+Eine Korrektur von Hand ergibt je Exemplar eine eigene Ausgabe (`quelle: hand`). Wird der Titel oder der Autor
+berichtigt, ohne dass eine Ausgabe bestätigt ist, war die gewählte die eines anderen Buchs: Von ihr bleibt nichts, auch
+nicht ISBN, Verlag und Jahr (`core`, `ki_angaben.wahl_widerlegt`). Was am Rücken oder auf den Seiten gelesen, gescannt
+oder von Hand eingegeben wurde, bleibt; der Rest bleibt leer. Nennt die Ausgabe die gescannte ISBN, bleibt sie. Eine
+Korrektur anderer Felder ändert nur diese.
+
 Ein Scan am Regal nennt nur ISBN und Standort; `core` ordnet ihn zu. Die Zuordnung steht als Zeile `isbn_gescannt` in
 `korrekturen` und gilt in späteren Läufen weiter. Solange am Standort eine Aufnahme oder eine Katalogabfrage aussteht,
 bleibt ein Scan offen, der zu keinem Buch dort passt.
