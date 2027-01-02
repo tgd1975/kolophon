@@ -37,11 +37,7 @@ def lauf(k: Kontext) -> None:
         (fund for funde in je_bild.values() for fund in funde),
         key=lambda f: k.ki.blieb_ohne_antwort("ruecken_lesen", f["sha256"])))
     gefragt: set[tuple[str, str]] = set()
-    zuletzt = None
     for fund, ergebnis in k.ki.der_reihe_nach(reihe, lambda f: _naechste_frage(k, f, gefragt)):
-        if fund["bild"] != zuletzt:
-            k.ki.spuelen()
-            zuletzt = fund["bild"]
         if ergebnis is None:
             continue
         if isinstance(ergebnis, Offen):

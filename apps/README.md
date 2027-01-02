@@ -17,6 +17,10 @@ Fotografiert wird von Hand, je Foto ein Tipp. Ein ganzer Kasten geht von oben na
 
 Java 17 und das Android-SDK mit Plattform 36. `ANDROID_HOME` zeigt darauf, oder `local.properties` enthält `sdk.dir`.
 
+Gradle bringt der Wrapper mit, derzeit 9.5.1. Die Version ist nach beiden Seiten begrenzt: VS Code startet Gradle mit
+seinem eigenen Java 25, das geht erst ab Gradle 9.1. Das Android-Plugin 8.13 läuft nicht mit Gradle 9.6 oder neuer. Wer
+die Version ändert, ändert in `gradle/wrapper/gradle-wrapper.properties` auch die Prüfsumme mit.
+
 Alle Befehle laufen in `apps/`.
 
 ## Testen
