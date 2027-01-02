@@ -53,14 +53,16 @@ def _worte(text: str | None) -> list[str]:
 def _belegt(gelesen: str | None, text: str | None) -> bool:
     """Steht alles Gelesene auch im Text? Getrennt oder zusammengeschrieben ist gleich."""
     teil, ganz = _worte(gelesen), _worte(text)
-    return set(teil) <= set(ganz) or "".join(ganz).startswith("".join(teil))
+    # Nur an Wortgrenzen: Ein abgeschnittenes Wort ist nicht gelesen
+    return set(teil) <= set(ganz) or "".join(teil) in {"".join(ganz[:i]) for i in range(1, len(ganz) + 1)}
 
 
 def _autor_belegt(namen: Iterable[str], autoren: Iterable[str]) -> bool:
     """Jeder gelesene Name, auch mit abgekürztem Vornamen."""
-    bekannt = {w for a in autoren for w in _worte(a)}
-    return all(w in bekannt or len(w) == 1 and any(b.startswith(w) for b in bekannt)
-               for name in namen for w in _worte(name))
+    def nennt(name: list[str], autor: list[str]) -> bool:
+        return all(w in autor or len(w) == 1 and any(a.startswith(w) for a in autor) for w in name)
+
+    return all(any(nennt(_worte(name), _worte(a)) for a in autoren) for n in namen for name in n.split(";"))
 
 
 def _namen(lesung: Mapping) -> list[str]:

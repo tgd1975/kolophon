@@ -254,3 +254,17 @@ def test_ohne_isbn_zaehlt_jede_angabe(feld, wert):
     w = _bestaetigt(isbn=None)
     assert platz(_liste(_zeile(isbn=None)), w, ZEICHEN) == (True, 0)
     assert platz(_liste(_zeile(isbn=None, **{feld: wert})), w, ZEICHEN) == (False, None)
+
+
+def test_ein_abgeschnittenes_wort_ist_nicht_gelesen():
+    w = _bestaetigt(titel="Erfundener Führer: Wiener Neustadt")
+    urteil = lambda titel: stimmt({"titel": titel, "autor": "Erfunden"}, w)
+    assert urteil("Erfundener Führer: Wien") is None
+    assert urteil("Erfundener Führer: Wiener Neustadt") is urteil("Erfundener Führer: WienerNeustadt") is True
+
+
+def test_vor_und_nachname_gehoeren_zum_selben_autor():
+    w = _bestaetigt(autoren=["Erika Erfunden", "Otto Zweiter"])
+    urteil = lambda autor: stimmt({"titel": "Der erfundene Garten", "autor": autor}, w)
+    assert urteil("Erika Erfunden; O. Zweiter") is urteil("Zweiter") is True
+    assert urteil("Otto Erfunden") is None
