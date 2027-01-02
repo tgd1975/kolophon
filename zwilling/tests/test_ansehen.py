@@ -237,9 +237,11 @@ def test_pfade_und_kennungen_aus_den_tabellen_werden_geprueft(erlebt, tmp_path):
     bilder = erlebt.ablage.ordner(erlebt.sammlung)
     ansehen.schreibe(zeilen, erlebt.sammlung, bilder, tmp_path / "aus", "x")
     assert not any("geheim" in p.read_text() for p in (tmp_path / "aus").glob("*.html"))
-    zeilen["exemplare"][0]["exemplar"] = "../daneben"
-    with pytest.raises(ordner.Abgelehnt):
-        ansehen.schreibe(zeilen, erlebt.sammlung, bilder, tmp_path / "zwei", "x")
+    for tabelle, feld in (("exemplare", "exemplar"), ("ki_prompts", "prompt_sha256")):
+        fremd = _zeilen(erlebt)
+        fremd[tabelle][0] = fremd[tabelle][0] | {feld: "../daneben"}
+        with pytest.raises(ordner.Abgelehnt):
+            ansehen.schreibe(fremd, erlebt.sammlung, bilder, tmp_path / "zwei", "x")
 
 
 def test_ein_unerwarteter_fehler_nennt_keinen_inhalt(erlebt, anschluss, tmp_path, monkeypatch, capsys):

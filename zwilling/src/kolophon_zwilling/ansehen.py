@@ -1,8 +1,8 @@
 """Je Buch eine Seite und dieselbe Geschichte als JSON, dazu die Übersicht."""
 import json
 import os
-import uuid
-from collections.abc import Mapping
+import re
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +14,9 @@ from kolophon_pipeline import zeit
 from . import ordner, seite
 from .zugang import ist_bild
 
+_UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
 
 def _als_json(l: Lebenslauf) -> str:
     def wandle(wert):
@@ -24,15 +27,10 @@ def _als_json(l: Lebenslauf) -> str:
     return json.dumps(asdict(l), ensure_ascii=False, indent=1, default=wandle) + "\n"
 
 
-def _pruefe(kennungen: list[str]) -> None:
-    """Kennungen werden Dateinamen."""
-    for k in kennungen:
-        try:
-            gut = str(uuid.UUID(k)) == k
-        except ValueError:
-            gut = False
-        if not gut:
-            raise ordner.Abgelehnt("Ein Exemplar in den Tabellen hat keine gültige Kennung.")
+def _pruefe(kennungen: Iterable[str], prompts: Iterable[str]) -> None:
+    """Beides wird zu Dateinamen."""
+    if not all(map(_UUID.fullmatch, kennungen)) or not all(map(_SHA256.fullmatch, prompts)):
+        raise ordner.Abgelehnt("Ein Exemplar oder ein Prompt in den Tabellen hat keine gültige Kennung.")
 
 
 def schreibe(zeilen: Mapping[str, list[dict]], sammlung: str, bilder: Path, ziel: Path, inhalt: str) -> int:
@@ -48,7 +46,7 @@ def schreibe(zeilen: Mapping[str, list[dict]], sammlung: str, bilder: Path, ziel
         return da[datei]
 
     kennungen = s.kennungen()
-    _pruefe(kennungen)
+    _pruefe(kennungen, s.prompts)
 
     def fuelle(neu: Path) -> None:
         for p in s.prompts.values():
