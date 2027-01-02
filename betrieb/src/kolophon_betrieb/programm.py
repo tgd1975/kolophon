@@ -1,0 +1,85 @@
+"""Die eigene Programmkopie: ein fester Commit von origin/main mit fertigen Python-Umgebungen.
+
+Die Kopie ist ein kleines eigenes Git-Verzeichnis ohne Verlauf: Ein Zweigwechsel im Arbeitsordner erreicht sie
+nicht, und die Sicherung kann trotzdem den Commit nennen.
+"""
+import os
+import shutil
+import subprocess
+
+from .fehler import Abgelehnt
+
+# Baustein und was `uv sync` zusätzlich braucht. Die Reihenfolge ist ohne Bedeutung
+BAUSTEINE = (("lokal", ()), ("server", ("--extra", "spark")), ("pipeline", ()), ("sicherung", ()), ("betrieb", ()))
+_FERTIG = ".fertig"
+
+
+def _git(ordner, *argumente):
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    env["GIT_TERMINAL_PROMPT"] = "0"  # ohne Anmeldung scheitern statt zu fragen
+    lauf = subprocess.run(["git", "-C", str(ordner), *argumente], capture_output=True, text=True, env=env)
+    if lauf.returncode != 0:
+        raise Abgelehnt(f"git {argumente[0]} in {ordner}: {lauf.stderr.strip()}")
+    return lauf.stdout.strip()
+
+
+def uv_aufruf(argumente):
+    """`uv` nur hier, beim Einrichten: Die Dienste starten die Programme direkt aus den .venv-Ordnern."""
+    uv = shutil.which("uv")
+    if not uv:
+        return 127, "uv fehlt."
+    env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")}
+    # Über Rohre: uv als Snap schreibt nicht in jede Datei
+    lauf = subprocess.run([uv, *argumente[1:]], capture_output=True, text=True, env=env)
+    return lauf.returncode, (lauf.stdout + lauf.stderr).strip()
+
+
+def neuester(repo):
+    """Der Commit, auf dem main am Ursprung steht. Der Arbeitsordner bleibt, wie er ist."""
+    try:
+        _git(repo, "fetch", "--quiet", "origin", "main")
+    except Abgelehnt as fehler:
+        raise Abgelehnt(f"main ließ sich nicht von origin holen (ohne Netz?).\n{fehler}") from None
+    return _git(repo, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+
+
+def baue(inst, commit, uv=uv_aufruf, melde=lambda text: None):
+    ordner = inst.programm(commit)
+    if (ordner / _FERTIG).exists():
+        return ordner
+    melde(f"Baue die Programmkopie {commit[:7]} (einige Minuten beim ersten Mal) ...")
+    shutil.rmtree(ordner, ignore_errors=True)  # ein abgebrochener Versuch
+    ordner.mkdir(parents=True)
+    try:
+        _git(ordner, "init", "--quiet")
+        _git(ordner, "fetch", "--quiet", "--depth", "1", str(inst.repo), commit)
+        _git(ordner, "checkout", "--quiet", "--detach", commit)
+        if not (ordner / "betrieb").is_dir():
+            raise Abgelehnt(f"Der Stand {commit[:7]} enthält noch kein betrieb/. Erst mit einem Stand von main, "
+                            "der den Dauerbetrieb kennt.")
+        for baustein, zusatz in BAUSTEINE:
+            melde(f"  {baustein} ...")
+            rc, ausgabe = uv(["uv", "sync", "--project", str(ordner / baustein), "--frozen", "--no-dev", *zusatz])
+            if rc != 0:
+                raise Abgelehnt(f"uv sync für {baustein} ist gescheitert:\n{ausgabe[-2000:]}")
+        (ordner / _FERTIG).touch()
+    except BaseException:
+        shutil.rmtree(ordner, ignore_errors=True)
+        raise
+    return ordner
+
+
+def beschreibung(inst, commit):
+    try:
+        return _git(inst.programm(commit), "log", "-1", "--format=%h vom %cd: %s", "--date=format:%d.%m.%Y", commit)
+    except (Abgelehnt, OSError):
+        return f"{commit[:7]} (Programmkopie fehlt)"
+
+
+def raeume_auf(inst):
+    """Behält den laufenden und den vorigen Stand. Nur Ordner unter staende/."""
+    if not inst.staende.is_dir():
+        return
+    for ordner in inst.staende.iterdir():
+        if ordner.name not in (inst.aktuell, inst.voriger):
+            shutil.rmtree(ordner)

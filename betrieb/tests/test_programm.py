@@ -1,0 +1,77 @@
+import dataclasses
+
+import pytest
+from conftest import git
+
+from kolophon_betrieb import programm
+from kolophon_betrieb.fehler import Abgelehnt
+
+
+def test_fester_commit_von_origin_main(inst, quelle, uv):
+    git(quelle.haupt, "switch", "-q", "-c", "anderer-zweig")
+    (quelle.haupt / "marke.txt").write_text("im Arbeitsordner geändert\n")
+    neu = quelle.neu("zweiter Stand", {"marke.txt": "zwei\n"})
+
+    assert programm.neuester(inst.repo) == neu
+    ordner = programm.baue(inst, neu, uv)
+    assert (ordner / "marke.txt").read_text() == "zwei\n"
+    assert git(ordner, "rev-parse", "HEAD") == neu  # die Sicherung nennt ihn
+    git(quelle.haupt, "switch", "-q", "-f", "main")
+    assert (ordner / "marke.txt").read_text() == "zwei\n"
+
+
+def test_je_baustein_eine_fertige_umgebung(inst, quelle, uv):
+    ordner = programm.baue(inst, quelle.commit, uv)
+    for baustein in ("lokal", "server", "pipeline", "sicherung", "betrieb"):
+        aufruf = next(a for a in uv.aufrufe if str(ordner / baustein) in a)
+        assert aufruf[1] == "sync" and "--frozen" in aufruf and "--no-dev" in aufruf
+    server = next(a for a in uv.aufrufe if str(ordner / "server") in a)
+    assert server[server.index("--extra") + 1] == "spark"
+
+
+def test_zweiter_aufruf_baut_nichts(inst, quelle, uv):
+    programm.baue(inst, quelle.commit, uv)
+    anzahl = len(uv.aufrufe)
+    programm.baue(inst, quelle.commit, uv)
+    assert len(uv.aufrufe) == anzahl
+
+
+def test_halb_gebaut_wird_neu_gebaut(inst, quelle, uv):
+    uv.scheitert = True
+    with pytest.raises(Abgelehnt, match="kein Netz"):
+        programm.baue(inst, quelle.commit, uv)
+    uv.scheitert = False
+    uv.aufrufe.clear()
+    programm.baue(inst, quelle.commit, uv)
+    assert len(uv.aufrufe) == 5
+
+
+def test_stand_ohne_betrieb_wird_abgelehnt(inst, quelle, uv):
+    git(quelle.ursprung, "rm", "-q", "-r", "betrieb")
+    alt = quelle.neu("ohne Betrieb", {"marke.txt": "ohne\n"})
+    programm.neuester(inst.repo)
+    with pytest.raises(Abgelehnt, match="betrieb/"):
+        programm.baue(inst, alt, uv)
+
+
+def test_ursprung_nicht_erreichbar(inst, quelle):
+    git(quelle.haupt, "remote", "set-url", "origin", str(quelle.haupt / "fehlt"))
+    with pytest.raises(Abgelehnt, match="origin"):
+        programm.neuester(inst.repo)
+
+
+def test_aufraeumen_behaelt_aktuell_und_voriger(inst, quelle, uv):
+    staende = [quelle.commit]
+    for n in ("b", "c"):
+        staende.append(quelle.neu(n, {"marke.txt": n}))
+    programm.neuester(inst.repo)
+    for s in staende:
+        programm.baue(inst, s, uv)
+    programm.raeume_auf(dataclasses.replace(inst, aktuell=staende[2], voriger=staende[1]))
+    assert sorted(p.name for p in inst.staende.iterdir()) == sorted(staende[1:])
+
+
+def test_beschreibung_eines_stands(inst, quelle, uv):
+    programm.baue(inst, quelle.commit, uv)
+    text = programm.beschreibung(inst, quelle.commit)
+    assert text.startswith(quelle.commit[:7]) and "erster Stand" in text
