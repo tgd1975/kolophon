@@ -12,6 +12,7 @@ AUFGABEN = ("buchruecken_finden", "ruecken_lesen", "seite_lesen", "ausgabe_waehl
             "buch_einordnen")
 # Je Aufruf ein Thread und ein Bild im Speicher
 GLEICHZEITIG_HOECHSTENS = 32
+GEDULD_HOECHSTENS = 900
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,11 @@ def _ki_lesen(werte: dict) -> dict:
     if type(zahl) is not int or not 1 <= zahl <= GLEICHZEITIG_HOECHSTENS:
         # Bei 0 fragte der Lauf nichts und nähme auch Gespeichertes nicht
         raise ValueError(f"ki.toml: gleichzeitige_aufrufe muss von 1 bis {GLEICHZEITIG_HOECHSTENS} gehen")
+    geduld = werte["zu_viele_anfragen_geduld_sekunden"]
+    if type(geduld) not in (int, float) or not 0 <= geduld <= GEDULD_HOECHSTENS:
+        # Mit `inf` oder `nan` gäbe ein Lauf nie auf und hielte die Sammlung gesperrt
+        raise ValueError(
+            f"ki.toml: zu_viele_anfragen_geduld_sekunden muss von 0 bis {GEDULD_HOECHSTENS} gehen")
     return werte
 
 
