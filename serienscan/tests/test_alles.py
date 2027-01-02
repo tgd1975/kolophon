@@ -159,3 +159,31 @@ def test_die_option_gibt_es_und_der_bestand_ist_waehlbar():
 def test_alles_gibt_es_nur_fuer_den_eigenen_rechner(tmp_path, capsys):
     assert main(["--alles", "--server", "https://anderswo.invalid", "--daten", str(tmp_path)]) == 1
     assert "eigenen Rechner" in capsys.readouterr().err
+
+
+def test_scheitert_der_start_wird_trotzdem_aufgeraeumt(tmp_path, monkeypatch, capsys):
+    schluessel = tmp_path / "schluessel"
+    schluessel.write_text("erfunden")
+    schluessel.chmod(0o600)
+    gerufen = []
+
+    class Scheitert:
+        def __init__(self, *args):
+            pass
+
+        def starte(self):
+            raise alles.StartFehler("Nicht bereit geworden.")
+
+        def beende(self):
+            gerufen.append("beende")
+
+    monkeypatch.setattr(alles, "Dienste", Scheitert)
+    signale = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        assert main(["--alles", "--port", "0", "--daten", str(tmp_path / "daten"),
+                     "--schluesseldatei", str(schluessel)]) == 1
+    finally:
+        for nummer, vorher in signale.items():
+            signal.signal(nummer, vorher)
+    assert gerufen == ["beende"]
+    assert "Nicht bereit" in capsys.readouterr().err

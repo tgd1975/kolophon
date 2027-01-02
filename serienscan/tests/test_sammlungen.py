@@ -3,7 +3,7 @@ import pytest
 
 import nachgestellt
 from nachgestellt import ADRESSE, ANDERE, DRITTE, ISBN, ZUFALL, Server, exemplar, plane, regal, regalkasten
-from kolophon_serienscan import einstellungen
+from kolophon_serienscan import cli, einstellungen
 from kolophon_serienscan.betrieb import Kamerabetrieb
 from kolophon_serienscan.cli import parser
 from kolophon_serienscan.sammlungen import Sammlungen
@@ -179,3 +179,13 @@ def test_der_schluessel_aus_der_umgebung_gilt_allein(tmp_path):
 
 def test_ohne_datei_nennt_die_meldung_die_uebliche(tmp_path):
     assert [p.name for p in einstellungen.schluesseldateien(None, {}, tmp_path)] == ["serienscan.token"]
+
+
+def test_zwei_schluessel_derselben_sammlung_gelten_einmal(tmp_path, capsys):
+    class Kataloge:
+        reihe = None
+
+    eins = fern("eins", "Bibliothek", "schluessel-eins")
+    anschluss = Anschluss("http://127.0.0.1:8000", eins.schluessel, eins.sende)
+    sitzungen = cli._sitzungen([anschluss, anschluss], Warteschlange(tmp_path), Kataloge())
+    assert len(sitzungen) == 1 and "gilt der erste" in capsys.readouterr().out
