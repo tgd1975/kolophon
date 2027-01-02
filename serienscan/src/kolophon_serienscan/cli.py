@@ -55,8 +55,8 @@ def _geordnet_beenden(nummer, rahmen) -> None:
 def schlussmeldung(rest: dict) -> list[str]:
     """Was beim Beenden noch liegt."""
     saetze = (
-        ("wartend", "Scan wartet noch und geht beim nächsten Start hinaus.",
-         "Scans warten noch und gehen beim nächsten Start hinaus."),
+        ("wartend", "Eingabe wartet noch und geht beim nächsten Start hinaus.",
+         "Eingaben warten noch und gehen beim nächsten Start hinaus."),
         ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
          "Zweifel sind offen und stehen beim nächsten Start wieder da."),
         ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
@@ -108,11 +108,12 @@ def main(argumente: list[str] | None = None) -> int:
 
     cv2.setNumThreads(konfig["lesen"]["faeden_opencv"])
     schlange = Warteschlange(args.daten)
-    sitzung = Sitzung(server, schlange, nachschlagen=Nachschlagen(
-        konfig["kataloge"], konfig["katalog"]["zeitlimit_sekunden"]))
+    nachschlagen = Nachschlagen(konfig["kataloge"], konfig["katalog"]["zeitlimit_sekunden"])
+    sitzung = Sitzung(server, schlange, nachschlagen=nachschlagen, reihenname=nachschlagen.reihe)
     sitzung.verbinde()
     betrieb = Kamerabetrieb(
-        konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies)
+        konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies,
+        hefte=sitzung)
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
                      args=(sitzung, konfig["server"]["erneut_senden_sekunden"], ende)).start()

@@ -2,6 +2,7 @@
 
 Ein Buch nach dem anderen vor die Webcam halten, ohne dazwischen etwas anzutippen. Das Programm liest den
 Strichcode oder die gedruckte ISBN, ordnet sie dem schon erfassten Buch im Kasten zu und meldet das an den Server.
+Hefte ohne ISBN erkennt es an der ISSN oder der Reclam-Nummer und sammelt sie für den Schluss.
 Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über den [Vertrag](../contracts/README.md).
 
 ## Starten
@@ -35,21 +36,43 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
    scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
-   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten.
+   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten. Lässt sich
+   neben einer ISBN eine zweite nur halb lesen, wartet das Programm einige Versuche und Sekunden und nimmt dann die
+   lesbare: Manche ist falsch gedruckt. Ein lesbarer Strichcode zählt sofort. Bringt der Rotkanal nichts, etwa bei zarter roter Schrift, versucht es das
+   Programm auch mit dem Grünkanal.
    Die Töne:
 
    | Ton | Bedeutet |
    | --- | --- |
    | ein hoher | gescannt |
    | zwei tiefe, raue | Zweifel, Frage am Schluss |
-   | zwei kurze mittlere | schon gescannt oder steht schon bei den Zweifeln |
+   | zwei kurze mittlere | schon gescannt oder steht schon bei den Zweifeln oder in der Liste |
+   | drei weiche, abwärts | keine ISBN, weglegen: Das Heft steht in der Liste |
 
    Passt keine ISBN im Kasten, fragt das Programm die Kataloge nach Titel und Autor. Der Ton kommt dann ein paar
    Sekunden später, das nächste Buch kann sofort davor. Ist dann schon ein anderer Kasten dran, bleiben Meldung und
    Ton aus; zugeordnet oder bei den Zweifeln notiert wird im Kasten, in dem gescannt wurde.
+
+   **Hefte ohne ISBN** meldet das Programm erst, wenn es mehrmals dieselbe Nummer und keine ISBN gesehen hat:
+   - eine ISSN, als Strichcode (beginnt mit 977) oder gedruckt mit „ISSN“,
+   - eine Reclam-Nummer hinter „Bestell-Nr.“ oder „Universal-Bibliothek Nr.“; „Reclam“ oder „Universal-Bibliothek“
+     muss im Bild stehen.
+
+   Steht eine ISBN am Heft, zählt nur sie; zeigt sie sich erst danach am selben liegenden Heft, verschwindet der
+   Eintrag wieder. Ein Strichcode, der mit 4 beginnt, sagt nichts.
+
+   Bei einem Buch mit Reclam-Nummer zuerst die Seite mit der ISBN zeigen. Wird nach dem Umdrehen die ISBN gescannt,
+   die zur Nummer gehört, verschwindet der Eintrag im selben Kasten von selbst; bleibt einer übrig, am Schluss
+   abhaken.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
    - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,
+   - die **Hefte ohne ISBN**: je Nummer ein Eintrag, bei einer ISSN mit dem Namen der Reihe, falls die
+     Zeitschriftendatenbank sie kennt. Kennt ein Katalog die Reclam-Nummer, steht ein Vorschlag mit Titel und Autor
+     dabei: Das Rückenbild antippen bestätigt Titel, Autor, Reihe und Nummer beim Buch, sonst nichts. Eine Nummer war
+     früher manchmal ein anderes Werk, darum entscheidet immer ein Mensch. Bücher mit Scan oder mit Angaben von Hand
+     stehen nicht zur Wahl. Ist das Heft nicht dabei, muss es erst fotografiert werden. „Abhaken“ nimmt es aus der
+     Liste; bis dahin bleibt es dort, auch nach einem Neustart,
    - die Bücher **noch ohne Scan** mit Rückenbild, Boden und Platz. Hat ein Buch keine lesbare ISBN, lässt sich hier
      die Ausgabe wählen und mit „Übernehmen“ senden. Als gescannt gilt es damit nicht und kommt in keine ISBN-Liste,
    - unter **Wartet am Server** die neuen Bücher, die der Server angenommen, aber noch nicht angelegt hat. „Nicht mehr
@@ -75,6 +98,9 @@ wenn genau ein Buch ohne Scan passt; über den Titel nur, wenn auf beiden Seiten
 dem Buch eine Ausgabe mit anderer ISBN bestätigt hat. Dieselbe ISBN noch einmal ändert nichts. Passt dann noch ein
 zweites Buch ohne Scan, wird am Schluss gefragt. Bücher ohne Raumangabe gehören zu jedem Raum ihres Kastens.
 
+Für Hefte ohne ISBN stehen die Regeln in [`core/hefte.py`](../core/src/kolophon_core/hefte.py). Zur Reclam-Nummer
+rechnet das Programm die ISBN nur, um die Kataloge zu fragen; als ISBN des Hefts sendet es sie nie.
+
 ## Was gespeichert wird
 
 Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich lesbar):
@@ -84,6 +110,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | `offen/` | je Scan oder Zweifel eine Datei, sofort beim Lesen geschrieben |
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
+| `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
 | `geraet` | Kennung dieses Rechners; der Server bindet den Geräteschlüssel an sie |
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |
@@ -91,8 +118,8 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 Nach einem Abbruch macht ein neuer Start dort weiter. Ist der Server nicht erreichbar, wartet alles und geht später
 hinaus. Wer den Ordner löscht, verliert Wartendes und braucht einen neuen Geräteschlüssel.
 
-Das Lesen läuft am eigenen Rechner. Ins Netz geht nur die ISBN an die Kataloge aus
-[`config/kataloge.toml`](../config/kataloge.toml), ohne Angaben zu dir oder zum Bestand.
+Das Lesen läuft am eigenen Rechner. Ins Netz geht nur die Nummer, ohne Angaben zu dir oder zum Bestand: die ISBN an
+die Kataloge aus [`config/kataloge.toml`](../config/kataloge.toml), die ISSN an die Zeitschriftendatenbank.
 
 ## Optionen
 

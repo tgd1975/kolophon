@@ -65,6 +65,9 @@ class Versand:
     def gesendet(self) -> list[dict]:
         return self.hiesig(self.schlange.gesendet())
 
+    def hefte(self) -> list[dict]:
+        return self.hiesig(self.schlange.hefte())
+
     def zu_senden(self) -> list[dict]:
         return [e for e in self.offen() if e["ereignis"]]
 

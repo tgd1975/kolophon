@@ -16,7 +16,8 @@ A, B, KEINER = {ISBN}, {ANDERE}, set()
 
 def laeuft(konfig, ocr, folge, strichcode=None, schaerfe=None):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: die gezählten ISBNs und der Leser."""
-    text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"])
+    text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"],
+                     konfig["lesen"]["versuche_je_bild"])
     leser = Leser(konfig["lesen"], strichcode or Strichcodeleser(), text, schaerfe or Fest())
     gezaehlt = []
     for n, bild in enumerate(folge):
@@ -182,6 +183,87 @@ def test_die_texterkennung_bekommt_den_rotkanal(konfig):
     rot = np.full((1080, 1920, 3), ROT[::-1], np.uint8)
     laeuft(konfig, ocr, [rot] * 12, Strichcodes())
     assert ocr.bilder and abs(ocr.bilder[0].mean() - ROT[0]) < 3
+
+
+def test_lesbarer_strichcode_zaehlt_trotz_halb_gelesener_isbn(konfig):
+    """Derselbe Aufdruck einmal lesbar, einmal unter dem Aufkleber verstümmelt."""
+    halb = "ISBN 978-3-00-0?0000-3"
+    ocr = Texterkennung(*[[TEXT, halb]] * 40)
+    assert laeuft(konfig, ocr, [LEER] * 60, Strichcodes(*[KEINER] * 30, *[A] * 30))[0] == [ISBN]
+    assert len(ocr.lesungen) < 40  # der Aufdruck allein zählte nicht
+
+
+FALSCH_GEDRUCKT = "ISBN 978-3-00-000001-1"  # die Prüfziffer stimmt nicht
+
+
+def test_eine_falsch_gedruckte_zweite_isbn_schiebt_nur_auf(konfig):
+    ocr = Texterkennung(*[[TEXT, FALSCH_GEDRUCKT]] * 40)
+    assert laeuft(konfig, ocr, [LEER] * 200, Strichcodes())[0] == [ISBN]
+    versuche = konfig["lesen"]["versuche_je_bild"]
+    frueh = Texterkennung(*[[TEXT, FALSCH_GEDRUCKT]] * 40)
+    assert laeuft(konfig, frueh, [LEER] * 30, Strichcodes())[0] == []
+    assert len(frueh.bilder) == versuche
+
+
+def test_beim_naechsten_buch_wird_wieder_aufgeschoben(konfig):
+    versuche = konfig["lesen"]["versuche_je_bild"]
+    bilder_ = []
+
+    def ocr(bild):
+        bilder_.append(round(float(bild.mean())))
+        return Texterkennung([TEXT if bilder_[-1] == 60 else TEXT_ANDERE, FALSCH_GEDRUCKT])(bild)
+
+    gezaehlt, _ = laeuft(konfig, ocr, [grau(60)] * 70 + [grau(180)] * 30, Strichcodes())
+    assert gezaehlt == [ISBN]
+    assert bilder_.count(180) == versuche  # in 3 s noch nicht mehr
+
+
+def test_zwei_gueltige_gedruckte_zaehlen_auch_spaet_nie(konfig):
+    ocr = Texterkennung(*[[TEXT, TEXT_ANDERE]] * 80)
+    assert laeuft(konfig, ocr, [LEER] * 600, Strichcodes())[0] == []
+
+
+ZART = np.full((1080, 1920, 3), ROT[::-1], np.uint8)  # Rot- und Grünkanal weit auseinander
+
+
+def nach_kanal(rot=(), gruen=()):
+    """Texterkennung, die je Kanal eigene Zeilen liefert und festhält, welchen sie bekam."""
+    kanaele = []
+    je = {"rot": list(rot), "gruen": list(gruen)}
+
+    def ocr(bild):
+        kanal = "rot" if abs(bild.mean() - ROT[0]) < 5 else "gruen"
+        assert kanal == "rot" or abs(bild.mean() - ROT[1]) < 5
+        kanaele.append(kanal)
+        return Texterkennung(je[kanal].pop(0) if je[kanal] else [])(bild)
+
+    return ocr, kanaele
+
+
+def test_bringt_rot_nichts_ist_gruen_dran_und_dann_wieder_rot(konfig):
+    ocr, kanaele = nach_kanal()
+    laeuft(konfig, ocr, [ZART] * 120, Strichcodes())
+    assert kanaele[:4] == ["rot", "gruen", "rot", "gruen"]
+
+
+def test_zarte_rote_schrift_wird_im_gruenkanal_gelesen(konfig):
+    ocr, kanaele = nach_kanal(gruen=[[TEXT]] * 20)
+    assert laeuft(konfig, ocr, [ZART] * 60, Strichcodes())[0] == [ISBN]
+    assert kanaele[:3] == ["rot", "gruen", "gruen"]
+
+
+def test_die_bestaetigung_darf_aus_beiden_kanaelen_kommen(konfig):
+    ocr, kanaele = nach_kanal(rot=[[TEXT]], gruen=[[TEXT]])
+    assert laeuft(konfig, ocr, [ZART] * 60, Strichcodes())[0] == [ISBN]
+    assert kanaele[:3] == ["rot", "rot", "gruen"]
+
+
+def test_ein_neues_bild_beginnt_wieder_mit_rot(konfig):
+    ocr, kanaele = nach_kanal()
+    heller = np.full((1080, 1920, 3), (ROT[2] + 20, ROT[1] + 20, ROT[0]), np.uint8)
+    konfig = {**konfig, "lesen": {**konfig["lesen"], "versuche_je_bild": 1, "erneut_sekunden": 1e9}}
+    laeuft(konfig, ocr, [ZART] * 20 + [heller] * 20, Strichcodes())
+    assert kanaele == ["rot", "rot"]
 
 
 @pytest.mark.parametrize("breite,wort", [(200, "heran"), (1000, "weiter weg"), (500, "Still")])

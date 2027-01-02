@@ -48,6 +48,18 @@ def kaesten(bestand: Bestand, wartendes: Sequence[Mapping]) -> list[Kasten]:
             for raum in sorted(raeume[kasten]) or [None]]
 
 
+def _korrigiert(b: Boxbuch, feld: str, wert) -> Boxbuch:
+    """Was von hier aus korrigiert wird (Hefte ohne ISBN). Das Buch gilt dann als von Hand bestimmt."""
+    buch, sicht = {"bestaetigt": True}, {}
+    if feld == "titel":
+        buch["titel"] = sicht["titel"] = wert
+    elif feld == "autoren":
+        buch["autoren"], sicht["autor"] = tuple(wert), "; ".join(wert) or None
+    elif feld in ("reihe", "band"):
+        buch[feld] = wert
+    return replace(b, buch=replace(b.buch, **buch), **sicht)
+
+
 def buecher(bestand: Bestand, eintraege: Sequence[Mapping], kasten: Kasten) -> dict[str, Boxbuch]:
     """Der Bestand des Servers, darüber das hier Gescannte und Gewählte."""
     ergebnis = {b.buch.exemplar: b for b in bestand.buecher(*kasten)}
@@ -58,6 +70,8 @@ def buecher(bestand: Bestand, eintraege: Sequence[Mapping], kasten: Kasten) -> d
         if b := ergebnis.get(daten.get("exemplar")):
             if art == "isbn_gescannt":
                 ergebnis[daten["exemplar"]] = replace(b, buch=replace(b.buch, gescannt=daten["isbn"]))
+            elif art == "angabe_korrigiert":
+                ergebnis[daten["exemplar"]] = _korrigiert(b, daten["feld"], daten["wert"])
             elif art == "ausgabe_bestaetigt":
                 ergebnis[daten["exemplar"]] = replace(b, gewaehlt=daten["ausgabe"], buch=replace(
                     b.buch, isbn=bestand.isbn_der_ausgabe(daten["ausgabe"]), ausgaben=frozenset(),

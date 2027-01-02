@@ -1,7 +1,7 @@
 """Was die Seite zeigt, als reine Daten."""
 from collections.abc import Mapping, Sequence
 
-from kolophon_core.serienscan import Zuordnung
+from kolophon_core.serienscan import Zuordnung, gleiches_werk, waehlbar_fuer_heft
 
 from . import abgleich
 from .bestand import Boxbuch
@@ -19,12 +19,12 @@ def buch(b: Boxbuch) -> dict:
     }
 
 
-def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int) -> dict:
+def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int, hefte: int) -> dict:
     return {
         "kasten": k[0], "raum": k[1],
         "buecher": sum(not b.neu for b in buecher.values()),
         "ohne_scan": sum(b.buch.gescannt is None for b in buecher.values()),
-        "zweifel": zweifel,
+        "zweifel": zweifel, "hefte": hefte,
     }
 
 
@@ -43,3 +43,22 @@ def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
 def wartend(eintrag: Mapping) -> dict:
     titel, autor = abgleich.laut_katalog(eintrag)
     return {"kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "titel": titel, "autor": autor}
+
+
+def nummer(art: str, wert: str) -> str:
+    return f"ISSN {wert}" if art == "issn" else f"Reclam Nr. {wert}"
+
+
+def heft(eintrag: Mapping, buecher: Mapping[str, Boxbuch]) -> dict:
+    """Ein Heft ohne ISBN; mit Vorschlag die Bücher, denen es gehören kann, passende zuerst."""
+    v = eintrag["vorschlag"]
+    zur_wahl = [b for b in buecher.values() if v and not b.neu and waehlbar_fuer_heft(b.buch)]
+    passend = [b for b in zur_wahl if gleiches_werk(b.buch, v)]
+    return {
+        "kennung": eintrag["kennung"], "nummer": nummer(eintrag["art"], eintrag["nummer"]),
+        "name": eintrag["name"],
+        "vorschlag": v and {
+            "titel": v["titel"], "autor": "; ".join(v["autoren"]) or None, "reihe": v["reihe"]},
+        "passend": [buch(b) for b in passend],
+        "weitere": [buch(b) for b in zur_wahl if b not in passend],
+    }

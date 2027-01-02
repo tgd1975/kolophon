@@ -1,6 +1,7 @@
 """ISBN-Strichcodes in einem Graubild: zwei Leser, zuletzt der Ausschnitt vergrößert und nachgeschärft.
 
 Es werden alle gültigen ISBNs gemeldet, nicht die erste: Bei zwei verschiedenen entscheidet niemand.
+Dabei fällt die ISSN ab, falls einer der Codes von einer Zeitschrift ist.
 """
 import math
 from typing import NamedTuple
@@ -8,12 +9,14 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 import zxingcpp
+from kolophon_core.hefte import issn_aus_strichcode
 from kolophon_core.isbn import isbn13
 
 
 class Fund(NamedTuple):
     isbns: frozenset[str]
     kasten: np.ndarray | None  # Ecken des größten gefundenen Strichcodes, auch eines unlesbaren
+    issns: frozenset[str] = frozenset()
 
 
 def _gueltig(text: str) -> bool:
@@ -43,7 +46,8 @@ class Strichcodeleser:
         self._opencv = cv2.barcode.BarcodeDetector()
 
     def lies(self, grau: np.ndarray, gruendlich: bool = True) -> Fund:
-        isbns, kasten = self._beide(grau)
+        codes, kasten = self._beide(grau)
+        isbns = set(filter(_gueltig, codes))
         if not isbns and (gruendlich or kasten is not None):
             teil = _ausschnitt(grau, kasten)
             if teil.size:
@@ -52,14 +56,16 @@ class Strichcodeleser:
                     if staerke:
                         weich = cv2.GaussianBlur(teil, (0, 0), 4)
                         teil = cv2.addWeighted(teil, 1 + staerke, weich, -staerke, 0)
-                    if isbns := self._beide(teil)[0]:
+                    mehr = self._beide(teil)[0]
+                    codes |= mehr
+                    if isbns := set(filter(_gueltig, mehr)):
                         break
-        return Fund(frozenset(isbns), kasten)
+        return Fund(frozenset(isbns), kasten, frozenset(filter(None, map(issn_aus_strichcode, codes))))
 
     def _beide(self, grau: np.ndarray) -> tuple[set[str], np.ndarray | None]:
+        """Alle gelesenen Codes, noch ungeprüft, und der Kasten um den größten."""
         _, texte, punkte, _ = self._opencv.detectAndDecodeMulti(grau)
-        isbns = {t for t in texte or () if _gueltig(t)}
-        isbns |= {c.text for c in zxingcpp.read_barcodes(grau, formats=zxingcpp.BarcodeFormat.EAN13)
-                  if _gueltig(c.text)}
+        codes = set(filter(None, texte or ()))
+        codes |= {c.text for c in zxingcpp.read_barcodes(grau, formats=zxingcpp.BarcodeFormat.EAN13)}
         ecken = list(punkte) if punkte is not None else []
-        return isbns, max(ecken, key=cv2.contourArea, default=None)
+        return codes, max(ecken, key=cv2.contourArea, default=None)
