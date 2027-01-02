@@ -3,7 +3,9 @@ import subprocess
 
 from kolophon_lokal import dienste, docker
 
-from . import ports, programm, server_dienst, units, zustand
+from . import migration, ports, programm, server_dienst, units, zustand
+
+_FRIST = 60  # Sekunden je Abfrage: `status` soll nicht lange schweigen
 
 
 def _journal(unit):
@@ -31,14 +33,18 @@ def _umgebung(inst, zustaende):
     return (not fehlt), ("läuft" if not fehlt else f"ausgefallen: {', '.join(fehlt)}")
 
 
+def _pruefe(inst, ordner, wechsel):
+    return migration.hindernis(inst, ordner, wechsel, frist=_FRIST)
+
+
 def bericht(inst, systemd, *, beschreibung=programm.beschreibung, lauscher_pid=_lauscher_pid, journal=_journal,
-            zustaende=dienste.status):
+            zustaende=dienste.status, pruefe=_pruefe):
     """(Text, Rückgabewert). 0, wenn alle Dienste laufen."""
     zeilen = [f"Kolophon im Dauerbetrieb, Umgebung {inst.umgebung}, Daten in {inst.wurzel}",
               f"Programm: {beschreibung(inst, inst.aktuell) if inst.aktuell else 'noch keines'}"]
     if inst.voriger:
         zeilen.append(f"Voriger Stand (für 'zurueck'): {beschreibung(inst, inst.voriger)}")
-    alles = True
+    alles, umgebung_laeuft = True, False
     for dienst in units.DIENSTE:
         unit = inst.unit(dienst)
         werte = systemd.zeige(unit, "ActiveState", "SubState", "MainPID")
@@ -47,9 +53,12 @@ def bericht(inst, systemd, *, beschreibung=programm.beschreibung, lauscher_pid=_
         laeuft = False
         if aktiv and dienst == "umgebung":
             laeuft, wie = _umgebung(inst, zustaende)
-        elif aktiv:
+            umgebung_laeuft = laeuft
+        elif aktiv and dienst == "server":
             laeuft = str(lauscher_pid(inst.port)) == werte.get("MainPID")
             wie = f"läuft auf 127.0.0.1:{inst.port}" if laeuft else "startet"
+        elif aktiv:
+            laeuft, wie = True, "läuft"
         else:
             wie = "startet neu" if werte.get("SubState") == "auto-restart" else "gestoppt"
         if not laeuft:
@@ -60,6 +69,10 @@ def bericht(inst, systemd, *, beschreibung=programm.beschreibung, lauscher_pid=_
                 wie += f". Letzte Zeilen im Journal:{_eingerueckt(letzte)}"
         zeilen.append(f"  {unit:<28} {wie}")
     zeilen.append(_mistral(inst))
+    # Fehlen Tabellen Spalten, bricht jeder Lauf ab, obwohl beide Dienste laufen. Nur lesend, wartet auf nichts
+    if umgebung_laeuft and (steht_an := pruefe(inst, inst.programm(inst.aktuell), False)):
+        zeilen.append(steht_an)
+        alles = False
     return "\n".join(zeilen), 0 if alles else 1
 
 
@@ -69,6 +82,7 @@ def _mistral(inst):
     except (OSError, KeyError, TypeError, ValueError):
         variable = "MISTRAL_API_KEY"
     datei = server_dienst.mistral_datei(inst)
-    if server_dienst.mistral_variablen(inst).get(variable):  # nur die Datei, die Shell sieht der Dienst nicht
+    schluessel, warum = server_dienst.mistral_schluessel(inst, variable)  # nur die Datei, wie der Dienst
+    if schluessel:
         return f"Schlüssel für Mistral: vorhanden ({datei})"
-    return f"Schlüssel für Mistral: fehlt ({variable} in {datei}). Neue Fotos werden nicht gelesen."
+    return f"Schlüssel für Mistral: fehlt ({datei}: {warum}). Neue Fotos werden nicht gelesen."

@@ -30,20 +30,39 @@ def test_keine_zugangsdaten_in_den_dienstdateien(inst, tmp_path):
             assert wort not in text
 
 
+def _abschnitte(text):
+    """systemd übergeht eine Zeile im falschen Abschnitt nur mit einem Hinweis: Der Abschnitt zählt."""
+    abschnitte, name = {}, None
+    for zeile in text.splitlines():
+        if zeile.startswith("["):
+            name = zeile.strip("[]")
+            abschnitte[name] = []
+        elif name and zeile:
+            abschnitte[name].append(zeile)
+    return abschnitte
+
+
 def test_reihenfolge_und_gemeinsamer_neustart(inst, tmp_path):
     _, umgebung, server = _texte(inst, tmp_path)
     for zeile in ("PartOf=", "Wants=", "After="):
-        assert f"{zeile}{inst.unit('umgebung')}" in server.splitlines()
-    assert "WantedBy=default.target" in umgebung and "WantedBy=default.target" in server
+        assert f"{zeile}{inst.unit('umgebung')}" in _abschnitte(server)["Unit"]
+    for text in (umgebung, server):
+        assert _abschnitte(text)["Install"] == ["WantedBy=default.target"]
+
+
+def test_nach_jedem_ende_der_umgebung_wird_aufgeraeumt(inst, tmp_path):
+    programm, umgebung, _ = _texte(inst, tmp_path)
+    erwartet = f'ExecStopPost="{programm}/betrieb/.venv/bin/kolophon-betrieb" dienst umgebung-ende --ziel "{inst.ziel}"'
+    assert erwartet in _abschnitte(umgebung)["Service"]
 
 
 def test_neustart_mit_wachsendem_abstand(inst, tmp_path):
     _, *texte = _texte(inst, tmp_path)
     for text in texte:
-        zeilen = text.splitlines()
-        assert "Restart=always" in zeilen and "StartLimitIntervalSec=0" in zeilen
-        assert any(z.startswith("RestartSteps=") for z in zeilen)
-        assert any(z.startswith("RestartMaxDelaySec=") for z in zeilen)
+        abschnitte = _abschnitte(text)
+        assert "StartLimitIntervalSec=0" in abschnitte["Unit"]
+        for zeile in ("Restart=always", "RestartSec=10", "RestartSteps=6", "RestartMaxDelaySec=600"):
+            assert zeile in abschnitte["Service"]
 
 
 def test_beenden_laesst_dem_server_zeit_fuer_bezahltes(inst, tmp_path):

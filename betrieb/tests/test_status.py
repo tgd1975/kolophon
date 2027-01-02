@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 from kolophon_lokal.dienste import Zustand
 
-from kolophon_betrieb import orte, status, zustand
+from kolophon_betrieb import orte, status, units, zustand
 
 
 @pytest.fixture
@@ -17,11 +17,15 @@ def lage(inst, quelle, tmp_path):
     return inst
 
 
-def _bericht(inst, systemd, server_pid=None, spark_laeuft=True):
+def _bericht(inst, systemd, server_pid=None, spark_laeuft=True, steht_an=None, gefragt=None):
     def zustaende(e):
         return [Zustand("postgres", True, 1), Zustand("spark", spark_laeuft, 2)]
 
-    return status.bericht(inst, systemd, zustaende=zustaende, beschreibung=lambda i, c: f"{c[:7]} vom Testtag",
+    def pruefe(inst, ordner, wechsel=True):
+        (gefragt if gefragt is not None else []).append((ordner.name, wechsel))
+        return steht_an
+
+    return status.bericht(inst, systemd, zustaende=zustaende, pruefe=pruefe, beschreibung=lambda i, c: f"{c[:7]} vom Testtag",
                           lauscher_pid=lambda port: server_pid, journal=lambda unit: "letzte Zeile im Journal")
 
 
@@ -63,3 +67,32 @@ def test_fehlender_mistral_schluessel(lage, systemd, monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "nur-in-dieser-shell")  # der Dienst sieht sie nicht
     text, _ = _bericht(lage, systemd)
     assert "mistral.env" in text and "fehlt" in text
+
+
+def test_fehlende_spalten_machen_aus_laeuft_kein_gut(lage, systemd, systemctl):
+    _laufend(lage, systemctl)
+    gefragt = []
+    text, rc = _bericht(lage, systemd, server_pid=42, steht_an="Den Tabellen fehlen Spalten: verkauf.gruppe",
+                        gefragt=gefragt)
+    assert rc == 1 and "verkauf.gruppe" in text
+    assert gefragt == [(lage.aktuell, False)]
+
+
+def test_ohne_umgebung_wird_nicht_nach_den_tabellen_gefragt(lage, systemd):
+    gefragt = []
+    _bericht(lage, systemd, gefragt=gefragt)
+    assert gefragt == []
+
+
+def test_unlesbare_mistral_datei_nennt_den_grund_nicht_den_inhalt(lage, systemd, tmp_path):
+    (tmp_path / "konfig" / "mistral.env").write_bytes("MISTRAL_API_KEY=wert-der-nie-erscheint".encode("utf-16"))
+    text, _ = _bericht(lage, systemd)
+    assert "UTF-8" in text and "wert-der-nie-erscheint" not in text
+
+
+def test_ein_weiterer_dienst_ist_nicht_der_server_am_port(lage, systemd, systemctl, monkeypatch):
+    monkeypatch.setattr(units, "DIENSTE", (*units.DIENSTE, "ordner"))
+    _laufend(lage, systemctl)
+    systemctl.aktiv.add(lage.unit("ordner"))
+    text, rc = _bericht(lage, systemd, server_pid=42)
+    assert rc == 0 and f"{lage.unit('ordner')}" in text
