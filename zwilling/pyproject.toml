@@ -21,7 +21,7 @@ kolophon-pipeline = { path = "../pipeline", editable = true }
 kolophon-lokal = { path = "../lokal", editable = true }
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = ["jsonschema>=4.23", "pytest>=8,<10"]
 # Lokal der Weg zu Spark, wie in pipeline/
 spark = ["pyspark-client==4.1.0"]
 

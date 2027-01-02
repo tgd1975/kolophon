@@ -20,6 +20,8 @@ _FOLGE = ("gesehen", "aufgenommen", "eingabe", "standort", "status", "gefragt", 
 _AUFGABEN = ("buchruecken_finden", "ruecken_lesen", "seite_lesen", "ausgabe_waehlen", "buch_einordnen")
 _FASSUNG = ("titel", "autor", "verlag", "sprache", "ausgabe", "erkennung", "bestaetigt", "vorgemerkt",
             "standort", "ruecken_bild")
+# Tiefer verschachtelt antwortet kein Schema; so etwas bleibt Text, sonst scheitert jede Ausgabe daran
+_TIEFE = 20
 _AUSGABE = ("titel", "autoren", "verlag", "auflage", "erscheinungsjahr", "isbn", "quelle")
 ORT = ("raum", "kasten", "boden", "reihe", "position")
 # Felder einer Korrektur, die eine Fassung anders nennt
@@ -63,12 +65,19 @@ def gewendete_eingabe(sha256: str) -> str:
     return hashlib.sha256(f"{sha256}gewendet".encode()).hexdigest()
 
 
+def _flach(wert, tiefe: int = _TIEFE) -> bool:
+    if not isinstance(wert, dict | list):
+        return True
+    return tiefe > 0 and all(_flach(w, tiefe - 1) for w in (wert.values() if isinstance(wert, dict) else wert))
+
+
 def antwort(rohantwort: str | None):
     """Als JSON, wenn es eines ist, sonst wie es dasteht."""
     try:
-        return json.loads(rohantwort) if rohantwort else None
-    except ValueError:
+        wert = json.loads(rohantwort) if rohantwort else None
+    except (ValueError, RecursionError):
         return rohantwort
+    return wert if _flach(wert) else rohantwort
 
 
 def _nach(zeilen: Iterable[dict], *spalten: str) -> dict:
@@ -107,11 +116,11 @@ class Sammlung:
         self.fotos = _nach(zeilen["fotos"], "bild")
         self.funde = _nach(zeilen["buchruecken"], "buchruecken")
         self.aufnahmen = _nach(zeilen["aufnahmen"], "aufnahme")
+        self.eigene_aufnahmen = _gruppen(zeilen["aufnahmen"], "exemplar")
         self.seiten = _gruppen(zeilen["buchseiten"], "aufnahme")
         self.ereignisse = _nach(zeilen["ereignisse"], "ereignis")
         self.katalogantworten = _nach(zeilen["katalogantworten"], "katalogantwort")
         self.antworten = _gruppen(zeilen["ki_antworten"], "aufgabe", "eingabe")
-        self.antwort = _nach(zeilen["ki_antworten"], "ki_antwort")
         self.aufrufe = _nach(zeilen["ki_aufrufe"], "ki_antwort")
         self.fragen = _gruppen(zeilen["ki_eingaben"], "aufgabe", "eingabe")
         self.prompts = _nach(zeilen["ki_prompts"], "prompt_sha256")
@@ -128,6 +137,11 @@ class Sammlung:
         for z in sorted(zeilen["spuren"], key=lambda z: z["beleg"]):
             self.spuren.setdefault(z["exemplar"], {}).setdefault(z["art"], []).append(z["beleg"])
 
+    def heutiges(self, exemplar: str) -> dict | None:
+        """Die Zeile, solange es das Buch gibt: In `exemplare` bleibt sie auch danach stehen."""
+        fassungen = self.fassungen.get(exemplar)
+        return None if fassungen and fassungen[-1]["geloescht"] else self.exemplare.get(exemplar)
+
     def kennungen(self) -> list[str]:
         """Auch Bücher, die es nicht mehr gibt, etwa nach dem Zusammenlegen zweier Funde."""
         return sorted({*self.exemplare, *self.fassungen, *self.spuren})
@@ -141,7 +155,7 @@ class Sammlung:
     def buchaufnahmen_von(self, exemplar: str) -> list[str]:
         eigene = (self.exemplare.get(exemplar) or {}).get("aufnahme")
         alle = {eigene, *self.spuren.get(exemplar, {}).get("aufnahme", ())}
-        alle |= {n for n, a in self.aufnahmen.items() if a["exemplar"] == exemplar}
+        alle |= {a["aufnahme"] for a in self.eigene_aufnahmen.get(exemplar, ())}
         return sorted(a for a in alle if a in self.aufnahmen and self.aufnahmen[a]["art"] == "buch")
 
     def textfragen_von(self, exemplar: str) -> list[tuple[str, str]]:
@@ -239,20 +253,28 @@ def _davor(s: Sammlung, exemplar: str, x: Mapping) -> dict:
     if x["art"] == "standort_geaendert":
         zeilen = [z for z in s.orte.get(exemplar, ()) if z["gueltig_von"] < wann]
         return {"vorher": _ort(max(zeilen, key=lambda z: z["gueltig_von"]))} if zeilen else {}
-    if x["art"] not in ("angabe_korrigiert", "ausgabe_bestaetigt"):
+    if x["art"] not in ("angabe_korrigiert", "ausgabe_bestaetigt", "freigegeben"):
         return {}
     feld = daten.get("feld", "ausgabe")
-    fruehere = [z for z in s.korrekturen.get(exemplar, ()) if z["feld"] == feld and z["zeitpunkt"] < wann]
-    if fruehere and feld != "ausgabe":
-        wert = max(fruehere, key=lambda z: z["zeitpunkt"])["wert"]
-        return {"vorher": None if wert is None else json.loads(wert)}
+    fruehere = [z for z in s.korrekturen.get(exemplar, ()) if z["zeitpunkt"] < wann]
+    # Eine bestätigte Ausgabe setzt alle Angaben, auch früher berichtigte
+    dazu = [z for z in fruehere if z["feld"] in (feld, "ausgabe")]
+    if dazu and feld != "ausgabe":
+        z = max(dazu, key=lambda z: (z["zeitpunkt"], z["ereignis"]))
+        wert = None if z["wert"] is None else json.loads(z["wert"])
+        if z["feld"] == feld:
+            return {"vorher": wert}
+        ausgabe = s.ausgaben.get(wert) or {}
+        return {"vorher": ausgabe[feld]} if feld in ausgabe else {}
     # Die Zeit einer Rückmeldung ist die ihres jüngsten Belegs: Liegt sie davor, kannte sie die Eingabe nicht
     fassungen = [z for z in s.fassungen.get(exemplar, ()) if z["daten"] and z["zeitpunkt"] < wann]
     if not fassungen:
         return {}
     alt = json.loads(fassungen[-1]["daten"])
     if feld == "ausgabe":
-        return {"vorher": _kurz(alt["ausgabe"])}
+        # Was seit dieser Fassung berichtigt wurde, steht noch in keiner
+        neuer = any(z["zeitpunkt"] > fassungen[-1]["zeitpunkt"] for z in fruehere)
+        return {} if neuer else {"vorher": _kurz(alt["ausgabe"])}
     name = _ANDERS_GENANNT.get(feld, feld)
     if name in alt:
         return {"vorher": alt[name]}
@@ -267,10 +289,14 @@ def _eingaben(s: Sammlung, exemplar: str) -> Iterator[Eintrag]:
         daten = json.loads(x["daten"])
         if x["art"] == "ausgabe_bestaetigt":
             daten["angaben"] = _kurz(s.ausgaben.get(daten["ausgabe"]))
+        elif x["art"] == "freigegeben":
+            eigene = next((z.get("ausgabe") for z in daten["exemplare"] if z["exemplar"] == exemplar), None)
+            daten["angaben"] = _kurz(s.ausgaben.get(eigene))
+        davor = {} if x["art"] == "freigegeben" and not daten["angaben"] else _davor(s, exemplar, x)
         gilt_fuer = {z["exemplar"] for z in s.korrigiert.get(kennung, ())}
         yield Eintrag(x["zeitpunkt"], "eingabe", kennung, {
-            "was": x["art"], "geraet": x["geraet"], "empfangen": x["empfangen"], "daten": daten,
-            **_davor(s, exemplar, x)}, (), bool(gilt_fuer) and exemplar not in gilt_fuer)
+            "was": x["art"], "geraet": x["geraet"], "empfangen": x["empfangen"], "daten": daten, **davor,
+        }, (), bool(gilt_fuer) and exemplar not in gilt_fuer)
 
 
 def _orte_und_status(s: Sammlung, exemplar: str) -> Iterator[Eintrag]:
@@ -293,14 +319,29 @@ def _fassung(daten: Mapping) -> dict:
             else daten.get(n) for n in _FASSUNG}
 
 
-def _fassungen(s: Sammlung, exemplar: str, antwortzeiten: list[datetime]) -> Iterator[_Entstehung]:
+def _platz_ohne_lauf(zeitpunkt: datetime, antwortzeiten: list[datetime], marken: list[datetime]) -> datetime:
+    """Wann diese Fassung entstand, weiß niemand. Sicher ist nur: nicht vor den Antworten, auf denen sie beruht.
+
+    Ihr Zeitpunkt ist der des jüngsten Belegs, etwa des Fotos. Gefragt wurde danach, aber vor der
+    nächsten Marke.
+    """
+    ende = next((m for m in marken if m > zeitpunkt), None)
+    davor = [t for t in antwortzeiten if ende is None or t < ende] or [min(antwortzeiten, default=zeitpunkt)]
+    return max(zeitpunkt, *davor)
+
+
+def _fassungen(s: Sammlung, exemplar: str, antwortzeiten: list[datetime],
+               eingabezeiten: list[datetime]) -> Iterator[_Entstehung]:
     """Was das System wann für dieses Buch hielt, jeweils nur, was sich geändert hat."""
     alt = dict.fromkeys(_FASSUNG)
+    marken = sorted({*eingabezeiten, *(z["zeitpunkt"] for z in s.fassungen.get(exemplar, ())),
+                     *(x["beginn"] for x in s.laeufe[:1])})
     for z in s.fassungen.get(exemplar, ()):
         neu = _fassung(json.loads(z["daten"])) if z["daten"] else dict.fromkeys(_FASSUNG)
         lauf = s.lauf_der_rueckmeldung(z["nummer"])
-        platz = None
-        if lauf:
+        if lauf is None:
+            platz = _platz_ohne_lauf(z["zeitpunkt"], antwortzeiten, marken)
+        else:
             spaeter = next((x["beginn"] for x in s.laeufe if x["beginn"] > lauf["beginn"]), None)
             im_lauf = [t for t in antwortzeiten if t >= lauf["beginn"] and (spaeter is None or t < spaeter)]
             platz = max([lauf["beginn"], z["zeitpunkt"], *im_lauf])
@@ -312,8 +353,9 @@ def _fassungen(s: Sammlung, exemplar: str, antwortzeiten: list[datetime]) -> Ite
 
 
 def _jetzt(s: Sammlung, exemplar: str) -> dict:
-    e = s.exemplare.get(exemplar)
-    letzte = next((json.loads(z["daten"]) for z in reversed(s.fassungen.get(exemplar, ())) if z["daten"]), {})
+    fassungen = s.fassungen.get(exemplar, ())
+    e = s.heutiges(exemplar)
+    letzte = next((json.loads(z["daten"]) for z in reversed(fassungen) if z["daten"]), {})
     ausgabe = s.ausgaben.get(e["ausgabe"]) if e else letzte.get("ausgabe")
     orte = [z for z in s.orte.get(exemplar, ()) if z["gueltig_bis"] is None]
     return {
@@ -325,6 +367,8 @@ def _jetzt(s: Sammlung, exemplar: str) -> dict:
 
 
 def _kennzahlen(s: Sammlung, exemplar: str, eintraege: list[Eintrag]) -> dict:
+    # Was inzwischen zu einem anderen Buch gehört, zählt dort
+    eintraege = [e for e in eintraege if not e.frueher]
     gefragt = [e for e in eintraege if e.art == "gefragt"]
     eingaben = [e.daten["was"] for e in eintraege if e.art == "eingabe"]
     return {
@@ -340,8 +384,10 @@ def lebenslauf(s: Sammlung, exemplar: str) -> Lebenslauf:
     eintraege = [
         *_gesehen(s, exemplar), *_aufgenommen(s, exemplar), *_gefragt(s, exemplar),
         *_nachgeschlagen(s, exemplar), *_eingaben(s, exemplar), *_orte_und_status(s, exemplar)]
-    zeiten = [e.zeitpunkt for e in eintraege if e.art in ("gefragt", "nachgeschlagen")]
-    alle = sorted([*map(_Entstehung, eintraege), *_fassungen(s, exemplar, zeiten)], key=_Entstehung.schluessel)
+    antworten = [e.zeitpunkt for e in eintraege if e.art in ("gefragt", "nachgeschlagen")]
+    eingaben = [e.zeitpunkt for e in eintraege if e.art == "eingabe"]
+    alle = sorted([*map(_Entstehung, eintraege), *_fassungen(s, exemplar, antworten, eingaben)],
+                  key=_Entstehung.schluessel)
     geordnet = [x.eintrag for x in alle]
     sha = (s.exemplare.get(exemplar) or {}).get("ruecken_sha256")
     return Lebenslauf(exemplar, _jetzt(s, exemplar), tuple(geordnet), _kennzahlen(s, exemplar, geordnet),

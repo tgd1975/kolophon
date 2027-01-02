@@ -2,13 +2,15 @@
 import argparse
 import sys
 import tomllib
+import traceback
 from pathlib import Path
 
+from kolophon_core.lebenslauf import GEBRAUCHT
 from kolophon_pipeline import konfiguration
 from kolophon_pipeline.ablage import schema_name
 
 from . import ansehen, trainingsdaten, zugang
-from .ordner import Abgelehnt, pruefe
+from .ordner import Abgelehnt, pruefe, reste
 
 
 def _argumente(argumente):
@@ -16,6 +18,8 @@ def _argumente(argumente):
     gemeinsam.add_argument("--sammlung", required=True)
     gemeinsam.add_argument("--wurzel", type=Path, help="Wurzel der Bilder statt KOLOPHON_BILDER")
     gemeinsam.add_argument("--ziel", type=Path, help="Zielordner statt des üblichen neben den Bildern")
+    gemeinsam.add_argument("--stapel", action="store_true",
+                           help="bei einem unerwarteten Fehler die ganze Meldung; sie kann den Bestand zeigen")
     parser = argparse.ArgumentParser(prog="kolophon-zwilling", description="Digitaler Zwilling der Bücher")
     befehle = parser.add_subparsers(dest="befehl", required=True)
     befehle.add_parser("ansehen", parents=[gemeinsam], help="je Buch eine Seite mit seiner ganzen Geschichte")
@@ -34,17 +38,28 @@ def _anteil(config: Path) -> float:
 def _los(args, anschluss) -> None:
     lager = zugang.ablage(anschluss, args.sammlung)
     vorgabe = {"ansehen": "zwillinge", "trainingsdaten": "trainingsdaten"}[args.befehl]
-    ziel = (args.ziel or lager.wurzel.parent / vorgabe / schema_name(args.sammlung)).absolute()
-    pruefe(ziel, lager.wurzel)
+    ziel = (args.ziel or lager.wurzel.parent / vorgabe / schema_name(args.sammlung))
+    inhalt = f"{args.befehl} {args.sammlung}\n"
+    ziel = pruefe(ziel, lager.wurzel, inhalt)
+    for rest in reste(ziel):
+        print(f"Von einem abgebrochenen Aufruf, wenn gerade keiner läuft: {rest} – kann weg.")
     print("Tabellen lesen …", flush=True)
-    zeilen = zugang.zeilen(anschluss.speicher(), args.sammlung)
+    gebraucht = {"ansehen": GEBRAUCHT, "trainingsdaten": trainingsdaten.GEBRAUCHT}[args.befehl]
+    zeilen = zugang.zeilen(anschluss.speicher(), args.sammlung, gebraucht)
     print("Dateien schreiben …", flush=True)
     if args.befehl == "ansehen":
-        anzahl = ansehen.schreibe(zeilen, args.sammlung, lager.ordner(args.sammlung), ziel)
+        anzahl = ansehen.schreibe(zeilen, args.sammlung, lager.ordner(args.sammlung), ziel, inhalt)
         print(f"{anzahl} {'Buch' if anzahl == 1 else 'Bücher'}. Öffnen: {(ziel / 'index.html').as_uri()}")
         return
     konfig = konfiguration.laden(anschluss.config, anschluss.prompts)
-    zahlen = trainingsdaten.schreibe(zeilen, args.sammlung, lager, konfig, _anteil(anschluss.config), ziel)
+    anteil = _anteil(anschluss.config)
+    boeden = trainingsdaten.zurueckgehalten(lager.wurzel, lager.ordner(args.sammlung).name)
+    if boeden is None:
+        print("Keine Aufteilung des Pilots gefunden: Kein Boden ist für die Prüfung zurückgehalten.")
+    else:
+        da = boeden & {trainingsdaten.boden(z) for z in zeilen["standorte"]}
+        print(f"Böden, die der Pilot zurückhält: {len(boeden)}, davon in den Standorten: {len(da)}")
+    zahlen = trainingsdaten.schreibe(zeilen, args.sammlung, lager, konfig, anteil, boeden or set(), ziel, inhalt)
     for (aufgabe, teil, herkunft), anzahl in sorted(zahlen.items()):
         print(f"{aufgabe}, {teil}, {herkunft}: {anzahl}")
     print(f"{sum(zahlen.values())} Beispiele in {ziel}")
@@ -64,9 +79,14 @@ def main(argumente=None, *, anschluss=None) -> int:
         print(fehler, file=sys.stderr)
         return 2
     except Exception as fehler:
-        if type(fehler).__module__.split(".")[0] not in ("pyspark", "grpc"):
+        if args.stapel:
             raise
-        # Ohne die Meldung der Datenbank: Sie kann Titel aus dem Bestand enthalten
+        # Ohne die Meldung selbst: Sie kann Titel aus dem Bestand enthalten
+        if type(fehler).__module__.split(".")[0] not in ("pyspark", "grpc"):
+            wo = traceback.extract_tb(fehler.__traceback__)[-1]
+            print(f"Unerwarteter Fehler: {type(fehler).__name__} in {Path(wo.filename).name}, Zeile {wo.lineno}. "
+                  "Mit --stapel steht die ganze Meldung da; sie kann den Bestand zeigen.", file=sys.stderr)
+            return 1
         print(f"Die Datenbank meldet einen Fehler ({type(fehler).__name__}). Fehlen die Tabellen des digitalen "
               "Zwillings, zuerst die Pipeline mit diesem Stand einmal laufen lassen.", file=sys.stderr)
         return 2

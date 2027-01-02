@@ -23,7 +23,8 @@ uv run --project zwilling kolophon-zwilling ansehen --sammlung <kennung> 2>&1 | 
 ```
 
 Der Befehl nennt am Ende die Adresse der Übersicht für den Browser. Dort lässt sich nach Titel, Autor, ISBN, Platz und
-Status suchen; je Buch gibt es eine Seite und dieselbe Geschichte als JSON.
+Status suchen; je Buch gibt es eine Seite und dieselbe Geschichte als JSON. Bei jeder Frage an
+die KI ist der Prompt verlinkt, den sie damals bekam.
 
 | Farbe am Rand | Eintrag |
 | --- | --- |
@@ -32,9 +33,10 @@ Status suchen; je Buch gibt es eine Seite und dieselbe Geschichte als JSON.
 | rot | ein unbrauchbarer Versuch der KI |
 | gestrichelt | ein Beleg, der inzwischen zu einem anderen Buch gehört |
 
+- **Zahlen:** Was inzwischen zu einem anderen Buch gehört, zählt nur dort.
 - **Kosten** sind die der Fragen zu diesem Buch. Das Finden der Rücken zählt nicht dazu: Es gilt für das ganze Foto.
 - **Ältere Einträge** sind lückenhaft. Was die KI vor dem Mitschreiben überlegte, ist nicht erhalten, und bei einem Stand
-  aus dieser Zeit steht nur, aus welcher Zeit sein jüngster Beleg war.
+  aus dieser Zeit steht nur, bis wann seine Belege reichen. Er steht nach den Fragen, auf denen er beruhen muss.
 
 ## Trainingsdaten
 
@@ -48,26 +50,34 @@ Schreibt je Aufgabe eine Datei (`ruecken_lesen.jsonl`, `seite_lesen.jsonl`, `aus
 | Feld | Bedeutung |
 | --- | --- |
 | `bild` oder `text` | die Frage, so wie die KI sie bekam |
-| `richtig` | die richtige Antwort in der Form der Aufgabe (`contracts/ki/`) |
-| `gelesen` | `true`: So hat die KI auch einmal geantwortet. `false`: `richtig` nennt nur das Werk, und vielleicht ist es auf dem Bild gar nicht zu lesen. Zum Lernen nur mit Prüfung von Hand, sonst lernt ein Modell zu raten |
-| `falsch` | was die KI sonst antwortete, auch Unbrauchbares |
-| `herkunft` | `mensch`, `scan` oder `katalog`: worauf `richtig` beruht. Beim Finden steht sie je Rahmen; leer heißt, dass niemand das Buch darin bestätigt hat |
+| `richtig` | nur, was geprüft ist: beim Lesen Titel und Autor, bei der Wahl der Platz in der Liste, beim Finden die Rahmen. Der Autor fehlt, wenn ihn niemand bestätigt hat |
+| `lesung` | beim Lesen und Wählen die ganze Antwort der KI, die `richtig` traf, in der Form der Aufgabe (`contracts/ki/`). Ihre übrigen Felder, etwa Verlag und Sprache, hat niemand geprüft. Leer: So hat die KI nie geantwortet, und vielleicht ist es auf dem Bild gar nicht zu lesen. Zum Lernen dann nur mit Prüfung von Hand, sonst lernt ein Modell zu raten |
+| `falsch` | was die KI sonst antwortete, auch Unbrauchbares. Weicht nur der Untertitel ab, ist das unklar: Die Antwort steht dann nirgends |
+| `herkunft` | `mensch`, `scan`, `freigabe` oder `katalog`, das Sicherste zuerst: worauf `richtig` beruht. Beim Finden eine Liste, je Rahmen in `richtig` ein Eintrag; leer heißt, dass niemand das Buch darin bestätigt hat |
 | `teil` | `lernen` oder `pruefen` |
 
-- **Was als richtig gilt:** ein Mensch hat Titel oder Ausgabe bestätigt, der Strichcode passt zur Ausgabe, oder Lesung und
-  Katalog nennen unabhängig voneinander denselben Titel und Autor. Bei `ausgabe_waehlen` zählen nur Mensch und Scan: Die
-  Ausgabe aus dem Katalog hat sonst die KI selbst gewählt.
+- **Was als richtig gilt:** ein Mensch hat Titel oder Ausgabe bestätigt, der Strichcode passt zur Ausgabe, oder der Katalog
+  kennt das gelesene Werk mit demselben Titel und Autor und die Erkennung gilt als sicher. Eine Freigabe zählt eigens:
+  Sie bestätigt einen ganzen Boden auf einmal, und vielleicht hat niemand jedes Buch einzeln angesehen.
+- **Wahl der Ausgabe:** Dafür zählen nur Mensch und Scan, sonst hat die Ausgabe die KI selbst gewählt. Fragte die
+  Pipeline nach einem falsch gelesenen Titel, gibt es dazu kein Beispiel.
 - **Aufteilung:** nach Werk, mit dem Anteil aus `config/zwilling.toml`, immer gleich. Beim Finden nach Kasten, weil ein Foto
-  viele Werke zeigt. Was auf einem zurückgehaltenen Boden des Pilots stand, ist immer im Prüfteil.
-- **Grenzen:** Rahmen stammen immer von der KI; übersehene Bücher stehen nirgends. Verschiedene Schreibweisen eines Werks,
+  viele Werke zeigt. Was auf einem zurückgehaltenen Boden des Pilots stand, ist immer im Prüfteil;
+  der Befehl sagt, wie viele Böden das sind.
+- **Grenzen:** Rahmen stammen immer von der KI, und zwar aus ihrer jüngsten Antwort zum Foto;
+  übersehene Bücher stehen nirgends. Verschiedene Schreibweisen eines Werks,
   etwa Original und Übersetzung, zählen als zwei Werke.
 - **Vor einem Training** die Bedingungen des Anbieters noch einmal lesen (Konzept, „Lernen aus den Zwillingen“).
 
 ## Wohin geschrieben wird
 
 Neben den Ordner der Bilder: `zwillinge/<sammlung>` und `trainingsdaten/<sammlung>`, mit `--ziel` anderswohin. Jeder
-Aufruf ersetzt seinen eigenen Ordner ganz. Liegt im Ziel etwas anderes, liegt es bei den Bildern oder dort, wo Git es
-sieht, bricht der Befehl ab.
+Aufruf ersetzt seinen eigenen Ordner ganz. Liegt im Ziel etwas anderes, auch die Ausgabe des anderen Befehls oder einer
+anderen Sammlung, liegt es bei den Bildern oder dort, wo Git es sieht, bricht der Befehl ab. Nach einem harten Abbruch
+kann daneben ein Ordner `.<sammlung>.…` liegen bleiben; der nächste Aufruf nennt ihn, löschen kann man ihn von Hand.
+
+Bei einem unerwarteten Fehler steht nur da, was für einer es war und wo. Mit `--stapel` kommt die ganze Meldung; sie
+kann Titel zeigen und gehört dann in kein Issue.
 
 Die Ordner zeigen den ganzen Bestand samt Räumen. Sie sind nur für den Besitzer lesbar, und weder sie noch die
 Trainingsdaten gehören ins Repository oder zu einem Dienst im Netz. In der Sicherung sind sie nicht: Sie lassen sich

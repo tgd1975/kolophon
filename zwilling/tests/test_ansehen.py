@@ -2,14 +2,15 @@
 import json
 import re
 import stat
+import subprocess
+from datetime import UTC, datetime
 
 import pytest
 
 from conftest import BOESE
-from kolophon_core.lebenslauf import GEBRAUCHT, Sammlung, lebenslauf
-from kolophon_zwilling import cli
+from kolophon_core.lebenslauf import GEBRAUCHT, Eintrag, Sammlung, antwort, lebenslauf
+from kolophon_zwilling import ansehen, cli, ordner, seite
 from kolophon_zwilling.ordner import MARKE
-
 
 
 def _zeilen(welt):
@@ -107,6 +108,8 @@ def test_seiten_sind_vollstaendig_privat_und_harmlos(erlebt, anschluss, tmp_path
     bilder = set(re.findall(r'<img[^>]* src="([^"]+)"', html))
     assert bilder and all((ziel / b).is_file() for b in bilder)
     assert "Datei fehlt" not in html
+    prompts = set(re.findall(r'href="(prompt-[0-9a-f]{64}\.txt)"', html))
+    assert prompts and all((ziel / p).read_text().strip() for p in prompts)
 
     daten = json.loads((ziel / f"{erlebt.buch}.json").read_text())
     assert daten["exemplar"] == erlebt.buch
@@ -133,7 +136,7 @@ def test_ein_zweiter_aufruf_ersetzt_das_eigene_und_nie_fremdes(erlebt, anschluss
     assert "schon anderes" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("ziel", [".", "probe", "probe/bilder", "probe/neu"])
+@pytest.mark.parametrize("ziel", [".", "probe", "probe/bilder", "probe/neu", "probe/../probe/neu", "../bilder/probe/neu"])
 def test_nie_in_den_ordner_der_bilder(erlebt, anschluss, ziel):
     vorher = erlebt.abzug()
     ort = erlebt.ablage.wurzel / ziel
@@ -152,3 +155,113 @@ def test_ziel_im_repository_wird_abgelehnt(erlebt, anschluss, capsys):
     ziel = WURZEL / "docs" / "zwillinge"
     assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(ziel)], anschluss=anschluss) == 2
     assert not ziel.exists() and "nicht ausgeschlossen" in capsys.readouterr().err
+
+
+def test_nie_ueber_einen_verweis_zu_den_bildern(erlebt, anschluss, tmp_path):
+    (tmp_path / "weg").symlink_to(erlebt.ablage.ordner(erlebt.sammlung))
+    for ziel in (tmp_path / "weg", tmp_path / "weg" / "neu", tmp_path / "x" / ".."):
+        assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(ziel)], anschluss=anschluss) == 2
+    assert not (erlebt.ablage.ordner(erlebt.sammlung) / "neu").exists()
+
+
+def test_git_sieht_auch_den_zwischenordner_nicht(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+    def status(neu):
+        ordner.schreibe(neu / "buch.html", "Titel")
+        offen = subprocess.run(["git", "-C", str(tmp_path), "status", "--porcelain", "-uall"],
+                               capture_output=True, text=True, check=True).stdout
+        assert offen == ""
+
+    for _ in range(2):
+        ordner.ersetze(tmp_path / "daten", "x\n", status)
+
+
+def test_nach_einem_fehler_steht_das_alte_noch_da(tmp_path, monkeypatch):
+    ziel = tmp_path / "aus"
+    ordner.ersetze(ziel, "x\n", lambda neu: ordner.schreibe(neu / "a", "alt"))
+
+    def scheitert(neu):
+        raise RuntimeError
+
+    with pytest.raises(RuntimeError):
+        ordner.ersetze(ziel, "x\n", scheitert)
+    # Was während des Schreibens dazukam, gehört jemand anderem, wenn die Marke fehlt
+    with pytest.raises(ordner.Abgelehnt):
+        ordner.ersetze(ziel, "x\n", lambda neu: (ziel / MARKE).unlink())
+    assert (ziel / "a").read_text() == "alt"
+    (ziel / MARKE).write_text("x\n")
+
+    echt = ordner.os.replace
+    monkeypatch.setattr(ordner.os, "replace", lambda von, nach: scheitert(von) if nach == ziel and ".alt." not in str(
+        von) else echt(von, nach))
+    with pytest.raises(RuntimeError):
+        ordner.ersetze(ziel, "x\n", lambda neu: None)
+    assert (ziel / "a").read_text() == "alt"
+    assert [p.name for p in tmp_path.iterdir()] == ["aus"]
+
+
+def test_ein_befehl_ersetzt_nicht_die_ausgabe_des_anderen(erlebt, anschluss, tmp_path):
+    ziel = ["--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")]
+    assert cli.main(["ansehen", *ziel], anschluss=anschluss) == 0
+    assert cli.main(["trainingsdaten", *ziel], anschluss=anschluss) == 2
+    assert (tmp_path / "aus" / "index.html").is_file()
+
+
+def test_reste_eines_abgebrochenen_aufrufs_werden_genannt(erlebt, anschluss, tmp_path, capsys):
+    (tmp_path / ".aus.abc").mkdir()
+    assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")], anschluss=anschluss) == 0
+    assert str(tmp_path / ".aus.abc") in capsys.readouterr().out and (tmp_path / ".aus.abc").is_dir()
+
+
+@pytest.mark.parametrize("roh", [
+    "[1]", "5", "0", "true", "null", '"Text"', '{"index": "2"}', '{"index": true}', '{"index": 1}', '{"index": null}',
+    '{"standort": "x", "ausgabe": [1], "bestaetigt": {"a": 1}}', "[" * 5000 + "]" * 5000, "kein JSON", "", None])
+def test_jede_antwort_laesst_sich_zeigen(roh):
+    daten = {"aufgabe": "ausgabe_waehlen", "modell": "m", "prompt_version": "1", "versuch": 1, "gueltig": False,
+             "antwort": antwort(roh), "gewendet": False, "text": None, "gedanken": None, "prompt_sha256": None,
+             "kosten_usd": None}
+    zeigt = seite._eintrag(Eintrag(datetime(2030, 3, 4, tzinfo=UTC), "gefragt", "b", daten), lambda d: None)
+    assert zeigt.startswith("<li") and ("Nummer 2 der Liste" in zeigt) == (roh == '{"index": 1}')
+
+
+def test_pfade_und_kennungen_aus_den_tabellen_werden_geprueft(erlebt, tmp_path):
+    (tmp_path / "geheim.jpg").write_bytes(b"x")
+    zeilen = _zeilen(erlebt)
+    for z in zeilen["fotos"]:
+        z["datei"] = str(tmp_path / "geheim.jpg")
+    bilder = erlebt.ablage.ordner(erlebt.sammlung)
+    ansehen.schreibe(zeilen, erlebt.sammlung, bilder, tmp_path / "aus", "x")
+    assert not any("geheim" in p.read_text() for p in (tmp_path / "aus").glob("*.html"))
+    zeilen["exemplare"][0]["exemplar"] = "../daneben"
+    with pytest.raises(ordner.Abgelehnt):
+        ansehen.schreibe(zeilen, erlebt.sammlung, bilder, tmp_path / "zwei", "x")
+
+
+def test_ein_unerwarteter_fehler_nennt_keinen_inhalt(erlebt, anschluss, tmp_path, monkeypatch, capsys):
+    def scheitert(*args):
+        raise KeyError("Geheimer Titel")
+
+    monkeypatch.setattr(ansehen, "schreibe", scheitert)
+    aufruf = ["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")]
+    assert cli.main(aufruf, anschluss=anschluss) == 1
+    fehler = capsys.readouterr().err
+    assert "KeyError in test_ansehen.py" in fehler and "Geheimer" not in fehler
+    with pytest.raises(KeyError):
+        cli.main([*aufruf, "--stapel"], anschluss=anschluss)
+
+
+def test_freigabe_und_unbekannte_zeit_in_worten():
+    zeit = datetime(2030, 3, 4, tzinfo=UTC)
+    ausgabe = {"autoren": ["Erfunden"], "titel": "B", "verlag": None, "auflage": None, "erscheinungsjahr": None,
+               "isbn": None, "quelle": "hand"}
+    def zeige(art, daten):
+        return seite._eintrag(Eintrag(zeit, art, "b", daten), lambda d: None)
+    frei = {"was": "freigegeben", "daten": {"kasten": "K07", "boden": None, "exemplare": [], "angaben": ausgabe}}
+    assert "<p>K07</p><p>Erfunden, B, von Hand</p><p>vorher: keine</p>" in zeige("eingabe", frei | {"vorher": None})
+    frei["daten"]["angaben"] = None
+    assert "nur gesehen" in zeige("eingabe", frei)
+    fassung = {"geloescht": False, "geaendert": {}, "programm": None}
+    assert "mit Belegen bis <time" in zeige("fassung", fassung | {"zeit_bekannt": False})
+    assert "mit Belegen bis" not in zeige("fassung", fassung | {"zeit_bekannt": True})
+    assert "zurückgehalten" in zeige("status", {"status": "zurueckgehalten"})

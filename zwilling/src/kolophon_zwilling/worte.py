@@ -10,8 +10,9 @@ AUFGABEN = {
 EINGABEN = {
     "ausgabe_bestaetigt": "Ausgabe bestätigt", "angabe_korrigiert": "Korrigiert", "isbn_gescannt": "ISBN gescannt",
     "freigegeben": "Freigegeben", "vorgemerkt": "Vorgemerkt", "entscheidung_besonders": "Entschieden",
-    "status_geaendert": "Status geändert", "standort_geaendert": "Umgestellt", "ankauf_gemeldet": "Antwort eines Ankäufers",
-    "paket_zugeordnet": "Paket zugeordnet", "doch_zwei_buecher": "Doch zwei Bücher",
+    "status_geaendert": "Status geändert", "standort_geaendert": "Umgestellt",
+    "ankauf_gemeldet": "Antwort eines Ankäufers", "paket_zugeordnet": "Paket zugeordnet",
+    "doch_zwei_buecher": "Doch zwei Bücher",
     "umstellung_geklaert": "Umstellung geklärt",
 }
 _ARTEN = {
@@ -26,13 +27,16 @@ BILDER = {
 FELDER = {
     "titel": "Titel", "autor": "Autor", "autoren": "Autoren", "verlag": "Verlag", "sprache": "Sprache",
     "ausgabe": "Ausgabe", "erkennung": "Erkennung", "bestaetigt": "bestätigt", "vorgemerkt": "vorgemerkt",
-    "standort": "Standort", "ruecken_bild": "Rückenbild", "uebersetzer": "Übersetzer", "illustratoren": "Illustratoren",
+    "standort": "Standort", "ruecken_bild": "Rückenbild",
+    "uebersetzer": "Übersetzer", "illustratoren": "Illustratoren",
     "originaltitel": "Originaltitel", "originalsprache": "Originalsprache", "reihe": "Reihe", "band": "Band",
     "auflage": "Auflage", "erscheinungsjahr": "Erscheinungsjahr", "druckjahr": "Druckjahr", "isbn": "ISBN",
     "zustand": "Zustand", "signiert": "signiert", "widmung": "Widmung", "schrift": "Schrift",
     "selbsteinschaetzung": "wie sicher", "isbn_text": "gedruckte ISBN", "gattung": "Gattung", "merkmale": "Merkmale",
     "begruendung": "Begründung",
 }
+_STATUS = {"zurueckgehalten": "zurückgehalten"}
+_QUELLE = {"hand": "von Hand", "lesung": "laut Lesung"}
 _ORT = {"raum": "", "kasten": "", "boden": "Boden ", "reihe": "Reihe ", "position": "Platz "}
 
 
@@ -40,11 +44,15 @@ def ort(wo: Mapping | None) -> str:
     return ", ".join(f"{_ORT[n]}{wo[n]}" for n in ORT if wo.get(n) is not None) if wo else "unbekannt"
 
 
+def status(s: str | None) -> str | None:
+    return _STATUS.get(s, s)
+
+
 def ausgabe(a: Mapping | None) -> str:
     if not a:
         return "keine"
     teile = ("; ".join(a["autoren"] or ()), a["titel"], a["verlag"], a["auflage"], a["erscheinungsjahr"],
-             a["isbn"] and f"ISBN {a['isbn']}", a["quelle"] and f"laut {a['quelle']}")
+             a["isbn"] and f"ISBN {a['isbn']}", a["quelle"] and _QUELLE.get(a["quelle"], f"laut {a['quelle']}"))
     return ", ".join(str(t) for t in teile if t) or "ohne Angaben"
 
 
@@ -66,11 +74,12 @@ def wert(feld: str, w) -> str:
 
 def _antwort(a) -> str:
     if not isinstance(a, dict):
-        return "keine Antwort" if not a else str(a)
-    if "index" in a:
+        return "keine Antwort" if a in (None, "") else str(a)
+    if "index" in a and (a["index"] is None or type(a["index"]) is int):
         wahl = "keine davon" if a["index"] is None else f"Nummer {a['index'] + 1} der Liste"
         return f"{wahl}. {a.get('begruendung') or ''}".strip()
-    teile = [f"{FELDER.get(n, n)}: {wert(n, w) if not isinstance(w, dict) else w}"
+    # Ohne Feldnamen: Was die KI unter „standort“ oder „ausgabe“ schreibt, ist keiner und keine
+    teile = [f"{FELDER.get(n, n)}: {wert('', w)}"
              for n, w in a.items() if w not in (None, [], "")]
     return ", ".join(teile) or "keine Angabe"
 
@@ -100,7 +109,10 @@ def _eingabe(d: Mapping) -> list[str]:
     if was == "standort_geaendert":
         return [ort(daten.get("standort")), *vorher("standort")]
     if was == "status_geaendert":
-        return [str(daten["status"]), *vorher("status")]
+        return [status(daten["status"]), *(["vorher: " + status(d["vorher"])] if "vorher" in d else [])]
+    if was == "freigegeben":
+        return [ort(daten), *([ausgabe(daten["angaben"]), *vorher("ausgabe")] if daten["angaben"]
+                              else ["nur gesehen, keine Ausgabe bestätigt"])]
     if was == "isbn_gescannt":
         return [daten["isbn"], *([ort(daten["standort"])] if daten.get("standort") else [])]
     # Andere Exemplare derselben Eingabe gehören nicht auf diese Seite
@@ -128,10 +140,11 @@ def zeilen(e: Eintrag) -> list[str]:
     if e.art == "standort":
         return [ort(d)]
     if e.art == "status":
-        return [d["status"]]
+        return [status(d["status"])]
     if e.art == "umgestellt":
         return [f"von {ort(d['von'])}", f"nach {ort(d['nach'])}", f"Rückenvergleich: {d['vergleich'] or 'keiner'}"]
     if d["geloescht"]:
         return []
-    return [f"{FELDER[n]}: {wert(n, x['neu'])}" + (f" (vorher: {wert(n, x['alt'])})" if x["alt"] not in (None, False) else "")
-            for n, x in d["geaendert"].items() if not (x["alt"] is None and x["neu"] is False)] or ["andere Angaben geändert"]
+    vorher = lambda n, alt: "" if alt in (None, False) else f" (vorher: {wert(n, alt)})"
+    return [f"{FELDER[n]}: {wert(n, x['neu'])}{vorher(n, x['alt'])}" for n, x in d["geaendert"].items()
+            if not (x["alt"] is None and x["neu"] is False)] or ["andere Angaben geändert"]

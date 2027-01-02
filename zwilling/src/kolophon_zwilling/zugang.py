@@ -1,6 +1,8 @@
 """Der Weg zu den Tabellen und Bildern einer Sammlung. Nur lesend."""
 import os
+import re
 import socket
+from collections.abc import Collection
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,6 +12,9 @@ from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, schema_name
 from kolophon_pipeline.tabellen import Tabellen
 
 from .ordner import Abgelehnt
+
+# So heißen Bilder laut contracts/. Anderes, etwa aus einer fremden Sicherung, wird nie geöffnet
+_BILD = re.compile(r"bilder/(klein/)?[0-9a-f]{64}\.(jpg|png|webp)")
 
 _UMGEBUNG = ('Zuerst die lokale Umgebung: kolophon-lokal start --umgebung echt, dann eval '
              '"$(uv run --project lokal kolophon-lokal status --umgebung echt --env)". '
@@ -39,10 +44,14 @@ class Zugang:
         return SparkSpeicher(SparkSession.builder.getOrCreate(), self._werte.katalog)
 
 
-def zeilen(speicher, sammlung: str) -> dict[str, list[dict]]:
-    """Alle Tabellen, die ein Lebenslauf braucht. Angelegt oder geändert wird nichts."""
+def ist_bild(datei: str) -> bool:
+    return _BILD.fullmatch(datei) is not None
+
+
+def zeilen(speicher, sammlung: str, gebraucht: Collection[str] = GEBRAUCHT) -> dict[str, list[dict]]:
+    """Jede Tabelle eines Lebenslaufs, gelesen nur die gebrauchten. Angelegt oder geändert wird nichts."""
     tabellen = Tabellen(speicher, schema_name(sammlung))
-    return {name: tabellen.lesen(name) for name in GEBRAUCHT}
+    return {name: tabellen.lesen(name) if name in gebraucht else [] for name in GEBRAUCHT}
 
 
 def ablage(zugang, sammlung: str) -> OrdnerAblage:

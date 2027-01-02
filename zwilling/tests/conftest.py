@@ -41,7 +41,7 @@ def erlebt(tmp_path_factory, kasten):
         z["daten"] for z in welt.zeilen("rueckmeldungen") if z["kennung"] == buch["exemplar"]))["titel"]
     for stunde, (art, daten) in enumerate((
             ("angabe_korrigiert", {"feld": "titel", "wert": f"Richtig {BOESE}"}),
-            ("standort_geaendert", {"standort": {"raum": "Diele", "kasten": "K07", "boden": "B2"}}),
+            ("standort_geaendert", {"standort": {"raum": "Keller", "kasten": "K07", "boden": "B2"}}),
             ("status_geaendert", {"status": "spenden"})), start=13):
         welt.uhr.weiter(hours=1)
         welt.ereignis(art, {"exemplar": buch["exemplar"], **daten}, zeit=f"2026-11-03T{stunde}:00:00Z")

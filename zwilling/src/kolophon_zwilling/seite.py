@@ -81,7 +81,8 @@ def _blatt(titel: str, rumpf: str, skript: str = "") -> str:
         '<!doctype html>\n<html lang="de-AT"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" '
-        f"content=\"default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'{erlaubt}\">"
+        f"content=\"default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; "
+        f"form-action 'none'{erlaubt}\">"
         f"<title>{escape(titel)}</title><style>{_STIL}</style></head><body>{rumpf}{skript}</body></html>\n")
 
 
@@ -111,6 +112,10 @@ def _mehr(name: str, text: str | None) -> str:
     return f"<details><summary>{escape(name)}</summary><pre>{escape(text[:_ZEICHEN])}{gekuerzt}</pre></details>"
 
 
+def promptdatei(sha256: str) -> str:
+    return f"prompt-{sha256}.txt"
+
+
 def _eintrag(e: Eintrag, adresse: Adresse) -> str:
     d, klassen = e.daten, ["eintrag", e.art]
     if e.art == "gefragt" and not d["gueltig"]:
@@ -119,18 +124,25 @@ def _eintrag(e: Eintrag, adresse: Adresse) -> str:
     if e.frueher:
         klassen.append("frueher")
         frueher = '<p class="leise">Gehört inzwischen zu einem anderen Buch.</p>'
+    wann = _wann(e.zeitpunkt)
+    if e.art == "fassung" and not d["zeit_bekannt"]:
+        wann = f'<span class="leise klein">mit Belegen bis {wann}</span>'
     zeilen = "".join(f"<p>{escape(z)}</p>" for z in worte.zeilen(e))
     mehr = ""
     if e.art == "gefragt":
+        wortlaut = d["antwort"]
+        if wortlaut is not None and not isinstance(wortlaut, str):
+            wortlaut = json.dumps(wortlaut, ensure_ascii=False, indent=1)
         mehr = (_mehr("Frage", d["text"]) + _mehr("Überlegung der KI", d["gedanken"])
-                + _mehr("Antwort im Wortlaut", json.dumps(d["antwort"], ensure_ascii=False, indent=1)
-                        if isinstance(d["antwort"], dict) else d["antwort"]))
+                + _mehr("Antwort im Wortlaut", wortlaut))
+        if d["prompt_sha256"]:
+            mehr += f'<p class="klein"><a href="{escape(promptdatei(d["prompt_sha256"]))}">Prompt im Wortlaut</a></p>'
     elif e.art == "nachgeschlagen":
         mehr = _mehr("Abfrage", d["anfrage"]) + _mehr("Antwort des Katalogs", d["rohantwort"])
     elif e.art == "fassung" and d["programm"]:
         mehr = f'<p class="leise klein">Programm {escape(d["programm"])}</p>'
     bilder = "".join(_bild(b, adresse) for b in e.bilder)
-    return (f'<li class="{" ".join(klassen)}"><h2>{escape(worte.titel(e))}</h2>{_wann(e.zeitpunkt)}{frueher}'
+    return (f'<li class="{" ".join(klassen)}"><h2>{escape(worte.titel(e))}</h2>{wann}{frueher}'
             f'{zeilen}{f"<div class=bilder>{bilder}</div>" if bilder else ""}{mehr}</li>')
 
 
@@ -154,7 +166,8 @@ def buch(l: Lebenslauf, adresse: Adresse) -> str:
     bild = l.bild and adresse(l.bild)
     ruecken = f'<img class="ruecken" alt="Buchrücken" src="{escape(bild)}">' if bild else ""
     stand = ", ".join(filter(None, (
-        _wo(l), l.jetzt["status"], "von Hand bestätigt" if l.jetzt["bestaetigt"] else l.jetzt["erkennung"])))
+        _wo(l), worte.status(l.jetzt["status"]),
+        "von Hand bestätigt" if l.jetzt["bestaetigt"] else l.jetzt["erkennung"])))
     eintraege = "".join(_eintrag(e, adresse) for e in l.eintraege)
     return _blatt(_name(l), (
         f'<p class="klein"><a href="index.html">Alle Bücher</a></p>{ruecken}<h1>{escape(_name(l))}</h1>'
@@ -168,7 +181,8 @@ def uebersicht(sammlung: str, alle: Iterable[Lebenslauf], adresse: Adresse) -> s
     for l in sorted(alle, key=lambda l: (not l.jetzt["vorhanden"], _name(l).casefold(), l.exemplar)):
         bild = l.bild and (adresse(l.bild.replace("bilder/", "bilder/klein/", 1)) or adresse(l.bild))
         isbn = (l.jetzt["ausgabe"] or {}).get("isbn")
-        suche = " ".join(filter(None, (_name(l), l.jetzt["autor"], isbn, _wo(l), l.jetzt["status"])))
+        status = worte.status(l.jetzt["status"])
+        suche = " ".join(filter(None, (_name(l), l.jetzt["autor"], isbn, _wo(l), status)))
         k = l.kennzahlen
         zeilen.append(
             f'<div class="buch" data-suche="{escape(suche)}"><div>'

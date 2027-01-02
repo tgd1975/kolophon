@@ -262,12 +262,12 @@ Ein zweiter Befehl macht aus den Zwillingen Beispiele mit Frage und richtiger An
 
 | Aufgabe | Beispiel | Richtig ist |
 | --- | --- | --- |
-| Rücken lesen | Ausschnitt | Titel und Autor laut Bestätigung, Scan oder eindeutigem Katalogtreffer |
+| Rücken lesen | Ausschnitt | Titel und Autor laut Bestätigung, Scan oder einem Katalogtreffer, der zur sicheren Lesung passt |
 | Seite lesen | Foto einer Buchseite | ebenso |
-| Ausgabe wählen | Gelesenes und Liste der Treffer | der Platz der bestätigten Ausgabe |
+| Ausgabe wählen | Gelesenes und Liste der Treffer | der Platz der bestätigten Ausgabe, wenn das richtige Werk gesucht war |
 | Rücken finden | Regalfoto | die Rahmen; je Rahmen steht dabei, ob das Buch bestätigt ist |
 
-- **Herkunft zählt:** Jedes Beispiel nennt, worauf die richtige Antwort beruht: `mensch`, `scan` oder `katalog`. Was nur die KI behauptet, wird nie zur Wahrheit.
+- **Herkunft zählt:** Jedes Beispiel nennt, worauf die richtige Antwort beruht: `mensch`, `scan`, `freigabe` oder `katalog`. Die Freigabe eines ganzen Bodens steht für sich, weil dabei vielleicht niemand jedes Buch angesehen hat. Was nur die KI behauptet, wird nie zur Wahrheit: Ist nur der Titel berichtigt, bleibt der Autor offen.
 - **Fehler sind wertvoll:** Zu jedem Beispiel stehen die falschen Antworten dabei, auch die aus früheren Versuchen. Daraus lassen sich Vergleichspaare bilden und schwache Stellen je Sprache ablesen.
 - **Lernen und Prüfen getrennt:** Ein fester Teil ist nur zum Prüfen da. Geteilt wird nach Werk, damit dasselbe Buch nie auf beiden Seiten steht, beim Finden nach Kasten, weil ein Foto viele Werke zeigt. Die zurückgehaltenen Böden des Pilots gehören immer zum Prüfteil.
 - **Was am Rücken steht, geht vor:** Nennt der Katalog einen längeren Titel, gilt die Lesung als richtig, wenn sie denselben Titel meint. Sonst lernte das Modell, mehr zu „lesen“, als dasteht.

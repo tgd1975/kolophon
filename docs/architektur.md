@@ -30,6 +30,7 @@ flowchart TB
   betrieb -. "ruft nur Programme auf" .-> pipeline
   zwilling -- "liest Tabellen und Bilder" --> pipeline
   zwilling --> core
+  zwilling --> lokal
   core --> contracts
 ```
 
