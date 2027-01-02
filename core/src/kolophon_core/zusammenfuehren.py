@@ -102,11 +102,11 @@ def _anschnitte_anschliessen(gruppen: list[list[Fund]], schwellen: Schwellen) ->
     nur_anschnitte = sorted((g for g in gruppen if all(f.angeschnitten for f in g)),
                             key=lambda g: min(f.kennung for f in g))
     mitten = [_mitte(g) for g in ganze]  # Anschnitte verschieben sie nicht
-    nachbarn: dict[str, list[tuple[Fund, float, float]]] = {}
-    for gruppe, mitte in zip(ganze, mitten):
+    nachbarn: dict[str, list[tuple[Fund, tuple[float, float] | None]]] = {}
+    for gruppe in ganze:
         for f in gruppe:
             if not f.angeschnitten:
-                nachbarn.setdefault(f.foto, []).append((f, mitte.links, mitte.rechts))
+                nachbarn.setdefault(f.foto, []).append((f, _ohne_foto(gruppe, f.foto)))
 
     offen = []
     for gruppe in nur_anschnitte:
@@ -124,6 +124,15 @@ def _anschnitte_anschliessen(gruppen: list[list[Fund]], schwellen: Schwellen) ->
         else:
             offen.append(gruppe)
     return ganze + offen
+
+
+def _ohne_foto(gruppe: list[Fund], foto: str) -> tuple[float, float] | None:
+    """Wo der Rücken nach den anderen Fotos steht; None, wenn ihn keines davon ganz zeigt."""
+    andere = [f for f in gruppe if not f.angeschnitten and f.foto != foto]
+    if not andere:
+        return None
+    mitte = _mitte(andere)
+    return mitte.links, mitte.rechts
 
 
 def _deckung_neben(
