@@ -93,6 +93,11 @@ class _Klaerung(BaseModel):
     exemplar: str | None = None
 
 
+class _Isbn(BaseModel):
+    kennung: str
+    isbn: str
+
+
 class _Vergessen(BaseModel):
     kennung: str
 
@@ -180,6 +185,11 @@ def create_app(sitzung: Sitzung, betrieb: Kamerabetrieb, konfig, *, port: int, z
     @app.post("/api/klaeren")
     def klaeren(k: _Klaerung):
         sitzung.klaere(k.kennung, k.wahl, k.exemplar)
+        return {}
+
+    @app.post("/api/isbn")
+    def isbn(w: _Isbn):
+        betrieb.beantwortet(sitzung.waehle_isbn(w.kennung, w.isbn))
         return {}
 
     @app.post("/api/ausgabe")

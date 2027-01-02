@@ -3,12 +3,15 @@
 "use strict";
 
 const ABSTAND_MS = 250;
+const TASTE_PAUSE_MS = 800; // ein zweiter Druck gälte sonst schon der nächsten Frage
 const $ = (id) => document.getElementById(id);
 const gezeigt = new Map(); // je Bereich, was zuletzt gezeichnet wurde
 let letzteNummer = null;
 let phase = null;
 let ton = null;
 let meldungBis = 0;
+let tasteBis = 0;
+let tasten = null; // die Auswahl zwischen ISBN, für die gerade die Zifferntasten gelten
 
 function neu(art, eigenschaften, ...kinder) {
   const element = document.createElement(art);
@@ -199,6 +202,39 @@ function klaerKnopf(z, wahl, text) {
   return knopf;
 }
 
+function waehleIsbn(z, w) {
+  tonAn();
+  sende("/api/isbn", { kennung: z.kennung, isbn: w.isbn });
+}
+
+// Je ISBN ein Knopf; `mitTasten` zeigt die Ziffern dazu
+function isbnWahl(z, mitTasten) {
+  return z.wahl.map((w, i) => {
+    const knopf = neu("button", { type: "button", className: "isbn" },
+      mitTasten ? neu("kbd", {}, String(i + 1)) : null,
+      neu("span", {},
+        w.titel ? neu("strong", {}, w.titel) : null,
+        w.verlag || w.jahr ? neu("span", {}, [w.verlag, w.jahr].filter(Boolean).join(" · ")) : null,
+        neu("span", { className: w.titel ? "klein" : "" }, `ISBN ${w.isbn}`),
+        w.gescannt ? neu("span", { className: "gescannt" }, "schon gescannt") : null));
+    knopf.addEventListener("click", () => waehleIsbn(z, w));
+    return knopf;
+  });
+}
+
+const tastenText = (z) => {
+  const ziffern = z.wahl.map((_, i) => i + 1);
+  return `Antippen oder Taste ${ziffern.slice(0, -1).join(", ")} oder ${ziffern[ziffern.length - 1]}.`;
+};
+
+function auswahlFrage(z, mitTasten) {
+  return neu("div", { className: "frage" },
+    neu("h3", {}, "Mehrere ISBN – welche ist es?"),
+    neu("div", { className: "wahl-isbn" }, ...isbnWahl(z, mitTasten)),
+    mitTasten ? neu("p", { className: "klein" }, tastenText(z)) : null,
+    neu("p", { className: "knoepfe" }, klaerKnopf(z, "verwerfen", "Verwerfen")));
+}
+
 const GRUND = {
   mehrere: "Mehrere Bücher passen. Welches ist es?",
   zweites: "Schon gescannt, aber noch ein Buch passt. Gibt es ein zweites?",
@@ -226,16 +262,17 @@ function kastenName(k) {
 }
 
 function wahl(stand) {
+  tasten = null;
   const offen = stand.zweifel_offen;
   $("wahl-wartend").textContent = [
     stand.wartend ? wartenText(stand.wartend) : null,
-    offen ? `${offen} Zweifel ${offen === 1 ? "ist" : "sind"} offen` : null,
+    offen ? `${offen} ${offen === 1 ? "Frage ist" : "Fragen sind"} offen` : null,
   ].filter(Boolean).join(" · ");
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
       neu("span", {}, `${buecherText(k.buecher)}, ${k.ohne_scan} ohne Scan`),
-      k.zweifel ? neu("span", {}, `, ${k.zweifel} Zweifel offen`) : null,
+      k.zweifel ? neu("span", {}, `, ${k.zweifel} offene ${k.zweifel === 1 ? "Frage" : "Fragen"}`) : null,
       k.hefte ? neu("span", {}, `, ${hefteText(k.hefte)}`) : null);
     const [kasten, raum] = stand.gemerkter_kasten || [];
     if (kasten === k.kasten && raum === k.raum) knopf.className = "haupt";
@@ -276,16 +313,23 @@ function scannen(stand) {
       m.autor ? neu("p", {}, m.autor) : null,
       m.exemplar ? neu("p", {}, platz(m)) : null,
       m.katalog ? neu("p", {}, `Laut Katalog: ${m.katalog}`) : null,
-      neu("p", { className: m.heft ? "titel" : "klein" }, m.heft || `ISBN ${m.isbn}`));
+      m.heft || m.isbn ? neu("p", { className: m.heft ? "titel" : "klein" }, m.heft || `ISBN ${m.isbn}`) : null);
     return [neu("div", { className: "treffer" }, m.exemplar && m.bild ? ruecken(m) : null, text)];
   });
 
   const z = stand.zaehler;
   $("gescannt").textContent = z.gescannt;
   $("buecher").textContent = z.buecher;
-  $("zweifel-zahl").textContent = z.zweifel ? `${z.zweifel} Zweifel – am Schluss klären` : "";
-  zeichne("zweifel-liste", stand.zweifel.map((x) => [x.isbn, x.titel]), () =>
-    stand.zweifel.map((x) => neu("li", {}, x.titel ? `${x.isbn} · ${x.titel}` : x.isbn)));
+  tasten = stand.auswahl;
+  zeichne("auswahl", stand.auswahl, () => stand.auswahl ? [
+    neu("div", { className: "wahl-isbn" }, ...isbnWahl(stand.auswahl, true)),
+    neu("p", { className: "klein" }, `${tastenText(stand.auswahl)} Ohne Wahl bleibt die Frage für den Schluss.`),
+  ] : []);
+  $("zweifel-zahl").hidden = !z.zweifel;
+  $("zweifel-zahl").textContent =
+    `${z.zweifel} ${z.zweifel === 1 ? "offene Frage" : "offene Fragen"} – jetzt klären`;
+  const kurz = (x) => x.wahl ? x.wahl.map((w) => w.isbn).join(" oder ") : x.titel ? `${x.isbn} · ${x.titel}` : x.isbn;
+  zeichne("zweifel-liste", stand.zweifel.map(kurz), () => stand.zweifel.map((x) => neu("li", {}, kurz(x))));
   $("hefte-zahl").textContent = stand.hefte_offen ? `${hefteText(stand.hefte_offen)} – Liste am Schluss` : "";
   $("wartend").textContent = z.wartend ? wartenText(z.wartend) : "";
 }
@@ -294,10 +338,12 @@ function abschluss(stand) {
   const z = stand.zaehler;
   $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher} gescannt` +
     (z.wartend ? `, ${wartenText(z.wartend)}` : "");
-  $("zweifel-titel").textContent = `Zweifel (${stand.zweifel.length})`;
+  $("zweifel-titel").textContent = `Offene Fragen (${stand.zweifel.length})`;
+  tasten = stand.zweifel.find((x) => x.wahl) || null; // die oberste
   zeichne("zweifel", stand.zweifel, () => stand.zweifel.length
-    ? stand.zweifel.map((x) => frage(x, aufgeklappt))
-    : [neu("p", {}, "Keine Zweifel offen.")]);
+    ? stand.zweifel.map((x) => x.wahl
+      ? auswahlFrage(x, x.kennung === tasten.kennung) : frage(x, aufgeklappt))
+    : [neu("p", {}, "Keine Frage offen.")]);
   $("hefte-teil").hidden = !stand.hefte.length;
   $("hefte-titel").textContent = `Hefte ohne ISBN (${stand.hefte.length})`;
   zeichne("hefte", stand.hefte, () => stand.hefte.map((x) => heft(x, aufgeklappt)));
@@ -350,11 +396,21 @@ async function frageAb() {
 }
 
 for (const [id, pfad] of [["fertig", "/api/fertig"], ["weiter", "/api/weiter"], ["anderer", "/api/kaesten"],
-  ["neu-laden", "/api/kaesten"], ["spiegeln", "/api/spiegeln"], ["schaerfe", "/api/schaerfe"]]) {
+  ["neu-laden", "/api/kaesten"], ["spiegeln", "/api/spiegeln"], ["schaerfe", "/api/schaerfe"],
+  ["zweifel-zahl", "/api/fertig"]]) {
   $(id).addEventListener("click", () => {
     tonAn();
     sende(pfad);
   });
 }
 $("ton").addEventListener("click", tonAn);
+document.addEventListener("keydown", (e) => {
+  if (!tasten || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
+  if (e.target.closest?.("select, input, textarea") || Date.now() < tasteBis) return;
+  const w = tasten.wahl[Number(e.key) - 1];
+  if (!w) return;
+  e.preventDefault();
+  tasteBis = Date.now() + TASTE_PAUSE_MS;
+  waehleIsbn(tasten, w);
+});
 frageAb();
