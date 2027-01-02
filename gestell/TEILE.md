@@ -1,6 +1,6 @@
 # Die Druckteile
 
-Neun Teile, sieben verschiedene. Alle Bilder entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
+Neun Teile, sieben verschiedene. Die Zeichnungen entstehen aus den Druckdateien. Was wohin kommt, steht Schritt für Schritt in
 der [Anleitung](README.md#bauen).
 
 | Nr. | Teil | Stück | Platte | Größe in mm |
@@ -19,6 +19,10 @@ der [Anleitung](README.md#bauen).
 
 Zwischen Köcher (1) und Gegenstreifen (2) liegt die Kartonwand, sie ist hier weggelassen. Vier Schrauben M3 × 20 gehen von
 innen durch: in jedem Langloch zwei, eine je Gegenstreifen. Die Kamera (K) steht mit der Linse nach oben im Köcher.
+
+Eingebaut, von der offenen Seite des Köchers gesehen:
+
+![Foto: Köcher an der Kamerawand](../docs/bilder/scan-karton/koecher-eingebaut.webp)
 
 ### 1 – Köcher
 
@@ -59,6 +63,14 @@ Beilagscheibe, außen mit Mutter. C ist der Kondensator:
 Von außen:
 
 ![Lichthalter zusammengebaut, von außen](teile/halter-gesamt-aussen.svg)
+
+Im Karton, mit angestecktem USB-Kabel und dem Drehpoti links:
+
+![Foto: Lichthalter mit Leuchtleiste und Drehpoti an der Vorderwand, von innen](../docs/bilder/scan-karton/licht-eingebaut.webp)
+
+Dieselbe Wand von außen, das Drehpoti noch ohne seine beiden Scheiben:
+
+![Foto: zwei Gegenstreifen und die Achse des Drehpotis, von außen](../docs/bilder/scan-karton/gegenstreifen-poti.webp)
 
 ### 4 – Lichthalter
 

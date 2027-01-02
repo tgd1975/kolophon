@@ -1,12 +1,13 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["markdown"]
+# dependencies = ["markdown", "pillow"]
 # ///
 """Setzt README.md, TEILE.md und licht/LOETEN.md samt Bildern zu scan-karton.pdf zusammen. Braucht Google Chrome."""
 
 import re, subprocess, tempfile
 from pathlib import Path
 import markdown
+from PIL import Image
 
 d = Path(__file__).resolve().parent
 NETZ = "https://github.com/tgd1975/kolophon/blob/main/gestell/"
@@ -23,6 +24,7 @@ img { display: block; max-width: 100%; max-height: 105mm; margin: auto }
 #loeten-schaltplan, #loeten-schritt-für-schritt { break-before: page }
 .loeten h3 + p, .loeten h3 + p + p { break-inside: avoid } .loeten p:has(img) { break-after: avoid }
 .loeten img[src*="12-messen"] { max-height: 90mm } .karton { line-height: 1.32 }
+ section img.foto { width: auto; max-height: 66mm } section p:has(+ p > img.foto) { break-after: avoid } section p:has(> img.foto) { break-after: auto }
  .quer { page: quer; text-align: center } .quer img { max-height: 180mm; width: 100% }
 table { border-collapse: collapse; margin: 3mm 0 } th, td { border: 1px solid #bbb; padding: 1mm 2.5mm; text-align: left }
 tr { break-inside: avoid } th { background: #f0f0f0 } a { color: #1f5fa8; text-decoration: none }
@@ -30,7 +32,18 @@ pre { background: #f4f4f4; padding: 2mm; font-size: 7.5pt; white-space: pre-wrap
 """
 
 
-def seite(datei, kennung):
+def foto(pfad, ordner):
+    """Kleines JPEG auf Weiß: WebP legt Chrome unkomprimiert ins PDF, das wird zehnmal so groß."""
+    bild = Image.open(pfad).convert("RGBA")
+    bild.thumbnail((1000, 1000))
+    weiss = Image.new("RGB", bild.size, "white")
+    weiss.paste(bild, mask=bild.getchannel("A"))
+    ziel = ordner / f"{pfad.stem}.jpg"
+    weiss.save(ziel, quality=82)
+    return ziel
+
+
+def seite(datei, kennung, ordner):
     ort = (d / datei).parent
     anker = lambda s, _: re.sub(r"[^\w\- ]", "", s.lower()).replace(" ", "-")  # wie auf GitHub
     h = markdown.markdown(
@@ -50,7 +63,12 @@ def seite(datei, kennung):
         return f'href="{NETZ}{rel}"'
 
     h = re.sub(r'href="([^"]+)"', verweis, h)
-    h = re.sub(r'src="([^"]+)"', lambda m: f'src="{(ort / m[1]).resolve().as_uri()}"', h)
+
+    def bild(m):
+        pfad = (ort / m[1]).resolve()
+        return f'class="foto" src="{foto(pfad, ordner).as_uri()}"' if pfad.suffix == ".webp" else f'src="{pfad.as_uri()}"'
+
+    h = re.sub(r'src="([^"]+)"', bild, h)
     h = re.sub(r'(<h\d) id="', rf'\1 id="{kennung}-', h)
     h = re.sub(r"<p>[^<]*<a [^>]*scan-karton\.pdf[^<]*</a></p>", "", h)  # der Verweis auf dieses PDF selbst
     if z := re.search(r'<p>(<img [^>]*karton\.svg"[^>]*>)</p>', h):  # die große Zeichnung: eigene Seite quer, am Ende
@@ -62,7 +80,7 @@ def seite(datei, kennung):
 (d / "build").mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=d / "build") as t:  # steht in .gitignore, falls einmal etwas liegen bleibt
     quelle = Path(t) / "scan-karton.html"
-    inhalt = "".join(seite(*s) for s in TEILE.items())
+    inhalt = "".join(seite(*s, Path(t)) for s in TEILE.items())
     fehlt = set(re.findall(r'href="#([^"]+)"', inhalt)) - set(re.findall(r'id="([^"]+)"', inhalt))
     assert not fehlt, f"Verweise ohne Ziel: {fehlt}"
     quelle.write_text(
