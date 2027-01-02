@@ -1,0 +1,70 @@
+{
+  "eintraege": [
+    {
+      "nummer": 10,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000023",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000023",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 3
+        },
+        "erkennung": "unsicher",
+        "bestaetigt": false,
+        "autor": "Aurelia Fantasius",
+        "titel": "Die Gezeiten der Papierstadt",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "2222222222222222222222222222222222222222222222222222222222222222",
+        "gegenprobe": {
+          "autor": "Aurelia Fantasius",
+          "titel": "Die Gezeiten der Papageienstadt"
+        }
+      }
+    },
+    {
+      "nummer": 11,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000024",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000024",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 4
+        },
+        "erkennung": "unsicher",
+        "bestaetigt": false,
+        "autor": null,
+        "titel": "Das Register der Nebel",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "3333333333333333333333333333333333333333333333333333333333333333",
+        "gegenprobe": {
+          "autor": null,
+          "titel": null
+        }
+      }
+    }
+  ],
+  "naechste": 11,
+  "weitere": false
+}
