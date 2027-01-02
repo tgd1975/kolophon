@@ -107,6 +107,49 @@ def test_ohne_den_zweiten_schluessel_ist_sein_eintrag_fremd(zwei):
     assert nur_eine.ansicht()["fremd"] == 1 and nur_eine.rest()["fremd"] == 1
 
 
+def test_beim_beenden_senden_alle(zwei):
+    zwei.eins.weg = True
+    zwei.scanne(ISBN)
+    zwei.sammlungen.wechsle(1)
+    zwei.eins.weg = False
+    zwei.sammlungen.sende()
+    assert zwei.isbns(zwei.eins) == [ISBN]
+
+
+def test_eine_sammlung_mit_fehler_haelt_die_andere_nicht_auf(zwei, monkeypatch):
+    zwei.zwei.weg = True
+    zwei.sammlungen.wechsle(1)
+    zwei.scanne(ISBN)
+    zwei.zwei.weg = False
+
+    def kaputt():
+        raise ValueError("kaputt")
+
+    monkeypatch.setattr(zwei.sitzungen[0], "auffrischen", kaputt)
+    zwei.sammlungen.auffrischen()
+    assert zwei.isbns(zwei.zwei) == [ISBN]
+
+
+def test_das_fach_wird_je_sammlung_gemerkt(zwei):
+    zwei.scanne(ISBN)
+    zwei.sammlungen.wechsle(1)
+    assert zwei.sammlungen.ansicht()["gemerktes_fach"] is None
+    zwei.sammlungen.aktiv.waehle("R1-A", None, "B2")
+    zwei.sammlungen.wechsle(0)
+    assert zwei.sammlungen.ansicht()["gemerktes_fach"] == "B1"
+
+
+def test_antwortet_die_zuletzt_gewaehlte_erst_beim_scannen_wechselt_nichts(tmp_path):
+    Zwei(tmp_path / "daten").sammlungen.wechsle(1)
+    spaeter = Zwei(tmp_path / "daten", verbinden=False)
+    spaeter.sitzungen[0].verbinde()
+    spaeter.scanne(ISBN)
+    spaeter.sitzungen[1].verbinde()  # erst jetzt antwortet der Server für die zweite
+    spaeter.sammlungen.lies(ANDERE)
+    spaeter.sammlungen.sende()
+    assert spaeter.isbns(spaeter.eins) == sorted([ISBN, ANDERE]) and spaeter.isbns(spaeter.zwei) == []
+
+
 # Über die Seite
 
 
@@ -138,7 +181,7 @@ def test_eine_alte_seite_startet_nicht_in_der_falschen_sammlung(zwei, seite):
 
 
 def test_ein_wechsel_beendet_das_scannen(zwei, seite):
-    seite.post("/api/start", json={"kasten": "R1-A", "raum": None, "boden": "B1"})
+    seite.post("/api/start", json={"kasten": "R1-A", "raum": None, "boden": "B1", "sammlung": "eins"})
     assert seite.post("/api/sammlung", json={"nummer": 1}).status_code == 200
     stand = seite.get("/api/stand").json()
     assert stand["phase"] == "wahl" and not stand["kamera"]["laeuft"]
@@ -156,6 +199,34 @@ def test_regal_anlegen_ueber_die_seite(zwei, seite):
     antwort = seite.post("/api/regal", json=umstellen)
     assert antwort.status_code == 409 and antwort.json()["umstellen"] is True
     assert seite.post("/api/regal", json={**umstellen, "umstellen": True}).status_code == 200
+
+
+def test_nach_dem_wechsel_ist_der_bestand_frisch(zwei, seite):
+    zwei.zwei.exemplare.append(exemplar(1, kasten="R1-A"))  # seit dem Verbinden dazugekommen
+    seite.post("/api/sammlung", json={"nummer": 1})
+    assert seite.get("/api/stand").json()["regale"][0]["kaesten"][0]["faecher"][0]["buecher"] == 1
+
+
+@pytest.mark.parametrize("pfad,daten", [
+    ("/api/start", {"kasten": "R1-A", "raum": None, "boden": "B1"}),
+    ("/api/regal", {"wohnung": "Wohnung 1", "zimmer": "Zimmer 1", "name": "x", "kaesten": []}),
+    ("/api/regal/entfernen", {"regal": "x"}),
+    ("/api/fragen", {"kasten": "R1-A", "raum": None})])
+def test_ohne_angabe_der_sammlung_geschieht_nichts(zwei, seite, pfad, daten):
+    assert seite.post(pfad, json=daten).status_code == 422
+    assert seite.post(pfad, json={**daten, "sammlung": None}).status_code == 422
+    assert seite.get("/api/stand").json()["phase"] == "wahl"
+
+
+def test_entfernen_und_wegklicken_ueber_die_seite(zwei, seite):
+    (r,) = seite.get("/api/stand").json()["regale"]
+    zwei.eins.ablehnen = "plan_widerspruechlich"
+    assert seite.post("/api/regal/entfernen", json={"regal": r["regal"], "sammlung": "eins"}).status_code == 200
+    zwei.sammlungen.sende()
+    (a,) = seite.get("/api/stand").json()["abgelehnt"]
+    assert (a["art"], a["name"]) == ("regal_entfernt", "Regal 1")
+    assert seite.post("/api/abgelehnt/weg", json={"kennung": a["kennung"]}).status_code == 200
+    assert seite.get("/api/stand").json()["abgelehnt"] == []
 
 
 # Schlüsseldateien

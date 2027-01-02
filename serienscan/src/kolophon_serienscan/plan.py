@@ -83,10 +83,11 @@ def _nummer(regal: Mapping | None, je: Mapping[str, set[str]]) -> int:
 
 
 def _boeden(faecher: Sequence[str | None], kasten: str, frueher: list[str], je: Mapping) -> list[str]:
-    """Lücken füllen: zuerst mit den Fächern, die ein hergeholter Kasten mitbringt (`frueher`),
-    dann mit der nächsten Nummer, die noch nie vorkam."""
-    genannt = [b for b in faecher if b]
-    mitgebracht = [b for b in frueher if b not in genannt and b != OBENAUF]
+    """Lücken füllen. Nennt der Entwurf selbst kein Fach, kommen zuerst die Fächer dran, die ein
+    hergeholter Kasten mitbringt (`frueher`). Sonst ist jede Lücke ein neues Fach und bekommt die nächste
+    Nummer, die noch nie vorkam."""
+    genannt = [b for b in faecher if b and b != OBENAUF]
+    mitgebracht = [] if genannt else [b for b in frueher if b != OBENAUF]
     hoechste = max((int(t[1]) for b in (*je.get(kasten, ()), *genannt, *frueher)
                     if (t := _NUMMER_IM_BODEN.fullmatch(b))), default=0)
     boeden = []
@@ -149,6 +150,46 @@ def beschreibung(entwurf: Mapping, regale: Sequence[Mapping], je: Mapping[str, s
     if not stimmig(daten):
         raise EntwurfFehler("Der Regalplan widerspricht sich.")
     return daten, umgestellt
+
+
+def belegt_satz(wo: str, buecher: int, wartend: int) -> str | None:
+    """Warum etwas im Plan bleiben muss; None: Es ist leer."""
+    if buecher:
+        return f"{wo} {'steht 1 Buch' if buecher == 1 else f'stehen {buecher} Bücher'}."
+    if wartend:
+        return f"{wo} {'wartet 1 Scan' if wartend == 1 else f'warten {wartend} Scans'}."
+    return None
+
+
+def _am_fach(boden: str) -> str:
+    if boden == OBENAUF:
+        return "Obenauf"
+    treffer = _NUMMER_IM_BODEN.fullmatch(boden)
+    return f"In Fach {treffer[1]}" if treffer else f"In {boden}"
+
+
+def pruefe_belegt(daten: Mapping, regale: Sequence[Mapping], je: Mapping[str, set[str]],
+                  belegung: Mapping[tuple, Sequence[int]]) -> None:
+    """Was Bücher oder wartende Scans trägt, verliert `daten` nicht aus dem Plan.
+
+    `belegung`: je (Kasten, Boden) die Zahl der Bücher und der wartenden Scans.
+    """
+    bisher = next((r["kaesten"] for r in regale if r["regal"] == daten["regal"]), ())
+    buchstaben = {k["kasten"]: k["buchstabe"] for k in bisher}
+    neu = {k["kasten"]: {f["boden"] for f in k["faecher"]} for k in daten["kaesten"]}
+    for kasten, buchstabe in buchstaben.items():
+        if kasten not in neu and (satz := kasten_belegt(kasten, f"In Kasten {buchstabe}", belegung)):
+            raise EntwurfFehler(satz)
+    for kasten, boeden in neu.items():
+        for boden in bekannte_boeden(kasten, regale, je):
+            if boden not in boeden and (satz := belegt_satz(_am_fach(boden), *belegung.get((kasten, boden), (0, 0)))):
+                raise EntwurfFehler(f"Kasten {buchstaben.get(kasten, kasten)}: {satz}")
+
+
+def kasten_belegt(kasten: str, wo: str, belegung: Mapping[tuple, Sequence[int]]) -> str | None:
+    """`belegt_satz` für den ganzen Kasten."""
+    zahlen = [n for (code, _), n in belegung.items() if code == kasten]
+    return belegt_satz(wo, sum(n[0] for n in zahlen), sum(n[1] for n in zahlen))
 
 
 class Umstellen(Exception):

@@ -39,10 +39,10 @@ class Sammlungen:
         if sammlung := self.aktiv.sammlung:
             self._schlange.merke("sammlung", sammlung["kennung"])
 
-    def pruefe(self, kennung: str | None) -> None:
+    def pruefe(self, kennung: str) -> None:
         """Eine Seite, die noch eine andere Sammlung zeigt, ändert nichts an der aktiven."""
         aktiv = self.aktiv.sammlung
-        if kennung is not None and (aktiv is None or aktiv["kennung"] != kennung):
+        if aktiv is None or aktiv["kennung"] != kennung:
             raise SitzungsFehler("Inzwischen ist eine andere Sammlung gewählt. Noch einmal antippen.")
 
     def halte_fest(self) -> None:

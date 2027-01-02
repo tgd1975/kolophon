@@ -37,6 +37,7 @@ class Versand:
         `jetzt`: die eigene Zeit, falls dem Server einmal der Kopf `Date` fehlt."""
         self.server, self.schlange, self._sperre, self._jetzt = server, schlange, sperre, jetzt
         self._sendesperre = threading.Lock()
+        self._planholen = threading.Lock()  # Merken, Holen und Vergessen gehören zusammen
         self.neues = neues or threading.Event()  # es gibt etwas zu senden
         self.plan: dict = _OHNE_PLAN  # der Regalplan, wie der Server ihn zuletzt nannte
         self.info: dict | None = None
@@ -61,35 +62,49 @@ class Versand:
         """Nur den Regalplan neu holen."""
         if not self.kann_plan:
             return False
-        angekommen = self._angenommene_plaene()
-        try:
-            plan = self.server.regalplan()
-        except (NichtErreichbar, ServerFehler) as fehler:
+        with self._planholen:
+            angekommen = self._angenommene_plaene()
+            try:
+                plan = self.server.regalplan()
+            except (NichtErreichbar, ServerFehler) as fehler:
+                with self._sperre:
+                    self.hinweis = _meldung(fehler)
+                return False
             with self._sperre:
-                self.hinweis = _meldung(fehler)
-            return False
-        with self._sperre:
-            self._uebernimm_plan(plan, angekommen)
+                self._uebernimm_plan(plan, angekommen)
         return True
 
     def verbinde(self) -> bool:
-        """Den Bestand neu holen. False: Der Server gibt ihn gerade nicht her."""
+        """Den Bestand neu holen. False: Der Server gibt ihn gerade nicht her.
+
+        Fehlt danach nur der Regalplan, gilt der zuletzt bekannte weiter, mit Hinweis.
+        """
         try:
             # Erst der Stand, dann die Daten: So ist der Stand nie jünger als das, was er beschreibt
             info = self.server.info()
             bestand = Bestand(self.server.aenderungen(), self.server.rueckmeldungen())
-            angekommen = self._angenommene_plaene(info)
-            plan = self.server.regalplan() if "shelves" in info["faehigkeiten"] else _OHNE_PLAN
         except (NichtErreichbar, ServerFehler) as fehler:
             with self._sperre:
                 self.hinweis = _meldung(fehler)
             return False
-        with self._sperre:
-            self.info, self.bestand, self.hinweis = info, bestand, None
-            self._uebernimm_plan(plan, angekommen)
-            for eintrag in self.gesendet():
-                if not ist_plan(eintrag) and abgleich.angekommen(bestand, info["stand"], eintrag):
-                    self.schlange.vergiss(eintrag["kennung"])
+        with self._planholen:
+            angekommen = self._angenommene_plaene(info)
+            plan, stoerung = None, None
+            try:
+                plan = self.server.regalplan() if "shelves" in info["faehigkeiten"] else _OHNE_PLAN
+            except (NichtErreichbar, ServerFehler) as fehler:
+                stoerung = _meldung(fehler)
+                if self.herkunft != (info["sammlung"]["kennung"], info["datenbestand"]):
+                    with self._sperre:  # noch kein Plan für diese Sammlung
+                        self.hinweis = stoerung
+                    return False
+            with self._sperre:
+                self.info, self.bestand, self.hinweis = info, bestand, stoerung
+                if plan is not None:
+                    self._uebernimm_plan(plan, angekommen)
+                for eintrag in self.gesendet():
+                    if not ist_plan(eintrag) and abgleich.angekommen(bestand, info["stand"], eintrag):
+                        self.schlange.vergiss(eintrag["kennung"])
         return True
 
     # Warteschlange

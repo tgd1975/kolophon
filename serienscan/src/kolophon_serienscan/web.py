@@ -88,7 +88,7 @@ class _Start(BaseModel):
     kasten: str
     raum: str | None = None
     boden: str | None = None
-    sammlung: str | None = None  # was die Seite zeigt, als sie gefragt wurde
+    sammlung: str  # was die Seite zeigt, als sie gefragt wurde
 
 
 class _Sammlung(BaseModel):
@@ -113,7 +113,18 @@ class _Regal(BaseModel):
     name: str
     kaesten: list[_Kasten]
     umstellen: bool = False
-    sammlung: str | None = None
+    sammlung: str
+
+
+class _Entfernen(BaseModel):
+    regal: str
+    sammlung: str
+
+
+class _Fragen(BaseModel):
+    kasten: str
+    raum: str | None = None
+    sammlung: str
 
 
 class _Klaerung(BaseModel):
@@ -213,6 +224,24 @@ def create_app(sammlungen: Sammlungen, betrieb: Kamerabetrieb, konfig, *, port: 
             sammlungen.aktiv.speichere_regal(entwurf, r.umstellen)
         except Umstellen as warnung:
             return JSONResponse({"meldung": str(warnung), "umstellen": True}, 409)
+        return {}
+
+    @app.post("/api/regal/entfernen")
+    def regal_entfernen(w: _Entfernen):
+        sammlungen.pruefe(w.sammlung)
+        sammlungen.aktiv.entferne_regal(w.regal)
+        return {}
+
+    @app.post("/api/abgelehnt/weg")
+    def abgelehnt_weg(v: _Vergessen):
+        sammlungen.aktiv.blende_aus(v.kennung)
+        return {}
+
+    @app.post("/api/fragen")
+    def fragen(w: _Fragen):
+        sammlungen.pruefe(w.sammlung)
+        betrieb.aus()
+        sammlungen.aktiv.zeige_fragen(w.kasten, w.raum)
         return {}
 
     @app.post("/api/fertig")

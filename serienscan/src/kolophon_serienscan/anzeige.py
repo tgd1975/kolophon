@@ -28,27 +28,40 @@ def kasten(k: abgleich.Kasten, buecher: Mapping[str, Boxbuch], zweifel: int, hef
     }
 
 
-def regal(r: Mapping, je_fach: Mapping[tuple, int]) -> dict:
-    """Ein Regal des Plans, je Fach mit der Zahl seiner Bücher."""
+def andere_fragen(kasten: str, raum: str | None, regale: Sequence[Mapping], zahl: int) -> dict:
+    """Offene Fragen eines anderen Kastens, für den Weg dorthin."""
+    o = ort(kasten, None, regale)
+    name = f"Kasten {o['buchstabe']} · {o['name']}" if o["buchstabe"] else \
+        f"Kasten {kasten}" + (f" ({raum})" if raum else "")
+    return {"kasten": kasten, "raum": raum, "name": name, "zahl": zahl}
+
+
+def regal(r: Mapping, je_fach: Mapping[tuple, int], offen: Mapping[str, Mapping]) -> dict:
+    """Ein Regal des Plans, je Fach mit der Zahl seiner Bücher und je Kasten mit dem, was offen ist.
+
+    `offen`: je Art („zweifel“, „hefte“, „ohne_scan“) die Zahl je Kasten."""
     return {
         **{n: r[n] for n in ("regal", "wohnung", "zimmer", "name")},
         "kaesten": [{
             **{n: k[n] for n in ("kasten", "buchstabe", "spalte", "ebene", "aufsatz")},
+            **{art: zahl.get(k["kasten"], 0) for art, zahl in offen.items()},
             "faecher": [{"boden": f["boden"], "buecher": je_fach.get((k["kasten"], f["boden"]), 0)}
                         for f in k["faecher"]],
         } for k in r["kaesten"]],
     }
 
 
-def bekannter_kasten(code: str, regale: Sequence[Mapping], faecher: Sequence[str], anzahl: int) -> dict:
-    """Ein Kasten, den es schon gibt, zum Wiederverwenden in einem Regal."""
+def bekannter_kasten(code: str, regale: Sequence[Mapping], faecher: Sequence[str],
+                     belegung: Mapping[tuple, Sequence[int]]) -> dict:
+    """Ein Kasten, den es schon gibt, zum Wiederverwenden in einem Regal; je Boden, was darin steht."""
+    belegt = [[boden, *zahlen] for (kasten, boden), zahlen in belegung.items() if kasten == code]
+    kasten = {"kasten": code, "regal": None, "regal_id": None, "aufsatz": False, "faecher": list(faecher),
+              "buecher": sum(buecher for _, buecher, _ in belegt), "belegt": belegt}
     for r in regale:
         for k in r["kaesten"]:
             if k["kasten"] == code:
-                return {"kasten": code, "regal": r["name"], "regal_id": r["regal"], "aufsatz": k["aufsatz"],
-                        "faecher": list(faecher), "buecher": anzahl}
-    return {"kasten": code, "regal": None, "regal_id": None, "aufsatz": False,
-            "faecher": list(faecher), "buecher": anzahl}
+                return {**kasten, "regal": r["name"], "regal_id": r["regal"], "aufsatz": k["aufsatz"]}
+    return kasten
 
 
 def orte(regale: Sequence[Mapping], standorte: Sequence[tuple[str, str | None]]) -> dict:

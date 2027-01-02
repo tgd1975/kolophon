@@ -69,9 +69,13 @@ class Bestand:
         """Die Standorte der Bücher, die nicht abgegeben sind."""
         return [b.buch.standort for buecher in self._je_kasten.values() for b in buecher]
 
-    def ohne_aufnahmen(self) -> bool:
-        """Kein Buch stammt aus einem Foto: Die Sammlung ist leer oder entsteht allein durch Scans."""
-        return not any(e["aufnahme"] for e in self.exemplare.values())
+    def fotografiert(self, kasten: str, raum: str | None) -> bool:
+        """Ob im Kasten ein Buch aus einem Foto steht. Sonst entsteht er allein durch Scans."""
+        return any(self.exemplare[b.buch.exemplar]["aufnahme"] for b in self.buecher(kasten, raum))
+
+    def alle(self) -> list[Boxbuch]:
+        """Die Bücher aller Kästen."""
+        return [b for buecher in self._je_kasten.values() for b in buecher]
 
     def standorte(self) -> list[Mapping]:
         """Wo Bücher stehen oder zuletzt standen, auch abgegebene."""

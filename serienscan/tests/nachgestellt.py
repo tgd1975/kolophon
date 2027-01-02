@@ -88,6 +88,8 @@ class Server:
         self.zweck, self.sammlung, self.name = "aufloesen", "probe", "Probe"
         self.schluessel = SCHLUESSEL
         self.plan = False  # Fähigkeit `shelves`
+        self.regale_weg = False  # nur /v1/shelves antwortet nicht
+        self.regale_kaputt: bytes | None = None  # oder so etwas
         self.regal_ereignisse: list[dict] = []  # was vorher schon angenommen war
         self.datenbestand = kennung(500)
         self.stand: str | None = ZEIT  # Beginn des letzten Laufs
@@ -117,6 +119,10 @@ class Server:
             return self._seite(pfad, int(frage.get("since", ["0"])[0]))
         if pfad == "/v1/shelves":
             assert self.plan, "Ohne die Fähigkeit shelves fragt niemand danach"
+            if self.regale_weg:
+                raise NichtErreichbar("TimeoutError")
+            if self.regale_kaputt is not None:
+                return 200, "application/json", self.regale_kaputt, None
             return self._json(200, "api/Regale", self._regale())
         if pfad.startswith("/v1/images/"):
             if pfad.rsplit("/", 1)[1] != BILD:

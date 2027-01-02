@@ -89,6 +89,14 @@ def buecher(bestand: Bestand, eintraege: Sequence[Mapping], kasten: Kasten) -> d
     return ergebnis
 
 
+def ohne_scan_je_kasten(bestand: Bestand, eintraege: Sequence[Mapping]) -> Counter:
+    """Erfasste Bücher ohne Scan, auch ohne den noch wartenden."""
+    gescannt = {e["ereignis"]["daten"].get("exemplar") for e in eintraege
+                if e["ereignis"] and e["ereignis"]["art"] == "isbn_gescannt"}
+    return Counter(b.buch.standort["kasten"] for b in bestand.alle()
+                   if b.buch.gescannt is None and b.buch.exemplar not in gescannt)
+
+
 def je_fach(bestand: Bestand, eintraege: Sequence[Mapping]) -> Counter:
     """Bücher je Kasten und Fach: die des Servers und die neu gescannten, die er noch nicht kennt."""
     je = Counter((ort["kasten"], ort.get("boden")) for ort in bestand.im_regal())

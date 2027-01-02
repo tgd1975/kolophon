@@ -2,7 +2,7 @@
 import pytest
 
 import nachgestellt
-from nachgestellt import Server, Welt, exemplar, kennung, plane, regal, regalkasten
+from nachgestellt import ANDERE, DRITTE, ISBN, Server, Welt, exemplar, kennung, plane, regal, regalkasten
 from kolophon_serienscan.plan import Umstellen
 from kolophon_serienscan.sitzung import SitzungsFehler
 
@@ -194,3 +194,184 @@ def test_ein_abgelehnter_plan_verlaesst_die_warteschlange_und_wird_gezeigt(leer)
     (a,) = stand["abgelehnt"]
     assert (a["art"], a["name"], a["meldung"]) == ("regal_beschrieben", "Regal 1", "Abgelehnt.")
     assert leer.sitzung._versand.zu_senden() == []
+
+
+def test_die_kennung_eines_abgelehnten_plans_bleibt_vergeben(leer):
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    leer.fern.ablehnen = "plan_widerspruechlich"
+    leer.sende()
+    leer.fern.ablehnen = None
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    assert kaesten(angelegt(leer)[-1])[0][0] == "R2-A"
+
+
+def test_was_anderswo_angelegt_wurde_zaehlt_vor_dem_speichern(leer):
+    plane(leer.fern, regal(1, regalkasten("R1-A")))  # seit dem Verbinden
+    leer.sitzung.speichere_regal(entwurf(kasten(), name="Regal 2"))
+    assert kaesten(angelegt(leer)[0])[0][0] == "R2-A"
+
+
+def test_waehrend_des_scannens_aendert_sich_der_plan_nicht(tmp_path):
+    welt = Welt(tmp_path, plane(Server(), regal(1, regalkasten("R1-A"))))
+    welt.sitzung.verbinde()
+    welt.sitzung.waehle("R1-A", None, "B1")
+    for tun in (lambda: welt.sitzung.speichere_regal(entwurf(kasten())),
+                lambda: welt.sitzung.entferne_regal(kennung(3001))):
+        with pytest.raises(SitzungsFehler):
+            tun()
+    assert welt.sende() == []
+
+
+def test_ein_abgelehnter_plan_laesst_sich_wegklicken(leer):
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    leer.fern.ablehnen = "plan_widerspruechlich"
+    leer.sende()
+    (a,) = leer.sitzung.ansicht()["abgelehnt"]
+    leer.sitzung.blende_aus(a["kennung"])
+    assert leer.sitzung.ansicht()["abgelehnt"] == []
+    leer.fern.ablehnen = None
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    assert kaesten(angelegt(leer)[-1])[0][0] == "R2-A"  # die Kennung bleibt vergeben
+    with pytest.raises(SitzungsFehler):
+        leer.sitzung.blende_aus(a["kennung"])
+
+
+# Was Bücher trägt, bleibt
+
+
+def mit_buechern(tmp_path, *exemplare):
+    fern = plane(
+        Server(list(exemplare) or [exemplar(n, kasten="R1-A", boden="B2") for n in (1, 2, 3)]),
+        regal(1, regalkasten("R1-A", faecher=("OBEN", "B1", "B2", "B3")), regalkasten("R1-B", "B", 2)))
+    welt = Welt(tmp_path / "daten", fern)
+    welt.sitzung.verbinde()
+    return welt
+
+
+def aendere(welt, a=("OBEN", "B1", "B2", "B3"), b=("B1", "B2")):
+    kaesten_ = [
+        {**kasten(spalte, kasten=code, buchstabe=code[-1]), "faecher": list(faecher)}
+        for spalte, code, faecher in ((1, "R1-A", a), (2, "R1-B", b)) if faecher is not None]
+    welt.sitzung.speichere_regal(entwurf(*kaesten_, regal=kennung(3001)))
+
+
+def abgewiesen(tun) -> str:
+    with pytest.raises(SitzungsFehler) as fehler:
+        tun()
+    return str(fehler.value)
+
+
+def test_ein_fach_mit_buechern_bleibt(tmp_path):
+    welt = mit_buechern(tmp_path)
+    assert abgewiesen(lambda: aendere(welt, a=("OBEN", "B1", "B3"))) == "Kasten A: In Fach 2 stehen 3 Bücher."
+    aendere(welt, a=("B2",))  # die leeren Fächer und obenauf gehen
+    assert len(angelegt(welt)) == 1
+
+
+def test_ein_kasten_mit_buechern_bleibt(tmp_path):
+    welt = mit_buechern(tmp_path)
+    assert abgewiesen(lambda: aendere(welt, a=None)) == "In Kasten A stehen 3 Bücher."
+    aendere(welt, b=None)
+    assert len(angelegt(welt)) == 1
+
+
+def test_auch_ein_wartender_scan_haelt_fach_und_kasten(tmp_path):
+    welt = mit_buechern(tmp_path)
+    welt.fern.weg = True
+    welt.sitzung.waehle("R1-B", None, "B1")
+    welt.lies(ISBN)  # neues Buch, noch nicht gesendet
+    welt.sitzung.waehle("R1-A", None, "OBEN")
+    welt.sitzung.auswahl(frozenset({ANDERE, DRITTE}), object())  # offene Frage obenauf
+    welt.sitzung.zur_wahl()
+    assert abgewiesen(lambda: aendere(welt, b=None)) == "In Kasten B steht 1 Buch."
+    assert abgewiesen(lambda: aendere(welt, b=("B2",))) == "Kasten B: In Fach 1 steht 1 Buch."
+    assert abgewiesen(lambda: aendere(welt, a=("B1", "B2", "B3"))) == "Kasten A: Obenauf wartet 1 Scan."
+
+
+def test_auch_ein_hergeholter_kasten_behaelt_seine_buecher(tmp_path):
+    welt = mit_buechern(tmp_path, *[exemplar(n, kasten="K01", boden=f"B{n}") for n in (1, 2, 3)])
+    meldung = abgewiesen(lambda: welt.sitzung.speichere_regal(entwurf(
+        {**kasten(kasten="K01"), "faecher": [None, None]}, name="Regal 2")))
+    assert meldung == "Kasten K01: In Fach 3 steht 1 Buch."
+
+
+def test_ein_neues_fach_im_hergeholten_kasten_hat_eine_nie_vergebene_kennung(tmp_path):
+    welt = mit_buechern(tmp_path, exemplar(1, kasten="K01", boden="B1"), exemplar(2, kasten="K01", boden="B2"),
+                        exemplar(3, kasten="K01", boden="B3", status="abgegeben"))  # B3 ist leer
+    welt.sitzung.speichere_regal(entwurf(
+        {**kasten(kasten="K01"), "faecher": [None, "B1", "B2"]}, name="Regal 2"))
+    assert kaesten(angelegt(welt)[0])[0][5] == ["B4", "B1", "B2"]
+
+
+# Regal entfernen
+
+
+def entfernt(welt):
+    return [e["daten"] for e in welt.sende() if e["art"] == "regal_entfernt"]
+
+
+def test_ein_leeres_regal_laesst_sich_entfernen(leer):
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    (r,) = leer.sitzung.ansicht()["regale"]
+    leer.sitzung.entferne_regal(r["regal"])
+    assert leer.sitzung.ansicht()["regale"] == []
+    assert entfernt(leer) == [{"regal": r["regal"]}]
+    assert leer.sitzung.ansicht()["regale"] == []
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    assert kaesten(angelegt(leer)[-1])[0][0] == "R2-A"  # nie eine Kennung noch einmal
+    assert abgewiesen(lambda: leer.sitzung.entferne_regal(r["regal"]))
+
+
+def test_ein_regal_mit_buechern_bleibt(tmp_path):
+    welt = mit_buechern(tmp_path)
+    assert abgewiesen(lambda: welt.sitzung.entferne_regal(kennung(3001))) == "In Kasten A stehen 3 Bücher."
+    assert entfernt(welt) == []
+
+
+def test_nach_dem_umstellen_laesst_sich_das_leere_regal_entfernen(tmp_path):
+    welt = mit_buechern(tmp_path)
+    welt.sitzung.speichere_regal(entwurf(
+        {**kasten(kasten="R1-A"), "faecher": ["OBEN", "B1", "B2", "B3"]},
+        {**kasten(2, kasten="R1-B"), "faecher": ["B1", "B2"]}, name="Regal 2"), umstellen=True)
+    alt = next(r for r in welt.sitzung.ansicht()["regale"] if r["name"] == "Regal 1")
+    assert alt["kaesten"] == []
+    welt.sitzung.entferne_regal(alt["regal"])
+    assert [r["name"] for r in welt.sitzung.ansicht()["regale"]] == ["Regal 2"]
+
+
+# Der Plan des Servers
+
+
+@pytest.mark.parametrize("stoerung", [
+    {"regale_weg": True}, {"regale_kaputt": b'{"regale": null}'}, {"regale_kaputt": b"kein JSON"}],
+    ids=["keine Antwort", "ungültig", "kein JSON"])
+def test_ohne_antwort_zum_plan_geht_es_mit_dem_bekannten_weiter(tmp_path, stoerung):
+    fern = plane(Server(), regal(1, regalkasten("R1-A")))
+    welt = Welt(tmp_path, fern)
+    welt.sitzung.verbinde()
+    for name, wert in stoerung.items():
+        setattr(fern, name, wert)
+    fern.exemplare.append(exemplar(1, kasten="R1-A"))
+    welt.sitzung.verbinde()
+    stand = welt.sitzung.ansicht()
+    assert stand["server_hinweis"] and [r["name"] for r in stand["regale"]] == ["Regal 1"]
+    assert stand["regale"][0]["kaesten"][0]["faecher"][0]["buecher"] == 1  # der Bestand ist frisch
+    welt.sitzung.waehle("R1-A", None, "B2")
+    assert welt.lies(ISBN)["ton"] in ("ok", "zweifel")
+
+
+def test_ein_waehrend_des_holens_angenommener_plan_bleibt_sichtbar(leer):
+    """Er steht noch nicht in der Antwort: Vergessen wird er erst beim nächsten Holen."""
+    leer.sitzung.speichere_regal(entwurf(kasten()))
+    versand, sende = leer.sitzung._versand, leer.fern.sende
+
+    def dazwischen(methode, url, koepfe, koerper=None):
+        antwort = sende(methode, url, koepfe, koerper)
+        if url.endswith("/v1/shelves"):
+            for eintrag in versand.zu_senden():
+                versand._ergebnis(eintrag, {"ergebnis": "angenommen"}, None)
+        return antwort
+
+    versand.server._sende = dazwischen
+    leer.sitzung.verbinde()
+    assert [r["name"] for r in leer.sitzung.ansicht()["regale"]] == ["Regal 1"]

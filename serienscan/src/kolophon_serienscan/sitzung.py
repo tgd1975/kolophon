@@ -15,7 +15,7 @@ Ein Buch mit mehreren ISBN ist ein Zweifel mit `isbns` statt `isbn`. Er verschwi
 import itertools
 import threading
 import uuid
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -129,23 +129,65 @@ class Sitzung:
         `umstellen`, sonst `plan.Umstellen`."""
         if self._versand.bestand is None or not self._versand.kann_plan:
             raise SitzungsFehler("Dieser Server kennt keinen Regalplan.")
-        self._versand.hole_plan()  # Was seither anderswo angelegt wurde, zählt bei den Kennungen mit
+        self.verbinde()  # Was seither anderswo angelegt wurde oder dazukam, zählt mit
         with self._sperre:
-            if self.phase != "wahl":
-                raise SitzungsFehler("Während des Scannens ändert sich der Regalplan nicht.")
+            self._nur_bei_der_wahl()
+            regale, je = self._regale(), self._vergeben()
             try:
-                daten, umgestellt = plan.beschreibung(
-                    entwurf, self._regale(), self._vergeben(), self._neue_kennung())
+                daten, umgestellt = plan.beschreibung(entwurf, regale, je, self._neue_kennung())
+                plan.pruefe_belegt(daten, regale, je, self._belegung())
             except plan.EntwurfFehler as fehler:
                 raise SitzungsFehler(str(fehler)) from None
             if umgestellt and not umstellen:
                 raise plan.Umstellen(" ".join(umgestellt))
-            info = self._versand.info
-            self._ereignis({
-                "kennung": self._neue_kennung(), "angelegt": self._jetzt(),
-                "sammlung": info["sammlung"]["kennung"], "datenbestand": info["datenbestand"],
-                "angaben": [], "ereignis": None, "fehler": None,
-            }, "regal_beschrieben", daten)
+            self._ereignis(self._planeintrag(), "regal_beschrieben", daten)
+
+    def entferne_regal(self, regal: str) -> None:
+        """Nur, wenn in keinem seiner Kästen ein Buch oder ein wartender Scan steht."""
+        if self._versand.bestand is None or not self._versand.kann_plan:
+            raise SitzungsFehler("Dieser Server kennt keinen Regalplan.")
+        self.verbinde()
+        with self._sperre:
+            self._nur_bei_der_wahl()
+            r = next((r for r in self._regale() if r["regal"] == regal), None)
+            if r is None:
+                raise SitzungsFehler("Dieses Regal gibt es nicht mehr.")
+            belegung = self._belegung()
+            for k in r["kaesten"]:
+                if satz := plan.kasten_belegt(k["kasten"], f"In Kasten {k['buchstabe']}", belegung):
+                    raise SitzungsFehler(satz)
+            # Der Name nur hier, für die Meldung, falls der Server ablehnt
+            self._ereignis({**self._planeintrag(), "name": r["name"]}, "regal_entfernt", {"regal": regal})
+
+    def blende_aus(self, kennung: str) -> None:
+        """Ein abgelehnter Regalplan, der gelesen ist. Er bleibt liegen: Seine Kennungen sind vergeben."""
+        with self._sperre:
+            eintrag = next((e for e in self._versand.hiesig(self._schlange.abgelehnt())
+                            if e["kennung"] == kennung and ist_plan(e) and not e.get("ausgeblendet")), None)
+            if eintrag is None:
+                raise SitzungsFehler("Diese Meldung gibt es nicht mehr.")
+            self._schlange.lege({**eintrag, "ausgeblendet": True}, "abgelehnt")
+
+    def _nur_bei_der_wahl(self) -> None:
+        if self.phase != "wahl":
+            raise SitzungsFehler("Während des Scannens ändert sich der Regalplan nicht.")
+
+    def _planeintrag(self) -> dict:
+        info = self._versand.info
+        return {
+            "kennung": self._neue_kennung(), "angelegt": self._jetzt(),
+            "sammlung": info["sammlung"]["kennung"], "datenbestand": info["datenbestand"],
+            "angaben": [], "ereignis": None, "fehler": None,
+        }
+
+    def _belegung(self) -> dict[tuple, list[int]]:
+        """Je (Kasten, Boden): wie viele Bücher darin stehen und wie viele Scans dort warten."""
+        offen = self._versand.offen()
+        je_fach = abgleich.je_fach(self._versand.bestand, self._versand.gesendet() + offen)
+        wartend = Counter((e["kasten"], e.get("boden")) for e in [
+            *(e for e in offen if not e["ereignis"]),
+            *(e for e in self._versand.hefte() if not e.get("ereignisse"))])
+        return {ort: [je_fach[ort], wartend[ort]] for ort in {*je_fach, *wartend}}
 
     # Bücher
 
@@ -246,8 +288,24 @@ class Sitzung:
 
     def weiter(self) -> None:
         with self._sperre:
-            if self._kasten:
+            if not self._kasten:
+                return
+            if self._fach is None and self._im_plan(self._kasten[0]):
+                self.zur_wahl()  # Es ist kein Fach gewählt: nur die Fragen angesehen
+            else:
                 self.phase = "scannen"
+
+    def _im_plan(self, kasten: str) -> bool:
+        return any(k["kasten"] == kasten for r in self._regale() for k in r["kaesten"])
+
+    def zeige_fragen(self, kasten: str, raum: str | None) -> None:
+        """Vom Schluss aus zu den offenen Fragen eines anderen Kastens. Gescannt wird dabei nicht."""
+        with self._sperre:
+            ort = (kasten, raum)
+            if self.phase != "abschluss" or ort not in self._kaesten() or not self._zweifel(ort):
+                raise SitzungsFehler("Dort ist keine Frage offen.")
+            self._kasten, self._fach, self._auswahl_jetzt = ort, None, None
+            self._meldungen.clear()
 
     def zur_wahl(self) -> None:
         with self._sperre:
@@ -363,7 +421,8 @@ class Sitzung:
                 self._schlange.lege(self._eintrag(isbn, "zweites", ort))
                 kopf = "Schon gescannt – noch eines? Frage am Schluss"
             self._melde("schon", kopf, isbn, buecher[z.exemplar])
-        elif not z.kandidaten and self._versand.bestand.ohne_aufnahmen():
+        elif not z.kandidaten and not self._versand.bestand.fotografiert(*self._kasten) \
+                and not self._anderswo(isbn):
             self._neu_gescannt(self._eintrag(isbn, ort=ort), isbn)
         else:
             eintrag = self._eintrag(isbn, "mehrere" if z.kandidaten else "keines", ort)
@@ -373,6 +432,13 @@ class Sitzung:
                 self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
             else:
                 self._melde("zweifel", "Unklar – Frage am Schluss", isbn)
+
+    def _anderswo(self, isbn: str) -> bool:
+        """Ob ein Buch außerhalb des Suchraums diese ISBN hat: Dann ist es vielleicht umgestellt."""
+        hier = self._suchraum(self._kasten)
+        return any(isbn in (b.buch.gescannt, b.buch.isbn, *b.buch.ausgaben)
+                   for ort in self._kaesten() if ort not in hier
+                   for b in self._buecher(ort).values())
 
     def _neu_gescannt(self, eintrag: dict, isbn: str) -> None:
         """Ohne Fotos gibt es nichts zuzuordnen: Das Buch ist neu."""
@@ -613,20 +679,29 @@ class Sitzung:
         codes = dict.fromkeys([k["kasten"] for r in regale for k in r["kaesten"]]
                               + [kasten for kasten, _ in self._kaesten()])
         je = self._vergeben()
+        offen = {
+            "zweifel": Counter(e["kasten"] for e in self._versand.offen() if not e["ereignis"]),
+            "hefte": Counter(e["kasten"] for e in self._versand.hefte() if not e.get("ereignisse")),
+            "ohne_scan": abgleich.ohne_scan_je_kasten(
+                self._versand.bestand, self._versand.gesendet() + self._versand.offen()),
+        }
+        belegung = self._belegung()
         return {
-            "regale": [anzeige.regal(r, je_fach) for r in regale],
+            "regale": [anzeige.regal(r, je_fach, offen) for r in regale],
             "bekannte_kaesten": [anzeige.bekannter_kasten(
-                code, regale, plan.bekannte_boeden(code, regale, je),
-                sum(n for (kasten, _), n in je_fach.items() if kasten == code)) for code in codes],
+                code, regale, plan.bekannte_boeden(code, regale, je), belegung) for code in codes],
             "orte": anzeige.orte(regale, self._versand.bestand.orte()),
         }
 
     def _abgelehnt(self) -> list[dict]:
         liste = []
         for e in self._versand.hiesig(self._schlange.abgelehnt()):
-            eintrag = {"isbn": e.get("isbn"), "meldung": e["fehler"], "art": e["ereignis"]["art"]}
+            if e.get("ausgeblendet"):
+                continue
+            eintrag = {"isbn": e.get("isbn"), "meldung": e["fehler"], "art": e["ereignis"]["art"],
+                       "kennung": e["kennung"]}
             if ist_plan(e):
-                eintrag["name"] = e["ereignis"]["daten"].get("name")
+                eintrag["name"] = e.get("name") or e["ereignis"]["daten"].get("name")
             liste.append(eintrag)
         return liste
 
@@ -646,7 +721,7 @@ class Sitzung:
                 "phase": self.phase, "sammlung": sammlung,
                 "server_hinweis": self._versand.hinweis, "meldungen": list(self._meldungen),
                 "kaesten": [], "kasten": None, "zaehler": None, "zweifel": [], "auswahl": None, "ohne_scan": [],
-                "wartet_am_server": [], "hefte": [], "hefte_offen": 0,
+                "wartet_am_server": [], "hefte": [], "hefte_offen": 0, "andere_fragen": [],
                 "plan_moeglich": self._versand.kann_plan, "regale": [], "bekannte_kaesten": [],
                 "orte": {"wohnungen": [], "zimmer": []}, "ort": None,
                 "gemerkter_kasten": gemerkt and gemerkt[:2],
@@ -685,6 +760,9 @@ class Sitzung:
             liste = self._liste(self._kasten)
             ergebnis["hefte_offen"] = len(liste)
             if self.phase == "abschluss":
+                ergebnis["andere_fragen"] = [
+                    anzeige.andere_fragen(*k, regale, n) for k in self._kaesten()
+                    if k != self._kasten and (n := len(self._zweifel(k)))]
                 ergebnis["ohne_scan"] = [anzeige.buch(b) for b in ohne]
                 ergebnis["hefte"] = [self._heftkarte(e, gesucht) for e in liste]
                 ergebnis["wartet_am_server"] = [
