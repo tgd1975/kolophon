@@ -15,10 +15,15 @@ preis_ausgabe_usd_je_million = 2.10
 tageslimit_usd = inf
 
 # So viele Aufrufe laufen höchstens gleichzeitig, von 1 (einer nach dem anderen) bis 32; 0 ist nicht
-# erlaubt. Ein Aufruf dauert im Mittel rund 15 Sekunden. Mehr Aufrufe je Minute können das
-# Anfragelimit beim Anbieter treffen: Steht im Protokoll „HTTP 429“, hier weniger einstellen.
-# Gemessen am 2.1.2027: Auch 8 gleichzeitig, rund 65 je Minute, nahm Mistral eine Minute lang an.
-gleichzeitige_aufrufe = 4
+# erlaubt. Ein Aufruf dauert im Mittel rund 15 Sekunden, 8 zugleich sind also rund 30 je Minute.
+gleichzeitige_aufrufe = 8
+
+# Wie viele Anfragen je Minute der Anbieter annimmt, hängt vom Schlüssel ab: Am 2.1.2027 waren es mit
+# einem mindestens 65, mit dem nächsten 18. Sind es zu viele (HTTP 429), warten alle Aufrufe gemeinsam,
+# zuerst 5 Sekunden, dann jedes Mal doppelt so lang bis höchstens 40, und fragen noch einmal. Hilft das
+# so viele Sekunden lang nicht, gilt das Modell als nicht erreichbar, und der Rest wartet auf den
+# nächsten Lauf.
+zu_viele_anfragen_geduld_sekunden = 180
 
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
 ungueltige_antworten_hoechstens = 2

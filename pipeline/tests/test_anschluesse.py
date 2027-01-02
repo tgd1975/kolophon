@@ -12,7 +12,7 @@ import kolophon_contracts as vertrag
 import pytest
 
 from hilfen import Speicher, Uhr, WURZEL, CONFIG
-from kolophon_pipeline import konfiguration
+from kolophon_pipeline import cli, konfiguration
 from kolophon_pipeline.kataloge import KatalogDienst, netz, vorhandene
 from kolophon_pipeline.kataloge.basis import Suche
 from kolophon_pipeline.mistral import Mistral, lies_antwort
@@ -318,6 +318,70 @@ def test_mistral_fehler_nennen_keine_inhalte(monkeypatch, fehler, erwartet, abge
     assert "testwert" not in str(gefangen.value)
     if abgerechnet is not None:
         assert gefangen.value.abgerechnet == abgerechnet
+
+
+class _Ueberlastet:
+    """Die ersten `mal` Anfragen sind zu viele. Die Uhr läuft nur, während jemand wartet."""
+
+    def __init__(self, monkeypatch, mal):
+        self.mal, self.zeit, self.pausen, self.gesendet = mal, 0.0, [], 0
+        monkeypatch.setattr(urllib.request.OpenerDirector, "open", lambda *_, **__: self.antworte())
+
+    def antworte(self):
+        self.gesendet += 1
+        if self.gesendet <= self.mal:
+            raise _http(429)
+        return io.BytesIO(b'{"choices": [{"message": {"content": "{}"}}]}')
+
+    def schlaf(self, sekunden):
+        self.pausen.append(sekunden)
+        self.zeit += sekunden
+
+    def mistral(self, geduld):
+        return Mistral("https://api.example.invalid/v1", "nur-ein-testwert", 5, geduld=geduld,
+                       uhr=lambda: self.zeit, schlaf=self.schlaf)
+
+
+def test_mistral_wartet_nach_zu_vielen_anfragen_und_fragt_noch_einmal(monkeypatch, caplog):
+    caplog.set_level("INFO")
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=5)
+    assert netz_ersatz.mistral(geduld=180).frage(ANFRAGE).inhalt == "{}"
+    assert netz_ersatz.pausen == [5, 10, 20, 40, 40]
+    (meldung,) = [r.getMessage() for r in caplog.records]
+    assert "429" in meldung and "testwert" not in meldung
+
+
+def test_mistral_verliert_nach_zu_vielen_anfragen_einmal_die_geduld(monkeypatch):
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=99)
+    with pytest.raises(ModellNichtErreichbar, match="HTTP 429") as gefangen:
+        netz_ersatz.mistral(geduld=60).frage(ANFRAGE)
+    assert not gefangen.value.abgerechnet
+    assert netz_ersatz.pausen == [5, 10, 20], "Noch einmal 40 Sekunden wären zu lang"
+
+
+def test_mistral_waehrend_einer_wartet_fragt_auch_kein_anderer(monkeypatch):
+    netz_ersatz = _Ueberlastet(monkeypatch, mal=1)
+    mistral = netz_ersatz.mistral(geduld=180)
+    zweiter = []
+
+    def schlaf(sekunden):
+        if not zweiter:  # der erste wartet, jetzt kommt ein anderer Aufruf dazu
+            zweiter.append("wartet auch")
+            mistral.frage(ANFRAGE)
+            assert netz_ersatz.pausen == [5] and netz_ersatz.gesendet == 2
+        else:
+            netz_ersatz.schlaf(sekunden)
+
+    mistral._schlaf = schlaf
+    assert mistral.frage(ANFRAGE).inhalt == "{}"
+    assert netz_ersatz.pausen == [5] and netz_ersatz.gesendet == 3
+
+
+def test_die_geduld_steht_in_der_konfiguration(monkeypatch):
+    konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+    monkeypatch.setenv(konfig.ki["schluessel_variable"], "nur-ein-testwert")
+    modell, _ = cli._anschluesse(konfig)
+    assert modell._geduld == konfig.ki["zu_viele_anfragen_geduld_sekunden"] > 60
 
 
 @pytest.mark.parametrize("roh", [b"", b"[]", b'{"choices": []}', b'{"choices": [{}]}'])
