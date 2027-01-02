@@ -6,6 +6,8 @@ Abstand immer 120 mm, und die Schärfe muss nur einmal eingestellt werden. Im Bi
 
 ![Fertiger Scan-Karton mit leuchtendem Fenster, vorne die Gegenstreifen und das Drehpoti](../docs/bilder/scan-karton/karton-gebaut.webp)
 
+Auf den Fotos sitzt das Drehpoti noch ohne die beiden Scheiben aus Schritt 5 direkt in der Pappe.
+
 Alles zusammen zum Ausdrucken: [scan-karton.pdf](scan-karton.pdf)
 
 ![Schnitte und Maße zum Anzeichnen](karton.svg)
@@ -68,7 +70,8 @@ Kante am offenen Rand, an der die Laschen umklappen.
    (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Passt es, unten
    zuklappen. Die Helligkeit stellst du außen am Drehpoti ein.
 
-Von oben durchs Fenster sieht es dann so aus, unten die Kamera im Köcher, oben die Leuchtleiste an der Vorderwand:
+Von oben durchs Fenster sieht es dann so aus, im Bild unten die Kamera im Köcher, oben die Leuchtleiste an der
+Vorderwand. Das gefaltete Papier zwischen Kamera und Köcher ist ein Behelf und in der Anleitung nicht vorgesehen:
 
 ![Blick durchs Fenster auf Kamera und eingeschaltete Leuchtleiste](../docs/bilder/scan-karton/blick-durchs-fenster.webp)
 

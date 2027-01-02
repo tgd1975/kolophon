@@ -2,7 +2,8 @@
 
 Gebaut. Schaltung und Lötplan kommen aus [edakit](https://github.com/tgd1975/edakit) und sind dort geprüft:
 Schaltplan, Simulation von 4,75 bis 5,5 V und Lochraster ohne Fehler. Die Zeichnungen macht `loetbilder.py` direkt
-aus diesem Lötplan. So sieht sie fertig aus, auf dem Lichthalter und mit angestecktem Drehpoti:
+aus diesem Lötplan. So sieht die Leuchtleiste fertig aus, auf dem Lichthalter und mit
+angestecktem Drehpoti:
 
 ![Foto: Leuchtleiste auf dem Lichthalter mit Drehpoti](../../docs/bilder/scan-karton/leuchtleiste.webp)
 

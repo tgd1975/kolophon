@@ -68,7 +68,7 @@ Im Karton, mit angestecktem USB-Kabel und dem Drehpoti links:
 
 ![Foto: Lichthalter mit Leuchtleiste und Drehpoti an der Vorderwand, von innen](../docs/bilder/scan-karton/licht-eingebaut.webp)
 
-Dieselbe Wand von außen:
+Dieselbe Wand von außen, das Drehpoti noch ohne seine beiden Scheiben:
 
 ![Foto: zwei Gegenstreifen und die Achse des Drehpotis, von außen](../docs/bilder/scan-karton/gegenstreifen-poti.webp)
 
@@ -94,7 +94,7 @@ Wie Nr. 2, nur länger. Einer kommt oben hin, einer unten, die Taschen (**A**) z
 
 Auseinandergezogen und schräg von der Seite gesehen: links ist das Innere des Kartons, rechts außen. Das Poti (R) wird mit seiner Mutter (M) an der inneren Scheibe (6)
 festgeschraubt und mit ihr von innen an die Pappe (K) geklebt. Die Mutter verschwindet dabei im Loch der Pappe. Die äußere
-Scheibe (7) deckt das Loch ab. Der Karton auf den Fotos ist noch ohne die beiden Scheiben gebaut.
+Scheibe (7) deckt das Loch ab.
 
 ### 6 – Innere Scheibe
 
