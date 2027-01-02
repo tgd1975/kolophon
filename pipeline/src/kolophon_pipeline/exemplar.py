@@ -32,6 +32,7 @@ class Exemplar:
     zeit: datetime | None = None
     wahl: ausgaben.Wahl = field(default_factory=ausgaben.Wahl)
     wahl_offen: bool = False  # das Modell hat noch nicht gewählt
+    berichtigt: bool = False  # ein Mensch hat an den Angaben der Ausgabe etwas geändert
     # nach den Ereignissen
     ereignisse: list[Ereignis] = field(default_factory=list)
     stand: dict[str, Angabe] = field(default_factory=dict)

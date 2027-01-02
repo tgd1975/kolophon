@@ -31,14 +31,29 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
             offen.append(eingabe)
         return antwort
 
-    e.wahl = ausgaben.bestimmen(
-        k.kataloge, hole, fragen,
+    angaben = dict(
         titel=e.seiten.get("titel") or e.gelesen.get("titel"), autor=autor,
         verlag=e.seiten.get("verlag") or e.gelesen.get("verlag"), sprache=sprache,
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
-        isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum",
-        jahr=e.seiten.get("erscheinungsjahr"), auflage=e.seiten.get("auflage"), seiten=e.seiten.get("seiten"))
+        isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum", berichtigt=e.berichtigt)
+    if e.berichtigt:
+        # Die frühere Wahl bleibt: die gespeicherte Antwort zur Suche ohne Jahr und Verlag
+        def gespeicherte(eingabe: str, text: str, anzahl: int):
+            return k.ki.gespeichert("ausgabe_waehlen", eingabe)
+
+        frueher = ausgaben.bestimmen(k.kataloge, hole, gespeicherte, **angaben, wie_frueher=True)
+        if frueher.abfrage == "beantwortet" and frueher.gewaehlt is not None:
+            e.wahl, e.wahl_offen = frueher, False
+            return
+    e.wahl = ausgaben.bestimmen(
+        k.kataloge, hole, fragen, **angaben,
+        jahr=e.seiten.get("erscheinungsjahr"), auflage=e.seiten.get("auflage"))
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
+
+
+def ist_berichtigt(ereignisse, korrekturen: set[str]) -> bool:
+    """Hat ein Mensch etwas an den Angaben der Ausgabe berichtigt?"""
+    return any(x.feld in _AUSGABE_KORRIGIERBAR and x.kennung in korrekturen for x in ereignisse)
 
 
 def _gewaehlt(e: Exemplar) -> dict | None:

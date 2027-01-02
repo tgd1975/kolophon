@@ -193,18 +193,26 @@ Die Reihenfolge: eingeengt, bei DNB und K10plus dann der Verlag in allen Feldern
 Katalogen der Sprache. Das gilt für die genaue Suche und für jede weitere Fassung. Ohne gelesenes Jahr und Verlag und mit
 ISBN sind die Abfragen die bisherigen.
 
-Unter den Treffern zählen der Verlag, dann Auflage und Seiten (`core`, `ausgabenvergleich`): Schreibweisen wie
-„Rowohlt-Taschenbuch-Verl.“ gelten als gleich, ebenso „dtv“ und „Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf
-keinen Treffer passt, schließt keinen aus. Das Modell sieht Gelesenes und Treffer; wählt es gegen den Vergleich, ist nichts
-gewählt.
+Nennt kein Treffer der Jahressuche den gelesenen Verlag, wird dieselbe Suche auch ohne Jahr gestellt. Steht der Verlag
+dort, ist das Jahr zweifelhaft: Beide Listen gehen an die App, und das Modell wird nicht gefragt. Steht er nirgends,
+gilt das Ergebnis der Jahressuche, ersetzt aber keine zweite Lesung.
 
-Nichts gewählt ist auch, wenn eine andere Ausgabe mit demselben Titel sich in nichts Gelesenem unterscheidet (Autor,
-Sprache, Verlag, Jahr, Auflage, Seiten, Band): etwa zwei Auflagen desselben Verlags ohne gelesenes Jahr. Sätze mit
-gleicher ISBN, oder ohne zwei ISBN mit denselben Angaben, sind dieselbe Ausgabe. In beiden Fällen bekommt die App die
-Treffer als Vorschläge, auch wenn Titel und Autor sicher gelesen sind.
+Unter den Treffern zählen (`core`, `ausgabenvergleich`), der Reihe nach: Autor, Sprache und Band, dann Verlag, Auflage
+und Jahr. Beim Verlag gelten Schreibweisen wie „Rowohlt-Taschenbuch-Verl.“ als gleich, ebenso „dtv“ und
+„Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf keinen Treffer passt, schließt keinen aus. Das Modell sieht
+Gelesenes und Treffer. Nichts bestimmt ist, wenn es gegen den Vergleich wählt, oder wenn danach verschiedene Ausgaben mit
+demselben Titel übrig sind, etwa zwei Auflagen desselben Verlags ohne gelesenes Jahr. Dieselbe Ausgabe sind Sätze mit
+gleicher ISBN, oder ohne zwei ISBN mit Angaben, die sich nicht widersprechen: Ein fehlendes Jahr widerspricht keinem, eine
+fehlende Auflage der ersten nicht. Auch wenn das Modell selbst keinen Treffer nennt, bekommt die App die Treffer als
+Vorschläge, ebenso bei sicher gelesenem Titel und Autor. Fand erst die eingeengte Suche etwas, das den gelesenen Verlag,
+ohne solchen das Jahr, nicht sichtbar nennt, ersetzt es keine zweite Lesung.
 
-Fand erst die eingeengte Suche etwas, das weder Verlag noch Jahr sichtbar nennt, ersetzt es keine zweite Lesung.
-Seitenzahlen liest noch kein Schritt.
+Hat ein Mensch an den Angaben der Ausgabe etwas berichtigt, ohne eine zu bestätigen, verwirft kein Vergleich die Wahl.
+Gibt es eine frühere Antwort des Modells zur Suche ohne Jahr und Verlag, bleibt es bei ihr.
+
+Höchstzahl der Katalogabfragen für ein deutsches Buch ohne ISBN, wenn nichts Passendes kommt und alle weiteren
+Fassungen laufen: ohne Jahr und Verlag 12, nur mit Jahr 24, nur mit Verlag 32, mit beidem 34. Bei einem berichtigten
+Buch kommt die Suche ohne Einengung dazu, soweit noch nicht gefragt. Gespeicherte Antworten werden nie neu gefragt.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch
 in den Namen der Reihen, und liefert die ersten 25 passenden Ausgaben. Die mit ISBN kommen zuerst, denn Hörbücher haben

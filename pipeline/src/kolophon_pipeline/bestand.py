@@ -14,7 +14,7 @@ from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import gescannte_isbn
 
 from . import bewerten, ids, regale, scanzuordnung
-from .auswerten import ausgabe_bestimmen, auswerten
+from .auswerten import ausgabe_bestimmen, auswerten, ist_berichtigt
 from .bildstand import bildstand
 from .exemplar import Exemplar
 from .herkunft import buch_exemplare, regal_exemplare
@@ -154,6 +154,9 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> B
     vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
     exemplare = [(e, gescannte_isbn([*vorab.get(kennung, ()), *e.barcodes]))
                  for kennung, e in b.exemplare.items()]
+    korrekturen = {x.kennung for x in ereignisse if x.art == "angabe_korrigiert"}
+    for kennung, e in b.exemplare.items():
+        e.berichtigt = ist_berichtigt(vorab.get(kennung, ()), korrekturen)
     if alle_bestimmen:
         alle_bestimmen(k, exemplare)
     else:
@@ -163,7 +166,6 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> B
         for z in e.wahl.kandidaten:
             b.ausgaben[z["ausgabe"]] = z
 
-    korrekturen = {x.kennung for x in ereignisse if x.art == "angabe_korrigiert"}
     # Die Bibliothek verkauft nichts: Ihre Bücher sind von Anfang an vorhanden
     start = Status.VORHANDEN if k.zweck == "bibliothek" else Status.OFFEN
     ereignisse = scanzuordnung.zuordnen(k, b, ereignisse, korrekturen, start, hole, waehle)
