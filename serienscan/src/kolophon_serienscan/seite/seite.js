@@ -159,14 +159,14 @@ const zuordnenKnopf = (h, b, passt) =>
   buchKnopf(b, passt, "/api/heft/zuordnen", { kennung: h.kennung });
 
 // Passende Bücher zuerst, die übrigen zum Aufklappen
-function buecherWahl(x, passend, weitere, knopf, offen) {
+function buecherWahl(x, passend, weitere, knopf, offen, zu = false) {
   const teile = [];
   if (passend.length) {
     teile.push(neu("div", { className: "buecher" }, ...passend.map((b) => knopf(x, b, true))));
   }
   if (weitere.length) {
     const alle = neu("div", { className: "buecher" }, ...weitere.map((b) => knopf(x, b, false)));
-    const klapp = neu("details", { open: offen.has(x.kennung) || !passend.length },
+    const klapp = neu("details", { open: offen.has(x.kennung) || (!passend.length && !zu) },
       neu("summary", {}, `Andere Bücher ohne Scan (${weitere.length})`), alle);
     klapp.addEventListener("toggle", () => (klapp.open ? offen.add(x.kennung) : offen.delete(x.kennung)));
     teile.push(klapp);
@@ -247,8 +247,10 @@ function frage(z, offen) {
   const teil = neu("div", { className: "frage" },
     neu("h3", {}, `ISBN ${z.isbn}`),
     z.titel ? neu("p", {}, `Laut Katalog: ${[z.titel, z.autor].filter(Boolean).join(" – ")}`) : null,
-    neu("p", {}, GRUND[z.grund] || GRUND.keines));
-  teil.append(...buecherWahl(z, z.kandidaten, z.weitere, wahlKnopf, offen));
+    neu("p", {}, z.anderswo ? `Diese ISBN steht schon in ${z.anderswo}. Ist das ein zweites Exemplar?`
+      : GRUND[z.grund] || GRUND.keines));
+  // Steht die ISBN anderswo, sind die übrigen Bücher hier die Ausnahme und bleiben zugeklappt
+  teil.append(...buecherWahl(z, z.kandidaten, z.weitere, wahlKnopf, offen, Boolean(z.anderswo)));
   if (!z.neu) {
     teil.append(neu("p", { className: "klein" },
       "„Neues Buch“ gibt es hier nicht: Ein Buch ohne Scan hat diese ISBN, der Server ordnet den Scan ihm zu."));

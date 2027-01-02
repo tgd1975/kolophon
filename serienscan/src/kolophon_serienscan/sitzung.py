@@ -443,12 +443,21 @@ class Sitzung:
             else:
                 self._melde("zweifel", "Unklar – Frage am Schluss", isbn)
 
+    def _buecher_anderswo(self):
+        """Je Buch außerhalb des Suchraums sein Kasten und es selbst."""
+        hier = self._suchraum(self._kasten)
+        return ((ort, b) for ort in self._kaesten() if ort not in hier for b in self._buecher(ort).values())
+
     def _anderswo(self, isbn: str) -> bool:
         """Ob ein Buch außerhalb des Suchraums diese ISBN hat: Dann ist es vielleicht umgestellt."""
-        hier = self._suchraum(self._kasten)
         return any(isbn in (b.buch.gescannt, b.buch.isbn, *b.buch.ausgaben)
-                   for ort in self._kaesten() if ort not in hier
-                   for b in self._buecher(ort).values())
+                   for _, b in self._buecher_anderswo())
+
+    def _steht_anderswo(self, isbn: str, regale: list[dict]) -> str | None:
+        """Wo außerhalb des Suchraums ein Buch mit dieser ISBN steht, gescannt oder als Ausgabe
+        eingetragen: eine mögliche Ausgabe genügt dafür nicht."""
+        return next((anzeige.wo_steht(*ort, b.buch.standort.get("boden"), regale)
+                     for ort, b in self._buecher_anderswo() if isbn in (b.buch.gescannt, b.buch.isbn)), None)
 
     def _neu_gescannt(self, eintrag: dict, isbn: str) -> None:
         """Ohne Fotos gibt es nichts zuzuordnen: Das Buch ist neu."""
@@ -460,8 +469,9 @@ class Sitzung:
             buch = self._buecher(self._kasten).get(f"neu:{eintrag['kennung']}")
             self._melde("ok", "Neues Buch", isbn, buch)
 
-    def _lege_neu(self, eintrag: dict, isbn: str) -> None:
-        """Ein Scan mit `standort`: Das Exemplar dazu legt die Pipeline an."""
+    def _lege_neu(self, eintrag: dict, isbn: str, gewaehlt: bool = False) -> None:
+        """Ein Scan mit `standort`: Das Exemplar dazu legt die Pipeline an. `gewaehlt`: Ein Mensch hat
+        „Neues Buch“ gesagt, sie sucht dann auch anderswo keines, das nur umgestellt wäre."""
         standort = {"kasten": eintrag["kasten"]}
         if not self._regale() and (raum := eintrag["raum"] or self._kasten[1]):
             standort["raum"] = raum
@@ -469,7 +479,8 @@ class Sitzung:
             standort["boden"] = boden
         eintrag["vorher"] = abgleich.erwartet(
             self._versand.bestand, self._versand.gesendet() + self._versand.offen(), isbn, standort)
-        self._ereignis(eintrag, "isbn_gescannt", {"isbn": isbn, "standort": standort})
+        daten = {"isbn": isbn, "standort": standort, **({"eigenes_buch": True} if gewaehlt else {})}
+        self._ereignis(eintrag, "isbn_gescannt", daten)
 
     def _lohnt_nachschlagen(self, isbn: str, buecher) -> bool:
         """Nur, wenn keine ISBN passt und es ein Buch mit Titel zum Vergleichen gibt."""
@@ -647,7 +658,7 @@ class Sitzung:
             if wahl == "neu":
                 if not self._neu_moeglich(isbn, buecher):
                     raise SitzungsFehler("Ein Buch ohne Scan hat diese ISBN, der Server ordnet den Scan ihm zu.")
-                self._lege_neu(eintrag, isbn)
+                self._lege_neu(eintrag, isbn, gewaehlt=True)
             elif wahl == "exemplar":
                 b = buecher.get(exemplar)
                 if b is None or b.neu or b.buch.gescannt is not None:
@@ -771,6 +782,9 @@ class Sitzung:
             liste = self._liste(self._kasten)
             ergebnis["hefte_offen"] = len(liste)
             if self.phase == "abschluss":
+                for z in ergebnis["zweifel"]:
+                    if z.get("kandidaten") == [] and z["neu"]:  # sonst hieße es „Kein Buch passt“
+                        z["anderswo"] = self._steht_anderswo(z["isbn"], regale)
                 ergebnis["andere_fragen"] = [
                     anzeige.andere_fragen(*k, regale, n) for k in self._kaesten()
                     if k != self._kasten and (n := len(self._zweifel(k)))]

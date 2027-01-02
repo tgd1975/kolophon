@@ -1,6 +1,7 @@
 """Was die Seite zeigt, als reine Daten."""
 from collections.abc import Mapping, Sequence
 
+from kolophon_core.regalplan import OBENAUF
 from kolophon_core.serienscan import Art, Zuordnung, gleiches_werk, waehlbar_fuer_heft
 
 from . import abgleich
@@ -84,6 +85,23 @@ def ort(code: str, boden: str | None, regale: Sequence[Mapping]) -> dict:
             "zimmer": None, "wohnung": None}
 
 
+def _fach(boden: str) -> str:
+    """Wie die Seite die Fächer des Plans nennt."""
+    if boden == OBENAUF:
+        return "obenauf"
+    return f"Fach {boden[1:]}" if boden.startswith("B") and boden[1:].isdigit() else boden
+
+
+def wo_steht(kasten: str, raum: str | None, boden: str | None, regale: Sequence[Mapping]) -> str:
+    """„Kasten A, Fach 1 (Wandregal)“; ein Kasten ohne Regal mit seiner Kennung."""
+    o = ort(kasten, boden, regale)
+    name = f"Kasten {o['buchstabe']}" if o["buchstabe"] else \
+        f"Kasten {kasten}" + (f" ({raum})" if raum and not regale else "")
+    if boden:
+        name += f", {_fach(boden) if regale else f'Boden {boden}'}"
+    return f"{name} ({o['name']})" if o["buchstabe"] else name
+
+
 def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
           ohne: Sequence[Boxbuch], neu_moeglich: bool) -> dict:
     """Ein Zweifel mit den Büchern, die in Frage kommen, und allen übrigen ohne Scan."""
@@ -92,7 +110,7 @@ def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
     passend = (z.exemplar,) if z.art == Art.EINDEUTIG else z.kandidaten
     return {
         "kennung": eintrag["kennung"], "isbn": eintrag["isbn"], "grund": eintrag["grund"],
-        "titel": titel, "autor": autor, "neu": neu_moeglich,
+        "titel": titel, "autor": autor, "neu": neu_moeglich, "anderswo": None,
         "kandidaten": [buch(buecher[x]) for x in passend],
         "weitere": [buch(b) for b in ohne if b.buch.exemplar not in passend and not b.neu],
     }

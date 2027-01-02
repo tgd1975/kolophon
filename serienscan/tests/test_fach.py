@@ -3,7 +3,7 @@ import pytest
 
 import nachgestellt
 from nachgestellt import (
-    ANDERE, DRITTE, ISBN, Server, Welt, ausgabe, daten, exemplar, kennung, plane, regal, regalkasten,
+    ANDERE, DRITTE, ISBN, Server, Welt, ausgabe, daten, exemplar, kennung, meldung, plane, regal, regalkasten,
 )
 from kolophon_core.hefte import Kennzeichen
 from kolophon_serienscan import abgleich
@@ -15,8 +15,8 @@ def plan(fern):
                              regalkasten("R1-B", "B", 2)))
 
 
-def scan(isbn, kasten="R1-A", boden="B1"):
-    return ("isbn_gescannt", {"isbn": isbn, "standort": {"kasten": kasten, "boden": boden}})
+def scan(isbn, kasten="R1-A", boden="B1", **mehr):
+    return ("isbn_gescannt", {"isbn": isbn, "standort": {"kasten": kasten, "boden": boden}, **mehr})
 
 
 def events(welt):
@@ -115,7 +115,7 @@ def test_in_einem_kasten_mit_fotos_wird_weiter_gefragt(tmp_path):
     (zweifel,) = welt.zweifel
     welt.sitzung.waehle("R1-B", None, "B1")
     welt.sitzung.klaere(zweifel["kennung"], "neu")
-    assert events(welt) == [scan(ANDERE, "R1-B", "B2")]  # das Fach von damals
+    assert events(welt) == [scan(ANDERE, "R1-B", "B2", eigenes_buch=True)]  # das Fach von damals
 
 
 def test_ein_kasten_ohne_fotos_legt_auch_neben_fotografierten_neue_buecher_an(tmp_path):
@@ -138,7 +138,68 @@ def test_auch_eine_eben_erst_in_einen_anderen_kasten_gescannte_wird_gefragt(welt
     welt.sitzung.waehle("R1-B", None, "B1")
     assert welt.lies(ISBN)["ton"] == "zweifel"
     welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")  # ein zweites Exemplar
-    assert events(welt) == [scan(ISBN), scan(ISBN, "R1-B", "B1")]
+    assert events(welt) == [scan(ISBN), scan(ISBN, "R1-B", "B1", eigenes_buch=True)]
+
+
+def test_neues_buch_ist_eine_ausdrueckliche_wahl_das_automatische_nicht(welt):
+    """Vertrag, „Umgestellt oder doppelt“, Regel 11: Gewählt legt der Server ein eigenes Buch an, ohne
+    anderswo zu suchen."""
+    welt.lies(ISBN)
+    welt.sitzung.waehle("R1-B", None, "B1")
+    welt.lies(ISBN)
+    welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
+    von_selbst, gewaehlt = [d for _, d in events(welt)]
+    assert "eigenes_buch" not in von_selbst
+    assert gewaehlt["eigenes_buch"] is True
+
+
+def _frage_am_schluss(welt):
+    welt.sitzung.fertig()
+    (zweifel,) = welt.zweifel
+    return zweifel
+
+
+def test_steht_die_isbn_anderswo_nennt_die_frage_den_ort(welt):
+    welt.lies(ISBN)
+    welt.sitzung.waehle("R1-B", None, "B1")
+    welt.lies(ISBN)
+    assert _frage_am_schluss(welt)["anderswo"] == "Kasten A, Fach 1 (Regal 1)"
+
+
+def test_obenauf_heisst_im_ort_auch_so(welt):
+    welt.sitzung.waehle("R1-A", None, "OBEN")
+    welt.lies(ISBN)
+    welt.sitzung.waehle("R1-B", None, "B1")
+    welt.lies(ISBN)
+    assert _frage_am_schluss(welt)["anderswo"] == "Kasten A, obenauf (Regal 1)"
+
+
+@pytest.mark.parametrize("raum, ort", [(None, "Kasten K01, Boden B1"),
+                                       ("Zimmer 9", "Kasten K01 (Zimmer 9), Boden B1")])
+def test_ohne_plan_nennt_die_frage_die_kennung(tmp_path, raum, ort):
+    a = ausgabe(1, ISBN, "Das erste Buch")
+    welt = Welt(tmp_path, Server([exemplar(1, ausgabe=a, raum=raum), exemplar(2, kasten="K02")], [a]))
+    welt.start("K02")
+    welt.lies(ISBN)
+    assert _frage_am_schluss(welt)["anderswo"] == ort
+
+
+def test_ein_blosser_vorschlag_anderswo_ist_kein_ort(tmp_path):
+    """„Steht schon“ heißt gescannt oder als Ausgabe eingetragen, nicht eine von mehreren möglichen."""
+    e = exemplar(1)
+    fern = Server([e, exemplar(2, kasten="K02")], meldungen=[meldung(e, vorschlaege=[ausgabe(1, ISBN)])])
+    welt = Welt(tmp_path, fern)
+    welt.start("K02")
+    welt.lies(ISBN)
+    zweifel = _frage_am_schluss(welt)
+    assert zweifel["anderswo"] is None and zweifel["kandidaten"] == []
+
+
+def test_ohne_das_buch_anderswo_bleibt_die_frage_wie_sie_war(tmp_path):
+    welt = mit_fotos(tmp_path)
+    welt.sitzung.waehle("R1-B", None, "B1")
+    welt.lies(ANDERE)
+    assert _frage_am_schluss(welt)["anderswo"] is None
 
 
 def test_ein_fotografiertes_buch_wird_zugeordnet_auch_aus_einem_anderen_fach(tmp_path):
@@ -176,7 +237,7 @@ def test_mit_plan_wird_kein_raum_gesendet_oder_verglichen(tmp_path):
     welt.sitzung.waehle("R1-B", None, "B1")
     assert welt.lies(ISBN)["ton"] == "ok"
     assert events(welt) == [
-        ("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K07"}}),
+        ("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K07"}, "eigenes_buch": True}),
         ("isbn_gescannt", {"isbn": ISBN, "exemplar": kennung(1)})]
 
 
@@ -190,7 +251,8 @@ def test_ohne_plan_bleibt_der_raum(tmp_path):
 
 
 def scan_ohne_boden(isbn):
-    return ("isbn_gescannt", {"isbn": isbn, "standort": {"kasten": "K01", "raum": "Zimmer 8"}})
+    return ("isbn_gescannt", {"isbn": isbn, "standort": {"kasten": "K01", "raum": "Zimmer 8"},
+                              "eigenes_buch": True})
 
 
 def test_nach_dem_lauf_der_pipeline_zaehlt_das_buch_einmal(welt):
@@ -216,7 +278,8 @@ def test_eine_frage_von_vor_dem_plan_sendet_keinen_raum(tmp_path):
     welt.sitzung.verbinde()
     welt.sitzung.waehle("K01", None)
     welt.sitzung.klaere(welt.zweifel[0]["kennung"], "neu")
-    assert events(welt) == [("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}})]
+    assert events(welt) == [
+        ("isbn_gescannt", {"isbn": DRITTE, "standort": {"kasten": "K01"}, "eigenes_buch": True})]
 
 
 # Was je Kasten offen ist
@@ -248,7 +311,7 @@ def test_am_schluss_fuehrt_ein_weg_zu_den_fragen_anderer_kaesten(tmp_path):
     assert (stand["ort"]["buchstabe"], stand["ort"]["boden"]) == ("B", None)
     (zweifel,) = stand["zweifel"]
     welt.sitzung.klaere(zweifel["kennung"], "neu")
-    assert events(welt) == [scan(ANDERE, "R1-B", "B2")]
+    assert events(welt) == [scan(ANDERE, "R1-B", "B2", eigenes_buch=True)]
     welt.sitzung.weiter()  # ohne Fach wird nicht gescannt
     assert welt.sitzung.ansicht()["phase"] == "wahl"
 

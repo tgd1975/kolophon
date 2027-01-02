@@ -347,6 +347,25 @@ console.log(JSON.stringify(gesendet));""")
     assert gesendet == [["/api/start", {"kasten": "K01", "raum": "Raum", "boden": "B2", "sammlung": "probe"}]]
 
 
+def test_die_frage_zu_einer_isbn_anderswo_nennt_den_ort():
+    buch = {"exemplar": "e1"}
+    frage = {"kennung": "k1", "isbn": "978", "grund": "keines", "titel": None, "autor": None, "neu": True,
+             "kandidaten": [], "weitere": [buch], "anderswo": "Kasten A, Fach 1 (Wandregal)"}
+    nach = auf_der_buehne(_STUECKE + """
+const bauen = new Function("neu", "sende", "wahlKnopf",
+  stueck("const GRUND", "\\n};") + stueck("function buecherWahl", "\\n}") + stueck("function klaerKnopf", "\\n}")
+  + stueck("function frage(z, offen)", "\\n}") + "; return frage;")(neu, sende, () => neu("button", {}, "Buch"));
+console.log(JSON.stringify(daten.fragen.map((z) => {
+  const teil = bauen(z, new Set());
+  return [alle(teil, (k) => k.art === "p").map(texte)[0],
+    alle(teil, (k) => k.art === "button").map(texte), alle(teil, (k) => k.art === "details").map((k) => k.open)];
+})));""", {"fragen": [frage, {**frage, "anderswo": None}]})
+    assert nach == [
+        ["Diese ISBN steht schon in Kasten A, Fach 1 (Wandregal). Ist das ein zweites Exemplar?",
+         ["Buch", "Neues Buch", "Verwerfen"], [False]],
+        ["Kein Buch passt. Ist es eines davon?", ["Buch", "Neues Buch", "Verwerfen"], [True]]]
+
+
 def test_am_schluss_fuehrt_ein_knopf_zu_den_fragen_anderer_kaesten():
     andere = [anzeige.andere_fragen("K02", "Zimmer 1", [], 2)]
     nach = auf_der_buehne(_STUECKE + """
