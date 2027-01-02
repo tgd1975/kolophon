@@ -151,7 +151,7 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 - **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
 - **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
 - **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
-- **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
+- **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
 Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird das an Büchern, die schon zweimal fotografiert sind, und an verschiedenen Ausgaben desselben Titels.
 
