@@ -81,7 +81,7 @@ class Bestandsbuch:
     buch: Buch  # was gilt
     gelesen: Buch | None = None  # vom Rücken
     isbn: str | None = None  # die geltende
-    isbns: frozenset[str] = frozenset()  # auch die gescannte und die einer widerlegten Ausgabe
+    isbns: frozenset[str] = frozenset()  # die geltende und die gescannte
     fest: str | None = None  # gescannt oder von Hand
     gescannt: bool = False  # hat einen gültigen Scan
     abgegeben: bool = False
