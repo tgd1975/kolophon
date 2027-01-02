@@ -100,11 +100,11 @@ private fun baue(
     val listen = lies(werte, Ablage.LISTEN, IsbnListen.serializer())
     val vorschlaege = lies(werte, Ablage.VORSCHLAEGE, VerkaufsVorschlaege.serializer())
     val besondere = lies(werte, Ablage.BESONDERE, Besondere.serializer())
-    val buecher = Sicht.buecher(eintraege, ereignisse, bilder, besondere?.buecher.orEmpty())
+    val buecher = Sicht.buecher(eintraege, ereignisse, bilder, besondere?.buecher.orEmpty(), aufnahmen)
     val markiert = werte.keys.filter { it.startsWith(Ablage.MARKIERT) }.map { it.removePrefix(Ablage.MARKIERT) }.toSet()
     val nachfotoUnterwegs = Sicht.mitNachfotoUnterwegs(aufnahmen, bilder, eintraege, markiert)
     // Was wegen eigener Eingaben oder Nachfotos gerade fehlt, für Listen, Vorschläge und Pakete.
-    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher) + nachfotoUnterwegs
+    val ohne = Sicht.nichtImVerkauf(ereignisse, bilder, buecher, aufnahmen, eintraege) + nachfotoUnterwegs
     // Antworten, die da sind, sich aber nicht lesen lassen, zählen wie einzelne Einträge.
     val verloren = listOf(
         Ablage.LISTEN to listen, Ablage.VORSCHLAEGE to vorschlaege, Ablage.BESONDERE to besondere,

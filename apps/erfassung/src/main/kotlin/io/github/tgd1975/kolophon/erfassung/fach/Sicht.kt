@@ -76,6 +76,8 @@ data class Buch(
     val umgestellt: Umstellung? = null,
     /** „Doch zwei Bücher“ ist gemeldet; das zweite gibt es erst nach dem nächsten Lauf. */
     val getrennt: Boolean = false,
+    /** Kästen, in denen es stand, bevor eine eigene Eingabe es am Handy weggestellt hat. */
+    val fruehereKaesten: Set<String> = emptySet(),
 ) {
     /** Gesperrt und noch ohne Entscheidung. */
     val unentschieden: Boolean get() = vorgemerkt && entscheidung == null
@@ -124,6 +126,7 @@ object Sicht {
         ereignisse: List<EreignisZeile>,
         bilder: List<BildZeile> = emptyList(),
         besondere: List<BesonderesBuch> = emptyList(),
+        aufnahmen: List<AufnahmeZeile> = emptyList(),
     ): Map<String, Buch> {
         val ausgaben = eintraege.filter { it.quelle == Quelle.AENDERUNG && it.art == "ausgabe" }
             .mapNotNull { lies(Ausgabe.serializer(), it.daten) }
@@ -145,7 +148,8 @@ object Sicht {
             val buch = buecher[b.exemplar] ?: continue
             buecher[b.exemplar] = buch.copy(gruende = b.gruende.map { it.art_des_werts }.toSet())
         }
-        for ((zeile, daten) in geltende(ereignisse)) wende(buecher, zeile, daten, bilder)
+        val fotos = Fotos(bilder, aufnahmen, eintraege)
+        for ((zeile, daten) in geltende(ereignisse)) wende(buecher, zeile, daten, fotos)
         return buecher
     }
 
@@ -243,7 +247,7 @@ object Sicht {
         buecher: MutableMap<String, Buch>,
         zeile: EreignisZeile,
         daten: JsonObject,
-        bilder: List<BildZeile>,
+        fotos: Fotos,
     ) {
         fun aendere(exemplar: String?, neu: (Buch) -> Buch) {
             val buch = buecher[exemplar ?: return] ?: return
@@ -262,7 +266,7 @@ object Sicht {
                     (gesehen.text("ausgabe")?.let { bestaetige(buch, it) } ?: buch).copy(umgestellt = null)
                 }
             }
-            "vorgemerkt" -> (exemplar?.let(::listOf) ?: imBild(buecher, bilder, daten.text("bild"))).forEach {
+            "vorgemerkt" -> (exemplar?.let(::listOf) ?: imBild(buecher, fotos, daten.text("bild"))).forEach {
                 aendere(it) { buch ->
                     val art = daten.text("art_des_werts")
                     buch.copy(vorgemerkt = true, entscheidung = null, gruende = buch.gruende + listOfNotNull(art))
@@ -272,15 +276,13 @@ object Sicht {
             "status_geaendert" -> aendere(exemplar) { it.copy(status = daten.text("status")) }
             "standort_geaendert" -> aendere(exemplar) { buch ->
                 val neu = daten["standort"]?.let { VertragJson.decodeFromJsonElement(Standort.serializer(), it) }
-                buch.copy(standort = neu ?: buch.standort, umgestellt = null)
+                buch.weggestellt(neu ?: buch.standort)
             }
             // Das alte Buch steht wieder am alten Platz; das zweite legt erst die Pipeline an.
             "doch_zwei_buecher" -> {
                 val umstellung = daten.text("umstellung")
                 buecher.values.firstOrNull { it.umgestellt?.umstellung == umstellung }?.let { alt ->
-                    aendere(alt.exemplar) {
-                        it.copy(standort = it.umgestellt?.von ?: it.standort, umgestellt = null, getrennt = true)
-                    }
+                    aendere(alt.exemplar) { it.weggestellt(it.umgestellt?.von ?: it.standort).copy(getrennt = true) }
                 }
             }
             "ankauf_gemeldet" -> aendere(exemplar) {
@@ -314,13 +316,36 @@ object Sicht {
         }
     }
 
+    /** Ein neuer Platz von Hand: Der Hinweis ist weg, der alte Kasten bleibt für die Sperre gemerkt. */
+    private fun Buch.weggestellt(neu: Standort) =
+        copy(standort = neu, umgestellt = null, fruehereKaesten = fruehereKaesten + standort.kasten)
+
+    /** Was die App über ihre Fotos und die offenen Umstellfragen weiß. */
+    private class Fotos(
+        val bilder: List<BildZeile>,
+        val aufnahmen: List<AufnahmeZeile>,
+        val eintraege: List<EintragZeile>,
+    )
+
     /**
-     * Die Bücher einer Vormerkung im Foto. Näherung: Welcher Rücken an der Stelle steht, weiß erst
-     * der Server. Bis dahin trifft sie die ganze Aufnahme; das sperrt eher zu viel.
+     * Die Bücher, die eine Vormerkung im Foto treffen kann. Näherung: Welcher Rücken an der Stelle steht,
+     * weiß erst der Server. Bis dahin trifft sie die ganze Aufnahme und alles, was in deren Kasten gemeint
+     * sein kann: die Bücher, die dort stehen oder vor einer eigenen Eingabe dort standen (Umgestelltes
+     * behält die Kennung seiner ersten Aufnahme), und die Kandidaten der Umstellfragen mit einer Sichtung
+     * dort. Das sperrt eher zu viel. Ein Nachfoto zeigt nur sein Buch und meint keine Nachbarn.
      */
-    private fun imBild(buecher: Map<String, Buch>, bilder: List<BildZeile>, bild: String?): List<String> {
-        val aufnahme = bilder.firstOrNull { it.id == bild }?.aufnahme ?: return emptyList()
-        return buecher.values.filter { it.aufnahme == aufnahme }.map { it.exemplar }
+    private fun imBild(buecher: Map<String, Buch>, fotos: Fotos, bild: String?): List<String> {
+        val aufnahme = fotos.bilder.firstOrNull { it.id == bild }?.aufnahme ?: return emptyList()
+        val kasten = fotos.aufnahmen.firstOrNull { it.id == aufnahme && it.exemplar == null }
+            ?.let { lies(Standort.serializer(), it.standort) }?.kasten
+        val dort = buecher.values.filter {
+            it.aufnahme == aufnahme || it.standort.kasten == kasten || kasten in it.fruehereKaesten
+        }.map { it.exemplar }
+        val gefragt = fotos.eintraege.filter { it.quelle == Quelle.RUECKMELDUNG && it.art == "umstellfrage" }
+            .mapNotNull { lies(UmstellfrageMeldung.serializer(), it.daten) }
+            .filter { it.standort.kasten == kasten }
+            .flatMap { frage -> frage.kandidaten.map { it.exemplar } }
+        return (dort + gefragt).distinct()
     }
 
     private fun bestaetige(buch: Buch, ausgabe: String?): Buch {
@@ -371,7 +396,10 @@ object Sicht {
         ereignisse: List<EreignisZeile>,
         bilder: List<BildZeile>,
         buecher: Map<String, Buch>,
+        aufnahmen: List<AufnahmeZeile> = emptyList(),
+        eintraege: List<EintragZeile> = emptyList(),
     ): Set<String> {
+        val fotos = Fotos(bilder, aufnahmen, eintraege)
         val ohne = mutableSetOf<String>()
         for ((zeile, daten) in geltende(ereignisse)) {
             val exemplar = daten.text("exemplar")
@@ -382,7 +410,7 @@ object Sicht {
                 else -> false
             }
             if (!trifft) continue
-            if (exemplar != null) ohne += exemplar else ohne += imBild(buecher, bilder, daten.text("bild"))
+            if (exemplar != null) ohne += exemplar else ohne += imBild(buecher, fotos, daten.text("bild"))
         }
         return ohne
     }
