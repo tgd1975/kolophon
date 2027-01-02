@@ -15,6 +15,7 @@ from kolophon_core.hefte import Kennzeichen
 from kolophon_serienscan import aufdruck, cli, einstellungen
 from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text, nur_nummern
 from kolophon_serienscan.auswertung import Messprotokoll, bericht
+from kolophon_serienscan.buchwechsel import Buchwechsel
 from kolophon_serienscan.gruende import GRUENDE, gruende
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.messung import Auflage, Blick, Messung, bildguete
@@ -38,7 +39,8 @@ PAUSE = (LEER, 2, None, 0)
 
 
 def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
-    """`plan`: (Bild, Dauer, ISBN, Kennzeichen oder None, Sekunden bis erkannt). Zurück: die Einträge."""
+    """`plan`: (Bild, Dauer, ISBN, Kennzeichen, Menge zur Wahl oder None, Sekunden bis erkannt). Zurück:
+    die Einträge."""
     eintraege, t, vorher, liegt, gelesen = [], 0.0, None, None, 0.0
     messung, offen = Messung(konfig, eintraege.append), list(lesungen)
     for bild, dauer, isbn, nach in plan:
@@ -54,9 +56,12 @@ def spiele(konfig, plan, lesungen=(), unruhig=False, sucht=False, rauschen=0.0):
             # Nach jedem Wechsel regelt die Kamera die Helligkeit nach
             hell = bild * (0.9 + 0.1 * min(1.0, t - ab)) + ZUFALL.uniform(-rauschen, rauschen, bild.shape)
             messung.bild(Blick(hell, GRAU, bild is not vorher or unruhig and bild is not LEER,
-                               liegt is not None, sucht, 0, None if isinstance(code, Kennzeichen) else code, 0.02), neu, t)
+                               liegt is not None, sucht, 0, code if isinstance(code, str) else None, 0.02), neu, t)
             if code and code != liegt:
-                messung.heft(code, t) if isinstance(code, Kennzeichen) else messung.erkannt(code, "strichcode", t)
+                if isinstance(code, frozenset):
+                    messung.auswahl(code, t)
+                else:
+                    messung.heft(code, t) if isinstance(code, Kennzeichen) else messung.erkannt(code, "strichcode", t)
                 liegt = code
             vorher, t = bild, t + 1 / JE_S
     messung.ende()
@@ -318,7 +323,8 @@ def test_schaerfe_haengt_nicht_an_der_menge_des_texts(konfig, groesse):
 def leser_mit(konfig, schreibe, ocr, strichcodes):
     uhr = SimpleNamespace(jetzt=0.0)
     text = Textleser(ocr, 2, 2, 3, uhr=lambda: uhr.jetzt)
-    return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe))
+    return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe),
+                            wechsel=Buchwechsel(konfig))
 
 
 @pytest.mark.parametrize("zeile,ergebnis,nummer,art", [
@@ -438,6 +444,8 @@ def test_das_programm_schliesst_die_messung_an(tmp_path, monkeypatch):
     with pytest.raises(Halt):
         cli.main(["--daten", str(tmp_path), "--port", "0", "--kein-browser"])
     assert gesehen["leistung"]._profil == "performance"
+    # Ohne `fragen` käme bei mehreren ISBN nie eine Frage
+    assert gesehen["fragen"] is not None and gesehen["fragen"] is gesehen["hefte"]
     gesehen["miss"](eintrag())
     assert "1 aufgelegt" in bericht(tmp_path / "messung")
 
@@ -502,3 +510,70 @@ def test_eine_halb_gelesene_isbn_steht_als_ungueltige_nummer_im_befund(zeilen):
     text = Textleser(Texterkennung(zeilen), 2, 2, 3)
     text.lese(GRAU)
     assert text.lesungen[-1].befund == "nummer_ungueltig"
+
+
+# Mehrere ISBN an einem Buch (#67)
+
+DRITTE = "9783000000027"
+WAHL, ANDERE_WAHL = frozenset({ISBN, ANDERE}), frozenset({DRITTE, "9783000000034"})
+
+
+def was(eintraege):
+    return [(e["ergebnis"], e["isbn"], e["art"]) for e in eintraege]
+
+
+def test_eine_frage_zaehlt_als_ein_buch_mit_seinem_grund(konfig):
+    (e,) = spiele(konfig, [PAUSE, (BUCH, 4, WAHL, 1), PAUSE])
+    assert was([e]) == [("auswahl", None, "auswahl")]
+    assert e["bis_erkannt"] == pytest.approx(1, abs=0.1) and e["gruende"] == ["zwei_isbn"]
+
+
+@pytest.mark.parametrize("plan,erwartet", [
+    ([(BUCH, 4, WAHL, 1), (BUCH, 3, ISBN, 0.5)], [("isbn", ISBN, "strichcode")]),
+    ([(BUCH, 3, WAHL, 1), (ZWEITES, 4, ISBN, 0.1)], [("isbn", ISBN, "strichcode")]),
+    ([(BUCH, 4, WAHL, 1), (ZWEITES, 5, DRITTE, 2)], [("auswahl", None, "auswahl"), ("isbn", DRITTE, "strichcode")]),
+    ([(BUCH, 4, WAHL, 1), (ZWEITES, 4, DRITTE, 0.1)], [("auswahl", None, "auswahl"), ("isbn", DRITTE, "strichcode")]),
+    ([(BUCH, 4, WAHL, 1), (ZWEITES, 4, ANDERE_WAHL, 1)], [("auswahl", None, "auswahl")] * 2),
+    ([(BUCH, 4, ISBN, 1), (ZWEITES, 4, ANDERE_WAHL, 1)], [("isbn", ISBN, "strichcode"), ("auswahl", None, "auswahl")]),
+], ids=["beantwortet", "umgedreht_und_beantwortet", "naechstes_buch", "naechstes_gleich_gezaehlt",
+        "zwei_fragen", "nach_einem_buch"])
+def test_frage_und_naechstes_buch_in_der_messung(konfig, plan, erwartet):
+    assert was(spiele(konfig, [PAUSE, *plan, PAUSE])) == erwartet
+
+
+def test_auch_zwei_strichcodes_stehen_als_grund_da(konfig):
+    assert gruende(auflage(mehrere=True), [], 6.0, konfig)[0] == "zwei_isbn"
+    gefragt = auflage(auswahl=WAHL, mehrere=True, art="auswahl", erkannt=1.0)
+    assert gruende(gefragt, [lesung("zwei_isbn")], 1.0, konfig) == ["zwei_isbn"]
+
+
+def test_der_leser_meldet_frage_und_beide_codes_der_messung(konfig):
+    eintraege = []
+    _, _, leser = leser_mit(konfig, eintraege.append, Texterkennung(), Strichcodes(WAHL, WAHL, WAHL))
+    gerufen, blicke = [], []
+    leser._messung.bild = lambda blick, lesungen, jetzt: blicke.append(blick.mehrere)
+    leser._messung.auswahl = lambda isbns, jetzt: gerufen.append(isbns)
+    for n in range(4):
+        leser.verarbeite(bilder.kamerabild(), n * 0.1)
+    assert (gerufen, blicke) == ([WAHL], [True, True, True, False])
+
+
+def test_ein_fehler_beim_messen_der_frage_haelt_nichts_auf(konfig, capsys):
+    def kaputt(*args):
+        raise RuntimeError
+
+    _, _, leser = leser_mit(konfig, kaputt, Texterkennung(), Strichcodes(WAHL, WAHL))
+    leser._messung.auswahl = kaputt
+    gefragt = []
+    for n in range(3):
+        leser.verarbeite(bilder.kamerabild(), n * 0.1)
+        gefragt.append(leser.auswahl)
+    assert gefragt == [None, WAHL, None]
+    assert "Zeitmessung ist ausgefallen" in capsys.readouterr().out
+
+
+def test_der_bericht_nennt_die_auswahl(tmp_path):
+    Messprotokoll(tmp_path)(eintrag(ergebnis="auswahl", isbn=None, art="auswahl", gruende=["zwei_isbn"]))
+    text = bericht(tmp_path)
+    assert "Auswahl zwischen ISBN: 1 erkannt" in text
+    assert "1 × zwei verschiedene ISBN im Bild" in text and "mehrere ISBN: zwei verschiedene" in text

@@ -2,6 +2,7 @@
 
 Ein Buch nach dem anderen vor die Webcam halten, ohne dazwischen etwas anzutippen. Das Programm liest den
 Strichcode oder die gedruckte ISBN, ordnet sie dem schon erfassten Buch im Kasten zu und meldet das an den Server.
+Stehen mehrere ISBN am Buch, fragt es kurz, welche gilt.
 Hefte ohne ISBN erkennt es an der ISSN oder der Reclam-Nummer und sammelt sie für den Schluss.
 Läuft unter Linux. Solange die Kamera läuft, schaltet es das Notebook auf das Energieprofil „performance“, der Lüfter
 wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/serienscan.toml`. Mit dem
@@ -38,22 +39,52 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    Hand rund 15 cm Abstand, still halten. Im [Scan-Karton](../gestell/README.md) liegt das Buch mit der Rückseite
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
    scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
-   Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten. Lässt sich
-   neben einer ISBN eine zweite nur halb lesen, wartet das Programm einige Versuche und Sekunden und nimmt dann die
-   lesbare: Manche ist falsch gedruckt. Ein lesbarer Strichcode zählt sofort. Bringt der Rotkanal nichts, etwa bei zarter roter Schrift, versucht es das
-   Programm auch mit dem Grünkanal.
+   Lässt sich neben einer ISBN eine zweite nur halb lesen, wartet das Programm einige Versuche und Sekunden und
+   nimmt dann die lesbare: Manche ist falsch gedruckt. Ein lesbarer Strichcode zählt sofort. Bringt der Rotkanal
+   nichts, etwa bei zarter roter Schrift, versucht es das Programm auch mit dem Grünkanal.
    Die Töne:
 
    | Ton | Bedeutet |
    | --- | --- |
    | ein hoher | gescannt |
-   | zwei tiefe, raue | Zweifel, Frage am Schluss |
-   | zwei kurze mittlere | schon gescannt oder steht schon bei den Zweifeln oder in der Liste |
+   | zwei tiefe, raue | unklar, Frage am Schluss; bei mehreren ISBN steht die Auswahl sofort da |
+   | zwei kurze mittlere | schon gescannt oder steht schon bei den offenen Fragen oder in der Liste |
    | drei weiche, abwärts | keine ISBN, weglegen: Das Heft steht in der Liste |
 
    Passt keine ISBN im Kasten, fragt das Programm die Kataloge nach Titel und Autor. Der Ton kommt dann ein paar
    Sekunden später, das nächste Buch kann sofort davor. Ist dann schon ein anderer Kasten dran, bleiben Meldung und
-   Ton aus; zugeordnet oder bei den Zweifeln notiert wird im Kasten, in dem gescannt wurde.
+   Ton aus; zugeordnet oder bei den offenen Fragen notiert wird im Kasten, in dem gescannt wurde.
+
+   **Mehrere ISBN an einem Buch.** Steht direkt bei einer gedruckten Nummer, dass sie zu einer anderen Ausgabe
+   gehört, fällt sie weg: „ISBN der Originalausgabe“, „Nummer des Originals“, E-Book, ePUB, PDF oder
+   Gesamtwerk, in derselben Zeile oder als Beschriftung mit Doppelpunkt oder „ISBN“ unmittelbar davor. Bleibt
+   eine übrig, zählt sie wie jede andere. „Originalausgabe“ allein, „Titel der Originalausgabe: …“, „Gesamtausgabe“
+   oder „auch als E-Book erhältlich“ schließen nichts aus: Im Zweifel fragt das Programm.
+
+   Bleiben mehrere übrig, gedruckt oder als Strichcodes, steht nach zwei Lesungen je Nummer ein Knopf da,
+   mit Titel, Verlag und Jahr, sobald ein Katalog sie genannt hat (was fehlt, wird beim Start und bei „Fertig“
+   noch einmal gefragt). Antippen oder die Taste 1, 2, … wählt; ab da läuft die Nummer wie jeder Scan. Ohne Wahl
+   gilt keine als gescannt, und nichts geht an den Server. Das Scannen läuft weiter.
+
+   - **Eine Frage verschwindet nur durch die Wahl oder „Verwerfen“.** Wird danach eine ihrer Nummern einzeln
+     gezählt, zählt sie für das Buch vor der Kamera, und bei der Frage steht neben ihr „schon gescannt“. War es
+     dasselbe Buch, etwa umgedreht, wird die Frage verworfen.
+   - **Hat ein Buch mehrere gezeigt, zählt aus dem Aufdruck keine von selbst**, auch wenn die Texterkennung
+     danach nur noch eine sieht. Das gilt auch, wenn davor schon eine gezählt wurde: Dann kommt die Frage mit
+     „schon gescannt“. Ein einzelner Strichcode zählt weiterhin sofort.
+   - **Beim nächsten Buch gilt alles neu.** Erkannt wird es daran, dass sich etwas bewegt hat und danach das Bild
+     deutlich andere Farben hat, der leere Karton zu sehen ist oder keine der bisher gesehenen Nummern mehr dasteht.
+     Nur zurechtgerückt gibt keine zweite Frage. Bei einem Buch mit drei ISBN kann deshalb die dritte, erst nach
+     einer Bewegung gelesene, von selbst zählen.
+   - **Gleich aussehende Bücher**, etwa zwei weiße Impressumseiten, die direkt getauscht werden, hält das Programm
+     für eines, solange eine Nummer gleich bleibt: Dieselben Nummern geben keine zweite Frage und keinen Ton, und
+     nach der Wahl zählt eine schon gesehene Nummer am nächsten Blatt nicht. Dazwischen den leeren Karton zeigen.
+     Das hilft nur, wenn er deutlich anders aussieht als die Seite.
+   - Nach der Wahl wird das liegende Buch nicht noch einmal gefragt. Wird es wieder aufgelegt oder die Kamera neu
+     gestartet, kann die Frage wiederkommen, mit „schon gescannt“ bei der gewählten Nummer.
+
+   **Offene Fragen** stehen während des Scannens als Knopf unter dem Zähler, etwa „2 offene Fragen“. Antippen
+   beendet das Scannen wie „Fertig“ und zeigt sie; mit „Weiter scannen“ geht es zurück.
 
    **Hefte ohne ISBN** meldet das Programm erst, wenn es mehrmals dieselbe Nummer und keine ISBN gesehen hat:
    - eine ISSN, als Strichcode (beginnt mit 977) oder gedruckt mit „ISSN“,
@@ -66,9 +97,10 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    Bei einem Buch mit Reclam-Nummer zuerst die Seite mit der ISBN zeigen. Wird nach dem Umdrehen die ISBN gescannt,
    die zur Nummer gehört, verschwindet der Eintrag im selben Kasten von selbst; bleibt einer übrig, am Schluss
    abhaken.
-3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
-   - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
-     Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,
+3. **Fertig** gibt die Kamera frei. Jetzt stehen da, zuoberst die offenen Fragen:
+   - die **offenen Fragen**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
+     Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu. Bei mehreren ISBN steht dieselbe Auswahl wie
+     beim Scannen da, dazu „Verwerfen“; die Zifferntasten gelten für die oberste,
    - die **Hefte ohne ISBN**: je Nummer ein Eintrag, bei einer ISSN mit dem Namen der Reihe, falls die
      Zeitschriftendatenbank sie kennt. Kennt ein Katalog die Reclam-Nummer, steht ein Vorschlag mit Titel und Autor
      dabei: Das Rückenbild antippen bestätigt Titel, Autor, Reihe und Nummer beim Buch, sonst nichts. Eine Nummer war
@@ -115,7 +147,7 @@ uv run --project serienscan kolophon-serienscan --auswertung
 Je Tag steht da, wie viele Bücher erkannt wurden und wie schnell, getrennt nach Strichcode und gedruckter ISBN, welche am
 längsten gebraucht haben und woran es lag. Gründe nennt das Programm ab 3 Sekunden und wenn nichts erkannt wurde:
 
-- **am Buch:** zwei verschiedene ISBN, nur eine ISSN oder Reclam-Nummer, Text ohne Nummer, gar kein Text
+- **am Buch:** zwei verschiedene ISBN (wo gefragt wurde, steht das immer dabei), nur eine ISSN oder Reclam-Nummer, Text ohne Nummer, gar kein Text
 - **am Bild:** unscharf, zu dunkel, Lichtfleck, nicht ruhig, Strichcode zu klein, zu groß oder unlesbar
 - **am Lesen:** Nummer falsch oder unvollständig gelesen, Texterkennung zu langsam, Rechner ausgelastet, Schärfe gesucht
 
@@ -134,7 +166,7 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 
 | Ort | Inhalt |
 | --- | --- |
-| `offen/` | je Scan oder Zweifel eine Datei, sofort beim Lesen geschrieben |
+| `offen/` | je Scan oder offener Frage eine Datei, sofort beim Lesen geschrieben; auch eine offene Auswahl zwischen ISBN |
 | `gesendet/` | vom Server angenommen; gilt hier, bis sein Stand jünger ist als die Annahme, neue Bücher bis zum angelegten Exemplar |
 | `abgelehnt/` | endgültig abgelehnt, mit der Meldung |
 | `hefte/` | je Heft ohne ISBN eine Datei, bis es abgehakt oder zugeordnet ist; gesendet wird sie nie |
@@ -143,7 +175,8 @@ Kein Kamerabild. Unter `data/serienscan/` (von Git ausgeschlossen, nur für dich
 | `einstellungen.json` | Schärfe, Spiegelung, letzter Kasten |
 | `sperre` | solange ein Programm läuft, gesperrt; bleibt liegen und schadet nicht |
 
-Nach einem Abbruch macht ein neuer Start dort weiter. Ist der Server nicht erreichbar, wartet alles und geht später
+Beim Beenden nennt das Programm, was noch offen ist, auch jede Auswahl zwischen ISBN. Nach einem Abbruch macht ein
+neuer Start dort weiter. Ist der Server nicht erreichbar, wartet alles und geht später
 hinaus. Wer den Ordner löscht, verliert Wartendes und braucht einen neuen Geräteschlüssel.
 
 Das Lesen läuft am eigenen Rechner. Ins Netz geht nur die Nummer, ohne Angaben zu dir oder zum Bestand: die ISBN an

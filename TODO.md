@@ -23,6 +23,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-33 - **Serien-Scan fragt bei mehreren ISBN:** eine ausdrücklich andere Ausgabe fällt weg, sonst eine kurze Auswahl mit einer Taste; offene Fragen stehen sichtbar auf der Seite – [#67](https://github.com/tgd1975/kolophon/issues/67). [2027-01-02]
 - [x] TD-34 - **Regalplan: Wohnung, Zimmer, Regal, Kasten und Fach:** der Vertrag kennt ganze Regale, der Server zeigt den Plan unter `GET /v1/shelves` sofort, Bücher bleiben unverändert – [#68](https://github.com/tgd1975/kolophon/issues/68). [2027-01-02]
 - [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]

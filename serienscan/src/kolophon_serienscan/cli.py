@@ -61,14 +61,17 @@ def schlussmeldung(rest: dict) -> list[str]:
     saetze = (
         ("wartend", "Eingabe wartet noch und geht beim nächsten Start hinaus.",
          "Eingaben warten noch und gehen beim nächsten Start hinaus."),
-        ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
-         "Zweifel sind offen und stehen beim nächsten Start wieder da."),
+        ("zweifel", "Frage ist offen und steht beim nächsten Start wieder da.",
+         "Fragen sind offen und stehen beim nächsten Start wieder da."),
         ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
                   "Datenordner und wird nicht gesendet.",
          "Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im "
          "Datenordner und werden nicht gesendet."),
     )
-    return [f"{rest[art]} {eins if rest[art] == 1 else viele}" for art, eins, viele in saetze if rest[art]]
+    zeilen = [f"{rest[art]} {eins if rest[art] == 1 else viele}" for art, eins, viele in saetze if rest[art]]
+    if anzahl := rest.get("auswahl"):  # sie zählen bei den Zweifeln mit
+        zeilen.append(f"Davon {anzahl} {'Auswahl' if anzahl == 1 else 'Auswahlen'} zwischen mehreren ISBN.")
+    return zeilen
 
 
 def main(argumente: list[str] | None = None) -> int:
@@ -120,7 +123,7 @@ def main(argumente: list[str] | None = None) -> int:
     sitzung.verbinde()
     betrieb = Kamerabetrieb(
         konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies,
-        hefte=sitzung, miss=Messprotokoll(args.daten / "messung"),
+        hefte=sitzung, fragen=sitzung, miss=Messprotokoll(args.daten / "messung"),
         leistung=Leistung(konfig["rechner"]["energieprofil"]))
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
