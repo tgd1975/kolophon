@@ -87,13 +87,15 @@ Ob ein Rücken, ein einzeln aufgenommenes Buch oder ein Scan am Regal ein vorhan
 `exemplare.buchruecken` und `korrekturen` folgen der Tabelle; sie wird deshalb vor ihnen geschrieben.
 
 - **Was vorher zugeordnet war,** übernimmt der erste Lauf ohne Suche als `platz` (`zeilen.uebernommen`).
-- **Rückenvergleich:** nur, wenn ISBN oder Titel, Autor und Band schon passen. Gefragt wird im Schritt `bestimmen`,
-  die anderen Schritte nehmen die gespeicherte Antwort. Fehlt die Antwort des Modells, bleibt die Sichtung offen.
+- **Rückenvergleich:** nur, wenn ISBN oder Titel, Autor und Band schon passen; der Reihe nach im Fach nie. Gefragt
+  wird im Schritt `bestimmen`, die anderen Schritte nehmen die gespeicherte Antwort. Fehlt die Antwort des Modells,
+  bleibt die Sichtung offen.
+- **Zuordnungszeit:** `zugeordnet_um` ist die Startzeit des Laufs (`Kontext.beginn`), die einzige Zeit aus der Uhr.
 - **Warten:** Worauf eine Entscheidung warten müsste, eine Katalogabfrage oder die Wahl der Ausgabe, fragt `bestimmen`
   vor dem Entscheiden. Aufgegeben ist eine Abfrage nach `versuche_bis_aufgegeben` in `config/kataloge.toml`, ein
   Aufruf nach dem gleichnamigen Wert in `config/ki.toml`.
-- **Schwellen:** Pause zwischen zwei Durchgängen, Sicherheit des Vergleichs und Ähnlichkeit zweier gelesener Titel
-  stehen in `config/schwellen.toml`.
+- **Schwellen:** Pause zwischen zwei Durchgängen, die Sicherheit des Vergleichs (für „gleich“ und „verschieden“
+  getrennt) und die Ähnlichkeit zweier gelesener Titel stehen in `config/schwellen.toml`.
 - **Einträge für die Apps:** der Hinweis `umgestellt` am Buch und die Frage `umstellfrage`.
 
 ## Besondere Bücher und Verkauf

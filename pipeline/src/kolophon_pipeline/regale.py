@@ -127,7 +127,11 @@ def _mitziehen(k: Kontext, juengste: dict, bilder: list[str], aufnahme_je_bild: 
     `exemplare` (offene Frage, abgebrochener Lauf), gehört ihm auch, was auf derselben Aufnahme
     denselben Rücken zeigt: Sonst gäbe es mit einem bekannten Fund je Rücken keine Ausrichtung.
     """
-    for aufnahme in dict.fromkeys(aufnahme_je_bild[b] for b in bilder if b in juengste):
+    # Nur wo ein solcher Fund ist: Das Ausrichten kostet
+    betroffen = dict.fromkeys(
+        aufnahme_je_bild[b] for b in bilder
+        if any(f.kennung in nur_sichtung for f in juengste.get(b, ())))
+    for aufnahme in betroffen:
         fotos = [Foto(b, tuple(juengste[b])) for b in bilder
                  if b in juengste and aufnahme_je_bild[b] == aufnahme]
         for abschnitt in lies_boden(fotos, k.konfig.schwellen, k.konfig.grenzen).abschnitte:

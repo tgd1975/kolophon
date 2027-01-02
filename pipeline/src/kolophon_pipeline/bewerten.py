@@ -109,7 +109,7 @@ def bewerten(k: Kontext, b) -> None:
     # Erst jetzt steht fest, welche Bücher gesperrt sind
     buecher = _regalbuecher(b, pruefungen)
     gleich = b.umstellung.gleich()
-    for n, gruende in zweitexemplar_gruende(buecher, gleich).items():
+    for n, gruende in zweitexemplar_gruende(buecher, gleich, b.umstellung.getrennt()).items():
         pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
         bewerte(n)
         buecher[n] = replace(buecher[n], angaben=b.exemplare[n].angaben)

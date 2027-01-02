@@ -174,8 +174,10 @@ def _vorgemerkt(k: Kontext, b: Bestand) -> None:
         bilder = funde.get((aufnahme, z.exemplar), set()) if aufnahme else set(einzeln.get(z.sichtung, ()))
         for x in vormerkungen:
             if x.daten["bild"] in bilder and z.exemplar in b.ziele.get(x.kennung, ()):
+                # Auch nach dem Eintreffen der Vormerkung: Vorher kannte sie niemand
+                um = max(filter(None, (z.zugeordnet_um, x.empfangen)))
                 eigene = seit.setdefault(z.exemplar, {})
-                eigene[x.kennung] = max(z.zugeordnet_um, eigene.get(x.kennung, z.zugeordnet_um))
+                eigene[x.kennung] = max(um, eigene.get(x.kennung, um))
     for kennung, um in seit.items():
         e = b.exemplare[kennung]
         e.offene = neu_zu_entscheiden(e.ereignisse, um)
@@ -200,7 +202,8 @@ def _bauen(k: Kontext, b: Bestand, fertige: list[dict], hole, waehle, alle_besti
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
 
     # Die ISBN vom Barcode; Ausgaben braucht es dafür nicht
-    vorab = je_exemplar(ereignisse, b.regale.rahmen, {}).je_exemplar
+    vorab = je_exemplar(
+        scanzuordnung.abgetrennte_umbenannt(b, ereignisse), b.regale.rahmen, {}).je_exemplar
     exemplare = [(e, gescannte_isbn([*vorab.get(kennung, ()), *e.barcodes]))
                  for kennung, e in b.exemplare.items()]
     if alle_bestimmen:

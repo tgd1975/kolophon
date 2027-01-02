@@ -2,6 +2,7 @@
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
+from functools import cached_property
 
 from kolophon_core.ausrichtung import Foto
 from kolophon_core.boden import lies_boden
@@ -42,13 +43,22 @@ class Regalfunde:
         self.boden_je_fund = {
             f: schluessel for schluessel, boden in b.regale.boeden.items() for f in boden.funde}
         self.aufnahmen = {a["aufnahme"]: a for a in b.aufnahmen}
-        self.rang: dict[str, int] = {}
-        self.ohne_beleg: set[tuple[str, str]] = set()
-        self._lesen_je_aufnahme()
 
-    def _lesen_je_aufnahme(self) -> None:
-        """Nur die Fotos einer Aufnahme: die Reihenfolge, die sie zeigt, und ihre Lücken."""
+    @property
+    def rang(self) -> dict[str, int]:
+        return self._je_aufnahme[0]
+
+    @property
+    def ohne_beleg(self) -> set[tuple[str, str]]:
+        return self._je_aufnahme[1]
+
+    @cached_property
+    def _je_aufnahme(self) -> tuple[dict[str, int], set[tuple[str, str]]]:
+        """Nur die Fotos einer Aufnahme: die Reihenfolge, die sie zeigt, und ihre Lücken. Erst
+        gerechnet, wenn etwas zu entscheiden ist."""
         k, regale = self.k, self.b.regale
+        rang: dict[str, int] = {}
+        ohne_beleg: set[tuple[str, str]] = set()
         for schluessel, ansicht in regale.ansichten.items():
             je_aufnahme: dict[str, list[Foto]] = {}
             for foto in ansicht:
@@ -64,11 +74,12 @@ class Regalfunde:
                     for ruecken in abschnitt.ruecken:
                         platz += 1
                         for f in ruecken.funde:
-                            self.rang.setdefault(f, platz)
+                            rang.setdefault(f, platz)
                 unlesbar = any(
                     f.titel is None and f.autor is None for foto in fotos for f in foto.funde)
                 if unlesbar or len(gelesen.abschnitte) > 1 or any(a.luecken for a in gelesen.abschnitte):
-                    self.ohne_beleg.add((aufnahme, schluessel[1]))
+                    ohne_beleg.add((aufnahme, schluessel[1]))
+        return rang, ohne_beleg
 
     def gruppen(self) -> dict[tuple[str, str], list[dict]]:
         """Je (Aufnahme, wem die Lage die Funde zuschreibt) die Zeilen, die älteste zuerst."""
@@ -131,20 +142,23 @@ class Regalfunde:
         return ergebnis
 
 
-def ruecken_der_aufnahme(k: Kontext, aufnahme: str) -> str | None:
-    """Das Foto des Rückens eines einzeln aufgenommenen Buchs."""
-    return next((s["sha256"] for s in k.tabellen.lesen("buchseiten")
-                 if s["aufnahme"] == aufnahme and s["seite"] == "ruecken"), None)
+def ruecken_der_aufnahmen(k: Kontext) -> dict[str, str]:
+    """Je einzeln aufgenommenem Buch das Foto seines Rückens."""
+    ergebnis: dict[str, str] = {}
+    for s in k.tabellen.lesen("buchseiten"):
+        if s["seite"] == "ruecken":
+            ergebnis.setdefault(s["aufnahme"], s["sha256"])
+    return ergebnis
 
 
-def buchsichtung(k: Kontext, b, a: dict, e: Exemplar) -> Sichtung:
+def buchsichtung(b, a: dict, e: Exemplar, ruecken: Mapping[str, str]) -> Sichtung:
     """Eine Einzelaufnahme ohne `exemplar`; `e`: sie allein ausgewertet."""
     isbn = e.isbn_gescannt
     return Sichtung(
         a["aufnahme"], "buch", a["abgeschlossen"], platz_aus(b.standorte[a["aufnahme"]]),
         ids.kennung("exemplar", "aufnahme", a["aufnahme"]), e.buch, aufnahme=a["aufnahme"],
         isbns=frozenset(filter(None, (isbn,))), fest=isbn,
-        ruecken=ruecken_der_aufnahme(k, a["aufnahme"]))
+        ruecken=ruecken.get(a["aufnahme"]))
 
 
 def scansichtung(k: Kontext, x, neu: str, hole, waehle) -> tuple[Sichtung, bool]:
@@ -172,8 +186,8 @@ def scansichtung(k: Kontext, x, neu: str, hole, waehle) -> tuple[Sichtung, bool]
 
 
 def bestandsbuecher(
-    k: Kontext, b, funde: Regalfunde, zeilen: Mapping[str, Zeile], scans: Mapping[str, object],
-    besondere: Mapping[str, tuple], wohnungen: Wohnungen,
+    b, funde: Regalfunde, zeilen: Mapping[str, Zeile], scans: Mapping[str, object],
+    besondere: Mapping[str, tuple], wohnungen: Wohnungen, ruecken: Mapping[str, str],
 ) -> dict[str, Bestandsbuch]:
     """`b`: der Bestand aus dem, was schon entschieden ist."""
     gruppen = funde.gruppen()
@@ -203,11 +217,14 @@ def bestandsbuecher(
                 continue
             position = b.regale.positionen.get((funde.boden(eigene), z.exemplar))
             aufnahme = funde.zeilen[s]["aufnahme"]
+            rang = min((funde.rang[x["buchruecken"]] for x in eigene if x["buchruecken"] in funde.rang),
+                       default=0)
             buch.gesehen.append(Gesehen(
-                s, z.zeitpunkt, funde.platz(eigene, position), "fund", aufnahme, funde.ruecken(eigene)))
+                s, z.zeitpunkt, funde.platz(eigene, position), "fund", aufnahme, funde.ruecken(eigene),
+                float(rang)))
         elif s in funde.aufnahmen:
             buch.gesehen.append(Gesehen(
-                s, z.zeitpunkt, platz_aus(b.standorte[s]), "buch", s, ruecken_der_aufnahme(k, s)))
+                s, z.zeitpunkt, platz_aus(b.standorte[s]), "buch", s, ruecken.get(s)))
         elif x := scans.get(s):
             platz = platz_aus(x.daten["standort"])
             # In einer anderen Wohnung zählt der Scan, der Platz bleibt
@@ -218,7 +235,10 @@ def bestandsbuecher(
     return ergebnis
 
 
+def offene_katalogabfrage(e: Exemplar) -> bool:
+    return e.wahl.abfrage == "offen" and not e.abfrage_aufgegeben
+
+
 def offene_abfrage(e: Exemplar) -> bool:
     """Über das Buch kommt noch etwas: eine Abfrage oder Wahl, die niemand aufgegeben hat."""
-    return (e.wahl.abfrage == "offen" and not e.abfrage_aufgegeben) or (
-        e.wahl_offen and not e.wahl_aufgegeben)
+    return offene_katalogabfrage(e) or (e.wahl_offen and not e.wahl_aufgegeben)

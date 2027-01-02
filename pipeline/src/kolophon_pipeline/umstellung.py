@@ -3,6 +3,7 @@ was daraus für die Exemplare folgt."""
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
+from functools import cached_property
 
 from kolophon_core.durchgang import durchgaenge
 from kolophon_core.plaetze import ANDERE, wohnungen
@@ -33,9 +34,12 @@ class Umstellung:
         Rücken, und die Hälften getrennter Paare."""
         paare = {(z.exemplar, x) for z in self.zeilen.values() if z.exemplar
                  for x in z.gleich_fuer_sperre}
-        paare |= {(z.exemplar, z.umgestelltes_exemplar) for z in self.zeilen.values()
-                  if z.exemplar and z.umgestelltes_exemplar and z.exemplar != z.umgestelltes_exemplar}
-        return paare
+        return paare | self.getrennt()
+
+    def getrennt(self) -> set[tuple[str, str]]:
+        """`(neue, alte Hälfte)` je getrenntem Paar."""
+        return {(z.exemplar, z.umgestelltes_exemplar) for z in self.zeilen.values()
+                if z.exemplar and z.umgestelltes_exemplar and z.exemplar != z.umgestelltes_exemplar}
 
 
 def ist_platzhalter(kennung: str) -> bool:
@@ -69,6 +73,11 @@ class _Lauf:
         self.buecher = [a for a in fertige if a["art"] == "buch" and not a["exemplar"]]
         self.scans = {x.kennung: x for x in b.ereignisse if scanzuordnung.ist_standortscan(x)}
         self.trennungen = _trennungen(b.ereignisse)
+
+    @cached_property
+    def ruecken_bilder(self) -> dict[str, str]:
+        """Je Einzelaufnahme das Foto ihres Rückens."""
+        return sichten.ruecken_der_aufnahmen(self.k)
 
     def offen(self, sichtung: str) -> bool:
         z = self.zeilen.get(sichtung)
@@ -122,7 +131,7 @@ class _Lauf:
         for a in self.buecher:
             neu = ids.kennung("exemplar", "aufnahme", a["aufnahme"])
             if self.offen(a["aufnahme"]) and neu in vorher.exemplare:
-                dazu(sichten.buchsichtung(self.k, vorher, a, vorher.exemplare[neu]))
+                dazu(sichten.buchsichtung(vorher, a, vorher.exemplare[neu], self.ruecken_bilder))
         for kennung, x in self.scans.items():
             if self.offen(kennung):
                 s, offen = sichten.scansichtung(
@@ -136,9 +145,11 @@ class _Lauf:
         """Regel 12."""
         wartende = [standort for _, standort in scanzuordnung.wartende_aufnahmen(self.k, vorher)]
         offen = {n for n, e in vorher.exemplare.items() if sichten.offene_abfrage(e)}
+        # Ein Fund wartet nur auf die Katalogabfrage, nicht auf die Wahl der Ausgabe
         nur_gescannt = [
             b for n, b in buecher.items()
-            if n in offen and b.gesehen and all(g.art == "scan" for g in b.gesehen)]
+            if n in offen and sichten.offene_katalogabfrage(vorher.exemplare[n])
+            and b.gesehen and all(g.art == "scan" for g in b.gesehen)]
         plaene = self.plaene()
 
         def wartet(s: Sichtung) -> bool:
@@ -161,14 +172,13 @@ class _Lauf:
         k = self.k
         plaene = self.plaene()
         buecher = sichten.bestandsbuecher(
-            k, vorher, self.funde, self.zeilen, self.scans, besondere, plaene)
+            vorher, self.funde, self.zeilen, self.scans, besondere, plaene, self.ruecken_bilder)
         # Offene Einzelaufnahmen sind dafür ausgewertet, aber noch keine Bücher des Bestands
         for a in self.buecher:
             if self.offen(a["aufnahme"]):
                 buecher.pop(ids.kennung("exemplar", "aufnahme", a["aufnahme"]), None)
         neue, offene, abfrage_offen = self.sichtungen(vorher, hole, waehle)
         aufnahmen = self.funde.durchgangsaufnahmen()
-        empfangen = [x.empfangen for x in self.b.ereignisse if x.empfangen]
         umfeld = Umfeld(
             wohnungen=plaene, aufnahmen=aufnahmen,
             durchgang=durchgaenge(
@@ -178,7 +188,7 @@ class _Lauf:
             fragekennung=lambda s: ids.kennung("frage", s),
             umstellkennung=lambda s: ids.kennung("umstellung", s),
             trennkennung=lambda u: ids.kennung("exemplar", "umstellung", u),
-            zugeordnet_um=max(empfangen, default=None),
+            zugeordnet_um=k.beginn or k.uhr(),  # die eine Zeit aus der Uhr (contracts/)
             aehnlich_ab=k.konfig.schwellen.titel_aehnlich_ab)
         ergebnis, _ = entscheide_sichtungen(
             neue, buecher, self.zeilen, umfeld, offene=offene, antworten=_antworten(self.b.ereignisse),

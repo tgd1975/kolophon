@@ -52,6 +52,17 @@ def _ergaenzt(genannt: dict, e: Exemplar, bis) -> dict:
     return standort
 
 
+def abgetrennte_umbenannt(b, ereignisse: list[AppEreignis]) -> list[AppEreignis]:
+    """Ein Scan, der ein Buch nennt und beim Trennen an die neue Hälfte ging, gilt dieser."""
+    def eines(x: AppEreignis) -> AppEreignis:
+        ziel = b.umstellung.scans.get(x.kennung)
+        if ist_standortscan(x) and x.daten.get("exemplar") and ziel and ziel != x.daten["exemplar"]:
+            return replace(x, daten=x.daten | {"exemplar": ziel})
+        return x
+
+    return [eines(x) for x in ereignisse]
+
+
 def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], hole, waehle) -> list[AppEreignis]:
     """Die Ereignisse, die zugeordneten Scans mit ihrem Exemplar; offene bleiben, wie sie sind."""
     ergebnis = []
@@ -59,7 +70,9 @@ def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], hole, waehle) -> list
         zeile = b.umstellung.zeilen.get(x.kennung) if ist_standortscan(x) else None
         ziel = b.umstellung.scans.get(x.kennung) if zeile else None
         e = b.exemplare.get(ziel)
-        angelegt = ziel == neue_kennung(x.kennung)
+        # Beim Trennen bekommt der Scan ein neues Exemplar, auch wenn er zuerst ein anderes meinte
+        abgetrennt = zeile is not None and zeile.umgestelltes_exemplar not in (None, ziel)
+        angelegt = ziel == neue_kennung(x.kennung) or abgetrennt
         if ziel and angelegt and e is None:
             e = b.exemplare[ziel] = Exemplar(ziel)
         if e is None:
@@ -74,7 +87,7 @@ def zuordnen(k: Kontext, b, ereignisse: list[AppEreignis], hole, waehle) -> list
             e.zeit = max(filter(None, (e.zeit, x.zeitpunkt)))
             e.orte.append((x.zeitpunkt, x.kennung, _ergaenzt(standort, e, x.zeitpunkt)))
         ergebnis.append(replace(x, daten={"exemplar": ziel, "isbn": isbn}))
-        if "exemplar" in x.daten:
+        if "exemplar" in x.daten and not abgetrennt:
             continue  # Die Ausgabe ist mit dem Barcode des Ereignisses schon bestimmt
         b.ortsscans[x.kennung] = ziel
         if any(c.zeitpunkt >= x.zeitpunkt for c in e.barcodes):
