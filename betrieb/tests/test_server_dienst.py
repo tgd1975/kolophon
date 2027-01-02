@@ -104,7 +104,10 @@ def test_wartet_auf_die_umgebung(inst, lage):
     assert "Umgebung" in gruende[0] and zustand.grund(inst, "server") == ""
 
 
-def test_belegter_port_wird_genannt_und_niemand_beendet(inst, lage):
+def test_belegter_port_wird_genannt_und_niemand_beendet(inst, lage, monkeypatch):
+    signale = []
+    monkeypatch.setattr(os, "kill", lambda *a: signale.append(a))
+    monkeypatch.setattr(os, "killpg", lambda *a: signale.append(a))
     anderer = socket.socket()
     anderer.bind(("127.0.0.1", inst.port))
     anderer.listen()
@@ -112,10 +115,49 @@ def test_belegter_port_wird_genannt_und_niemand_beendet(inst, lage):
 
     def schlafe(sekunden):
         gruende.append(zustand.grund(inst, "server"))
-        assert anderer.fileno() >= 0
+        with socket.create_connection(("127.0.0.1", inst.port), timeout=5):
+            pass  # der andere nimmt noch Verbindungen an
         if len(gruende) == 3:
             anderer.close()
 
     _starte(inst, lage, schlafe)
-    assert len(gruende) == 3
+    assert len(gruende) == 3 and not signale
     assert str(inst.port) in gruende[0] and f"PID {os.getpid()}" in gruende[0]
+
+
+def test_mistral_datei_mit_bom(inst, lage, tmp_path):
+    (tmp_path / "konfig" / "mistral.env").write_bytes(b"\xef\xbb\xbfMISTRAL_API_KEY=" + SCHLUESSEL.encode())
+    assert _starte(inst, lage)["env"]["MISTRAL_API_KEY"] == SCHLUESSEL
+
+
+@pytest.mark.parametrize("inhalt", [f"MISTRAL_API_KEY={SCHLUESSEL}\n".encode("utf-16"), b"# K\xfcrzel\n"],
+                         ids=["utf-16", "latin-1"])
+def test_mistral_datei_ohne_utf8_haelt_nichts_auf(inst, lage, tmp_path, capsys, inhalt):
+    (tmp_path / "konfig" / "mistral.env").write_bytes(inhalt)
+    assert "MISTRAL_API_KEY" not in _starte(inst, lage)["env"]
+    aus = capsys.readouterr().out
+    assert "UTF-8" in aus and SCHLUESSEL not in aus
+
+
+def test_nur_die_variable_aus_ki_toml_und_nur_aus_der_datei(inst, lage, tmp_path, monkeypatch):
+    datei = tmp_path / "konfig" / "mistral.env"
+    datei.write_text(f"MISTRAL_API_KEY={SCHLUESSEL}\nLD_PRELOAD=/tmp/x.so\nPGHOST=anderswo\n")
+    datei.chmod(0o644)
+    monkeypatch.setenv("LD_PRELOAD", "")
+    env = _starte(inst, lage)["env"]
+    assert env["MISTRAL_API_KEY"] == SCHLUESSEL and env["LD_PRELOAD"] == "" and env["PGHOST"] == "127.0.0.1"
+    assert datei.stat().st_mode & 0o777 == 0o600
+    datei.unlink()
+    monkeypatch.setenv("MISTRAL_API_KEY", "aus-der-umgebung-von-systemd")
+    assert "MISTRAL_API_KEY" not in _starte(inst, lage)["env"]  # sonst sagte `status` etwas anderes
+
+
+@pytest.mark.parametrize("kaputt", ["beenden_sekunden = = 1\n", "[pipeline]\nbefehl = ['uv', 'run']\n",
+                                    "[a.b]\nc = 1\n", "[[a]]\nc = 1\n"],
+                         ids=["syntax", "befehl", "tiefer", "liste"])
+def test_kaputte_konfiguration_wird_als_grund_genannt(inst, lage, kaputt):
+    (lage / "config" / "server.toml").write_text(kaputt)
+    zustand.setze_grund(inst, "server", "Wartet auf die Umgebung.")
+    with pytest.raises(ValueError):
+        server_dienst.starte(inst, lage, schlafe=lambda s: None, ersetze=lambda *a: None)
+    assert "server.toml" in zustand.grund(inst, "server")

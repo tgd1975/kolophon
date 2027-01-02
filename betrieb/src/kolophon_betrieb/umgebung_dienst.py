@@ -3,6 +3,7 @@
 Fällt etwas aus, endet er mit einem Fehler. systemd räumt auf (`ende`), startet neu und den Server mit.
 Eine Umgebung, die jemand von Hand gestartet hat, übernimmt und beendet er nicht: Er wartet, bis sie weg ist.
 """
+import shutil
 import time
 
 from kolophon_lokal import docker, voraussetzungen
@@ -120,5 +121,4 @@ class Umgebungsdienst:
 
 
 def docker_da():
-    import shutil
     return not voraussetzungen.pruefe_docker(shutil.which("docker"))

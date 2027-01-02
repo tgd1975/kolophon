@@ -2,6 +2,7 @@ import os
 import socket
 
 import pytest
+from kolophon_lokal import docker
 from kolophon_lokal.dienste import Zustand
 
 from kolophon_betrieb import umgebung_dienst, zustand
@@ -18,6 +19,9 @@ class Welt:
         self.laeuft = False
         self.docker = [True]
         self.start_rc = 0
+        self.stop_rc = 0
+        self.hinweise = {}
+        self.docker_fehler = False
         self.meldung = "Start nicht möglich:\n- Port 15102 ist belegt"
         self.runden = 0
         self.grenze = 20
@@ -33,11 +37,15 @@ class Welt:
         if befehl == "start":
             self.laeuft = self.start_rc == 0
             return self.start_rc, self.meldung if self.start_rc else ""
-        self.laeuft = False
-        return 0, ""
+        if self.stop_rc == 0:
+            self.laeuft = False
+        return self.stop_rc, "Nicht alles beendet" if self.stop_rc else ""
 
     def _zustaende(self):
-        return [Zustand(n, self.laeuft, p) for n, p in (("unitycatalog", 1), ("postgres", 2), ("spark", 3))]
+        if self.docker_fehler:
+            raise docker.DockerFehler("Docker antwortet nicht richtig")
+        return [Zustand(n, self.laeuft, p, self.hinweise.get(n, ""))
+                for n, p in (("unitycatalog", 1), ("postgres", 2), ("spark", 3))]
 
     def _docker_da(self):
         return self.docker.pop(0) if len(self.docker) > 1 else self.docker[0]
@@ -118,8 +126,10 @@ def test_ende_beendet_selbst_gestartetes(w, inst):
     w.grenze = 2
     with pytest.raises(Genug):
         w.dienst.laufe()
-    w.dienst.ende()
-    assert w.aufrufe == ["start", "stop"] and not zustand.bereit(inst)
+    assert zustand.bereit(inst) and zustand.selbst_gestartet(inst)
+    assert w.dienst.ende() == 0
+    assert w.aufrufe == ["start", "stop"] and not zustand.bereit(inst) and not zustand.selbst_gestartet(inst)
+    assert w.dienst.ende() == 0 and w.aufrufe == ["start", "stop"]
 
 
 def test_reste_eines_abgestuerzten_laufs_gehoeren_dem_dienst(w):
@@ -141,3 +151,70 @@ def test_nach_ruhigem_lauf_beginnt_der_abstand_der_neustarts_von_vorne(w, inst, 
         w.dienst.laufe()
     zurueckgesetzt = {a[1] for a in systemctl.aufrufe if a[0] == "reset-failed"}
     assert zurueckgesetzt == {inst.unit("umgebung"), inst.unit("server")}
+
+
+@pytest.mark.parametrize("werte, aktiv", [
+    ({"NRestarts": "4", "ActiveEnterTimestampMonotonic": str(10**15)}, True),  # eben erst wieder da
+    ({"NRestarts": "4", "ActiveEnterTimestampMonotonic": "0"}, False),  # wartet auf den Neustart
+    ({"NRestarts": "0", "ActiveEnterTimestampMonotonic": "0"}, True),  # nichts zurückzusetzen
+])
+def test_wer_nicht_ruhig_laeuft_behaelt_seinen_abstand(w, inst, systemctl, werte, aktiv):
+    w.grenze = 70
+    if aktiv:
+        systemctl.aktiv.add(inst.unit("server"))
+    systemctl.werte[inst.unit("server")] = werte
+    with pytest.raises(Genug):
+        w.dienst.laufe()
+    assert not [a for a in systemctl.aufrufe if a[0] == "reset-failed" and inst.unit("server") in a]
+
+
+def test_merker_gilt_nach_einem_neustart_des_rechners_nicht(w, inst):
+    zustand.merke_selbst_gestartet(inst)
+    (inst.laufzeit / "eigen").write_text("boot-von-frueher")
+    assert not zustand.selbst_gestartet(inst)
+    w.laeuft, w.grenze = True, 3  # inzwischen von Hand gestartet
+    with pytest.raises(Genug):
+        w.dienst.laufe()
+    w.dienst.ende()
+    assert w.aufrufe == []
+
+
+def test_was_nicht_antwortet_zaehlt_als_laufend(w):
+    w.hinweise, w.grenze = {"spark": "antwortet nicht"}, 3
+    with pytest.raises(Genug):
+        w.dienst.laufe()
+    assert w.aufrufe == [] and "von Hand" in w.gruende[-1]
+
+
+def test_angehaltene_container_eines_frueheren_laufs_zaehlen_nicht(w):
+    w.hinweise, w.grenze = {"postgres": "Container angehalten"}, 3
+    with pytest.raises(Genug):
+        w.dienst.laufe()
+    assert w.aufrufe == ["start"]
+
+
+def test_halb_gescheiterter_start_wird_aufgeraeumt(w, inst):
+    w.start_rc = 2
+    assert w.dienst.laufe() == 1
+    assert w.dienst.ende() == 0 and w.aufrufe == ["start", "stop"]
+
+
+def test_gescheiterter_stopp_behaelt_den_merker(w, inst):
+    w.start_rc = 2
+    w.dienst.laufe()
+    w.stop_rc = 2
+    assert w.dienst.ende() == 1 and zustand.selbst_gestartet(inst)
+    w.stop_rc = 0
+    assert w.dienst.ende() == 0 and not zustand.selbst_gestartet(inst)
+
+
+def test_nach_einem_ausfall_gilt_die_umgebung_nicht_mehr_als_bereit(w, inst):
+    w.bei_runde = {3: lambda: setattr(w, "laeuft", False)}
+    assert w.dienst.laufe() == 1
+    assert w.bereit_in_runden[0] and not zustand.bereit(inst)
+
+
+def test_faellt_docker_waehrend_der_wache_aus(w, inst):
+    w.bei_runde = {3: lambda: setattr(w, "docker_fehler", True)}
+    assert w.dienst.laufe() == 1
+    assert "Docker antwortet nicht" in zustand.grund(inst, "umgebung")
