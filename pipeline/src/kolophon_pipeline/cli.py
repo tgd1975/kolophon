@@ -66,7 +66,8 @@ def _anschluesse(konfig):
     variable = konfig.ki["schluessel_variable"]
     modell = None
     if schluessel := os.environ.get(variable):
-        modell = Mistral(konfig.ki["adresse"], schluessel, konfig.ki["zeitlimit_sekunden"])
+        modell = Mistral(konfig.ki["adresse"], schluessel, konfig.ki["zeitlimit_sekunden"],
+                         geduld=konfig.ki["zu_viele_anfragen_geduld_sekunden"])
     else:
         protokoll.warning("%s ist nicht gesetzt: Es wird nur Gespeichertes verwendet", variable)
     abruf = netz.abrufer(konfig.kataloge["kennung"], konfig.kataloge["zeitlimit_sekunden"])
