@@ -107,7 +107,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
-- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede ISBN legt dann ein neues Buch an, Regalfotos können später dazukommen.
+- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede neue ISBN legt dann ein Buch an, Regalfotos können später dazukommen.
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
 - **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel. Passt im Kasten keines, zählt die ganze Wohnung: Das Buch gilt dann als umgestellt ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
@@ -134,7 +134,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 
 ### Umgestellt oder doppelt
 
-Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand steht, gilt es als **umgestellt**, nicht als zweites Exemplar. Das gilt für Fotos und Scans, in jeder Sammlung.
+Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand steht, gilt es als **umgestellt**, nicht als zweites Exemplar. Das gilt für Fotos und Scans, in jeder Sammlung ([Entscheidung 0020](entscheidungen/0020-umgestellt-statt-doppelt.md)).
 
 1. **Wiederfinden:** Gesucht wird in der ganzen Wohnung: gleiche ISBN, sonst gleicher Titel, Autor und Band.
 2. **Rücken vergleichen:** Das neue Rückenfoto wird neben das gespeicherte gelegt: Farben, Schrift, Verhältnis von Höhe und Breite, Gebrauchsspuren.
@@ -146,13 +146,15 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 | Vergleich unklar, oder ein Rückenfoto fehlt, etwa beim Scan | umgestellt, mit Hinweis im Posteingang und beiden Bildern, soweit vorhanden |
 | Rücken sind deutlich verschieden, etwa eine andere Ausgabe | eigenes Buch |
 | beide zugleich gesehen: im selben Durchgang an zwei Plätzen fotografiert | zwei Exemplare |
-| der alte Platz zeigt das Buch danach noch, ohne dass er je ohne das Buch fotografiert wurde | zwei Exemplare |
-| der alte Platz war schon einmal ohne das Buch fotografiert und zeigt es wieder | zurückgestellt, also wieder umgestellt |
-| mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang |
+| der alte Platz zeigt das Buch danach noch, und kein Foto seit der letzten Sichtung dort zeigt ihn ohne | zwei Exemplare |
+| der alte Platz war seither ohne das Buch fotografiert und zeigt es wieder | zurückgestellt, also wieder umgestellt |
+| mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang; bis zur Antwort ist das neu gesehene offen |
+| dasselbe Buch im selben Kasten, nur in einem anderen Fach | neues Fach, ohne Hinweis |
 
 - **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
-- **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
+- **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Das alte behält alle Eingaben und steht wieder am alten Platz. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
 - **Ein Scan beweist kein zweites Buch:** Du hast es dabei in der Hand, es kann eben aus dem fotografierten Kasten kommen. Zugleich gesehen heißt daher immer: auf Fotos desselben Durchgangs, mit höchstens 30 Minuten Pause dazwischen (Annahme, Wert in `config/`).
+- **Ausdrücklich neu:** Wählst du beim Scannen „Neues Buch“, entsteht ein eigenes, ohne Suche.
 - **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
 - **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
@@ -390,7 +392,7 @@ Manche Bücher sind mehr als ihr Ankaufspreis. Welche das sind, entscheidest all
 
 - **Doch verkaufen** gilt nur für die Arten der Gründe, die du dabei gesehen hast. Kommt später eine andere Art dazu oder merkst du das Buch noch einmal vor, ist es wieder gesperrt.
 - **Nur ein Mensch entscheidet:** Keine Antwort der KI hebt eine Sperre auf. Ein schon abgegebenes Buch bleibt abgegeben.
-- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor, etwa wenn beim Scan am Regal der falsche Standort eingestellt ist und ein zweiter Eintrag entsteht. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch nicht eingeordnet ist, wartet auch dieses.
+- **Dasselbe Buch noch einmal:** Ist ein Buch gesperrt, ist jedes andere mit derselben ISBN auch gesperrt, bis du entscheidest, auch ein echtes Doppel. Bei Büchern, deren ISBN du gescannt hast, genügen gleicher Titel und Autor. Der Grund nennt, wo das andere laut Bestand steht. Solange das andere noch nicht eingeordnet ist, wartet auch dieses.
 - **Was kein Foto zeigt:** Widmungen und Briefe erkennt man am Rücken nicht. Deshalb wird jedes Buch vor dem Einpacken kurz durchgeblättert.
 - **Als Erinnerung:** Die Liste lässt sich mit Fotos und Begründungen als PDF sichern, auch wenn die Bücher weg sind.
 
