@@ -644,7 +644,7 @@
           "const": true
         },
         "werk": {
-          "description": "Das Werk steht fest, die Ausgabe ist offen. Weggelassen heißt: Es steht nicht fest, oder die Ausgabe ist bestimmt",
+          "description": "Das Werk steht fest, die Ausgabe ist offen. Weggelassen heißt: Es steht nicht fest, oder das Buch hat eine Ausgabe",
           "$ref": "#/$defs/Werk"
         }
       },
