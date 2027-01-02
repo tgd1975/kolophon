@@ -729,8 +729,8 @@ def test_auf_die_wahl_der_ausgabe_wartet_kein_foto(welt):
         if "openlibrary.org" in url and isbn in unquote_plus(url):
             return 200, json.dumps({"docs": [{"title": "Nirgendsbuch", "author_name": ["A. B."], "editions": {
                 "docs": [{"key": f"/books/OL{i}M", "title": "Nirgendsbuch", "publisher": [f"Verlag {i}"],
-                          "publish_date": [str(1990 + i)], "isbn": [isbn], "language": ["ger"]}]}}
-                for i in (1, 2)]})
+                          "publish_date": [str(1990 + i)], "isbn": [nummer], "language": ["ger"]}]}}
+                for i, nummer in enumerate((isbn, nachgestellt.isbn_zu("Nirgends anders")), 1)]})
         return welt.kataloge(url)
 
     echt, gefragt = welt.modell.frage, []
