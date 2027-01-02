@@ -53,6 +53,7 @@ class Sitzung:
         # Die Seite fragt mehrmals je Sekunde; Titelvergleiche werden nur bei Änderungen neu gerechnet
         self._vorschlaege: dict[tuple, Zuordnung] = {}
         self._heftkarten: dict[tuple, dict] = {}
+        self._hole_nach()
 
     # Server
 
@@ -65,6 +66,7 @@ class Sitzung:
         return True
 
     def sende(self) -> None:
+        self._hole_nach()
         self._versand.sende()
 
     def auffrischen(self) -> None:
@@ -92,10 +94,11 @@ class Sitzung:
 
     def _liste(self, kasten: abgleich.Kasten) -> list[dict]:
         """Die Hefte ohne ISBN dieses Kastens."""
-        return [e for e in self._versand.hiesig(self._schlange.hefte()) if abgleich.im_eintrag(e, kasten)]
+        return [e for e in self._versand.hefte()
+                if abgleich.im_eintrag(e, kasten) and not e.get("ereignisse")]  # sonst schon zugeordnet
 
     def _kaesten(self) -> list[abgleich.Kasten]:
-        wartendes = self._versand.offen() + self._versand.hiesig(self._schlange.hefte()) + [
+        wartendes = self._versand.offen() + self._versand.hefte() + [
             e for e in self._versand.gesendet() if abgleich.ist_neues_buch(e)]
         return abgleich.kaesten(self._versand.bestand, wartendes)
 
@@ -113,7 +116,8 @@ class Sitzung:
     def _jetzt(self) -> str:
         return self._uhr().astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
-    def _ereignis(self, eintrag: dict, art: str, daten: dict) -> None:
+    def _mit_ereignis(self, eintrag: dict, art: str, daten: dict) -> dict:
+        """Der Eintrag, wie er zum Senden wartet. Passt er nicht zum Vertrag: SitzungsFehler."""
         ereignis = {
             "kennung": eintrag["kennung"], "geraet": self._schlange.geraet(), "zeitpunkt": self._jetzt(),
             "sammlung": eintrag["sammlung"], "art": art, "daten": daten,
@@ -122,7 +126,10 @@ class Sitzung:
             vertrag.pruefe("ereignisse/ereignis", ereignis)
         except Exception:  # Die Meldung der Prüfung enthielte die Daten: sie geht nirgends hin
             raise SitzungsFehler("Passt nicht zum Vertrag und wird nicht gesendet.") from None
-        self._schlange.lege({**eintrag, "ereignis": ereignis, "grund": None})
+        return {**eintrag, "ereignis": ereignis, "grund": None}
+
+    def _ereignis(self, eintrag: dict, art: str, daten: dict) -> None:
+        self._schlange.lege(self._mit_ereignis(eintrag, art, daten))
         self.neues.set()
 
     # Ablauf
@@ -175,27 +182,31 @@ class Sitzung:
         with self._sperre:
             if self.phase != "scannen":
                 return
-            if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
-                self._melde("schon", "Steht schon bei den Zweifeln", isbn)
-                return
-            buecher = self._buecher(self._kasten)
-            z = zuordnen(isbn, [b.buch for b in buecher.values()])
-            if z.art == Art.EINDEUTIG:
-                self._scan(self._eintrag(isbn), isbn, z.exemplar, buecher[z.exemplar])
-            elif z.art == Art.SCHON_GESCANNT:
-                kopf = "Schon gescannt"
-                if z.kandidaten:
-                    self._schlange.lege(self._eintrag(isbn, "zweites"))
-                    kopf = "Schon gescannt – noch eines? Frage am Schluss"
-                self._melde("schon", kopf, isbn, buecher[z.exemplar])
+            self._ordne_ein(isbn)
+            self._doch_kein_heft(isbn)  # erst danach, damit bei einem Abbruch nichts verloren geht
+
+    def _ordne_ein(self, isbn: str) -> None:
+        if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
+            self._melde("schon", "Steht schon bei den Zweifeln", isbn)
+            return
+        buecher = self._buecher(self._kasten)
+        z = zuordnen(isbn, [b.buch for b in buecher.values()])
+        if z.art == Art.EINDEUTIG:
+            self._scan(self._eintrag(isbn), isbn, z.exemplar, buecher[z.exemplar])
+        elif z.art == Art.SCHON_GESCANNT:
+            kopf = "Schon gescannt"
+            if z.kandidaten:
+                self._schlange.lege(self._eintrag(isbn, "zweites"))
+                kopf = "Schon gescannt – noch eines? Frage am Schluss"
+            self._melde("schon", kopf, isbn, buecher[z.exemplar])
+        else:
+            eintrag = self._eintrag(isbn, "mehrere" if z.kandidaten else "keines")
+            self._schlange.lege(eintrag)
+            if not z.kandidaten and self._lohnt_nachschlagen(isbn, buecher.values()):
+                self._melde(None, "Schlage den Titel nach …", isbn)
+                self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
             else:
-                eintrag = self._eintrag(isbn, "mehrere" if z.kandidaten else "keines")
-                self._schlange.lege(eintrag)
-                if not z.kandidaten and self._lohnt_nachschlagen(isbn, buecher.values()):
-                    self._melde(None, "Schlage den Titel nach …", isbn)
-                    self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
-                else:
-                    self._melde("zweifel", "Zweifel – Frage am Schluss", isbn)
+                self._melde("zweifel", "Zweifel – Frage am Schluss", isbn)
 
     def _lohnt_nachschlagen(self, isbn: str, buecher) -> bool:
         """Nur, wenn keine ISBN passt und es ein Buch mit Titel zum Vergleichen gibt."""
@@ -262,9 +273,14 @@ class Sitzung:
                 self._schlange.entferne(self._neues_heft[1], "hefte")
                 self._neues_heft = None
 
+    def _doch_kein_heft(self, isbn: str) -> None:
+        """Erst die Seite mit der Reclam-Nummer gezeigt, dann die mit der ISBN: kein Heft ohne ISBN."""
+        for e in self._liste(self._kasten):
+            if e["art"] == "reclam" and reclam_isbn(e["nummer"]) == isbn:
+                self._schlange.entferne(e["kennung"], "hefte")
+
     def _heft_eintrag(self, kennung: str) -> dict | None:
-        return next((e for e in self._versand.hiesig(self._schlange.hefte())
-                     if e["kennung"] == kennung), None)
+        return next((e for e in self._versand.hefte() if e["kennung"] == kennung), None)
 
     def _heft_nachgeschlagen(self, kennung: str) -> None:
         with self._sperre:
@@ -293,7 +309,8 @@ class Sitzung:
 
     def _offenes_heft(self, kennung: str) -> dict:
         eintrag = self._heft_eintrag(kennung)
-        if eintrag is None or not self._kasten or not abgleich.im_eintrag(eintrag, self._kasten):
+        if eintrag is None or eintrag.get("ereignisse") or not self._kasten \
+                or not abgleich.im_eintrag(eintrag, self._kasten):
             raise SitzungsFehler("Diesen Eintrag gibt es nicht mehr.")
         return eintrag
 
@@ -305,15 +322,36 @@ class Sitzung:
     def ordne_zu(self, kennung: str, exemplar: str) -> None:
         """Ein Mensch sagt, welches Buch das Heft ist. Die ISBN dazu war nur gerechnet und bleibt hier."""
         with self._sperre:
-            v = self._offenes_heft(kennung)["vorschlag"]
+            heft = self._offenes_heft(kennung)
+            v = heft["vorschlag"]
             b = self._buecher(self._kasten).get(exemplar)
             if not v or b is None or b.neu or not waehlbar_fuer_heft(b.buch):
                 raise SitzungsFehler("Dieses Buch steht nicht zur Wahl.")
-            for feld in ("titel", "autoren", "reihe", "band"):
-                if v[feld]:  # Was der Katalog nicht nennt, bleibt beim Buch, wie es ist
-                    self._ereignis(self._eintrag(None), "angabe_korrigiert",
+            # Was der Katalog nicht nennt, bleibt beim Buch, wie es ist
+            heft["ereignisse"] = [
+                self._mit_ereignis(self._eintrag(None), "angabe_korrigiert",
                                    {"exemplar": exemplar, "feld": feld, "wert": v[feld]})
-            self._schlange.entferne(kennung, "hefte")
+                for feld in ("titel", "autoren", "reihe", "band") if v[feld]]
+            # Erst alle beim Heft festhalten: Bricht es dazwischen ab, wird der Rest nachgeholt
+            self._schlange.lege(heft, "hefte")
+            self._uebertrage(heft)
+
+    def _uebertrage(self, heft: dict) -> None:
+        """Die Eingaben eines zugeordneten Hefts in die Warteschlange; noch einmal schadet nicht."""
+        for eintrag in heft["ereignisse"]:
+            self._schlange.lege(eintrag)
+        self._schlange.entferne(heft["kennung"], "hefte")
+        self._vorschlaege.clear()  # Titel und Autor des Buchs haben sich geändert
+        self.neues.set()
+
+    def _hole_nach(self) -> None:
+        with self._sperre:
+            for heft in self._schlange.hefte():
+                if heft.get("ereignisse"):
+                    try:
+                        self._uebertrage(heft)
+                    except (OSError, ValueError, KeyError, TypeError) as fehler:  # bleibt liegen, später wieder
+                        print(f"Zuordnung: {type(fehler).__name__}", flush=True)
 
     def _heftkarte(self, eintrag: dict, buecher: dict[str, Boxbuch]) -> dict:
         stand = (eintrag["kennung"], eintrag["name"], bool(eintrag["vorschlag"]), tuple(

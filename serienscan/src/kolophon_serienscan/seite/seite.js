@@ -81,7 +81,7 @@ function spiele(art, ab) {
 
 const buecherText = (n) => `${n} ${n === 1 ? "Buch" : "Bücher"}`;
 const hefteText = (n) => `${n} ${n === 1 ? "Heft" : "Hefte"} ohne ISBN`;
-const wartenText = (n) => `${n} ${n === 1 ? "Scan wartet" : "Scans warten"} auf den Server`;
+const wartenText = (n) => `${n} ${n === 1 ? "Eingabe wartet" : "Eingaben warten"} auf den Server`;
 const fremdText = (n) => (n === 1
   ? "1 Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im Datenordner und wird nicht gesendet."
   : `${n} Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im Datenordner und werden nicht gesendet.`);
@@ -176,6 +176,7 @@ function heft(h, offen) {
   if (h.vorschlag) {
     teil.append(neu("p", {},
       `Laut Katalog: ${[h.vorschlag.titel, h.vorschlag.autor].filter(Boolean).join(" – ")}`));
+    teil.append(neu("p", {}, `Reihe: ${h.vorschlag.reihe}`));
     if (h.passend.length || h.weitere.length) {
       teil.append(
         neu("p", {}, "Welches Buch ist es? Antippen bestätigt Titel, Autor, Reihe und Nummer."),

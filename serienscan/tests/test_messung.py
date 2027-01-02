@@ -252,7 +252,7 @@ def test_lesungen_nach_dem_erkennen_zaehlen_nicht_mit(konfig):
 
 def test_textleser_merkt_sich_wann_das_bild_kam():
     uhr = SimpleNamespace(jetzt=1.0)
-    text = Textleser(Texterkennung([TEXT]), 2, 2, uhr=lambda: uhr.jetzt)
+    text = Textleser(Texterkennung([TEXT]), 2, 2, 3, uhr=lambda: uhr.jetzt)
     text.gib(GRAU)
     uhr.jetzt = 3.0
     text.abarbeiten()
@@ -317,7 +317,7 @@ def test_schaerfe_haengt_nicht_an_der_menge_des_texts(konfig, groesse):
 
 def leser_mit(konfig, schreibe, ocr, strichcodes):
     uhr = SimpleNamespace(jetzt=0.0)
-    text = Textleser(ocr, 2, 2, uhr=lambda: uhr.jetzt)
+    text = Textleser(ocr, 2, 2, 3, uhr=lambda: uhr.jetzt)
     return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe))
 
 
@@ -386,7 +386,7 @@ def test_ein_fehler_beim_festhalten_einer_lesung_haelt_das_lesen_nicht_auf(monke
         raise RuntimeError
 
     monkeypatch.setattr(aufdruck, "nur_nummern", kaputt)
-    text = Textleser(Texterkennung([TEXT], [TEXT]), 2, 2)
+    text = Textleser(Texterkennung([TEXT], [TEXT]), 2, 2, 3)
     text.lese(GRAU)
     text.lese(GRAU)
     assert text.isbn == ISBN and not text.lesungen
@@ -498,6 +498,6 @@ def test_eintrag_ist_json(konfig):
 
 @pytest.mark.parametrize("zeilen", [["ISBN 3-00-000000"], [TEXT, "ISBN 3-00-000000"]], ids=["allein", "neben_einer_ganzen"])
 def test_eine_halb_gelesene_isbn_steht_als_ungueltige_nummer_im_befund(zeilen):
-    text = Textleser(Texterkennung(zeilen), 2, 2)
+    text = Textleser(Texterkennung(zeilen), 2, 2, 3)
     text.lese(GRAU)
     assert text.lesungen[-1].befund == "nummer_ungueltig"

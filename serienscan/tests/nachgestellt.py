@@ -217,7 +217,7 @@ class Fest:
     def __init__(self, sucht=False):
         self.sucht = sucht
 
-    def schritt(self, grau, isbn, jetzt):
+    def schritt(self, grau, gelesen, jetzt):
         pass
 
 

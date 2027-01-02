@@ -42,7 +42,9 @@ standard = ["openlibrary"]
 "9782" = "fr"
 
 # Mindestabstand zweier Abfragen in Sekunden.
-# DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru).
+# DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru). Am selben Rechner liegt die
+# Zeitschriftendatenbank, die nur der Serien-Scan fragt: Metadaten zum allergrößten Teil unter CC0
+# (dnb.de/zdb), mit demselben Abstand.
 [dnb]
 abstand_sekunden = 1.0
 
@@ -58,11 +60,6 @@ broschiert = [
   "broschiert", "brosch", "br", "broschur", "klappenbroschur", "klappenbr", "kart", "kartoniert", "kt",
   "taschenbuch", "paperback", "pb", "softback", "softcover", "pbk",
 ]
-
-# Zeitschriftendatenbank: nur der Serien-Scan fragt sie, nach dem Namen der Reihe zu einer ISSN.
-# SRU ohne Anmeldung, Metadaten zum allergrößten Teil unter CC0 (dnb.de/zdb).
-[zdb]
-abstand_sekunden = 1.0
 
 # BnF: SRU ohne Anmeldung, Metadaten unter der Licence ouverte (bnf.fr, Service SRU).
 [bnf]

@@ -153,8 +153,8 @@ def test_jede_dreizehnstellige_ergibt_genau_eine_isbn():
 LEER = np.zeros((1080, 1920), np.uint8)
 
 
-def lese(*lesungen, gleiche=2, leere=2):
-    leser = Textleser(Texterkennung(*lesungen), gleiche, leere)
+def lese(*lesungen, gleiche=2, leere=2, versuche=3):
+    leser = Textleser(Texterkennung(*lesungen), gleiche, leere, versuche)
     for _ in lesungen:
         leser.lese(LEER)
     return leser
@@ -189,7 +189,7 @@ def test_erst_nach_der_bestaetigung_genuegt_die_zeile():
         ecken = [[links, oben], [links + 400, oben], [links + 400, oben + 40], [links, oben + 40]]
         return [(ecken, TEXT)]
 
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     leser.lese(LEER)
     leser.lese(LEER)
     ort = leser._ort
@@ -200,7 +200,7 @@ def test_erst_nach_der_bestaetigung_genuegt_die_zeile():
 
 def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
     ocr = Texterkennung([TEXT, TEXT_ANDERE])
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     leser.lese(LEER)
     leser.lese(LEER)
     assert [b.shape for b in ocr.bilder] == [(1080, 1920)] * 2
@@ -209,7 +209,7 @@ def test_nach_zwei_nummern_wird_wieder_das_ganze_bild_gelesen():
 def test_die_zweite_isbn_der_seite_wird_nicht_ueberlesen():
     """Originalausgabe und Taschenbuch: Sieht die erste Lesung nur eine, bestätigt das ganze Bild."""
     ocr = Texterkennung([TEXT], [TEXT, TEXT_ANDERE], [TEXT])
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     for n in range(3):
         leser.lese(LEER)
         assert leser.isbn is None and leser.zwei == (n == 1)
@@ -222,10 +222,35 @@ HALB = "ISBN 3-00-00?001-O"  # die zweite Nummer unter einem Aufkleber
 @pytest.mark.parametrize("zeilen", [
     [HALB], ["ISBN 978-3-00-000001-1"], ["ISBN-13: 978-3-00-0?0001-0"],
 ])
-def test_eine_halb_gelesene_isbn_daneben_haelt_alles_offen(zeilen):
-    leser = lese(*[[TEXT, *zeilen]] * 4)
-    assert (leser.isbn, leser.zwei, leser.leerlauf) == (None, False, 4)
+def test_eine_halb_gelesene_isbn_daneben_haelt_zunaechst_alles_offen(zeilen):
+    leser = lese(*[[TEXT, *zeilen]] * 3)
+    assert (leser.isbn, leser.zwei, leser.leerlauf) == (None, False, 3)
     assert leser.befund.isbn and leser.befund.kennzeichen is None
+
+
+def test_eine_halb_gelesene_isbn_sperrt_nur_einige_lesungen_lang():
+    """Manche zweite Nummer ist falsch gedruckt und wird nie gültig."""
+    seite = [TEXT, "ISBN 978-3-00-000001-1"]
+    assert lese(*[seite] * 4).isbn is None  # drei gesperrt, dann erst eine gezählte Lesung
+    assert lese(*[seite] * 5).isbn == ISBN
+    assert lese(*[seite] * 5, versuche=5).isbn is None
+
+
+def test_zwei_gueltige_sperren_ohne_ende():
+    leser = lese(*[[TEXT, TEXT_ANDERE]] * 40)
+    assert leser.isbn is None and leser.zwei
+    gemischt = [[TEXT, HALB]] * 5 + [[TEXT, TEXT_ANDERE]] * 40
+    assert lese(*gemischt).isbn is None
+
+
+def test_ein_neues_bild_wird_wieder_aufgeschoben():
+    leser = lese(*[[TEXT, HALB]] * 5)
+    leser.neues_bild()
+    leser.vergiss()
+    leser._ocr = Texterkennung(*[[TEXT, HALB]] * 3)
+    for _ in range(3):
+        leser.lese(LEER)
+    assert leser.isbn is None
 
 
 def test_nach_einer_halben_isbn_wird_neu_gezaehlt():
@@ -261,7 +286,7 @@ def ocr():
     bilder.kamerabild((bilder.gedreht(bilder.aufdruck("ISBN 978-3-00-000000-3"), 8), 40, 830)),
 ], ids=["schwarz_auf_rot", "schraeg_am_rand"])
 def test_die_echte_texterkennung_liest_den_aufdruck(ocr, bild):
-    leser = Textleser(ocr, gleiche=2, leere=2)
+    leser = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     for _ in range(2):
         leser.lese(bilder.grau_rot(bild))
     assert leser.isbn == ISBN

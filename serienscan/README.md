@@ -37,8 +37,8 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
    nach unten auf dem Fenster, 12 cm über der Kamera; nach dem Wechsel zwischen Hand und Karton einmal „Neu
    scharfstellen“ antippen. Stehen Strichcode und eine andere gedruckte ISBN im selben Bild, gilt der Strichcode.
    Stehen zwei verschiedene gedruckte da, etwa Originalausgabe und Taschenbuch, die falsche zuhalten. Lässt sich
-   neben einer ISBN eine zweite nur halb lesen, zählt nichts, bis beide lesbar sind oder eine zugehalten ist; ein
-   lesbarer Strichcode zählt trotzdem. Bringt der Rotkanal nichts, etwa bei zarter roter Schrift, versucht es das
+   neben einer ISBN eine zweite nur halb lesen, wartet das Programm einige Versuche und Sekunden und nimmt dann die
+   lesbare: Manche ist falsch gedruckt. Ein lesbarer Strichcode zählt sofort. Bringt der Rotkanal nichts, etwa bei zarter roter Schrift, versucht es das
    Programm auch mit dem Grünkanal.
    Die Töne:
 
@@ -60,6 +60,10 @@ Läuft unter Linux; mit dem [Server](../server/README.md) spricht es nur über d
 
    Steht eine ISBN am Heft, zählt nur sie; zeigt sie sich erst danach am selben liegenden Heft, verschwindet der
    Eintrag wieder. Ein Strichcode, der mit 4 beginnt, sagt nichts.
+
+   Bei einem Buch mit Reclam-Nummer zuerst die Seite mit der ISBN zeigen. Wird nach dem Umdrehen die ISBN gescannt,
+   die zur Nummer gehört, verschwindet der Eintrag im selben Kasten von selbst; bleibt einer übrig, am Schluss
+   abhaken.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da:
    - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu,
@@ -118,8 +122,9 @@ Die Ausgabe und die Dateien in `messung/` nennen ISBN aus dem Bestand: nicht ver
 Dass ein Buch daliegt, erkennt das Programm am Unterschied zum leeren Karton, ohne Strichcode. Das leere Bild lernt es
 selbst. Liegt beim Start schon ein Buch da, fehlt dieses in der Messung. Bücher dürfen ohne Pause aufeinander folgen.
 Wird ein noch nicht erkanntes Buch umgedreht, stehen dafür zwei Einträge da. Liegt ein ähnlich gefärbtes Buch ohne
-Pause auf einem nicht erkannten, zählen beide als eines; kurz den leeren Karton zeigen trennt sie. Aus der Hand, mit
-bewegtem Hintergrund, ist die Messung ungenauer.
+Pause auf einem nicht erkannten, zählen beide als eines; kurz den leeren Karton zeigen trennt sie. Ruht die Hand
+länger als 2 Sekunden über dem Buch, kann sie als eigener Eintrag dastehen. Aus der Hand, mit bewegtem Hintergrund,
+ist die Messung ungenauer.
 
 ## Was gespeichert wird
 

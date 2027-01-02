@@ -2,6 +2,8 @@
 
 Alle Nummern und Titel sind erfunden.
 """
+import itertools
+
 import pytest
 from kolophon_core.hefte import Kennzeichen
 
@@ -26,6 +28,7 @@ SATZ = {"titel": TITEL, "autoren": ["Muster, Vera"], "sprache": "de",
         "reihe": "Reclams Universal-Bibliothek", "band": "Nr. 99991"}
 
 LEER = bilder.kamerabild()
+ANDERE_FREMDE = "9783000000041"  # erfunden, bei keinem Buch im Kasten
 
 
 def grau(hell):
@@ -59,7 +62,7 @@ def immer(*zeilen):
 def laeuft(konfig, ocr, folge, strichcode=None):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: ISBNs, gemeldete und zurückgenommene Hefte."""
     lesen = konfig["lesen"]
-    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
     leser = Leser(lesen, strichcode or Strichcodes(), text, Fest())
     isbns, hefte, zurueck = [], [], []
     for n, bild in enumerate(folge):
@@ -102,7 +105,7 @@ def test_vor_der_meldung_bekommt_der_aufdruck_seine_chance(konfig):
     konfig = {**konfig, "lesen": {**konfig["lesen"], "ohne_isbn_sekunden": 1e9}}
     ocr = Texterkennung()
     lesen = konfig["lesen"]
-    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+    text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
     leser = Leser(lesen, Codes(issns=[NUMMER]), text, Fest())
     for n in range(60):
         leser.verarbeite(LEER, n * 0.1)
@@ -204,6 +207,42 @@ def test_nach_gezaehlter_isbn_meldet_das_liegende_buch_nichts_mehr(konfig):
     assert (isbns, hefte) == ([ISBN], [])
 
 
+@pytest.mark.parametrize("zeile", [TEXT_ISSN, TEXT_RECLAM])
+def test_steht_die_isbn_im_selben_gedruckten_bild_zaehlt_nur_sie(konfig, zeile):
+    isbns, hefte, _, _ = laeuft(konfig, immer(TEXT, zeile), [LEER] * 100)
+    assert (isbns, hefte) == ([ISBN], [])
+
+
+def test_eine_unlesbare_isbn_schiebt_auch_das_heft_nur_auf(konfig):
+    ocr = immer(TEXT_RECLAM, "ISBN 978-3-00-000001-1")  # die Prüfziffer stimmt nicht
+    assert laeuft(konfig, ocr, [LEER] * 30)[1] == []
+    assert laeuft(konfig, ocr, [LEER] * 300)[1] == [RECLAM]
+
+
+class AbBild:
+    """Ein ISBN-Strichcode erst ab dem `von`-ten Bild und vor dem `bis`-ten, dazu immer dieselben ISSNs."""
+
+    def __init__(self, von, bis=10**9, issns=()):
+        self.n, self.von, self.bis, self.issns = 0, von, bis, frozenset(issns)
+
+    def lies(self, grau, gruendlich=True):
+        self.n += 1
+        return Fund(frozenset([ISBN] if self.von <= self.n < self.bis else []), None, self.issns)
+
+
+def test_der_strichcode_des_naechsten_buchs_nimmt_nichts_zurueck(konfig):
+    folge = [grau(90)] * 40 + [grau(150)] * 20
+    isbns, hefte, zurueck, _ = laeuft(konfig, immer(TEXT_RECLAM), folge, AbBild(42))
+    assert (isbns, hefte, zurueck) == ([ISBN], [RECLAM], [])
+
+
+def test_gezaehltes_buch_angestossen_zeigt_nur_die_issn(konfig):
+    """Der ISBN-Strichcode ist nach dem Verrutschen kurz nicht lesbar, der der Zeitschrift schon."""
+    folge = [grau(90)] * 50 + [grau(100)] * 5
+    isbns, hefte, _, _ = laeuft(konfig, Texterkennung(), folge, AbBild(1, 51, [NUMMER]))
+    assert (isbns, hefte) == ([ISBN], [])
+
+
 def mit_aussetzern(konfig, zeile):
     """Gelesen, dann Aussetzer bis zum Ende der Versuche, danach wäre es wieder lesbar."""
     lesen = konfig["lesen"]
@@ -236,7 +275,7 @@ def test_eine_issn_geht_nie_als_isbn_durch(zeilen):
 @pytest.mark.parametrize("zeile,erwartet", [
     ("ISSN1234-S679", ISSN), ("ReclamBestell-Nr.999I1", Kennzeichen("reclam", "99911"))])
 def test_ziffern_in_alter_schrift_wie_bei_der_isbn(zeile, erwartet):
-    text = Textleser(Texterkennung([zeile]), gleiche=2, leere=2)
+    text = Textleser(Texterkennung([zeile]), gleiche=2, leere=2, versuche=3)
     text.lese(LEER[:, :, 0])
     assert text.befund.kennzeichen == erwartet
 
@@ -252,7 +291,7 @@ def ocr():
     ("Universal-Bibliothek Nr. 99991", RECLAM),
 ])
 def test_die_echte_texterkennung_findet_die_nummer(ocr, zeile, erwartet):
-    text = Textleser(ocr, gleiche=2, leere=2)
+    text = Textleser(ocr, gleiche=2, leere=2, versuche=3)
     text.lese(bilder.grau_rot(bilder.mittig(bilder.aufdruck(zeile))))
     assert text.befund.kennzeichen == erwartet
 
@@ -335,7 +374,8 @@ def test_reclam_heft_mit_vorschlag_laut_katalog(welt):
     h = reclam(welt)
     assert welt.gefragt == [RECLAM_ISBN]
     assert h["nummer"] == "Reclam Nr. 99991"
-    assert h["vorschlag"] == {"titel": TITEL, "autor": "Muster, Vera"}
+    assert h["vorschlag"] == {
+        "titel": TITEL, "autor": "Muster, Vera", "reihe": "Reclams Universal-Bibliothek"}
     assert [b["exemplar"] for b in h["passend"]] == [kennung(3)]
     assert [b["exemplar"] for b in h["weitere"]] == [kennung(1), kennung(2)]
     assert welt.sende() == []  # ohne Mensch geht nichts hinaus
@@ -368,6 +408,66 @@ def test_ohne_autor_und_reihe_laut_katalog_bleibt_das_feld_unberuehrt(welt):
     h = reclam(welt, [{**SATZ, "autoren": []}])
     welt.sitzung.ordne_zu(h["kennung"], kennung(3))
     assert [e["daten"]["feld"] for e in welt.sende()] == ["titel", "reihe", "band"]
+
+
+def scheitert_beim(monkeypatch, schlange, mal):
+    """Das `mal`-te Ablegen scheitert, etwa weil die Platte voll ist."""
+    echt, n = schlange.lege, itertools.count(1)
+
+    def lege(*argumente):
+        if next(n) == mal:
+            raise OSError("voll")
+        echt(*argumente)
+
+    monkeypatch.setattr(schlange, "lege", lege)
+
+
+@pytest.mark.parametrize("neustart", [True, False], ids=["nach_neustart", "im_selben_lauf"])
+@pytest.mark.parametrize("mal", [2, 3, 5])
+def test_eine_abgebrochene_zuordnung_wird_nachgeholt(welt, monkeypatch, mal, neustart):
+    h = reclam(welt)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, mal)
+        with pytest.raises(OSError):
+            welt.sitzung.ordne_zu(h["kennung"], kennung(3))
+    w = Welt(welt.ordner, welt.fern).start() if neustart else welt
+    assert {e["daten"]["feld"] for e in w.sende()} == {"titel", "autoren", "reihe", "band"}
+    assert len(w.sende()) == 4 and liste(w) == []
+
+
+def test_scheitert_schon_das_erste_ablegen_bleibt_alles_wie_es_war(welt, monkeypatch):
+    h = reclam(welt)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, 1)
+        with pytest.raises(OSError):
+            welt.sitzung.ordne_zu(h["kennung"], kennung(3))
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert neu.sende() == [] and [x["kennung"] for x in liste(neu)] == [h["kennung"]]
+    neu.sitzung.ordne_zu(h["kennung"], kennung(3))
+    assert len(neu.sende()) == 4
+
+
+def test_ein_beschaedigter_eintrag_verhindert_den_start_nicht(welt):
+    h = reclam(welt)
+    eintrag = next(e for e in welt.sitzung._schlange.hefte() if e["kennung"] == h["kennung"])
+    for kaputt in ([{"kennung": "keine"}], [{}], 7):
+        welt.sitzung._schlange.lege({**eintrag, "ereignisse": kaputt}, "hefte")
+        neu = Welt(welt.ordner, welt.fern).start()
+        assert neu.sende() == [] and liste(neu) == []
+        assert len(neu.sitzung._schlange.hefte()) == 1  # bleibt liegen
+
+
+# B7: nach dem Zuordnen werden die Zweifel neu verglichen
+def test_nach_dem_zuordnen_kennt_ein_zweifel_den_neuen_titel(welt):
+    neuer = "Die Uhr am Fluss"
+    welt.katalog[ANDERE_FREMDE] = [{"titel": neuer, "autoren": ["Muster, Vera"], "sprache": "de"}]
+    welt.lies(ANDERE_FREMDE)
+    welt.nachschlagen_fertig()
+    (z,) = welt.zweifel
+    assert z["kandidaten"] == []
+    welt.sitzung.ordne_zu(reclam(welt, [{**SATZ, "titel": neuer}])["kennung"], kennung(1))
+    (z,) = welt.zweifel
+    assert [b["exemplar"] for b in z["kandidaten"]] == [kennung(1)]
 
 
 def test_ein_zugeordnetes_buch_steht_nicht_mehr_zur_wahl(welt):
@@ -412,6 +512,32 @@ def test_ohne_erfasstes_heft_legt_das_programm_nichts_an(tmp_path):
     assert welt.sende() == [] and len(liste(welt)) == 1
 
 
+def test_die_gescannte_isbn_nimmt_ihr_reclam_heft_aus_der_liste(welt):
+    """Erst die Seite mit der Nummer gezeigt, dann umgedreht: Es hat doch eine ISBN."""
+    welt.sitzung.waehle("K02", None)
+    welt.sitzung.heft(RECLAM)
+    welt.sitzung.waehle("K01", None)
+    welt.sitzung.heft(RECLAM)
+    welt.sitzung.heft(ISSN)
+    welt.lies(ISBN)
+    assert len(liste(welt)) == 2  # eine andere ISBN ändert nichts
+    welt.lies(RECLAM_ISBN)
+    assert [h["nummer"] for h in liste(welt)] == ["ISSN 1234-5679"]
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert [h["nummer"] for h in liste(neu)] == ["ISSN 1234-5679"]
+    neu.sitzung.waehle("K02", None)
+    assert len(liste(neu)) == 1  # der andere Kasten behält seinen Eintrag
+
+
+def test_scheitert_der_scan_bleibt_das_heft_in_der_liste(welt, monkeypatch):
+    welt.sitzung.heft(RECLAM)
+    with monkeypatch.context() as m:
+        scheitert_beim(m, welt.sitzung._schlange, 1)
+        with pytest.raises(OSError):
+            welt.lies(RECLAM_ISBN)
+    assert len(liste(welt)) == 1
+
+
 def test_doch_eine_isbn_und_der_eintrag_ist_wieder_weg(welt):
     welt.sitzung.heft(ISSN)
     welt.sitzung.heft_mit_isbn(ISSN)
@@ -435,6 +561,35 @@ def test_eine_spaete_antwort_nach_dem_abhaken_aendert_nichts(welt):
     assert liste(welt) == []
 
 
+def test_abgehakt_waehrend_der_katalog_antwortet_bleibt_abgehakt(welt):
+    welt.sitzung.heft(RECLAM)
+
+    def antwortet(isbn):
+        welt.sitzung.hake_ab(liste(welt)[0]["kennung"])
+        return [SATZ]
+
+    welt.katalog_fragt = antwortet
+    welt.nachschlagen_fertig()
+    assert welt.gefragt == [RECLAM_ISBN] and liste(welt) == []
+
+
+def test_der_vorschlag_steht_auch_nach_einem_neustart_da(welt):
+    vorher = reclam(welt)
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert liste(neu) == [vorher] and neu.gefragt == []
+    neu.sitzung.ordne_zu(vorher["kennung"], kennung(3))
+    assert len(neu.sende()) == 4
+
+
+def test_hefte_eines_anderen_datenbestands_erscheinen_nicht(welt):
+    welt.sitzung.heft(ISSN)
+    welt.fern.datenbestand = kennung(501)
+    neu = Welt(welt.ordner, welt.fern).start()
+    assert liste(neu) == [] and neu.sitzung.ansicht()["hefte_offen"] == 0
+    welt.fern.datenbestand = kennung(500)
+    assert len(liste(Welt(welt.ordner, welt.fern).start())) == 1  # gelöscht ist nichts
+
+
 def test_ohne_antwort_fragt_das_naechste_mal_wieder(welt):
     def kaputt(isbn):
         raise OSError
@@ -453,7 +608,7 @@ def test_ueber_die_seite(aufbau):
     seite = aufbau.seite()
     seite.post("/api/start", json={"kasten": "K01", "raum": None})
     aufbau.kamera.zeige(bilder.mittig(bilder.strichcode(EAN)))
-    m = warte(lambda: seite.get("/api/stand").json()["meldungen"])[-1]
+    m = warte(lambda: seite.get("/api/stand").json()["meldungen"], 60)[-1]
     assert (m["ton"], m["heft"]) == ("ohne", "ISSN 1234-5679")
     seite.post("/api/fertig")
     stand = seite.get("/api/stand").json()
@@ -465,3 +620,17 @@ def test_ueber_die_seite(aufbau):
     assert seite.get("/api/stand").json()["hefte"] == []
     aufbau.sitzung.sende()
     assert aufbau.fern.ereignisse == {}
+
+
+def test_die_kamera_nimmt_das_heft_zurueck_wenn_die_isbn_doch_noch_kommt(tmp_path, konfig):
+    """Vom Bild bis zur Liste: Der Betrieb reicht die späte ISBN an die Sitzung weiter."""
+    aufbau = nachgestellt.Aufbau(tmp_path / "daten", konfig)
+    zeilen = [TEXT_ISSN]
+    aufbau.betrieb._ocr = lambda bild: Texterkennung(list(zeilen))(bild)
+    try:
+        aufbau.seite().post("/api/start", json={"kasten": "K01", "raum": None})
+        warte(aufbau.schlange.hefte, 60)
+        zeilen[:] = [TEXT]
+        warte(lambda: not aufbau.schlange.hefte(), 60)
+    finally:
+        aufbau.betrieb.aus()

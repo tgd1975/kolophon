@@ -58,8 +58,8 @@ def _geordnet_beenden(nummer, rahmen) -> None:
 def schlussmeldung(rest: dict) -> list[str]:
     """Was beim Beenden noch liegt."""
     saetze = (
-        ("wartend", "Scan wartet noch und geht beim nächsten Start hinaus.",
-         "Scans warten noch und gehen beim nächsten Start hinaus."),
+        ("wartend", "Eingabe wartet noch und geht beim nächsten Start hinaus.",
+         "Eingaben warten noch und gehen beim nächsten Start hinaus."),
         ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
          "Zweifel sind offen und stehen beim nächsten Start wieder da."),
         ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
