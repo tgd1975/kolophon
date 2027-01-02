@@ -248,6 +248,27 @@ paths:
         "500": { $ref: "#/components/responses/Intern" }
         "503": { $ref: "#/components/responses/NichtBereit" }
 
+  /v1/shelves:
+    get:
+      operationId: regalplan
+      summary: Der geltende Regalplan der Sammlung
+      description: |
+        Aus den angenommenen Ereignissen regal_beschrieben und regal_entfernt. Ein Backend, das die
+        Ereignisse selbst auswertet, zeigt den Plan sofort nach der Annahme, ohne Lauf der Pipeline
+        und auch in einer leeren Sammlung. Ohne Plan ist regale leer. Kästen, die in keinem Regal
+        stehen, fehlen in regale; ihre Bücher bleiben, wie sie sind. vergeben nennt jede je
+        vergebene Kennung.
+      responses:
+        "200":
+          description: alle Regale
+          content:
+            application/json:
+              schema: { $ref: "./schema.json#/$defs/Regale" }
+        "401": { $ref: "#/components/responses/NichtAngemeldet" }
+        "429": { $ref: "#/components/responses/ZuViele" }
+        "500": { $ref: "#/components/responses/Intern" }
+        "503": { $ref: "#/components/responses/NichtBereit" }
+
   /v1/images/{hash}:
     get:
       operationId: bild

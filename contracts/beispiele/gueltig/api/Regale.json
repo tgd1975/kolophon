@@ -1,0 +1,91 @@
+{
+  "regale": [
+    {
+      "regal": "00000000-0000-4000-8000-000000000041",
+      "wohnung": "Nordwohnung",
+      "zimmer": "Lesezimmer",
+      "name": "Fensterregal",
+      "kaesten": [
+        {
+          "kasten": "R1-A",
+          "buchstabe": "A",
+          "spalte": 1,
+          "ebene": 1,
+          "aufsatz": true,
+          "faecher": [
+            {
+              "boden": "OBEN"
+            },
+            {
+              "boden": "B1"
+            },
+            {
+              "boden": "B2"
+            }
+          ]
+        },
+        {
+          "kasten": "R1-B",
+          "buchstabe": "B",
+          "spalte": 2,
+          "ebene": 1,
+          "aufsatz": false,
+          "faecher": [
+            {
+              "boden": "B1"
+            },
+            {
+              "boden": "B2"
+            }
+          ]
+        },
+        {
+          "kasten": "R1-C",
+          "buchstabe": "C",
+          "spalte": 2,
+          "ebene": 2,
+          "aufsatz": false,
+          "faecher": [
+            {
+              "boden": "OBEN"
+            },
+            {
+              "boden": "B1"
+            }
+          ]
+        }
+      ],
+      "zeitpunkt": "2030-01-02T10:00:00Z"
+    }
+  ],
+  "vergeben": [
+    {
+      "kasten": "R1-A",
+      "boeden": [
+        "B1",
+        "B2",
+        "OBEN"
+      ]
+    },
+    {
+      "kasten": "R1-B",
+      "boeden": [
+        "B1",
+        "B2"
+      ]
+    },
+    {
+      "kasten": "R1-C",
+      "boeden": [
+        "B1",
+        "OBEN"
+      ]
+    },
+    {
+      "kasten": "R2-A",
+      "boeden": [
+        "B1"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-42
+Nächste Kennung: TD-43
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -13,13 +13,19 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
-- [ ] TD-40 - **Abgeschnittene Bücher am Bildrand zählen doppelt** – [#83](https://github.com/tgd1975/kolophon/issues/83)
-- [ ] TD-41 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
+- [ ] TD-42 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
+- [ ] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen** – [#69](https://github.com/tgd1975/kolophon/issues/69).
+- [ ] TD-36 - **Regalplan aus Fotos vorschlagen und berichtigen** – [#70](https://github.com/tgd1975/kolophon/issues/70).
+- [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
+- [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
+- [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
-- [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählen noch doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
+- [x] TD-41 - **Abgeschnittene Bücher am Bildrand zählen nicht mehr doppelt:** sie gehen in dem Buch auf, das ein anderes Foto ganz zeigt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
+- [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählten doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
+- [x] TD-34 - **Regalplan: Wohnung, Zimmer, Regal, Kasten und Fach:** der Vertrag kennt ganze Regale, der Server zeigt den Plan unter `GET /v1/shelves` sofort, Bücher bleiben unverändert – [#68](https://github.com/tgd1975/kolophon/issues/68). [2027-01-02]
 - [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]
 - [x] TD-32 - **Keine falsche ISBN nach einer Korrektur von Hand:** wer Titel oder Autor berichtigt, verwirft damit die unbestätigten Angaben der falsch gewählten Ausgabe – [#57](https://github.com/tgd1975/kolophon/issues/57). [2027-01-02]
