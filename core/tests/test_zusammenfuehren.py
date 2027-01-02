@@ -260,3 +260,22 @@ def test_ganze_funde_werden_vor_anschnitten_zusammengefuehrt(schwellen):
     funde = [fund("a", "f1", 0.0), fund("b", "f2", 0.2),
              fund("c", "f2", 0.0, breite=0.3, angeschnitten=True)]
     assert sorted(r.funde for r in zusammenfuehren(funde, schwellen)) == [("a", "b"), ("c",)]
+
+
+def beschnitten(kennung, foto, links, rechts, **mehr):
+    return spanne(kennung, foto, links, rechts, angeschnitten=True, **mehr)
+
+
+def test_anschnitt_am_linken_rand_wird_am_nachbarn_gemessen(schwellen):
+    """Auf f2 liegt alles um 0,03 zu weit rechts: Der Nachbar zeigt es."""
+    funde = [spanne("a", "f1", 1.0, 1.1), spanne("b", "f1", 1.1, 1.22),
+             beschnitten("x", "f2", 1.09, 1.135), spanne("y", "f2", 1.13, 1.25)]
+    assert sorted(r.funde for r in zusammenfuehren(funde, schwellen)) == [("a", "x"), ("b", "y")]
+
+
+def test_ein_liegendes_buch_darueber_ist_kein_nachbar(schwellen):
+    """Nur wer neben dem Anschnitt steht, sagt etwas über seine Lage."""
+    funde = [spanne("a", "f1", 1.0, 1.1, unten=0.4), spanne("b", "f1", 1.1, 1.22, oben=0.5),
+             spanne("y", "f2", 0.97, 1.08, unten=0.4),
+             beschnitten("x", "f2", 1.04, 1.1, oben=0.5)]
+    assert ("x",) in [r.funde for r in zusammenfuehren(funde, schwellen)]
