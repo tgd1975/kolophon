@@ -20,6 +20,6 @@
     {"name": "vergleich", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: passt oder unklar"},
     {"name": "ruecken_vorher", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: Rückenbild am alten Platz, steht mit dem Vergleich fest; leer, wenn es keines gab"},
     {"name": "ruecken_nachher", "typ": "STRING", "pflicht": false, "beschreibung": "beim Umstellen: Rückenbild am neuen Platz, ebenso"},
-    {"name": "gleich_fuer_sperre", "typ": "ARRAY<STRING>", "pflicht": false, "beschreibung": "Exemplare, die nur wegen des Durchgangs oder des Rückens ausschieden; für die Sperre das gleiche Buch"}
+    {"name": "gleich_fuer_sperre", "typ": "ARRAY<STRING>", "pflicht": false, "beschreibung": "Exemplare, die nur wegen des Durchgangs, des Rückens oder einer Angabe aus Werk oder wahrscheinlicher Ausgabe ausschieden; für die Sperre das gleiche Buch"}
   ]
 }

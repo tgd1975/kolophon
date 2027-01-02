@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-64
+Nächste Kennung: TD-65
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -10,7 +10,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
-- [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
+- [ ] TD-64 - **Fensterkante am fertigen Scan-Karton nachschneiden:** nach [gestell/README.md](gestell/README.md), „Fensterkante nachschneiden“, nur die lange Kante zu den LEDs, ein paar Minuten – sonst liegt dort weiter ein Schatten, oft auf Strichcode und ISBN. *(Auswertung der Scans)*
 
 ## Phase 1 (lokal)
 
@@ -30,7 +30,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-59 - **Serien-Scan: Texterkennung mit OpenVINO:** schneller und mit Rückfall – [#104](https://github.com/tgd1975/kolophon/issues/104).
 - [ ] TD-60 - **Serien-Scan: Ziffern neben einem unlesbaren Strichcode lesen:** Fehlbilder nur am eigenen Rechner aufheben – [#105](https://github.com/tgd1975/kolophon/issues/105).
 - [ ] TD-61 - **Serien-Scan im Karton: Schärfe einmal einstellen, dann fest lassen** – [#106](https://github.com/tgd1975/kolophon/issues/106).
-- [ ] TD-62 - **Scan-Karton: kein Schatten der Fensterkante auf dem Strichcode** – [#107](https://github.com/tgd1975/kolophon/issues/107).
 
 ## Betrieb ohne Chat
 
@@ -40,6 +39,8 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Erledigt
 
 - [x] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen:** ein Buch an einem anderen Platz derselben Wohnung wird umgestellt, und ein Fach lässt sich noch einmal fotografieren, ohne dass etwas doppelt wird – [#76](https://github.com/tgd1975/kolophon/issues/76). [2027-01-02]
+- [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
+- [x] TD-62 - **Scan-Karton: Fensterkante schräg in Anleitung und Zeichnung**, damit kein Schatten auf dem Strichcode liegt – [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
 - [x] TD-63 - **Anfragen je Minute bei Mistral erhöhen:** entfällt – Mistral nennt zwar 18 je Minute, nahm in einer Messung aber 72 in zwei Minuten an, ohne eine abzulehnen. [2027-01-02]
 - [x] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen:** die Suche nimmt das Jahr, sonst den Verlag, K10plus ist dazugekommen, und was nichts Gelesenes unterscheidet, entscheidet ein Mensch – [#71](https://github.com/tgd1975/kolophon/issues/71). [2027-01-02]

@@ -1,0 +1,41 @@
+{
+  "eintraege": [
+    {
+      "nummer": 1,
+      "zeitpunkt": "2030-03-04T09:20:00Z",
+      "art": "exemplar",
+      "kennung": "00000000-0000-4000-8000-000000000021",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "ausgabe": null,
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "K03",
+          "boden": "B2"
+        },
+        "status": "offen",
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "gelesen": {
+          "autor": "Fantasius",
+          "titel": "Die Gezeiten der Papierstadt",
+          "verlag": null,
+          "sprache": "de"
+        },
+        "zustand": null,
+        "signiert": null,
+        "widmung": null,
+        "isbn_gescannt": null,
+        "vorgemerkt": false,
+        "entscheidung": null,
+        "paket": null,
+        "angenommen": null,
+        "ruecken_bild": null,
+        "werk": null
+      }
+    }
+  ],
+  "naechste": 1,
+  "weitere": false
+}
