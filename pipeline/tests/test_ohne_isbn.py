@@ -549,13 +549,15 @@ def test_eine_bestaetigte_ausgabe_ausserhalb_der_engeren_suche_bleibt(welt):
     assert len(welt.zeilen("exemplare")) == vorhanden
 
 
-@pytest.mark.parametrize("nennt, scan, erkennung", [
-    (None, None, "sicher"), (99, None, "unsicher"), (99, ISBN_A, "sicher"),
-], ids=["alle-saetze", "mehr-treffer", "mehr-treffer-mit-scan"])
-def test_ein_einziger_eintrag_ist_nicht_eindeutig_wenn_der_katalog_mehr_nennt(welt, nennt, scan, erkennung):
+@pytest.mark.parametrize("jahre, nennt, scan, erkennung", [
+    (["1958", "1972"], None, None, "sicher"), (["1958", "1972"], 99, None, "unsicher"),
+    (["1958", "1972"], 99, ISBN_A, "sicher"), (["1958"], 99, None, "sicher"),
+], ids=["alle-saetze", "mehr-treffer", "mehr-treffer-mit-scan", "nichts-zusammengelegt"])
+def test_ein_zusammengelegter_eintrag_ist_nicht_eindeutig_wenn_der_katalog_mehr_nennt(
+        welt, jahre, nennt, scan, erkennung):
     """Fünf Auflagen auf der ersten Seite sagen nicht, was auf den weiteren steht."""
     titel = "Die Apfelkammer"  # nur einmal gelesen: Sicher macht es erst der eindeutige Treffer
-    saetze = [_marc(n, "Beispiel", jahr, titel=titel, isbn=ISBN_A) for n, jahr in enumerate(["1958", "1972"])]
+    saetze = [_marc(n, "Beispiel", jahr, titel=titel, isbn=ISBN_A) for n, jahr in enumerate(jahre)]
     anderes = welt.kataloge
 
     def abruf(url):

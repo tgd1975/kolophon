@@ -214,8 +214,8 @@ sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN
 Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer, und daneben auch das
 andere, wenn es nicht alle nennen. Einband, Seiten und Höhe kommen immer nur von diesem einen Satz.
 
-Ein einziger Treffer macht ein Buch nur sicher, wenn der Katalog nicht mehr nennt, als die Antwort enthält, oder wenn
-er die gescannte ISBN trägt.
+Ein zusammengelegter Eintrag als einziger Treffer macht ein Buch nur sicher, wenn der Katalog nicht mehr nennt, als
+die Antwort enthält, oder wenn er die gescannte ISBN trägt.
 
 Eine Berichtigung ändert die Suche nicht und damit auch die Wahl nicht. Ist keine Ausgabe gewählt, steht nach der
 Berichtigung nur das Berichtigte und das Gelesene da: keine ISBN, kein Jahr und keine Auflage aus einer Ausgabe, die

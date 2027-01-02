@@ -29,6 +29,7 @@ class Wahl:
     weitere: bool = False  # der Katalog nennt mehr Treffer als die `kandidaten`
     # Es gibt Treffer, aber keinen bestimmten: Ein Mensch wählt, auch bei sicher gelesenem Buch
     zu_fragen: bool = False
+    zusammengelegt: bool = False  # mindestens ein Kandidat steht für mehrere Sätze
 
 
 def zeile(saetze: dict) -> dict:
@@ -284,7 +285,9 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(abfrage=abfrage)
     gelesen = {"titel": titel, "autor": autor, "sprache": sprache, "verlag": verlag,
                "auflage": auflage, "jahr": jahr}
+    saetze = len(reihe)
     reihe = _je_einmal(gelesen, reihe)
+    zusammen_gelegt = len(reihe) < saetze
     if anderswo:
         weitere = weitere or len(reihe) > hoechstens
         reihe = reihe[:hoechstens]
@@ -295,7 +298,8 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         verlag_passt(verlag, k) if verlag_suchworte(verlag) else jahr and k["erscheinungsjahr"] == jahr
         for k in kandidaten)
     wahl = dict(kandidaten=kandidaten, katalogantworten=tuple(antwort for _, _, antwort in reihe),
-                abfrage=abfrage, locker=fassung is not None or unbelegt, weitere=weitere)
+                abfrage=abfrage, locker=fassung is not None or unbelegt, weitere=weitere,
+                zusammengelegt=zusammen_gelegt)
     if not kandidaten:
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:

@@ -107,10 +107,10 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.bestaetigt = bool(bestaetigte or korrigiert or bestaetigte_ausgabe)
 
     if e.ruecken is not None:
-        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung. Nennt der Katalog mehr Treffer,
-        # ist ein einziger Eintrag nur mit der gescannten ISBN eindeutig
+        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung. Ein zusammengelegter Eintrag
+        # sagt nichts über Sätze, die der Katalog nur zählt: Dann braucht es die gescannte ISBN
         eindeutig = gewaehlt is not None and len(e.wahl.kandidaten) == 1 and not e.wahl.locker and (
-            not e.wahl.weitere
+            not (e.wahl.weitere and e.wahl.zusammengelegt)
             or e.isbn_gescannt is not None and e.wahl.kandidaten[0]["isbn"] == e.isbn_gescannt)
         e.erkennung = str(erkennung_nach_katalog(e.ruecken, eindeutig, schwellen))
     elif gewaehlt is not None and gescannte_isbn(e.ereignisse) and not e.wahl.locker:
