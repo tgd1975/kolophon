@@ -190,7 +190,7 @@
         "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
         "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
         "eigenes_buch": {
-          "description": "ausdrücklich neu: nicht in der Wohnung suchen, ein eigenes Buch anlegen",
+          "description": "ausdrücklich neu: nicht suchen, auch nicht am Platz, ein eigenes Buch anlegen",
           "const": true
         }
       },

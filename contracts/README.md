@@ -150,6 +150,7 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
 
 ### Begriffe
 
+- **Platz** (Regeln 4, 6 und 7): Kasten und Fach (`boden`); ein fehlendes Fach widerspricht keinem.
 - **Wohnung:** die `wohnung` des Regals, in dem der Kasten laut geltendem Plan steht. Derselbe Kasten ist immer dieselbe
   Wohnung. Steht von zweien einer in keinem Regal, ist es nur dann sicher dieselbe, wenn der Plan der Sammlung höchstens
   eine Wohnung nennt. Ohne Regalplan sind also alle Kästen eine Wohnung.
@@ -170,39 +171,48 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
    anderswo wird nicht gesucht. Widersprechen sich am Platz Titel oder Band zweier Durchgänge, ist es nicht dasselbe
    Buch. Alle Sichtungen eines Laufs werden zuerst am Platz gesucht, dann die übrigen in der Wohnung, je nach Zeit (des
    Geräts: `abgeschlossen` oder `zeitpunkt`), dann Kennung.
-3. **Gleicher Kasten, anderes Fach:** Das Buch bekommt das neue Fach, ohne Hinweis und ohne Rückenvergleich. So schaden
-   geschätzte Fachnummern nicht.
+3. **Im selben Kasten** bekommt ein Kandidat (Regel 4) den neuen Platz, ohne Hinweis und ohne Rückenvergleich:
+   - im selben Fach, oder wenn er noch keines hat, immer,
+   - in einem anderen Fach nur bei einem Fund auf einer Aufnahme des ganzen Kastens (`art: kasten`) oder bei einem Scan,
+     wenn er noch keinen gültigen Scan hat.
+
+   Bei mehreren das erste nach Boden, Reihe, Position, Kennung.
 4. **Sonst in der ganzen Wohnung,** innerhalb der Sammlung. Kandidat ist das gleiche Buch: gleiche ISBN, sonst gleicher
-   Titel, Autor und Band, verglichen wie unter „Zweites Exemplar“. Nicht in Frage kommt,
+   Titel, Autor und Band, verglichen wie unter „Zweites Exemplar“; über den Titel nie eines mit einer anderen gescannten
+   oder von Hand genannten ISBN. Nicht in Frage kommt,
+   - wer `abgegeben` ist,
    - wer schon eine andere Sichtung derselben Aufnahme ist: Zwei Rücken einer Aufnahme gehen nie an dasselbe Exemplar,
      auf keinem Weg, auch nicht durch eine Antwort,
-   - bei einem Fund, wer im selben Durchgang in einem anderen Kasten fotografiert wurde; Scans zählen dafür nie,
-   - wessen Rücken deutlich verschieden ist.
+   - bei einem Fund, wer im selben Durchgang an einem anderen Platz fotografiert wurde; Scans zählen dafür nie,
+   - außer bei Regel 3: wessen Rücken deutlich verschieden ist.
 
    Keiner: eigenes Buch. Genau einer, sicher dieselbe Wohnung: umgestellt. Sonst Frage. Ein Buch in einer anderen
    Wohnung ist kein Kandidat.
 5. **Rückenvergleich** `passt` oder `unklar`. Fehlt an einem Platz das Rückenbild, etwa beim Scan, ist er `unklar`; das
-   `null` beim Bild sagt, wo. Ein späteres Foto ändert den Hinweis nicht.
+   `null` beim Bild sagt, wo. Ein späteres Foto ändert den Hinweis nicht. Solange die Antwort des Modells fehlt, bleibt
+   die Sichtung offen; kommt nie eine brauchbare, ist er `unklar`.
 
 ### Zurück am alten Platz
 
-6. **Der alte Platz zeigt das Buch wieder:** Das kann nur ein Fund in dem Kasten, aus dem zuletzt umgestellt wurde. Gab
-   es seit der letzten Sichtung dort eine fertige Aufnahme dieses Fachs ohne das Buch, ohne Unlesbares und ohne
-   gemeldete Lücke im Fach, ist es zurückgestellt, also Regel 4 und 5. Sonst wird getrennt (Regel 7). Die Aufnahme darf
-   vor oder nach der Sichtung am neuen Platz liegen: Der Rundgang „erst alter, dann neuer Kasten“ zählt also.
+6. **Der alte Platz zeigt das Buch wieder:** Das kann nur ein Fund an dem Platz, von dem zuletzt umgestellt wurde, den
+   die Regeln 2 und 3 nicht zugeordnet haben. Gab es seit der letzten Sichtung dort eine fertige Aufnahme dieses Fachs
+   (war keines bekannt: des ganzen Kastens) ohne das Buch, ohne Unlesbares und ohne gemeldete Lücke im Fach, ist es
+   zurückgestellt, also Regel 4 und 5. Sonst wird getrennt (Regel 7). Die Aufnahme darf vor oder nach der Sichtung am
+   neuen Platz liegen: Der Rundgang „erst alter, dann neuer Kasten“ zählt also.
 7. **Trennen,** durch Regel 6 oder `doch_zwei_buecher` mit der `umstellung` aus dem Hinweis: Das alte Exemplar behält
-   seine Kennung, steht wieder am alten Platz und behält **alle** Eingaben, auch spätere. Das neue bekommt nur die
-   Sichtungen seit dem Umstellen, die nicht am alten Platz waren, also Funde und Scans mit `standort`; was an einem Foto
-   hängt (Barcode, `vorgemerkt` mit `bild`), folgt dem Foto. Seine Kennung folgt aus der `umstellung`. Für die Sperre
-   sind beide immer das gleiche Buch („Zweites Exemplar“). Das Programm legt sie nie wieder zusammen; kommen für eine
-   Sichtung beide in Frage, wird gefragt.
+   seine Kennung, steht wieder am alten Platz (ein später von Hand genannter Standort gilt) und behält **alle** Eingaben,
+   auch spätere. Das neue bekommt nur die Sichtungen seit dem Umstellen, die nicht am alten Platz waren, also Funde und
+   Scans mit `standort`; was an einem Foto hängt (Barcode, `vorgemerkt` mit `bild`), folgt dem Foto. Seine Kennung folgt
+   aus der `umstellung`. Für die Sperre sind beide immer das gleiche Buch („Zweites Exemplar“). Das Programm legt sie nie
+   wieder zusammen; kommen für eine Sichtung beide in Frage, wird gefragt.
 
 ### Frage und Sperre
 
 8. **Frage** (`umstellfrage`, Gründe `mehrere_passen`, `wohnung_unbekannt`): Die Sichtung bleibt offen, bei Foto wie
    Scan; ein vorläufiges Exemplar gibt es nicht. Die Antwort `umstellung_geklaert` nennt mit `gemeint` den Kandidaten
    oder `null` für ein eigenes Buch; die erste wirksame gilt, danach hilft `doch_zwei_buecher` oder `standort_geaendert`.
-   Bleibt kein Kandidat, entsteht ein eigenes Buch. Ist das Bild einer offenen Sichtung vorgemerkt, sind alle Kandidaten
+   Bleibt kein Kandidat, entsteht ein eigenes Buch. Am Platz gilt eine offene Sichtung wie ein Buch: Ein neuer Fund, den
+   Regel 2 ihr zuordnet, gehört zu ihr. Ist das Bild einer offenen Sichtung vorgemerkt, sind alle Kandidaten
    zurückgehalten.
 9. **Sperre:** Kommt mit einer Sichtung eine Vormerkung (`vorgemerkt` mit `bild`) zu einem vorhandenen Buch, sperrt sie
    es, bis ein Mensch nach dem Zuordnen entscheidet, auch wenn es früher `doch_verkaufen` trug.
@@ -211,11 +221,12 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
 
 10. **Scan mit `exemplar` und `standort`:** Das genannte Buch steht jetzt dort, ohne Suche, mit Hinweis. Liegt der Platz
     in einer anderen Wohnung, zählt der Scan, der Platz bleibt.
-11. **Ausdrücklich neu:** `isbn_gescannt` mit `standort` hat das freiwillige Feld `eigenes_buch` (`true`). Dann wird
-    nicht in der Wohnung gesucht, sondern ein eigenes Buch angelegt. Nicht zusammen mit `exemplar`.
-12. **Warten:** Ein Scan bleibt wie bisher offen, solange am selben Kasten eine Aufnahme wartet oder bei einem Buch dort
-    ohne Scan eine Abfrage oder Wahl aussteht; auf die ganze Wohnung wartet er nicht. Ein Fund wartet, solange bei einem
-    nur gescannten Buch der Wohnung die Katalogabfrage aussteht, höchstens bis sie aufgegeben ist.
+11. **Ausdrücklich neu:** `isbn_gescannt` mit `standort` hat das freiwillige Feld `eigenes_buch` (`true`). Dann wird gar
+    nicht gesucht, auch nicht am Platz, sondern ein eigenes Buch angelegt. Nicht zusammen mit `exemplar`.
+12. **Warten:** Ein Scan bleibt offen, solange am selben Kasten eine Aufnahme wartet, bei einem Buch dort ohne Scan eine
+    Abfrage oder Wahl aussteht oder die Katalogabfrage zu seiner ISBN, diese höchstens bis sie aufgegeben ist; auf die
+    ganze Wohnung wartet er nicht. Ein Fund wartet, solange bei einem nur gescannten Buch der Wohnung die Katalogabfrage
+    aussteht, höchstens bis sie aufgegeben ist.
 
 ### Hinweis und Tabelle
 
