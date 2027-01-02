@@ -3,7 +3,7 @@
 # ///
 """Zeichnet karton.svg: Scan-Karton für die StreamCam. Maße in mm, innen: x ab der Kamerawand, y ab der Mitte, z ab dem Falz unten."""
 
-import json, math
+import json, math, runpy
 from pathlib import Path
 
 B, T, H, P = 350, 250, 205, 7  # Karton innen; Dicke der Pappe (geschätzt, zweiwellig)
@@ -20,6 +20,26 @@ UK, KH, KB, KY = (
 KX0, KX1 = KO["koerper_x"]
 HL = json.loads(Path(__file__).with_name("halter.json").read_text())
 YH = [0]  # Mitte des Lichthalters
+PL = runpy.run_path(str(Path(__file__).with_name("platine.py")))
+lx, lz = HL["led"]  # alle 10 LEDs sitzen gleich weit vorn und gleich hoch
+LEDY = [(n - (PL["NUMMERN"] + 1) / 2) * HL["raster"] for n in PL["LED"]]
+
+
+def schatten(led, kante, innen):  # so weit reicht der Schatten einer geraden Kante ins Fenster; innen: Richtung, +1 oder -1
+    return max(0, (kante - led) * innen) * P / (H - lz)  # der Strahl streift die Unterkante der Pappe
+
+
+SCHATTEN = {
+    "zu den LEDs": schatten(lx, FX1, -1),
+    "zur Kamera": schatten(lx, FX0, 1),
+    "links": max(schatten(y, -FY, 1) for y in LEDY),
+    "rechts": max(schatten(y, FY, -1) for y in LEDY),
+}
+FASE = 10  # darum ist die Kante zu den LEDs schräg: innen ist das Fenster um so viel weiter als oben
+assert SCHATTEN["zu den LEDs"] + 3 <= FASE, "Schräge ohne Reserve"  # flacher als der Lichtstrahl, bei jeder Dicke
+assert not any(SCHATTEN[k] for k in ("zur Kamera", "links", "rechts")), f"auch dort schräg schneiden: {SCHATTEN}"
+assert FX1 + 2 * FASE < T / 2, "Schräge reicht an die Klebenaht"  # 2: wo die Pappe doppelt liegt
+
 SZ, SYS = [round(v) for v in KO["loch_z"]], KO["loch_y"]  # Schrauben des Köchers
 PAPPE, DRUCK, KAM, BUCH, INK, MASS, ROT = "#d9b483", "#f08a4b", "#4a5560", "#9cc3e6", "#222", "#1f5fa8", "#c00"
 o = []
@@ -68,12 +88,12 @@ def kreuz(x, y, r=8):
 DASH = 'stroke-dasharray="5 4"'
 
 
-def huelle(X, Z, a0, a1, f0, f1):  # Karton im Schnitt, Fenster f0..f1, unten zugeklappt
+def huelle(X, Z, a0, a1, f0, f1, fase=0):  # Karton im Schnitt, Fenster f0..f1, bei f1 schräg, unten zugeklappt
     k = X(1) - X(0)
     for x0, x1 in ((a0 - P, a0), (a1, a1 + P)):
         rect(X(x0), Z(OBEN), P * k, (OBEN + P) * k, PAPPE)
-    for x0, x1 in ((a0 - P, f0), (f1, a1 + P)):
-        rect(X(x0), Z(OBEN), (x1 - x0) * k, P * k, PAPPE)
+    for x0, x1, s in ((a0 - P, f0, 0), (f1, a1 + P, fase)):
+        poly([(X(x0), Z(OBEN)), (X(x1), Z(OBEN)), (X(x1), Z(H)), (X(x0 + s), Z(H))], PAPPE)
     rect(X(a0 - P), Z(0), (a1 - a0 + 2 * P) * k, P * k, PAPPE)
 
 
@@ -115,7 +135,7 @@ text(630, 92, "Schnitt von der Seite", g=21, b="bold")
 vd = 120 * math.tan(math.radians(20.6))
 line(X(AX), Z(LENS), X(AX - vd), Z(OBEN), "#d33", 1.3, DASH)
 line(X(AX), Z(LENS), X(AX + vd), Z(OBEN), "#d33", 1.3, DASH)
-huelle(X, Z, 0, T, FX0, FX1)
+huelle(X, Z, 0, T, FX0, FX1, FASE)
 rect(X(-30), Z(OBEN) - 38, 215 * k, 38, BUCH)
 text(X(77), Z(OBEN) - 14, "Buch", "middle")
 rect(X(0), Z(KO["oben"]), 4 * k, KH * k, DRUCK)
@@ -146,11 +166,10 @@ o.append(
     f'<path d="M{X(AX)} {Z(LENS - 66)} Q{X(AX)} {Z(13)} {X(AX - 16)} {Z(13)} H{X(-34)}" fill="none" stroke="#111" stroke-width="4.5"/>'
 )
 text(X(-36), Z(13) - 12, "Kabel", "middle", g=13)
-lx, lz = HL["led"]
 t = math.tan(math.radians(HL["neigung"]))
 kante = (FX1, H)
 trifft = lambda w: lx - (OBEN - lz) * math.tan(math.radians(w))
-poly([(X(lx), Z(lz)), (X(FX1 - 4), Z(OBEN)), (X(FX0), Z(OBEN)), (X(FX0), Z(H))], "#ffe98a", 0.45, "#d8b93a")
+poly([(X(lx), Z(lz)), (X(FX1), Z(OBEN)), (X(FX0), Z(OBEN)), (X(FX0), Z(H))], "#ffe98a", 0.45, "#d8b93a")
 line(X(lx), Z(lz), X(trifft(HL["neigung"])), Z(OBEN), "#b8860b", 1.6, 'stroke-dasharray="9 3 2 3"')
 rect(X(T - 3), Z(HL["ok"]), 3 * k, HL["ok"] * k, DRUCK)
 for z in HL["loch_z"]:
@@ -167,6 +186,7 @@ text(X(112), Z(4) - 9, "USB-Kabel der LEDs", "middle", "#6a1fb0", 13)
 poly([(X(a), Z(b)) for a, b in HL["rippe"]], DRUCK)
 poly([(X(a), Z(b)) for a, b in HL["platine"]], "#2f9e5b")
 o.append(f'<circle cx="{X(lx):.1f}" cy="{Z(lz):.1f}" r="4" fill="#fff6c0" stroke="{INK}"/>')
+text(X(FX1 + 27), Z(H) + 16, "schräg, siehe Einzelheit", "start", ROT, 13)
 text(X(165), Z(lz) - 16, "10 LEDs", "middle", "#6b2f0c", 14)
 line(X(0), Z(UK), X(T), Z(UK), MASS, 1, 'stroke-dasharray="3 3"')
 mh(X(0), X(T), Z(OBEN) - 52, "250 innen")
@@ -186,6 +206,8 @@ text(U(-B / 2) + 10, V(T) + 22, "Vorderwand", "start", "#4d3810", 14)
 rect(U(-FY), V(FX0), 2 * FY * m, (FX1 - FX0) * m, "#fff")
 text(U(0), V(45) - 3, "ausschneiden", "middle", ROT, 15)
 text(U(0), V(45) + 16, f"160 × {FX1 - FX0}", "middle", ROT, 15)
+rect(U(-FY), V(FX1), 2 * FY * m, FASE * m, ROT, 0.35)
+text(U(0), V(FX1) + 44, f"rot: Kante schräg, innen {FASE} weiter", "middle", ROT, 14)
 mh(U(-B / 2), U(-FY), V(FX1) + 22, "95")
 mh(U(FY), U(B / 2), V(FX1) + 22, "95")
 mv(U(FY) + 14, V(FX1), V(0), f"{FX1}")
@@ -253,12 +275,54 @@ text(
     c=ROT,
     g=15,
 )
+# --- Einzelheit: die schräge Kante im Schnitt von der Seite
+n = 14
+DX = lambda v: 60 + (v - 70) * n
+DZ = lambda v: 800 + (OBEN - v) * n
+text(60, 732, "Einzelheit: Fensterkante zu den LEDs (vergrößert)", g=21, b="bold")
+rect(DX(70), DZ(OBEN) - 30, 36 * n, 30, BUCH)
+text(DX(73), DZ(OBEN) - 10, "Buch")
+poly([(DX(FX1), DZ(OBEN)), (DX(106), DZ(OBEN)), (DX(106), DZ(H)), (DX(FX1 + FASE), DZ(H))], PAPPE)
+o.append(
+    f'<polygon points="{DX(FX1)},{DZ(OBEN)} {DX(FX1)},{DZ(H)} {DX(FX1 + FASE)},{DZ(H)}" fill="none" stroke="{ROT}" stroke-width="1.6" {DASH}/>'
+)
+text(DX(FX1) + 8, DZ(H) - 10, "Keil weg", c=ROT, g=14)
+strahl = lambda x: (lx - x) / (OBEN - lz)  # so weit läuft der Strahl, der oben bei x ankommt, je mm Tiefe nach außen
+sx = SCHATTEN["zu den LEDs"]
+LICHTLINIE = 'stroke-dasharray="9 3 2 3"'
+TIEF = 8.5  # so weit nach unten sind die Lichtstrahlen gezeichnet
+line(DX(FX1 + TIEF * strahl(FX1)), DZ(OBEN - TIEF), DX(FX1), DZ(OBEN), "#b8860b", 2, LICHTLINIE)
+line(DX(FX1 - sx + TIEF * strahl(FX1 - sx)), DZ(OBEN - TIEF), DX(FX1 - sx), DZ(OBEN), "#777", 1.6, DASH)
+text(DX(FX1) - 8, DZ(H) + 24, "Licht der LEDs →", "end", "#7a5a06", 14)
+mh(DX(FX1 - sx), DX(FX1), DZ(OBEN) - 38, f"{sx:.0f}")
+text(DX(FX1) + 12, DZ(OBEN) - 39, "Schatten bei gerader Kante", c=MASS, g=14)
+text(DX(71), DZ(H) - 30, "← Fenster, zur Kamera", g=14)
+mh(DX(FX1), DX(FX1 + FASE), DZ(H) + 30, f"{FASE}")
+for v in (FX1, FX1 + FASE):
+    line(DX(v), DZ(H), DX(v), DZ(H) + 36, MASS, 1, 'stroke-dasharray="3 3"')
+mv(DX(106) + 16, DZ(OBEN), DZ(H), f"{P}")
+winkel = math.atan2(P, FASE)  # Schräge gegen die Auflage
+r = 7.5 * n
+o.append(
+    f'<path d="M{DX(FX1) + r:.1f} {DZ(OBEN):.1f} A{r} {r} 0 0 1 {DX(FX1) + r * math.cos(winkel):.1f} {DZ(OBEN) + r * math.sin(winkel):.1f}" fill="none" stroke="{MASS}" stroke-width="1.4"/>'
+)
+text(DX(FX1) + r + 8, DZ(OBEN) + 28, f"{math.degrees(winkel):.0f}°", c=MASS, g=15)
+for i, t in enumerate(
+    [
+        f"Oben bleibt das Fenster 160 × {FX1 - FX0}: Auflage und Spiegelbild der LEDs ändern sich nicht.",
+        f"Innen ist es zu den LEDs hin {FASE} weiter. So bleibt das Licht auch bei ungenauem Schnitt frei.",
+        "Zur Kamera, links und rechts wirft die Kante keinen Schatten, dort gerade schneiden.",
+        "Liegt die Pappe doppelt, im selben Winkel durch beide Lagen.",
+    ]
+):
+    text(780, 800 + i * 29, t)
 Path(__file__).with_name("karton.svg").write_text(
-    f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 760" width="1640" height="760" font-family="DejaVu Sans, sans-serif"><defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="{MASS}"/></marker></defs><rect width="1640" height="760" fill="#fff"/>'''
+    f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 960" width="1640" height="960" font-family="DejaVu Sans, sans-serif"><defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="{MASS}"/></marker></defs><rect width="1640" height="960" fill="#fff"/>'''
     + '<text x="60" y="48" font-size="27" font-weight="bold" fill="#222">Scan-Karton für die StreamCam (Maße in mm)</text>'
     + "".join(o)
     + "</svg>"
 )
+print("Schatten gerader Kanten:", {k: round(v, 1) for k, v in SCHATTEN.items()}, f"| Schräge {FASE} auf {P}")
 print(
     "Löcher: Kamerawand",
     [round(y + B / 2, 1) for y in SYS],
