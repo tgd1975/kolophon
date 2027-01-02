@@ -1,6 +1,6 @@
 # 0019: Dauerbetrieb am eigenen Rechner mit Benutzerdiensten aus eigener Programmkopie
 
-**Status:** vorgeschlagen
+**Status:** angenommen
 
 ## Ausgangslage
 

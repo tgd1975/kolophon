@@ -19,6 +19,8 @@ ARTEN = {
     "standort_geaendert",
     "ankauf_gemeldet",
     "paket_zugeordnet",
+    "regal_beschrieben",
+    "regal_entfernt",
 }
 STATUS_AUFLOESEN = {
     "offen", "zurueckgehalten", "verkaufen", "antiquariat", "spenden", "entnommen", "abgegeben",

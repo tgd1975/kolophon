@@ -74,6 +74,8 @@ außerhalb und nenne ihn in `KOLOPHON_SERVER_KONFIG`. Zertifikat und Schlüssel 
   `upload_stueck_sekunden` oder dauert er länger als `upload_sekunden`, antwortet der Server mit 503 und gibt den
   Platz frei. Wird der Platz unter der Wurzel
   knapp, antwortet der Server mit 503.
+- **Regalplan:** `GET /v1/shelves` rechnet aus den eigenen angenommenen Ereignissen, ohne Pipeline und Spark. Er ist
+  damit sofort und auch in einer leeren Sammlung da; die Regel steht in `core/` (`regalplan.py`).
 - **Noch nicht verarbeitet:** Welche Bücher der Server bis zum nächsten Lauf aus Listen und Vorschlägen weglässt
   (offene Ereignisse und abgeschlossene Nachfotos), steht nur in `src/kolophon_server/verkauf/ausstehend.py`.
 - **Parameter in Spark:** Der lokale Spark (4.1.0 mit Delta 4.3.0) bindet keine SQL-Parameter, weil der Parser von

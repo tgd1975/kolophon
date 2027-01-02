@@ -45,7 +45,7 @@ App vorher ab, sendet sie es noch einmal.
 | Originale, Ausschnitte, Thumbnails | Geräteschlüssel, auch nicht ihr Hash |
 | `eingang/`, `ereignisse/`, `abgelegt/`, `stand.json` | Mistral-Schlüssel, Token von Spark, Passwort von PostgreSQL |
 | alle Tabellen aller Schichten als Parquet | `config/` und `prompts/` (liegen im Repository) |
-| die Datenbank des Servers zur Sammlung | andere Sammlungen |
+| die Datenbank des Servers zur Sammlung, mit ihr der Regalplan | andere Sammlungen |
 | die Vorlagen des Pilots (`data/<umgebung>/pilot/<sammlung>/`) | der Verlauf (ältere Versionen) der Delta-Tabellen |
 
 Ein Verzeichnis in der Datei nennt je Eintrag Größe und Prüfsumme, je Tabelle Zeilenzahl, Inhaltsprüfsumme und

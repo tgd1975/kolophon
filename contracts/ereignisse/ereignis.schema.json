@@ -24,7 +24,9 @@
         "status_geaendert",
         "standort_geaendert",
         "ankauf_gemeldet",
-        "paket_zugeordnet"
+        "paket_zugeordnet",
+        "regal_beschrieben",
+        "regal_entfernt"
       ]
     },
     "daten": { "type": "object" }
@@ -69,6 +71,14 @@
     {
       "if": { "properties": { "art": { "const": "paket_zugeordnet" } } },
       "then": { "properties": { "daten": { "$ref": "#/$defs/paket_zugeordnet" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "regal_beschrieben" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/regal_beschrieben" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "regal_entfernt" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/regal_entfernt" } } }
     }
   ],
   "$defs": {
@@ -273,6 +283,32 @@
           "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }]
         }
       }
+    },
+    "regal_beschrieben": {
+      "description": "Ein ganzes Regal; ersetzt die frühere Beschreibung desselben Regals",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regal", "wohnung", "zimmer", "name", "kaesten"],
+      "properties": {
+        "regal": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "wohnung": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "zimmer": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "name": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "kaesten": {
+          "description": "in der Reihenfolge der Anzeige",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/RegalKasten" }
+        }
+      }
+    },
+    "regal_entfernt": {
+      "description": "Nur der Plan: Die Bücher behalten Kasten und Fach",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regal"],
+      "properties": { "regal": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } }
     }
   }
 }
