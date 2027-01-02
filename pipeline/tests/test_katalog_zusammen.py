@@ -42,7 +42,8 @@ class Dnb:
             quelle, titel, autor = "openlibrary", werte.get("title"), werte.get("author")
         else:
             worte = werte["query"].split('"')
-            quelle, titel, autor = "dnb", worte[1], worte[3] if "per=" in werte["query"] else None
+            quelle = "k10plus" if "k10plus" in teile.netloc else "dnb"
+            titel, autor = worte[1], worte[3] if "per=" in werte["query"] else None
         self.anfragen.append((quelle, titel, autor))
         if self.gestoert(quelle, titel):
             return 503, ""
@@ -51,6 +52,8 @@ class Dnb:
                 {"title": name, "author_name": [verfasser],
                  "editions": {"docs": [{"key": f"/books/{name}", "title": name}]}}
                 for name, verfasser in self.offene.get(titel, ())]})
+        if quelle == "k10plus":  # Er kennt in diesen Fällen nichts
+            return 200, _sru("")
         saetze = [
             '<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{name}-{verfasser}</controlfield>'

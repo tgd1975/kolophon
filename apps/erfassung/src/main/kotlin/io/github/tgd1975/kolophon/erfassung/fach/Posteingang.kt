@@ -34,7 +34,9 @@ data class Posteingang(
             val fotos = lies("foto", FotoMeldung.serializer())
             val (luecken, kaesten) = lies("kasten", KastenMeldung.serializer()).partition { it.luecken.isNotEmpty() }
             val (erkannt, unsicher) = buecher.values.filter { it.status != "abgegeben" }.sortedWith(nachStandort)
-                .partition { (it.bestaetigt || it.erkennung == "sicher") && !it.unentschieden }
+                .partition {
+                    (it.bestaetigt || it.erkennung == "sicher") && !it.unentschieden && !it.ausgabeOffen
+                }
             return Posteingang(
                 fehlgeschlagen = fotos.filter { it.stand == "fehlgeschlagen" },
                 luecken = luecken,

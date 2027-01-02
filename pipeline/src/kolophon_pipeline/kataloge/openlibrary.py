@@ -18,6 +18,11 @@ class OpenLibrary:
             werte = {"title": suchtext(suche.titel)}
             if suche.autor:
                 werte["author"] = suchtext(suche.autor)
+            # Beides gilt dort für die Ausgaben, nicht für das Werk
+            if suche.jahr:
+                werte["q"] = f"publish_year:{int(suche.jahr)}"
+            elif suche.verlag:
+                werte["publisher"] = suchtext(suche.verlag)
         werte |= {"limit": treffer, "fields": _FELDER}
         return f"https://openlibrary.org/search.json?{urlencode(werte)}"
 

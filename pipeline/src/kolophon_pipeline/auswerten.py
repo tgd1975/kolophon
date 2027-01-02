@@ -38,12 +38,14 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
             offen.append(eingabe)
         return antwort
 
-    e.wahl = ausgaben.bestimmen(
-        k.kataloge, holen, fragen,
+    angaben = dict(
         titel=e.seiten.get("titel") or e.gelesen.get("titel"), autor=autor,
         verlag=e.seiten.get("verlag") or e.gelesen.get("verlag"), sprache=sprache,
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
+    e.wahl = ausgaben.bestimmen(
+        k.kataloge, holen, fragen, **angaben,
+        jahr=e.seiten.get("erscheinungsjahr"), auflage=e.seiten.get("auflage"))
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
     e.abfrage_aufgegeben = bool(fehlend) and all(k.kataloge.aufgegeben(q, s) for q, s in fehlend)
     e.wahl_aufgegeben = e.wahl_offen and all(
@@ -115,8 +117,11 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.bestaetigt = bool(bestaetigte or korrigiert or bestaetigte_ausgabe)
 
     if e.ruecken is not None:
-        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung
-        eindeutig = gewaehlt is not None and len(e.wahl.kandidaten) == 1 and not e.wahl.locker
+        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung. Ein zusammengelegter Eintrag
+        # sagt nichts über Sätze, die der Katalog nur zählt: Dann braucht es die gescannte ISBN
+        eindeutig = gewaehlt is not None and len(e.wahl.kandidaten) == 1 and not e.wahl.locker and (
+            not (e.wahl.weitere and e.wahl.zusammengelegt)
+            or e.isbn_gescannt is not None and e.wahl.kandidaten[0]["isbn"] == e.isbn_gescannt)
         e.erkennung = str(erkennung_nach_katalog(e.ruecken, eindeutig, schwellen))
     elif gewaehlt is not None and gescannte_isbn(e.ereignisse) and not e.wahl.locker:
         e.erkennung = "sicher"  # Der Barcode entscheidet

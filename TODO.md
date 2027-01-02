@@ -16,7 +16,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 - [ ] TD-42 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
 - [ ] TD-36 - **Regalplan aus Fotos vorschlagen und berichtigen** – [#70](https://github.com/tgd1975/kolophon/issues/70).
-- [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
 - [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
 - [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
 - [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
@@ -31,6 +30,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Erledigt
 
 - [x] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen:** ein Buch an einem anderen Platz derselben Wohnung wird umgestellt, und ein Fach lässt sich noch einmal fotografieren, ohne dass etwas doppelt wird – [#76](https://github.com/tgd1975/kolophon/issues/76). [2027-01-02]
+- [x] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen:** die Suche nimmt das Jahr, sonst den Verlag, K10plus ist dazugekommen, und was nichts Gelesenes unterscheidet, entscheidet ein Mensch – [#71](https://github.com/tgd1975/kolophon/issues/71). [2027-01-02]
 - [x] TD-43 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
 - [x] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen:** Regale von Hand anlegen, Fach antippen, mehrere Sammlungen, ein Befehl startet alles – [#69](https://github.com/tgd1975/kolophon/issues/69). [2027-01-02]
 - [x] TD-44 - **Vertrag: umgestellt statt doppelt:** ein Buch an einem anderen Platz derselben Wohnung gilt als umgestellt, mit Hinweis, Frage und „Doch zwei Bücher“ – [#75](https://github.com/tgd1975/kolophon/issues/75). [2027-01-02]

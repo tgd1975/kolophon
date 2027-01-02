@@ -4,7 +4,7 @@ hinaus, außer die frühere ist gescheitert.
 import logging
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from kolophon_core.isbn import sprache_der_gruppe
 from kolophon_core.suchfassungen import fassungen, zusammengeschrieben
@@ -15,6 +15,7 @@ from .basis import Katalog, Suche
 from .bnf import Bnf
 from .dnb import Dnb
 from .fantlab import FantLab
+from .k10plus import K10plus
 from .netz import KatalogNichtErreichbar
 from .openlibrary import OpenLibrary
 
@@ -22,7 +23,7 @@ protokoll = logging.getLogger("kolophon_pipeline")
 
 
 def vorhandene() -> dict[str, Katalog]:
-    return {k.name: k for k in (Dnb(), Bnf(), FantLab(), OpenLibrary())}
+    return {k.name: k for k in (Dnb(), K10plus(), Bnf(), FantLab(), OpenLibrary())}
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Treffer:
     saetze: tuple[dict, ...]
     katalogantwort: str
     weitere: bool = False  # der Katalog nennt mehr Treffer, als `saetze` hat
+    eingeengt: bool = False  # nach Jahr oder Verlag gefunden: Andere Ausgaben sind ausgeblendet
 
 
 class KatalogDienst:
@@ -162,11 +164,40 @@ class KatalogDienst:
     def suchen(self, suche: Suche, sprache: str | None, hole: Callable) -> tuple[Treffer | None, bool]:
         """Die Kataloge der Sprache der Reihe nach, bis einer etwas findet.
 
+        Ist die Suche eingeengt, zuerst so und erst dann ohne, denn Jahr und Verlag können falsch
+        gelesen sein. Dazwischen steht der Verlag in allen Feldern: Am Rücken steht oft eine Marke
+        wie „rororo“, die im Verlagsfeld fehlt. Die allgemeinen Kataloge (`standard`) kommen in beidem erst nach denen der
+        Sprache, damit ein Treffer dort deren weitere Suche nicht abschneidet.
+
         `hole` ist `frage` oder `gespeichert`. Zurück: die Treffer und ob alle befragten Kataloge
         geantwortet haben.
         """
+        quellen = self.quellen(sprache)
+        if not suche.eingeengt:
+            return self._reihum(quellen, suche, hole)
+        weit = suche.ohne_einengung()
+        allgemeine = self.konfig["reihenfolge"]["standard"]
         vollstaendig, leer = True, None
-        for quelle in self.quellen(sprache):
+        for gruppe in ([q for q in quellen if q not in allgemeine], [q for q in quellen if q in allgemeine]):
+            # Wer nicht einengen kann, hat dieselbe Adresse wie ohne und kommt erst dort dran
+            gesehen = {self._url(q, weit) for q in gruppe}
+            stufen = []
+            for womit in (suche, replace(suche, ueberall=True)):
+                befragte = [q for q in gruppe if self._url(q, womit) not in gesehen]
+                gesehen |= {self._url(q, womit) for q in befragte}
+                stufen.append((befragte, womit))
+            for befragte, womit in (*stufen, (gruppe, weit)):
+                treffer, alle = self._reihum(befragte, womit, hole)
+                vollstaendig = vollstaendig and alle
+                if treffer is not None:
+                    if treffer.saetze:
+                        return replace(treffer, eingeengt=womit.eingeengt), vollstaendig
+                    leer = treffer
+        return leer, vollstaendig
+
+    def _reihum(self, quellen: list[str], suche: Suche, hole: Callable) -> tuple[Treffer | None, bool]:
+        vollstaendig, leer = True, None
+        for quelle in quellen:
             treffer = hole(quelle, suche)
             if treffer is None:
                 vollstaendig = False

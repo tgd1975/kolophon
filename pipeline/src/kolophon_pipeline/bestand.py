@@ -10,13 +10,13 @@ import json
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
-from kolophon_core.ereignisse import AppEreignis, je_exemplar
+from kolophon_core.ereignisse import AppEreignis, genannte_ausgaben, je_exemplar
 from kolophon_core.sichtungen import Wie
 from kolophon_core.sperre import neu_zu_entscheiden
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import gescannte_isbn
 
-from . import bewerten, regale, scanzuordnung, umstellung
+from . import ausgaben, bewerten, regale, scanzuordnung, umstellung
 from . import zeilen as umstell_zeilen
 from .auswerten import ausgabe_bestimmen, auswerten
 from .bildstand import bildstand
@@ -214,6 +214,10 @@ def _bauen(k: Kontext, b: Bestand, fertige: list[dict], hole, waehle, alle_besti
     for e in b.exemplare.values():
         for z in e.wahl.kandidaten:
             b.ausgaben[z["ausgabe"]] = z
+    # Was ein Mensch bestätigt hat, bleibt, auch wenn keine Suche es mehr nennt. Nur dann werden alle
+    # gespeicherten Antworten gelesen
+    if fehlen := genannte_ausgaben(ereignisse) - b.ausgaben.keys():
+        b.ausgaben |= ausgaben.nachschlagen(fehlen, k.kataloge.gespeicherte_saetze())
 
     korrekturen = {x.kennung for x in ereignisse if x.art == "angabe_korrigiert"}
     # Die Bibliothek verkauft nichts: Ihre Bücher sind von Anfang an vorhanden

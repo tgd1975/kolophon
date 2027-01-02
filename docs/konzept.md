@@ -36,7 +36,7 @@ flowchart TB
 
 - **Freistellen:** Mistral Large 4 liefert je Buchrücken einen Rahmen, die Pipeline schneidet ihn aus und dreht ihn waagrecht. Schräg stehende Bücher prüft der Pilot gesondert.
 - **Lesen:** Jeder freigestellte Rücken wird einzeln gelesen. Was unlesbar ist, bleibt leer; das Modell darf nichts ergänzen.
-- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl. Findet die Suche mit dem ganzen gelesenen Titel und Autor nichts, sucht die Pipeline lockerer: ohne Bandangabe, Untertitel und Zusätze wie „(Hg.)“, danach ohne Autor. Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, sucht sie die beiden auch zusammengeschrieben, selbst wenn beide lockereren Suchen schon liefen: Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen. Was so gefunden wird, gilt nur nach der Wahl durch Mistral. Bleibt die Ausgabe offen, zeigt die App je Vorschlag Jahr, Verlag und ISBN und dazu nur, worin sich die Vorschläge unterscheiden, etwa Einband, Seitenzahl, Höhe oder Auflage laut Katalog. Hat der Katalog mehr Treffer, als abgerufen oder gezeigt wurden, sagt sie, dass die eigene Ausgabe fehlen kann.
+- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl. Hat ein Buch keine ISBN, sucht die Pipeline zuerst mit dem Erscheinungsjahr von seinen Seiten, ohne Jahr mit dem Verlag, auch dem vom Rücken; findet das nichts, ohne beides, denn beides kann falsch gelesen sein. Steht der gelesene Verlag bei keinem Treffer dieses Jahres, wohl aber ohne Jahr, wird gefragt. Mehrere Katalogsätze mit derselben ISBN, etwa Auflagen eines Taschenbuchs, stehen nur einmal zur Wahl; worin sie sich widersprechen, Jahr oder Auflage, bleibt leer. Unter mehreren Treffern entscheidet der Verlag, auch bei anderer Schreibweise, danach Auflage und Jahr, soweit gelesen: Wählt Mistral dagegen, nennt es keinen Treffer oder bleiben mehrere Ausgaben, die nichts am Buch Gelesene unterscheidet, etwa zwei Auflagen desselben Verlags ohne gelesenes Jahr, bleibt die Ausgabe offen, und ein Mensch wird gefragt. Findet die Suche mit dem ganzen gelesenen Titel und Autor nichts, sucht die Pipeline lockerer: ohne Bandangabe, Untertitel und Zusätze wie „(Hg.)“, danach ohne Autor. Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, sucht sie die beiden auch zusammengeschrieben, selbst wenn beide lockereren Suchen schon liefen: Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen. Was so gefunden wird, gilt nur nach der Wahl durch Mistral. Bleibt die Ausgabe offen, zeigt die App je Vorschlag Jahr, Verlag und ISBN und dazu nur, worin sich die Vorschläge unterscheiden, etwa Einband, Seitenzahl, Höhe oder Auflage laut Katalog. Hat der Katalog mehr Treffer, als abgerufen oder gezeigt wurden, sagt sie, dass die eigene Ausgabe fehlen kann.
 
 ## Zwei Handy-Apps
 
@@ -160,9 +160,9 @@ Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand 
 - **Nicht in Frage kommen** abgegebene Bücher und solche, für die eine andere ISBN gescannt oder von dir genannt ist.
 - **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Steht ein Kasten in keinem Regalplan, zählt er nur dann zur selben Wohnung, wenn der Plan der Sammlung höchstens eine nennt; sonst wird gefragt. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
 
-**Dasselbe Fach noch einmal:** Ein Fach lässt sich jederzeit neu fotografieren, ohne dass etwas doppelt wird. Auch ein unlesbarer Rücken bleibt dabei dasselbe Buch: Er steht zwischen denselben Nachbarn wie vorher. Wo du selbst etwas eingetragen hast und die Anzahl nicht stimmt, müssen auch die Rückenfotos zusammenpassen.
+**Dasselbe Fach noch einmal:** Ein Fach lässt sich jederzeit neu fotografieren, ohne dass etwas doppelt wird. Auch ein unlesbarer Rücken bleibt dabei dasselbe Buch: Er steht zwischen denselben Nachbarn wie vorher. Was du selbst eingetragen hast, bleibt dabei immer bei seinem Eintrag. Eine Grenze bleibt: Ragt auf dem Foto eines einzelnen Fachs ein Buch aus dem Nachbarfach herein, kann es dorthin umgestellt werden, bis sein eigenes Fach wieder fotografiert ist.
 
-Gemessen an Paaren aus den Pilotfotos, nach Augenschein festgelegt, an je einem Lauf: Von 60 schwierigen verschiedenen Paaren hielt das Modell keines für gleich. Von 43 gleichen erkannte es 39; die übrigen waren schlecht ausgeschnitten. Ein Vergleich kostet rund 0,24 US-Cent.
+Gemessen an 109 Paaren aus den Pilotfotos, nach Augenschein festgelegt, an einem Lauf: Von 64 Paaren verschiedener Bücher hielt das Modell keines für gleich, von 45 gleichen nur eines für verschieden, einen schlechten Ausschnitt. Im Betrieb wird aber nur bei gleichem Titel verglichen, und davon gab es mit verschiedenen Büchern nur fünf Paare. Das bleibt daher eine Annahme, bis mehr Fotos da sind. Ein Vergleich kostet rund 0,3 US-Cent.
 
 ### Technik dahinter
 
@@ -241,7 +241,7 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 
 | Sprache | Erste Quelle | ISBN beginnt mit |
 | --- | --- | --- |
-| Deutsch | [DNB](https://www.dnb.de/EN/sru) | 978-3 |
+| Deutsch | [DNB](https://www.dnb.de/EN/sru), dann [K10plus](https://wiki.k10plus.de/display/K10PLUS/SRU) | 978-3 |
 | Englisch | [Open Library](https://openlibrary.org/dev/docs/api/covers) | 978-0, 978-1 |
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
@@ -249,7 +249,7 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 | Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858); Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
-- **Stand:** Gebaut sind DNB, BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
+- **Stand:** Gebaut sind DNB, K10plus (Verbundkatalog von GBV und SWB, Daten unter [CC0](https://wiki.k10plus.de/display/K10PLUS/Open+Data)), BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.

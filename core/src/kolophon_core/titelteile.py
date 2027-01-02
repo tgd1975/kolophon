@@ -31,6 +31,12 @@ _TRENNER_TITEL = re.compile(r" [-–—/=|·•] | ?: ")
 RAND = " -–—:;,./=|·•"
 
 
+def ordnungszahl(wort: str) -> int | None:
+    """„Dritte“ ist 3. None für alles andere, auch „Drıtte“: `ORDNUNG` findet ohne Beachtung der
+    Schreibweise, und dann passen auch „ı“ und „İ“ auf „i“."""
+    return ORDNUNGSWOERTER.get(re.sub(r"e[rsnm]?$", "", wort.casefold()))
+
+
 class Teile(NamedTuple):
     kurz: str | None  # der Titel ohne alles andere
     bandangaben: tuple[str, ...]

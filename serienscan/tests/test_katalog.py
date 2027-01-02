@@ -39,7 +39,7 @@ def test_fragt_der_reihe_nach_nur_mit_der_isbn(kataloge):
 
     saetze = Nachschlagen(kataloge, 4, abrufer, schlaf=lambda s: None)(ISBN)
     assert [(s["titel"], s["autoren"]) for s in saetze] == [("Der Garten der Zahlen", ["Vera Muster"])]
-    assert "services.dnb.de" in gefragt[0] and "openlibrary.org" in gefragt[1]
+    assert "services.dnb.de" in gefragt[0] and "sru.k10plus.de" in gefragt[1] and "openlibrary.org" in gefragt[2]
     for url in gefragt:
         assert ISBN in url
         assert not any(wort in url.lower() for wort in ("kolophon", "serienscan", "probe"))

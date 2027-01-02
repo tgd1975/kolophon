@@ -190,7 +190,9 @@ class SichtTest {
             "luecken":[{"boden":"B4","hinweis":null}]}""",
             true,
         )
-        val eintraege = listOf(buchEintrag(1), buchEintrag(2, "unsicher"), buchEintrag(3, "unlesbar"), foto, kasten)
+        val eintraege = listOf(
+            buchEintrag(1).mitAusgabe("dnb"), buchEintrag(2, "unsicher"), buchEintrag(3, "unlesbar"), foto, kasten,
+        )
         val p = Posteingang.aus(eintraege, Sicht.buecher(eintraege, emptyList()))
         assertEquals(listOf(id(10)), p.fehlgeschlagen.map { it.bild })
         assertEquals(listOf("B4"), p.luecken.single().luecken.map { it.boden })
@@ -198,10 +200,23 @@ class SichtTest {
         assertEquals(listOf(id(1)), p.erkannt.map { it.exemplar })
     }
 
+    /** Ohne bestimmte Ausgabe, aber mit Vorschlägen wartet ein Buch auf eine Antwort (Issue 71). */
+    @Test
+    fun sicherErkannteMitOffenerAusgabeStehenBeiDenOffenenFragen() {
+        // Buch 1 hat seine Ausgabe, Buch 2 nur Vorschläge
+        val eintraege = listOf(buchEintrag(1).mitAusgabe("dnb"), buchEintrag(2))
+        val offen = Posteingang.aus(eintraege, Sicht.buecher(eintraege, emptyList()))
+        assertEquals(listOf(id(2)), offen.unsicher.map { it.exemplar })
+        assertEquals(listOf(id(1)), offen.erkannt.map { it.exemplar })
+        val gewaehlt = eingabe(1, Eingabe.AusgabeBestaetigt(id(2), id(700)), 2_000)
+        val danach = Posteingang.aus(eintraege, Sicht.buecher(eintraege, listOf(gewaehlt)))
+        assertEquals(emptyList<String>(), danach.unsicher.map { it.exemplar })
+    }
+
     /** Ein vorgemerktes Buch ohne Entscheidung ist eine offene Frage, auch wenn es sicher erkannt ist. */
     @Test
     fun unentschiedeneBesondereBuecherStehenBeiDenOffenenFragen() {
-        val eintraege = listOf(buchEintrag(1), buchEintrag(2, vorgemerkt = true))
+        val eintraege = listOf(buchEintrag(1), buchEintrag(2, vorgemerkt = true)).map { it.mitAusgabe("dnb") }
         val offen = Posteingang.aus(eintraege, Sicht.buecher(eintraege, emptyList()))
         assertEquals(listOf(id(2)), offen.unsicher.map { it.exemplar })
         val entschieden = eingabe(1, Eingabe.EntscheidungBesonders(id(2), "behalten", listOf("geld")), 2_000)
