@@ -247,3 +247,24 @@ def test_wer_nur_zurueckgestellt_ist_sperrt_kein_zweites():
     alt = _buch("alt")
     alt = replace(alt, angaben=replace(alt.angaben, zurueckgestellt=True))
     assert _gruende(alt, _neu()) == {}
+
+
+def test_die_abgetrennte_haelfte_uebernimmt_die_gruende_auch_nach_doch_verkaufen():
+    """Die Entscheidung fiel, als beide noch ein Buch waren: Welches sie meinte, weiß niemand."""
+    frei = Entscheidung(Entscheidungsart.DOCH_VERKAUFEN, T + timedelta(hours=1),
+                        frozenset({Art.PERSOENLICH}))
+    buecher = _bestand(
+        [_buch("alt", gruende=[VORGEMERKT], entscheidung=frei, isbn=None), _neu(isbn=None)],
+        vom_scan=())
+    assert zweitexemplar_gruende(buecher, [("neu", "alt")]) == {}
+    ergebnis = zweitexemplar_gruende(buecher, [("neu", "alt")], getrennt=[("neu", "alt")])
+    (grund,) = ergebnis["neu"]
+    assert grund.ausloeser == "persoenlich/zweitexemplar/alt" and list(ergebnis) == ["neu"]
+    # Auch das Entscheiden zur neuen Hälfte wirkt: Sie bleibt nur bis dahin gesperrt
+    assert gesperrt(Sperrangaben(Status.OFFEN, ergebnis["neu"], geprueft=True))
+
+
+def test_ohne_eigenen_grund_gibt_das_trennen_nichts_weiter():
+    buecher = _bestand([_buch("alt", isbn=None), _neu(isbn=None)], vom_scan=())
+    assert zweitexemplar_gruende(buecher, getrennt=[("neu", "alt")]) == {}
+    assert zweitexemplar_gruende(buecher, getrennt=[("neu", "gibt-es-nicht")]) == {}

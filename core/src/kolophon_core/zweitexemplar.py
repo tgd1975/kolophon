@@ -35,10 +35,13 @@ class Regalbuch:
 
 
 def zweitexemplar_gruende(
-    buecher: Mapping[str, Regalbuch], gleich: Collection[tuple[str, str]] = ()
+    buecher: Mapping[str, Regalbuch], gleich: Collection[tuple[str, str]] = (),
+    getrennt: Collection[tuple[str, str]] = (),
 ) -> dict[str, tuple[Grund, ...]]:
     """Die neuen Gründe je Exemplar. `buecher`: eine Sammlung. `gleich`: Paare, die beim
-    Umstellen für die Sperre als das gleiche Buch zählen."""
+    Umstellen für die Sperre als das gleiche Buch zählen. `getrennt`: `(neue, alte Hälfte)`
+    getrennter Paare. Die Gründe der alten gehen an die neue, wie immer über sie entschieden ist:
+    Als entschieden wurde, waren beide ein Buch."""
     # Ohne die Gründe von hier: Sonst sperrten sich zwei gleiche Bücher gegenseitig
     gesperrte = [
         n for n, b in buecher.items()
@@ -48,7 +51,12 @@ def zweitexemplar_gruende(
         neu, alt = buecher[kennung], buecher[anderes]
         if not _nur_von(alt, kennung):
             ergebnis[kennung] += _gruende_zu(neu, anderes, alt, beleg)
-    return {n: tuple(gruende) for n, gruende in ergebnis.items()}
+    for kennung, anderes in sorted(getrennt):
+        if kennung in buecher and anderes in buecher and _eigene(buecher[anderes]):
+            ergebnis[kennung] += _gruende_zu(
+                buecher[kennung], anderes, buecher[anderes], "Vorher als ein Buch geführt")
+    return {
+        n: tuple({g.ausloeser: g for g in gruende}.values()) for n, gruende in ergebnis.items()}
 
 
 def nur_von_menschen(bisher: Mapping[str, Collection[Grund]]) -> dict[str, tuple[Grund, ...]]:
