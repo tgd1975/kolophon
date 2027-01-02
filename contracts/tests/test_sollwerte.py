@@ -10,6 +10,10 @@ UUID = "00000000-0000-4000-8000-000000000001"
 ZEIT = "2030-01-02T10:00:00Z"
 ISBN = "9780000000002"
 STANDORT = {"kasten": "K01"}
+FACH = {"boden": "B1"}
+KASTEN = {"kasten": "R1-A", "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False, "faecher": [FACH]}
+REGAL = {"regal": UUID, "wohnung": "Nordwohnung", "zimmer": "Lesezimmer", "name": "Fensterregal", "kaesten": [KASTEN]}
+UMRISS = {"foto": "a" * 64, "x": 0, "y": 0, "breite": 0.5, "hoehe": 1}
 
 # Ereignisse: je Art ein vollständiges daten; jedes Feld darin ist Pflicht.
 PFLICHT = [
@@ -26,6 +30,8 @@ PFLICHT = [
     ("standort_geaendert", {"exemplar": UUID, "standort": STANDORT}),
     ("ankauf_gemeldet", {"exemplar": UUID, "angenommen": True}),
     ("paket_zugeordnet", {"exemplar": UUID, "paket": None}),
+    ("regal_beschrieben", REGAL),
+    ("regal_entfernt", {"regal": UUID}),
 ]
 
 
@@ -60,6 +66,42 @@ def test_pflichtfelder_je_freigegebenem_buch(feld):
     assert not ereignis_gilt("freigegeben", {"kasten": "K01", "boden": None, "exemplare": [buch]})
 
 
+def _regal(**kasten) -> dict:
+    return REGAL | {"kaesten": [KASTEN | kasten]}
+
+
+@pytest.mark.parametrize("feld", sorted(KASTEN))
+def test_pflichtfelder_je_kasten(feld):
+    assert ereignis_gilt("regal_beschrieben", _regal())
+    kasten = {k: v for k, v in KASTEN.items() if k != feld}
+    assert not ereignis_gilt("regal_beschrieben", REGAL | {"kaesten": [kasten]})
+
+
+@pytest.mark.parametrize("feld", sorted(UMRISS))
+def test_pflichtfelder_je_umriss(feld):
+    assert ereignis_gilt("regal_beschrieben", _regal(umriss=UMRISS, faecher=[FACH | {"umriss": UMRISS}]))
+    umriss = {k: v for k, v in UMRISS.items() if k != feld}
+    assert not ereignis_gilt("regal_beschrieben", _regal(umriss=umriss))
+    assert not ereignis_gilt("regal_beschrieben", _regal(faecher=[FACH | {"umriss": umriss}]))
+
+
+def test_umriss_darf_fehlen_oder_null_sein():
+    assert ereignis_gilt("regal_beschrieben", _regal(umriss=None, faecher=[{"boden": "OBEN", "umriss": None}]))
+
+
+@pytest.mark.parametrize("kaputt", [
+    {"buchstabe": "a"}, {"buchstabe": "ABC"}, {"spalte": 0}, {"ebene": 0}, {"faecher": []},
+    {"faecher": [{"boden": ""}]}, {"kasten": "R1 A"},
+], ids=str)
+def test_kasten_im_regal_hat_grenzen(kaputt):
+    assert not ereignis_gilt("regal_beschrieben", _regal(**kaputt))
+
+
+def test_regal_ohne_kaesten_ist_keine_beschreibung():
+    """Entfernen ist ein eigenes Ereignis."""
+    assert not ereignis_gilt("regal_beschrieben", REGAL | {"kaesten": []})
+
+
 def test_vorgemerkt_nennt_genau_ein_ziel():
     daten = {"art_des_werts": "unbestimmt", "grund": None}
     assert not ereignis_gilt("vorgemerkt", daten | {"exemplar": UUID, "bild": UUID})
@@ -72,6 +114,8 @@ FREIWILLIG = {
     "api/schema.json#/$defs/AufnahmeAnlegen": {"exemplar"},
     "api/schema.json#/$defs/BildAngabe": {"seite", "barcode", "bewegung", "naechster_boden"},
     "gemeinsam.schema.json#/$defs/Standort": {"raum", "boden", "reihe", "position"},
+    "gemeinsam.schema.json#/$defs/RegalKasten": {"umriss"},
+    "gemeinsam.schema.json#/$defs/RegalFach": {"umriss"},
     "ablage/abschluss.schema.json#": {"exemplar"},
     "ablage/abschluss.schema.json#/properties/bilder/items": {
         "seite", "barcode", "bewegung", "naechster_boden"},

@@ -68,7 +68,7 @@
         "api": { "const": "v1" },
         "mindestversion_app": { "$ref": "../gemeinsam.schema.json#/$defs/Version" },
         "faehigkeiten": {
-          "description": "captures, results, changes, events, images, verkauf, imports, exports",
+          "description": "captures, results, changes, events, images, shelves, verkauf, imports, exports",
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" }
@@ -548,7 +548,15 @@
     },
     "EreignisGrundEndgueltig": {
       "description": "Erneutes Senden ändert nichts",
-      "enum": ["schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig"]
+      "enum": [
+        "schema",
+        "inhalt_abweichend",
+        "zweck_falsch",
+        "vorgemerkt",
+        "isbn_ungueltig",
+        "plan_widerspruechlich",
+        "kasten_vergeben"
+      ]
     },
     "EreignisGrundSpaeter": {
       "description": "Die App behält das Ereignis, zeigt die Ursache und sendet es später erneut",
@@ -593,6 +601,37 @@
               }
             ]
           }
+        }
+      }
+    },
+    "Regale": {
+      "description": "Der geltende Regalplan der Sammlung",
+      "type": "object",
+      "required": ["regale"],
+      "properties": {
+        "regale": {
+          "description": "sortiert nach Wohnung, Zimmer, Name, Kennung; entfernte fehlen",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Regal" }
+        }
+      }
+    },
+    "Regal": {
+      "type": "object",
+      "required": ["regal", "wohnung", "zimmer", "name", "zeitpunkt", "kaesten"],
+      "properties": {
+        "regal": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "wohnung": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "zimmer": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "name": { "$ref": "../gemeinsam.schema.json#/$defs/Text" },
+        "zeitpunkt": {
+          "description": "zeitpunkt der geltenden Beschreibung; eine Änderung muss jünger sein",
+          "$ref": "../gemeinsam.schema.json#/$defs/Zeit"
+        },
+        "kaesten": {
+          "description": "in der Reihenfolge der Beschreibung; leer, wenn ein jüngeres Regal alle Kästen beansprucht",
+          "type": "array",
+          "items": { "$ref": "../gemeinsam.schema.json#/$defs/RegalKasten" }
         }
       }
     },

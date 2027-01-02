@@ -93,12 +93,40 @@ Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.
 | `standort_geaendert` | `exemplar`, `standort` |
 | `ankauf_gemeldet` | `exemplar`, `angenommen` |
 | `paket_zugeordnet` | `exemplar`, `paket` |
+| `regal_beschrieben` | `regal`, `wohnung`, `zimmer`, `name`, `kaesten` („Regalplan“) |
+| `regal_entfernt` | `regal` |
 
 - **Jüngste gewinnt:** je Angabe die jüngste eines Menschen nach `zeitpunkt`, bei Gleichstand die größere Kennung. `ausgabe_bestaetigt` setzt alle Angaben der Ausgabe zu seinem Zeitpunkt; eine jüngere Korrektur gilt darüber.
 - **Korrektur:** Sie gilt je Exemplar. Die Pipeline leitet dafür eine eigene Ausgabe mit `quelle: hand` ab; andere Exemplare bleiben unberührt. Nennt die Korrektur Titel oder Autor und ist keine Ausgabe bestätigt, übernimmt die Ausgabe `hand` nichts aus der gewählten, auch nicht ISBN, Verlag und Jahr; außer deren ISBN ist die gescannte. Die gescannte ISBN bleibt stehen, außer ein Mensch nennt selbst eine ISBN: Dann steht diese in der Ausgabe `hand`. `isbn` auf `null` heißt: Das Buch hat keine.
 - **Freigabe:** Mit `ausgabe` wirkt sie wie `ausgabe_bestaetigt` (eine Zeile in `korrekturen`, `feld: ausgabe`). Mit `null` heißt sie nur „gesehen“: Sie erzeugt keine Korrektur, bestätigt keine Angaben, und die Vorschläge bleiben.
 - **Offene Ziele** sind kein Fehler: Der Server nimmt an, die Pipeline bewahrt das Ereignis auf und wendet es bei jedem Lauf neu an.
-- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`. Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
+- **Ablehnung:** Nur ein endgültiger Grund nimmt das Ereignis aus der Warteschlange der App: `schema`, `inhalt_abweichend` (Kennung schon mit anderem Inhalt), `zweck_falsch`, `vorgemerkt`, `isbn_ungueltig`, `plan_widerspruechlich`, `kasten_vergeben` („Regalplan“). Bei `zeit_falsch`, `geraet_falsch` und `sammlung_falsch` behält sie es, zeigt die Ursache und sendet es später erneut. Stimmt die Uhr des Geräts wieder, darf die App bei `zeit_falsch` den Zeitpunkt neu setzen; die Kennung bleibt, denn der Server hat nichts gespeichert. Dazu zieht sie von allen Zeitpunkten, die mit der falschen Uhr entstanden sind, dieselbe Abweichung ab. So bleibt die Reihenfolge der Eingaben erhalten, und eine alte Entscheidung überholt keine jüngere.
+
+## Regalplan
+
+Der Plan sagt, welche Kästen zu welchem Regal gehören und in welchem Zimmer welcher Wohnung es steht
+([Entscheidung 0018](../docs/entscheidungen/0018-regalplan-neben-dem-standort.md)). Der Standort eines Buchs bleibt,
+wie er ist: Sein `kasten` und `boden` verweisen in den Plan.
+
+- **Ein Ereignis, ein ganzes Regal:** `regal_beschrieben` nennt alles neu, was zum Regal gehört. Die App vergibt
+  `regal` als UUID. `regal_entfernt` nimmt nur das Regal aus dem Plan; Bücher, Standorte und Kennungen bleiben.
+- **Jüngstes gilt:** je `regal` das jüngste der beiden Ereignisse nach `zeitpunkt`, bei Gleichstand die größere
+  Kennung. Eine jüngere Beschreibung holt ein entferntes Regal zurück.
+- **Kasten:** `kasten` ist die Kennung in der Sammlung, `buchstabe` der Name im Regal. `spalte` zählt von links ab 1,
+  `ebene` von unten ab 1: Was daraufsteht, ist ein eigener Kasten in der nächsten Ebene. `aufsatz` sagt, dass der
+  Kasten einen Aufsatz hat; dessen Fächer stehen in `faecher`.
+- **Fächer:** von oben nach unten, `boden` wie im Standort. `OBEN` ist, was obenauf steht.
+- **Umriss** (freiwillig): Rechteck in Anteilen eines Fotos; `foto` ist dessen SHA-256, wie bei `/v1/images/{hash}`.
+- **Widerspruch** (`plan_widerspruechlich`): im selben Regal zwei Kästen mit gleicher Kennung, gleichem Buchstaben
+  oder am selben Platz (`spalte`, `ebene`), im selben Kasten zwei Fächer mit gleichem `boden`, `OBEN` nicht an erster
+  Stelle, oder ein Umriss ragt aus dem Foto.
+- **Höchstens ein Regal je Kasten** (`kasten_vergeben`): Der Server lehnt eine Beschreibung ab, die gelten würde und
+  einen Kasten nennt, der gerade in einem anderen Regal steht. Zum Umstellen zuerst das alte Regal ohne den Kasten
+  senden (oder entfernen), dann das neue; beides darf in einem Stapel stehen. Treffen sich zwei Beschreibungen
+  trotzdem (zwei Geräte zugleich), steht der Kasten im Regal mit der jüngeren und fehlt im anderen.
+- **Lesen:** `GET /v1/shelves` rechnet aus den angenommenen Ereignissen, ohne die Pipeline. Der Plan ist damit sofort
+  sichtbar, auch in einer leeren Sammlung. `info.faehigkeiten` nennt dafür `shelves`.
+- **Pipeline:** Sie bewahrt die Ereignisse auf wie alle anderen und ändert daraus an keinem Buch etwas.
 
 ## Besondere Bücher und Sperre
 

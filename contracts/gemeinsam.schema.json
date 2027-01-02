@@ -84,6 +84,51 @@
         "position": { "description": "Platz am Boden, von links ab 1", "type": ["integer", "null"], "minimum": 1, "maximum": 1000 }
       }
     },
+    "Umriss": {
+      "description": "Rechteck in einem Foto, als Anteile 0 bis 1 von links oben; x + breite und y + hoehe höchstens 1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["foto", "x", "y", "breite", "hoehe"],
+      "properties": {
+        "foto": { "$ref": "#/$defs/Sha256" },
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 },
+        "breite": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "hoehe": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "RegalFach": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["boden"],
+      "properties": {
+        "boden": {
+          "description": "B1, B2, … von oben; OBEN ist, was obenauf steht, und steht dann an erster Stelle",
+          "$ref": "#/$defs/Code"
+        },
+        "umriss": { "anyOf": [{ "$ref": "#/$defs/Umriss" }, { "type": "null" }] }
+      }
+    },
+    "RegalKasten": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kasten", "buchstabe", "spalte", "ebene", "aufsatz", "faecher"],
+      "properties": {
+        "kasten": { "description": "Kennung in der Sammlung, wie in Standort", "$ref": "#/$defs/Code" },
+        "buchstabe": { "description": "im Regal eindeutig", "type": "string", "pattern": "^[A-Z]{1,2}$" },
+        "spalte": { "description": "Platz nebeneinander, von links ab 1", "type": "integer", "minimum": 1, "maximum": 100 },
+        "ebene": { "description": "Platz übereinander, 1 steht unten, 2 steht darauf", "type": "integer", "minimum": 1, "maximum": 10 },
+        "aufsatz": { "description": "Der Kasten hat einen Aufsatz; dessen Fächer zählen zu ihm", "type": "boolean" },
+        "umriss": { "anyOf": [{ "$ref": "#/$defs/Umriss" }, { "type": "null" }] },
+        "faecher": {
+          "description": "von oben nach unten",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/RegalFach" }
+        }
+      }
+    },
     "Status": {
       "description": "Sammlung zum Auflösen: offen bis abgegeben. Bibliothek: vorhanden, abgegeben",
       "enum": [
