@@ -132,6 +132,7 @@ def test_scharfgestellt_wird_an_gleich_gemachten_bildern(konfig):
     rot = np.full((1080, 1920, 3), ROT[::-1], np.uint8)
     laeuft(konfig, Texterkennung(), [rot] * 8, Strichcodes(), Sucht(sucht=True))
     assert len(gesehen) == 8 and len(set(gesehen)) == 1
+    assert abs(gesehen[0] - 79) < 2  # das Graubild; im Rotkanal wären es 190
 
 
 def test_der_rat_steht_nur_da_wenn_sonst_nichts_zu_sagen_ist(konfig):

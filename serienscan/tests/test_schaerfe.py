@@ -71,7 +71,7 @@ def stelle_ein(schaerfe, quelle, bild, hoechstens=400, traege=0.0) -> float | No
 
 @pytest.mark.parametrize("szenerie,ziel,genau,traege", [
     (dict(buch=68, fern=68), 68, 2, 0.0),
-    (dict(buch=63, fern=63), 63, 1, 0.0),
+    (dict(buch=64, fern=64), 64, 1, 0.0),
     (dict(buch=75), 75, 6, 0.0),
     (dict(buch=90, fern=40), 90, 6, 0.0),
     (dict(buch=75, fleck=150), 75, 6, 0.0),
@@ -174,25 +174,79 @@ def test_steht_der_wert_fest_stellt_niemand_mehr_um(konfig):
     assert gemerkt == [quelle.fokus] and not schaerfe.vorlaeufig  # ohne eine gelesene Nummer
     gestellt = quelle.gestellt
     assert gestellt == NACH_RUNDE_2 + 1  # zwei feine Runden, dann die Mitte
-    for später in (1, 100, 1000):
-        schaerfe.schritt(klein(quelle.steht, 120), None, jetzt + später)
+    for spaeter in (1, 100, 1000):
+        schaerfe.schritt(klein(quelle.steht, 120), None, jetzt + spaeter)
     assert not schaerfe.sucht and quelle.gestellt == gestellt
 
 
 def test_zwei_von_drei_messungen_genuegen(konfig):
     quelle, gemerkt = Objektiv(), []
     schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
-    einstellen(schaerfe, wandert(quelle, 75, 93, 75))
-    assert len(gemerkt) == 1 and abs(gemerkt[0] - 75) <= 3 and not schaerfe.vorlaeufig
+    einstellen(schaerfe, wandert(quelle, 68, 84, 84))  # nach der ersten feinen Runde zurechtgerückt
+    assert len(gemerkt) == 1 and abs(gemerkt[0] - 84) <= 3 and not schaerfe.vorlaeufig
+
+
+def test_gemessen_wird_erst_wenn_das_objektiv_steht(konfig, monkeypatch):
+    """In der ersten Hälfte jeder Stufe bewegt es sich noch: Die ersten zwei Bilder zählen nicht."""
+    quelle, gesehen, gemessen = Objektiv(), [], []
+    schaerfe = neue_schaerfe(konfig, quelle, None, lambda wert: None)
+
+    def misst(*args):
+        gemessen.append(gesehen.count(quelle.gestellt))  # das wievielte Bild dieser Stufe
+        return feinheit(*args)
+
+    monkeypatch.setattr("kolophon_serienscan.schaerfe.feinheit", misst)
+    einstellen(schaerfe, lambda: gesehen.append(quelle.gestellt) or klein(quelle.steht, 75))
+    assert min(gemessen) > 2
+
+
+def test_neu_scharfstellen_misst_ganz_von_vorn(konfig):
+    """Der Köcher wurde verschoben: Die alten Messungen zählen nicht mehr, der neue Wert wird gemerkt."""
+    quelle, gemerkt = Objektiv(), []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+    einstellen(schaerfe, lambda: klein(quelle.steht, 75))
+    schaerfe.neu()
+    einstellen(schaerfe, lambda: klein(quelle.steht, 120))
+    assert len(gemerkt) == 2 and abs(gemerkt[1] - 120) <= 3 and quelle.fokus == gemerkt[1]
+
+
+def test_ein_gestoertes_bild_je_stufe_entscheidet_nicht(konfig):
+    """Bei einer feinen Stufe hat je Runde ein Bild viel mehr Kanten als das Buch, etwa durch eine Hand."""
+    quelle, gemerkt, gesehen = Objektiv(), [], []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+    grell = np.where(MUSTER[:270, :480] > 120, 240, 0).astype(np.uint8)
+
+    def bild():
+        gesehen.append(quelle.gestellt)
+        gestoert = quelle.fokus == 93 and gesehen.count(quelle.gestellt) == 5  # das fünfte zählt schon mit
+        return grell if gestoert else klein(quelle.steht, 75)
+
+    einstellen(schaerfe, bild)
+    assert len(gemerkt) == 1 and abs(gemerkt[0] - 75) <= 3
+
+
+def test_ein_lichtfleck_bei_einer_feinen_stufe_verbiegt_nichts(konfig):
+    """Genau am Gipfel spiegelt es in den meisten Feldern: Es zählen die, die in allen Stufen frei waren."""
+    quelle, gemerkt = Objektiv(), []
+    schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
+
+    def bild():
+        buch = klein(quelle.steht, 75)
+        if quelle.gestellt > NACH_RUNDE_1 - 8 and quelle.steht == 75:  # erst in den feinen Runden
+            buch[75:169, 150:330] = 255
+        return buch
+
+    einstellen(schaerfe, bild)
+    assert len(gemerkt) == 1 and abs(gemerkt[0] - 75) <= 3 and quelle.gestellt == NACH_RUNDE_2 + 1
 
 
 def bewegt(konfig):
     """Drei Messungen, die nicht zusammenpassen."""
     quelle, gemerkt = Objektiv(), []
     schaerfe = neue_schaerfe(konfig, quelle, None, gemerkt.append)
-    jetzt = einstellen(schaerfe, wandert(quelle, 75, 93, 61))
+    jetzt = einstellen(schaerfe, wandert(quelle, 68, 81, 93))
     assert quelle.gestellt > NACH_RUNDE_2 + 1 and gemerkt == []
-    assert schaerfe.vorlaeufig and abs(quelle.fokus - 75) <= 3  # die mittlere der drei
+    assert schaerfe.vorlaeufig and abs(quelle.fokus - 81) <= 3  # die mittlere der drei
     return quelle, schaerfe, gemerkt, jetzt
 
 
@@ -256,6 +310,10 @@ def test_ein_brauchbares_buch_dazwischen_zaehlt_von_vorn(konfig, gut):
     for z in (zeile(), zeile(), gut, zeile(), zeile()):
         unscharfe.buch(z)
         assert unscharfe.rat == ""
+    unscharfe.buch(zeile())
+    assert unscharfe.rat  # jetzt drei hintereinander
+    unscharfe.buch(gut)
+    assert unscharfe.rat == ""  # und ein brauchbares nimmt ihn zurück
 
 
 def test_scharfgestellt_wird_nur_im_rahmen(konfig):
