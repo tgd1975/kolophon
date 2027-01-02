@@ -295,6 +295,8 @@ Der Server lehnt bei gesperrten Büchern mit `vorgemerkt` ab:
 
 `entnommen` und `zurueckgehalten` sind immer erlaubt. Die Pipeline setzt die Sperre in jedem Fall durch.
 
+Führt `verkauf` ein Buch als `zurueckgehalten`, ohne dass Gründe und Entscheidungen das erklären („Umgestellt oder doppelt“, Regeln 8 und 9), und steht keine Entscheidung zu ihm aus, gilt es beim Server als unentschieden.
+
 **Noch nicht verarbeitet:** Der Server lässt ein Exemplar aus Listen, Paketen und Vorschlägen weg, solange dazu eines dieser Ereignisse angenommen, aber nicht verarbeitet ist:
 
 - `vorgemerkt`

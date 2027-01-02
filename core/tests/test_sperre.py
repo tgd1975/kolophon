@@ -646,3 +646,45 @@ def test_solange_offen_ist_welches_buch_gemeint_ist_ist_jeder_kandidat_zurueckge
         zurueck = replace(angaben, zurueckgestellt=True)
         assert not verkaufsfreigabe(zurueck).darf
         assert status_mit_sperre(zurueck) == Status.ZURUECKGEHALTEN
+
+
+# --- Gesperrt nur laut `verkauf`: Das weiß allein die Pipeline ---
+
+GESPERRT_LAUT_VERKAUF = [
+    ("paket_zugeordnet", {"paket": "P1"}), ("ankauf_gemeldet", {"angenommen": True}),
+    ("status_geaendert", {"status": "verkaufen"}), ("status_geaendert", {"status": "abgegeben"}),
+]
+
+
+def _laut_verkauf(art, daten, ereignisse=(), gruende=(), **mehr):
+    neu = AppEreignis("neu", "g", T + timedelta(days=9), art, {"exemplar": "e1"} | daten)
+    return pruefe_ereignis(neu, gruende, ereignisse, bilder=(), zurueckgehalten=True, **mehr)
+
+
+def _entschieden(art):
+    return AppEreignis("e", "g", T + timedelta(hours=1), "entscheidung_besonders",
+                       {"exemplar": "e1", "entscheidung": art, "arten": ["persoenlich"], "notiz": None})
+
+
+@pytest.mark.parametrize("art, daten", GESPERRT_LAUT_VERKAUF)
+def test_was_verkauf_zurueckhaelt_ohne_dass_ein_grund_es_erklaert_ist_gesperrt(art, daten):
+    assert _laut_verkauf(art, daten) == "vorgemerkt"
+    # Auch wenn eine schon verarbeitete Entscheidung alle Gründe deckt
+    assert _laut_verkauf(art, daten, [_entschieden("doch_verkaufen")], verarbeitet={"e"}) == "vorgemerkt"
+
+
+def test_eine_noch_nicht_verarbeitete_entscheidung_gilt_sofort():
+    assert _laut_verkauf(
+        "paket_zugeordnet", {"paket": "P1"}, [_entschieden("doch_verkaufen")]) is None
+
+
+def test_herausnehmen_und_entnehmen_bleiben_erlaubt():
+    assert _laut_verkauf("paket_zugeordnet", {"paket": None}) is None
+    assert _laut_verkauf("status_geaendert", {"status": "entnommen"}) is None
+
+
+def test_ein_entschiedenes_buch_darf_weiterhin_weg():
+    grund = Grund(Art.PERSOENLICH, T, "hand", "ereignis-1")
+    assert _laut_verkauf(
+        "status_geaendert", {"status": "abgegeben"}, [_entschieden("behalten")], [grund],
+        verarbeitet={"e"}) is None

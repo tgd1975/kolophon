@@ -5,7 +5,7 @@ Verkaufsliste oder ein Paket darf. `pruefe_ereignis` ist die eine Regel, nach de
 Pipeline ein Ereignis zu einem gesperrten Buch abweisen.
 """
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from .besondere import Art, Grund, art_der_vormerkung
@@ -140,6 +140,7 @@ def pruefe_ereignis(
     *,
     bilder: Collection[str],
     verarbeitet: Collection[str] = (),
+    zurueckgehalten: bool = False,
 ) -> str | None:
     """Darf `neu` angenommen werden? None: ja, sonst der Ablehnungsgrund ("vorgemerkt").
 
@@ -148,7 +149,7 @@ def pruefe_ereignis(
     `besondere` allein genügt nicht: Die Entscheidungen kommen nur von hier. Fremde
     Exemplare und andere Arten stören nicht. `bilder`: `verkauf.bilder` des Exemplars.
     `verarbeitet`: Kennungen aus der Tabelle; eine verarbeitete Vormerkung zu einem Bild
-    steht schon in `gruende`.
+    steht schon in `gruende`. `zurueckgehalten`: `verkauf.zurueckgehalten` des Exemplars.
     """
     exemplar = neu.daten.get("exemplar")
     if exemplar is None:
@@ -173,6 +174,13 @@ def pruefe_ereignis(
         (*gruende, *gruende_von_hand(eigene)),
         geprueft=False,  # auch das nicht: Eine Zuordnung zum Paket wirkt später
     )
+    # Zurückgehalten, ohne dass Gründe und Entscheidungen es erklären (Regeln 8 und 9 unter
+    # „Umgestellt oder doppelt“): Das weiß nur die Pipeline. Steht noch eine Entscheidung aus,
+    # ist `verkauf` dagegen einfach noch nicht so weit.
+    if zurueckgehalten and not gesperrt(angaben) and not any(
+            e.art == Ereignisart.ENTSCHEIDUNG_BESONDERS and e.kennung not in verarbeitet
+            and e.daten.get("exemplar") == exemplar for e in zaehlen):
+        angaben = replace(angaben, zurueckgestellt=True)
     return ablehnungsgrund(neu.art, neu.daten, angaben)
 
 
