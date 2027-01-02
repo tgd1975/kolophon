@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-43
+Nächste Kennung: TD-48
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -19,10 +19,14 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
 - [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
 - [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
+- [ ] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen** – [#76](https://github.com/tgd1975/kolophon/issues/76).
+- [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
+- [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
+- [x] TD-44 - **Vertrag: umgestellt statt doppelt:** ein Buch an einem anderen Platz derselben Wohnung gilt als umgestellt, mit Hinweis, Frage und „Doch zwei Bücher“ – [#75](https://github.com/tgd1975/kolophon/issues/75). [2027-01-02]
 - [x] TD-41 - **Abgeschnittene Bücher am Bildrand zählen nicht mehr doppelt:** sie gehen in dem Buch auf, das ein anderes Foto derselben Aufnahme ganz zeigt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
 - [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählten doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
 - [x] TD-33 - **Serien-Scan fragt bei mehreren ISBN:** eine ausdrücklich andere Ausgabe fällt weg, sonst eine kurze Auswahl mit einer Taste; offene Fragen stehen sichtbar auf der Seite – [#67](https://github.com/tgd1975/kolophon/issues/67). [2027-01-02]
