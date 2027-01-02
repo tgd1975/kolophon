@@ -206,9 +206,9 @@
       "properties": {
         "nummer": { "$ref": "../gemeinsam.schema.json#/$defs/Nummer" },
         "zeitpunkt": { "$ref": "../gemeinsam.schema.json#/$defs/Zeit" },
-        "art": { "enum": ["foto", "boden", "kasten", "buch", "vormerkung"] },
+        "art": { "enum": ["foto", "boden", "kasten", "buch", "vormerkung", "umstellfrage"] },
         "kennung": {
-          "description": "foto: bild; boden: eigene, je Aufnahme und Boden gleichbleibende Kennung; kasten: aufnahme; buch: exemplar; vormerkung: das Ereignis",
+          "description": "foto: bild; boden: eigene, je Aufnahme und Boden gleichbleibende Kennung; kasten: aufnahme; buch: exemplar; vormerkung: das Ereignis; umstellfrage: folgt aus der Sichtung, gleich in jedem Lauf",
           "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
         },
         "geloescht": { "type": "boolean" },
@@ -239,6 +239,10 @@
               {
                 "if": { "properties": { "art": { "const": "vormerkung" } } },
                 "then": { "properties": { "daten": { "$ref": "#/$defs/VormerkungsMeldung" } } }
+              },
+              {
+                "if": { "properties": { "art": { "const": "umstellfrage" } } },
+                "then": { "properties": { "daten": { "$ref": "#/$defs/UmstellfrageMeldung" } } }
               }
             ]
           }
@@ -340,6 +344,76 @@
         "mehr_ausgaben": {
           "description": "Der Katalog nennt mehr Treffer, als abgerufen oder gezeigt wurden: Die eigene Ausgabe kann fehlen. Nur bei unbestätigten Büchern mit vorschlaegen oder ausgabe, und nicht, wenn eine davon die gescannte ISBN hat. Weggelassen heißt nein",
           "type": "boolean"
+        },
+        "umgestellt": {
+          "description": "Das Buch stand zuletzt anderswo und gilt als dorthin umgestellt. Weggelassen heißt: nicht umgestellt",
+          "$ref": "#/$defs/Umstellung"
+        }
+      }
+    },
+    "Umstellung": {
+      "description": "Das jüngste Umstellen, das das Programm erkannt hat (README, Umgestellt oder doppelt)",
+      "type": "object",
+      "required": ["umstellung", "von", "nach", "vergleich", "ruecken_bild_vorher", "ruecken_bild_nachher"],
+      "properties": {
+        "umstellung": {
+          "description": "nennt das Ereignis doch_zwei_buecher; bleibt, sobald gemeldet",
+          "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
+        },
+        "von": { "description": "alter Platz", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "nach": { "description": "neuer Platz", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "vergleich": {
+          "description": "passt; unklar; bild_fehlt: kein Rückenbild an einem der beiden Plätze. Bei den letzten beiden zeigt die App den Hinweis im Posteingang",
+          "enum": ["passt", "unklar", "bild_fehlt"]
+        },
+        "ruecken_bild_vorher": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "ruecken_bild_nachher": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+      },
+      "if": { "required": ["vergleich"], "properties": { "vergleich": { "const": "bild_fehlt" } } },
+      "then": {
+        "anyOf": [
+          { "properties": { "ruecken_bild_vorher": { "type": "null" } } },
+          { "properties": { "ruecken_bild_nachher": { "type": "null" } } }
+        ]
+      },
+      "else": {
+        "properties": {
+          "ruecken_bild_vorher": { "not": { "type": "null" } },
+          "ruecken_bild_nachher": { "not": { "type": "null" } }
+        }
+      }
+    },
+    "UmstellfrageMeldung": {
+      "description": "Welches erfasste Buch wurde hier gesehen? Antwort: Ereignis umstellung_geklaert mit der kennung dieses Eintrags",
+      "type": "object",
+      "required": ["grund", "exemplar", "standort", "titel", "autor", "isbn", "ruecken_bild", "kandidaten"],
+      "properties": {
+        "grund": {
+          "description": "mehrere_passen: mehrere Bücher passen gleich gut, oder es waren mehrere und nur noch eines kommt in Frage; wohnung_unbekannt: nicht sicher dieselbe Wohnung",
+          "enum": ["mehrere_passen", "wohnung_unbekannt"]
+        },
+        "exemplar": {
+          "description": "das vorerst eigene Buch zu diesem Fund; null: ein Scan, zu dem noch keines angelegt ist",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        },
+        "standort": { "description": "wo es jetzt gesehen wurde", "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "autor": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "isbn": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Isbn13" }, { "type": "null" }] },
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "kandidaten": {
+          "description": "in Regalfolge",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["exemplar", "standort", "ruecken_bild"],
+            "properties": {
+              "exemplar": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+              "standort": { "$ref": "../gemeinsam.schema.json#/$defs/Standort" },
+              "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
+            }
+          }
         }
       }
     },

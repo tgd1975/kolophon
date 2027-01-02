@@ -31,6 +31,8 @@ PFLICHT = [
     ("paket_zugeordnet", {"exemplar": UUID, "paket": None}),
     ("regal_beschrieben", REGAL),
     ("regal_entfernt", {"regal": UUID}),
+    ("doch_zwei_buecher", {"umstellung": UUID}),
+    ("umstellung_geklaert", {"frage": UUID, "gemeint": None}),
 ]
 
 
@@ -115,7 +117,7 @@ FREIWILLIG = {
         "seite", "barcode", "bewegung", "naechster_boden"},
     # Später ergänzt: Gespeicherte Rückmeldungen ohne sie bleiben gültig
     "api/schema.json#/$defs/Kandidat": {"einband", "seiten", "hoehe_cm"},
-    "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben"},
+    "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben", "umgestellt"},
 }
 
 

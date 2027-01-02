@@ -180,8 +180,9 @@ paths:
       summary: Rückmeldungen für den Posteingang
       description: |
         Liefert Einträge mit nummer größer als since, eigene Nummernfolge je Sammlung. Auch sicher
-        erkannte Bücher kommen als buch. Es kommen nur Nummern bis letzte_rueckmeldung aus
-        stand.json. Ist info.letzte_rueckmeldung kleiner als since, beginnt die App bei 0.
+        erkannte Bücher kommen als buch; umstellfrage ist eine offene Frage, welches erfasste Buch
+        gesehen wurde. Es kommen nur Nummern bis letzte_rueckmeldung aus stand.json. Ist
+        info.letzte_rueckmeldung kleiner als since, beginnt die App bei 0.
       parameters:
         - $ref: "#/components/parameters/Since"
         - $ref: "#/components/parameters/Limit"

@@ -26,7 +26,9 @@
         "ankauf_gemeldet",
         "paket_zugeordnet",
         "regal_beschrieben",
-        "regal_entfernt"
+        "regal_entfernt",
+        "doch_zwei_buecher",
+        "umstellung_geklaert"
       ]
     },
     "daten": { "type": "object" }
@@ -79,6 +81,14 @@
     {
       "if": { "properties": { "art": { "const": "regal_entfernt" } } },
       "then": { "properties": { "daten": { "$ref": "#/$defs/regal_entfernt" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "doch_zwei_buecher" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/doch_zwei_buecher" } } }
+    },
+    {
+      "if": { "properties": { "art": { "const": "umstellung_geklaert" } } },
+      "then": { "properties": { "daten": { "$ref": "#/$defs/umstellung_geklaert" } } }
     }
   ],
   "$defs": {
@@ -170,7 +180,7 @@
       ]
     },
     "isbn_gescannt": {
-      "description": "Mit exemplar: Scan zu einem erfassten Buch. Nur mit standort: die Pipeline ordnet zu oder legt an",
+      "description": "Mit exemplar: Scan zu einem erfassten Buch; mit exemplar und standort: es wurde dort gesehen (README, Umgestellt oder doppelt). Nur mit standort: die Pipeline ordnet zu oder legt an",
       "type": "object",
       "additionalProperties": false,
       "required": ["isbn"],
@@ -309,6 +319,31 @@
       "additionalProperties": false,
       "required": ["regal"],
       "properties": { "regal": { "$ref": "../gemeinsam.schema.json#/$defs/Uuid" } }
+    },
+    "doch_zwei_buecher": {
+      "description": "Das als umgestellt gemeldete Buch sind zwei. Gilt für dieses Paar dauerhaft",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["umstellung"],
+      "properties": {
+        "umstellung": {
+          "description": "umgestellt.umstellung aus der Rückmeldung zum Buch",
+          "$ref": "../gemeinsam.schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "umstellung_geklaert": {
+      "description": "Antwort auf eine umstellfrage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frage", "gemeint"],
+      "properties": {
+        "frage": { "description": "kennung der Rückmeldung", "$ref": "../gemeinsam.schema.json#/$defs/Uuid" },
+        "gemeint": {
+          "description": "eines der kandidaten; null: keines davon, ein eigenes Buch",
+          "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Uuid" }, { "type": "null" }]
+        }
+      }
     }
   }
 }

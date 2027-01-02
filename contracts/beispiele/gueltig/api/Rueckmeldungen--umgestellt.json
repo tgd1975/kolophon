@@ -1,0 +1,223 @@
+{
+  "eintraege": [
+    {
+      "nummer": 8,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000021",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000021",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": "Aurelia Fantasius",
+        "titel": "Die Gezeiten der Papierstadt",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "2222222222222222222222222222222222222222222222222222222222222222",
+        "umgestellt": {
+          "umstellung": "00000000-0000-4000-8000-000000000091",
+          "von": {
+            "kasten": "R1-A",
+            "boden": "B1",
+            "reihe": 1,
+            "position": 4
+          },
+          "nach": {
+            "kasten": "R1-B",
+            "boden": "B2",
+            "reihe": 1,
+            "position": 2
+          },
+          "vergleich": "passt",
+          "ruecken_bild_vorher": "1111111111111111111111111111111111111111111111111111111111111111",
+          "ruecken_bild_nachher": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      }
+    },
+    {
+      "nummer": 9,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000022",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000022",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": "Aurelia Fantasius",
+        "titel": "Das Register der Nebel",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "3333333333333333333333333333333333333333333333333333333333333333",
+        "umgestellt": {
+          "umstellung": "00000000-0000-4000-8000-000000000092",
+          "von": {
+            "kasten": "R1-A",
+            "boden": "B1",
+            "reihe": 1,
+            "position": 4
+          },
+          "nach": {
+            "kasten": "R1-B",
+            "boden": "B2",
+            "reihe": 1,
+            "position": 2
+          },
+          "vergleich": "unklar",
+          "ruecken_bild_vorher": "1111111111111111111111111111111111111111111111111111111111111111",
+          "ruecken_bild_nachher": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      }
+    },
+    {
+      "nummer": 10,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "buch",
+      "kennung": "00000000-0000-4000-8000-000000000023",
+      "geloescht": false,
+      "daten": {
+        "exemplar": "00000000-0000-4000-8000-000000000023",
+        "aufnahme": "00000000-0000-4000-8000-000000000001",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "erkennung": "sicher",
+        "bestaetigt": false,
+        "autor": "Aurelia Fantasius",
+        "titel": "Der Atlas der leisen Inseln",
+        "verlag": null,
+        "sprache": "de",
+        "schrift": "Latn",
+        "ausgabe": null,
+        "vorschlaege": [],
+        "vorgemerkt": false,
+        "ruecken_bild": "1111111111111111111111111111111111111111111111111111111111111111",
+        "umgestellt": {
+          "umstellung": "00000000-0000-4000-8000-000000000093",
+          "von": {
+            "kasten": "R1-A",
+            "boden": "B1",
+            "reihe": 1,
+            "position": 4
+          },
+          "nach": {
+            "kasten": "R1-B",
+            "boden": "B2",
+            "reihe": 1,
+            "position": 2
+          },
+          "vergleich": "bild_fehlt",
+          "ruecken_bild_vorher": "1111111111111111111111111111111111111111111111111111111111111111",
+          "ruecken_bild_nachher": null
+        }
+      }
+    },
+    {
+      "nummer": 11,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "umstellfrage",
+      "kennung": "00000000-0000-4000-8000-000000000081",
+      "geloescht": false,
+      "daten": {
+        "grund": "mehrere_passen",
+        "exemplar": "00000000-0000-4000-8000-000000000024",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "titel": "Die Gezeiten der Papierstadt",
+        "autor": "Aurelia Fantasius",
+        "isbn": null,
+        "ruecken_bild": "2222222222222222222222222222222222222222222222222222222222222222",
+        "kandidaten": [
+          {
+            "exemplar": "00000000-0000-4000-8000-000000000025",
+            "standort": {
+              "kasten": "R1-A",
+              "boden": "B1",
+              "reihe": 1,
+              "position": 4
+            },
+            "ruecken_bild": "1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          {
+            "exemplar": "00000000-0000-4000-8000-000000000026",
+            "standort": {
+              "kasten": "R1-C",
+              "boden": "B1"
+            },
+            "ruecken_bild": "3333333333333333333333333333333333333333333333333333333333333333"
+          }
+        ]
+      }
+    },
+    {
+      "nummer": 12,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "umstellfrage",
+      "kennung": "00000000-0000-4000-8000-000000000082",
+      "geloescht": false,
+      "daten": {
+        "grund": "wohnung_unbekannt",
+        "exemplar": null,
+        "standort": {
+          "kasten": "K09"
+        },
+        "titel": "Der Atlas der leisen Inseln",
+        "autor": null,
+        "isbn": "9780000000002",
+        "ruecken_bild": null,
+        "kandidaten": [
+          {
+            "exemplar": "00000000-0000-4000-8000-000000000027",
+            "standort": {
+              "kasten": "R1-A",
+              "boden": "B1",
+              "reihe": 1,
+              "position": 4
+            },
+            "ruecken_bild": null
+          }
+        ]
+      }
+    },
+    {
+      "nummer": 13,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "umstellfrage",
+      "kennung": "00000000-0000-4000-8000-000000000083",
+      "geloescht": true,
+      "daten": null
+    }
+  ],
+  "naechste": 13,
+  "weitere": false
+}

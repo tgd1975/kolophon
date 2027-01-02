@@ -22,6 +22,8 @@ class Ereignisart(StrEnum):
     PAKET_ZUGEORDNET = "paket_zugeordnet"
     REGAL_BESCHRIEBEN = "regal_beschrieben"
     REGAL_ENTFERNT = "regal_entfernt"
+    DOCH_ZWEI_BUECHER = "doch_zwei_buecher"
+    UMSTELLUNG_GEKLAERT = "umstellung_geklaert"
 
 
 # Der Regalplan (`regalplan`) betrifft kein Buch

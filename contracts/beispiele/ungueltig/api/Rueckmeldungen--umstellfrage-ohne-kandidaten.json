@@ -1,0 +1,28 @@
+{
+  "eintraege": [
+    {
+      "nummer": 11,
+      "zeitpunkt": "2030-03-05T10:00:00Z",
+      "art": "umstellfrage",
+      "kennung": "00000000-0000-4000-8000-000000000081",
+      "geloescht": false,
+      "daten": {
+        "grund": "mehrere_passen",
+        "exemplar": "00000000-0000-4000-8000-000000000024",
+        "standort": {
+          "kasten": "R1-B",
+          "boden": "B2",
+          "reihe": 1,
+          "position": 2
+        },
+        "titel": "Die Gezeiten der Papierstadt",
+        "autor": "Aurelia Fantasius",
+        "isbn": null,
+        "ruecken_bild": "2222222222222222222222222222222222222222222222222222222222222222",
+        "kandidaten": []
+      }
+    }
+  ],
+  "naechste": 11,
+  "weitere": false
+}

@@ -154,7 +154,7 @@ def test_arten_wie_im_vertrag():
     assert [a.value for a in Ereignisart] == [
         "ausgabe_bestaetigt", "angabe_korrigiert", "isbn_gescannt", "freigegeben", "vorgemerkt",
         "entscheidung_besonders", "status_geaendert", "standort_geaendert", "ankauf_gemeldet",
-        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt",
+        "paket_zugeordnet", "regal_beschrieben", "regal_entfernt", "doch_zwei_buecher", "umstellung_geklaert",
     ]
 
 
