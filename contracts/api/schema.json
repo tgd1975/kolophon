@@ -348,6 +348,23 @@
         "umgestellt": {
           "description": "Das Buch stand zuletzt anderswo und gilt als dorthin umgestellt. Weggelassen heißt: nicht umgestellt",
           "$ref": "#/$defs/Umstellung"
+        },
+        "gegenprobe": {
+          "description": "Ein zweites Lesen des Rückens ergab etwas anderes: was, beides null heißt nichts. Nur bei unsicheren Büchern ohne Ausgabe und Bestätigung. Weggelassen heißt: keine Abweichung bekannt",
+          "type": "object",
+          "required": ["autor", "titel"],
+          "properties": {
+            "autor": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+            "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+          }
+        }
+      },
+      "if": { "required": ["gegenprobe"] },
+      "then": {
+        "properties": {
+          "erkennung": { "const": "unsicher" },
+          "bestaetigt": { "const": false },
+          "ausgabe": { "type": "null" }
         }
       }
     },

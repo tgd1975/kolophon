@@ -117,7 +117,7 @@ FREIWILLIG = {
         "seite", "barcode", "bewegung", "naechster_boden"},
     # Später ergänzt: Gespeicherte Rückmeldungen ohne sie bleiben gültig
     "api/schema.json#/$defs/Kandidat": {"einband", "seiten", "hoehe_cm"},
-    "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben", "umgestellt"},
+    "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben", "umgestellt", "gegenprobe"},
     "api/schema.json#/$defs/Exemplar": {"ausgabe_wahrscheinlich", "werk"},
 }
 
