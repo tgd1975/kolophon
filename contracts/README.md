@@ -69,7 +69,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 ## Pipeline: wiederholbar
 
 - **Nummern** vergibt nur die Pipeline, und nur, wenn sich `daten` oder `geloescht` vom letzten Eintrag gleicher `art` und `kennung` unterscheiden.
-- **Zeiten** in Silber und Gold stammen aus den Eingaben (Abschluss oder Ereignis), nie aus der Uhr. Einzige Ausnahme: `sichtungen.zugeordnet_um` ist die Startzeit des Laufs, der die Sichtung zugeordnet hat, nach dem Zuordnen nie mehr geändert („Umgestellt oder doppelt“, Regel 9).
+- **Zeiten** in Silber und Gold stammen aus den Eingaben (Abschluss oder Ereignis), nie aus der Uhr. Einzige Ausnahme neben `laeufe.beginn`: `sichtungen.zugeordnet_um` ist die Startzeit des Laufs, der die Sichtung zugeordnet hat, nach dem Zuordnen nie mehr geändert („Umgestellt oder doppelt“, Regel 9).
 - **Funde und Lesungen:** `buchruecken` hält nur den Fund. Lesungen stehen allein in `ki_antworten`, gefunden über Prüfsumme, Modell, Prompt-Version und Versuch. Nur eine gültige zählt; ein Fehlschlag sperrt keinen neuen Versuch.
 - **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Finde-Antwort (`ki_antwort_finden`) höchstens ein Fund je Exemplar. Die Antworten werden in der Reihenfolge von `gefunden` zugeordnet, bei Gleichstand nach Kennung. Erst sonst wird zwischen Bildern zusammengeführt, gesucht („Umgestellt oder doppelt“) oder neu angelegt; passen dabei mehrere Exemplare, geht eines mit einem ganz gesehenen Fund vor. Ein Anschnitt (Fund am linken oder rechten Bildrand), dessen Buch erst ein späteres Foto ganz zeigt, ergibt zunächst ein eigenes Exemplar. Sobald die erste Antwort zu jedem Bild seiner Aufnahme zugeordnet ist, geht ein neues Exemplar, das allein aus Anschnitten dieser Antworten besteht, in dem auf, das denselben Rücken ganz zeigt; gesucht wird erst danach. Schon vergebene Exemplare bleiben; zeigt erst eine spätere Aufnahme das Buch ganz, bleiben beide. Die Kennung folgt aus dem Fund, mit dem das Exemplar angelegt wurde, ohne Fund (Buchaufnahme, ISBN-Scan mit Standort) aus Aufnahme oder Ereignis; das aufnehmende Exemplar behält seine, auch wenn ein aufgegangener Anschnitt älter ist. Den Platz am Boden bekommt ein Exemplar, das den Rücken ganz zeigt, vor einem, das nur Anschnitte kennt. Ein neuer Prompt entfernt kein Exemplar.
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
@@ -81,6 +81,16 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
   - **Weichen sie ab,** ist das Buch `unsicher`, und `BuchMeldung.gegenprobe` nennt, was beim zweiten Mal herauskam; `gelesen` bleibt die erste Lesung. Das gilt nur, solange nichts den Titel bestätigt. Übereinstimmung macht nichts sicherer.
 - **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. An dieser Form hängt, dass gespeicherte Antworten wiedergefunden werden.
 - **Scan am Regal** und **Foto am Regal:** Beide sind Sichtungen; zu welchem Exemplar sie gehören, steht unter „Umgestellt oder doppelt“. Die Zuordnung eines Scans steht auch in `korrekturen` (`feld: isbn_gescannt`).
+
+## Digitaler Zwilling
+
+Die Geschichte eines Buchs entsteht aus den Tabellen ([Entscheidung 0023](../docs/entscheidungen/0023-digitaler-zwilling-aus-belegen.md)). Was sonst verloren ginge, schreibt die Pipeline mit:
+
+- **`ki_eingaben`**, **`ki_prompts`**, **`ki_aufrufe`:** was ein Aufruf genau bekam und was das Modell dabei überlegte. Das verschickte Bild liegt unverändert unter seiner Prüfsumme in `bilder/`. Ein Text, der vor diesen Tabellen gefragt wurde, kommt mit `nachgetragen` dazu, solange er sich noch rechnen lässt.
+- **`spuren`:** welcher Beleg zu einem Exemplar gehörte oder gehört. Eine Zeile verschwindet nie, auch nicht, wenn der Beleg an ein anderes Exemplar geht.
+- **`laeufe`:** eine Zeile nur für einen Lauf, der etwas geändert hat. `beginn` kommt aus der Uhr, wie sonst nur `zeitpunkt` in Bronze und `sichtungen.zugeordnet_um`.
+- **Nur mitgeschrieben:** Kein Ergebnis hängt von diesen Tabellen ab. Fehlen sie oder lassen sie sich nicht schreiben, rechnet die Pipeline dasselbe und läuft weiter.
+- **Privat:** `gedanken` und `text` können Titel und Namen enthalten. Sie gehören in kein Protokoll und nicht in den Abgleich mit dem Synology.
 
 ## Ereignisse
 

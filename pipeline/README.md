@@ -65,8 +65,9 @@ In dieser Reihenfolge, jeder wiederholbar:
 | `bestimmen` | `katalogantworten`; das Modell wählt nur aus den Treffern. Hier entsteht der Bestand des Laufs, samt Rückenvergleich (`ruecken_vergleichen`) beim Umstellen |
 | `einordnen` | je Buch eine Antwort von `buch_einordnen` in `ki_antworten`; nicht in der Bibliothek |
 | `silber` | zuerst `sichtungen`, dann `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
+| `spuren` | `spuren`: welcher Beleg zu welchem Exemplar gehörte; dazu Textfragen von früher in `ki_eingaben` |
 | `gold_verkauf` | `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`, danach `verarbeitet`; nicht in der Bibliothek |
-| `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
+| `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `laeufe`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, eine Zeile je Lauf mit Änderungen, `stand.json` zuletzt |
 
 `stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
 
@@ -99,6 +100,23 @@ Ob ein Rücken, ein einzeln aufgenommenes Buch oder ein Scan am Regal ein vorhan
 - **Schwellen:** Pause zwischen zwei Durchgängen, die Sicherheit des Vergleichs (für „gleich“ und „verschieden“
   getrennt) und die Ähnlichkeit zweier gelesener Titel stehen in `config/schwellen.toml`.
 - **Einträge für die Apps:** der Hinweis `umgestellt` am Buch und die Frage `umstellfrage`.
+
+## Mitschreiben für den digitalen Zwilling
+
+Damit sich später je Buch alles nachlesen lässt ([Entscheidung 0023](../docs/entscheidungen/0023-digitaler-zwilling-aus-belegen.md)),
+hebt jeder Lauf zusätzlich auf:
+
+- **Die Frage:** `mitschrift.py` speichert vor jedem Aufruf Text und Bild genau so, wie das Modell sie bekommt
+  (`ki_eingaben`, `bilder/<sha256>.jpg`), und den Prompt samt Schema (`ki_prompts`).
+- **Die Überlegung** des Modells, auch zu einer unbrauchbaren Antwort (`ki_aufrufe`). Sie ist nie Grundlage eines Ergebnisses.
+- **Die Zuordnung:** `spuren` wird nur ergänzt. Gehört ein Beleg nach einer Korrektur nicht mehr zum Buch, bleibt seine
+  Zeile.
+- **Den Lauf:** `laeufe` nennt Commit, Prüfsumme von `config/` und `prompts/`, Modell und die Nummern, die der Lauf
+  vergeben hat.
+
+Alle fünf Tabellen sind neu und entstehen beim nächsten Lauf von selbst. Was vorher gefragt wurde, lässt sich nur zum
+Teil nachtragen: Textfragen werden neu zusammengesetzt und zählen nur, wenn ihre Prüfsumme zur gespeicherten Antwort
+passt (`nachgetragen`). Gesendete Bilder brauchen Platz; gleiche werden nur einmal abgelegt.
 
 ## Besondere Bücher und Verkauf
 

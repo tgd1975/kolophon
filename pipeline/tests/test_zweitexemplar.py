@@ -10,7 +10,7 @@ import nachgestellt
 from hilfen import Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from test_gold_verkauf import (
-    Beobachtet, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
+    Beobachtet, abbruch, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
     _korrigieren, _regal, _tabellen, _verkauf, _verpackt, _zu_teuer,
 )
 
@@ -559,7 +559,7 @@ def test_abbruch_bei_jedem_schreiben_laesst_das_zweite_exemplar_nie_allein_frei(
     for bei in range(1, schreibzugriffe + 1):
         welt, _ = _vor_der_vormerkung(tmp_path / str(bei), kleiner_kasten)
         welt.speicher.bei = bei
-        with pytest.raises(RuntimeError):
+        with abbruch(welt):
             welt.lauf()
         welt.speicher.pruefen()
         welt.lauf()

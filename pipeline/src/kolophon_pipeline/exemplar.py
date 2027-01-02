@@ -38,6 +38,9 @@ class Exemplar:
     # Vormerkungen, die mit einer Sichtung kamen, und offene Fragen (`core.sperre`)
     offene: frozenset[str] = frozenset()
     zurueckgestellt: bool = False
+    # Für den digitalen Zwilling (`schritte/spuren.py`): Aufgabe und Eingabe -> Text der Frage
+    fragen: dict[tuple[str, str], str] = field(default_factory=dict)
+    nachgeschlagen: set[tuple] = field(default_factory=set)  # Katalog und Suche, auch ohne Antwort
     # nach den Ereignissen
     ereignisse: list[Ereignis] = field(default_factory=list)
     stand: dict[str, Angabe] = field(default_factory=dict)

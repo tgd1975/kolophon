@@ -76,6 +76,11 @@ class KatalogDienst:
     def _url(self, quelle: str, suche: Suche) -> str:
         return self.kataloge[quelle].url(suche, self.konfig["treffer_hoechstens"])
 
+    def antworten(self, quelle: str, suche: Suche) -> set[str]:
+        """Die Kennungen aller Antworten auf diese Abfrage, auch der gescheiterten."""
+        zeilen = self._je_abfrage().get((quelle, self._url(quelle, suche)), ())
+        return {z["katalogantwort"] for z in zeilen}
+
     def gespeichert(self, quelle: str, suche: Suche) -> Treffer | None:
         """Ohne Abfrage. None: noch keine brauchbare Antwort."""
         schluessel = (quelle, self._url(quelle, suche))

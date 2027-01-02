@@ -28,11 +28,13 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     fehlend: list[tuple] = []
 
     def holen(quelle, suche):
+        e.nachgeschlagen.add((quelle, suche))
         if (treffer := hole(quelle, suche)) is None:
             fehlend.append((quelle, suche))
         return treffer
 
     def fragen(eingabe: str, text: str, anzahl: int):
+        e.fragen["ausgabe_waehlen", eingabe] = text
         antwort = waehle(e, eingabe, text, anzahl)
         if antwort is None:
             offen.append(eingabe)
