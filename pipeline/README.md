@@ -207,6 +207,10 @@ fehlende Auflage der ersten nicht. Auch wenn das Modell selbst keinen Treffer ne
 Vorschläge, ebenso bei sicher gelesenem Titel und Autor. Fand erst die eingeengte Suche etwas, das den gelesenen Verlag,
 ohne solchen das Jahr, nicht sichtbar nennt, ersetzt es keine zweite Lesung.
 
+Mehrere Sätze mit derselben ISBN, etwa fünf Auflagen eines Taschenbuchs, werden schon vor der Wahl zu einem Eintrag,
+sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN bleiben einzeln. Es gilt der Satz, der am besten zum
+Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer.
+
 Hat ein Mensch an den Angaben der Ausgabe etwas berichtigt, ohne eine zu bestätigen, verwirft kein Vergleich die Wahl.
 Gibt es eine frühere Antwort des Modells zur Suche ohne Jahr und Verlag, bleibt es bei ihr.
 

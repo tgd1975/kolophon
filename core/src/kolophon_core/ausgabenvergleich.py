@@ -5,8 +5,9 @@ Jedes Merkmal ist eine Funktion in `_MERKMALE`; je höher ihr Rang, desto besser
 Ein Merkmal, das auf keine Ausgabe passt, schließt keine aus: Am Rücken steht oft eine Reihe oder
 Marke statt des Verlags, und gelesen wird nicht fehlerfrei.
 
-Bleiben danach verschiedene Ausgaben mit demselben Titel übrig, wählt niemand zwischen ihnen,
-sondern ein Mensch wird gefragt (`gleichwertige`).
+Mehrere Sätze mit derselben ISBN zählen als einer (`zusammengelegt`). Bleiben danach verschiedene
+Ausgaben mit demselben Titel übrig, wählt niemand zwischen ihnen, sondern ein Mensch wird gefragt
+(`gleichwertige`).
 """
 import re
 import unicodedata
@@ -198,3 +199,42 @@ def gleichwertige(gelesen: Mapping, ausgaben: Sequence[Mapping], gewaehlt: int) 
                    if i != gewaehlt and titelform(ausgaben[i].get("titel")) == titel)
     alle = [ausgaben[i] for i in (gewaehlt, *uebrig)]
     return () if all(_dieselbe_ausgabe(a, b) for a, b in combinations(alle, 2)) else uebrig
+
+
+def _ein_eintrag(a: Mapping, b: Mapping) -> bool:
+    """Dieselbe ISBN, und auch derselbe Titel und Band: Ein mehrbändiges Werk kann eine ISBN haben.
+
+    Sätze ohne ISBN bleiben einzeln: Oft nennen sie so wenig, dass nichts sie zu unterscheiden scheint.
+    """
+    return (a.get("isbn") is not None and a.get("isbn") == b.get("isbn")
+            and titelform(a.get("titel")) == titelform(b.get("titel"))
+            and all(_form(a[n]) == _form(b[n]) for n in ("band", "bandzaehlung", "teiltitel") if a.get(n) and b.get(n)))
+
+
+# Worin sich die Sätze einer Ausgabe widersprechen können, je mit der Form zum Vergleichen
+_STRITTIG = {"auflage": lambda a: auflagennummer(a) or _form(a), "erscheinungsjahr": int}
+
+
+def zusammengelegt(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[tuple[int, tuple[str, ...]], ...]:
+    """Sätze derselben ISBN als ein Eintrag, in der Reihenfolge ihres ersten Satzes: der Platz des
+    Satzes, der am besten zum Gelesenen passt, und die Felder, in denen sich die passenden widersprechen.
+
+    `gelesen` und `ausgaben` wie in `passende`.
+    """
+    gruppen: list[list[int]] = []
+    for i, ausgabe in enumerate(ausgaben):
+        for gruppe in gruppen:
+            if all(_ein_eintrag(ausgabe, ausgaben[j]) for j in gruppe):
+                gruppe.append(i)
+                break
+        else:
+            gruppen.append([i])
+    ergebnis = []
+    for gruppe in gruppen:
+        beste = [gruppe[i] for i in passende(gelesen, [ausgaben[j] for j in gruppe])]
+        # Unter gleich passenden der vollständigste
+        vertreter = min(beste, key=lambda i: [not ausgaben[i].get(n) for n in ("erscheinungsjahr", "auflage")])
+        leer = tuple(feld for feld, form in _STRITTIG.items()
+                     if len({form(ausgaben[i][feld]) for i in beste if ausgaben[i].get(feld)}) > 1)
+        ergebnis.append((vertreter, leer))
+    return tuple(ergebnis)

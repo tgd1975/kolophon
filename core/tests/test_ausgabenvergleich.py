@@ -3,6 +3,7 @@ import pytest
 
 from kolophon_core.ausgabenvergleich import (
     auflagennummer, gleichwertige, passende, verlag_passt, verlag_suchworte,
+    zusammengelegt,
 )
 
 
@@ -205,3 +206,42 @@ def test_jedes_gelesene_merkmal_filtert(gelesen, ausgaben):
                          ids=["jahr", "sprache", "autor"])
 def test_ein_merkmal_das_auf_keine_passt_schliesst_keine_aus(gelesen):
     assert passende(gelesen, [_e(sprache="en"), _e(sprache="de")]) == (0, 1)
+
+
+# --- dieselbe Ausgabe nur einmal ---
+
+ISBN, ANDERE = "9783000000010", "9783000000027"
+AUFLAGEN = [_e(isbn=ISBN, erscheinungsjahr=1970 + n, auflage=f"{n}. Aufl.") for n in range(1, 6)]
+
+
+def test_auflagen_mit_einer_isbn_sind_ein_eintrag_ohne_das_worin_sie_sich_widersprechen():
+    assert zusammengelegt({"titel": "Der Nebel"}, AUFLAGEN) == ((0, ("auflage", "erscheinungsjahr")),)
+
+
+@pytest.mark.parametrize("gelesen", [{"jahr": 1973}, {"auflage": "3. Auflage"}], ids=["jahr", "auflage"])
+def test_entscheidet_das_gelesene_gilt_dieser_satz_ganz(gelesen):
+    assert zusammengelegt({"titel": "Der Nebel"} | gelesen, AUFLAGEN) == ((2, ()),)
+
+
+def test_es_bleibt_nur_leer_worin_sich_die_passenden_saetze_widersprechen():
+    ausgaben = [_e(isbn=ISBN, auflage="1. Aufl."), _e(isbn=ISBN, auflage="2. Aufl."),
+                _e(isbn=ISBN, auflage="3. Aufl.", erscheinungsjahr=1990)]
+    assert zusammengelegt({"jahr": 1958}, ausgaben) == ((0, ("auflage",)),)
+
+
+@pytest.mark.parametrize("zweite", [
+    _e(isbn=ANDERE), _e(isbn=ISBN, titel="Nebel über dem See"), _e(isbn=ISBN, bandzaehlung=["2"]),
+    _e(), _e(titel="Nebel über dem See"),
+], ids=["andere-isbn", "anderer-titel", "anderer-band", "eine-ohne-isbn", "anderer-titel-ohne-isbn"])
+def test_was_nicht_dieselbe_ausgabe_ist_bleibt_getrennt(zweite):
+    erste = _e(isbn=ISBN) | ({"bandzaehlung": ["1"]} if "bandzaehlung" in zweite else {})
+    assert zusammengelegt({}, [erste, zweite]) == ((0, ()), (1, ()))
+
+
+def test_vom_doppelten_gilt_der_vollstaendigere_satz():
+    ausgaben = [_e(isbn=ISBN, erscheinungsjahr=None), _e(isbn=ISBN)]
+    assert zusammengelegt({}, ausgaben) == ((1, ()),)
+
+
+def test_saetze_ohne_isbn_werden_nicht_zusammengelegt():
+    assert zusammengelegt({}, [_e(), _e()]) == ((0, ()), (1, ()))

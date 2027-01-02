@@ -2,7 +2,9 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
-from kolophon_core.ausgabenvergleich import gleichwertige, passende, verlag_passt, verlag_suchworte
+from kolophon_core.ausgabenvergleich import (
+    gleichwertige, passende, verlag_passt, verlag_suchworte, zusammengelegt,
+)
 from kolophon_core.ausstattung import einband, hoehe_cm, seiten
 from kolophon_core.bandvergleich import anderer_band
 from kolophon_core.suchfassungen import derselbe_titel
@@ -132,6 +134,18 @@ def _gereiht(bisher: list, neu: list, passt: Callable, plaetze: int) -> list:
     return bisher[:plaetze - 1] + rest[:1] + bisher[plaetze - 1:] + rest[1:]
 
 
+def _je_einmal(gelesen: Mapping, reihe: list) -> list:
+    """Jede ISBN nur einmal: An mehreren Sätzen derselben Ausgabe scheitert die Wahl. Worin sie sich
+    widersprechen, bleibt leer; so ein Eintrag bekommt eine eigene Kennung, der Satz bleibt unberührt."""
+    ergebnis = []
+    for platz, leer in zusammengelegt(gelesen, [z | zusatz for z, zusatz, _ in reihe]):
+        z, zusatz, antwort = reihe[platz]
+        if leer:
+            z = z | dict.fromkeys(leer) | {"ausgabe": ids.kennung("ausgabe", z["ausgabe"], *leer)}
+        ergebnis.append((z, zusatz, antwort))
+    return ergebnis
+
+
 def _ohne_jahr(kataloge, hole: Callable, sprache: str | None, suchen: list[Suche],
                bekannt: set[str]) -> tuple[list, bool, bool]:
     """Dieselben Suchen ohne das Jahr: die neuen Ausgaben, ob alle Kataloge geantwortet haben und ob
@@ -158,8 +172,10 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     Gelesene (`core`, `ausgabenvergleich`): Wählt das Modell gegen den Vergleich oder lässt er
     mehrere Ausgaben übrig, ist nichts gewählt.
 
+    Mehrere Sätze mit derselben ISBN, etwa Auflagen eines Taschenbuchs, stehen nur einmal zur Wahl.
+
     `berichtigt`: Ein Mensch hat am Buch etwas berichtigt, dann verwirft kein Vergleich die Wahl.
-    `wie_frueher`: Jahr und Verlag engen die Suche nicht ein.
+    `wie_frueher`: Jahr und Verlag engen die Suche nicht ein, und nichts wird zusammengelegt.
 
     Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
     noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
@@ -230,13 +246,19 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
             # Aus beiden Listen steht etwas zur Wahl
             reihe = [*mit_verlag[:hoechstens - 1], *reihe, *(v for v in dazu if v not in mit_verlag),
                      *mit_verlag[hoechstens - 1:]]
-            weitere = weitere or mehr or len(reihe) > hoechstens
-            reihe = reihe[:hoechstens]
+            weitere = weitere or mehr
         else:
             steht_aus = not alle
     abfrage = "beantwortet" if vollstaendig else "offen"
     if not (reihe or vollstaendig):
         return Wahl(abfrage=abfrage)
+    gelesen = {"titel": titel, "autor": autor, "sprache": sprache, "verlag": verlag,
+               "auflage": auflage, "jahr": jahr}
+    if not wie_frueher:
+        reihe = _je_einmal(gelesen, reihe)
+    if anderswo:
+        weitere = weitere or len(reihe) > hoechstens
+        reihe = reihe[:hoechstens]
     kandidaten = tuple(z for z, _, _ in reihe)
     zusaetze = [zusatz for _, zusatz, _ in reihe]
     # Ist ein Verlag gelesen, belegt nur er die eingeengte Suche, sonst das Jahr
@@ -265,8 +287,6 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     if fassung and index is not None and anderer_band(titel, kandidaten[index] | zusaetze[index]):
         index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
     if not (isbn or berichtigt) and index is not None:
-        gelesen = {"titel": titel, "autor": autor, "sprache": sprache, "verlag": verlag,
-                   "auflage": auflage, "jahr": jahr}
         ganz = [k | zusatz for k, zusatz in zip(kandidaten, zusaetze)]
         # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet
         if index not in passende(gelesen, ganz) or gleichwertige(gelesen, ganz, index):

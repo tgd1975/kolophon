@@ -45,7 +45,7 @@ def _sru(saetze):
             f'</numberOfRecords>{"".join(saetze)}</searchRetrieveResponse>')
 
 
-def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL):
+def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL, isbn=None):
     def feld(tag, ind2=" ", **unter):
         teile = "".join(f'<subfield code="{c}">{w}</subfield>' for c, w in unter.items() if w)
         return f'<datafield tag="{tag}" ind1=" " ind2="{ind2}">{teile}</datafield>'
@@ -53,7 +53,7 @@ def _marc(nummer, verlag=None, jahr=None, auflage=None, seiten=None, titel=TITEL
     return ('<recordData><record xmlns="http://www.loc.gov/MARC21/slim">'
             f'<controlfield tag="001">{nummer}</controlfield>'
             f'<datafield tag="100" ind1="1" ind2=" "><subfield code="a">{AUTOR}, Erna</subfield></datafield>'
-            + feld("245", a=titel) + feld("250", a=auflage) + feld("264", "1", b=verlag, c=jahr)
+            + feld("020", a=isbn) + feld("245", a=titel) + feld("250", a=auflage) + feld("264", "1", b=verlag, c=jahr)
             + feld("300", a=seiten and f"{seiten} Seiten") + "</record></recordData>")
 
 
@@ -311,6 +311,45 @@ def test_ohne_treffer_oder_ohne_antwort_wird_nicht_gefragt():
     assert not _bestimmen(abruf, lambda *a: None).zu_fragen
 
 
+# --- dieselbe Ausgabe nur einmal ---
+
+AUFLAGEN = [_marc(n, "Beispiel", str(1970 + n), f"{n}. Aufl.", isbn="9783000000010") for n in range(1, 6)]
+
+
+def test_auflagen_mit_einer_isbn_sieht_das_modell_als_eine():
+    wahl = Wahl(0)
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN}), wahl)
+    assert len(wahl.texte[0]["ausgaben"]) == 1
+    (k,) = ergebnis.kandidaten
+    assert (ergebnis.gewaehlt, k["erscheinungsjahr"], k["auflage"], k["isbn"]) == (0, None, None, "9783000000010")
+    assert wahl.texte[0]["ausgaben"][0]["erscheinungsjahr"] is None
+
+
+def test_mit_gelesenem_jahr_gilt_dieser_satz():
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN}), Wahl(0), jahr=1973)
+    (k,) = ergebnis.kandidaten
+    assert (ergebnis.gewaehlt, k["erscheinungsjahr"], k["auflage"]) == (0, 1973, "3. Aufl.")
+    # Der Satz ist der des Katalogs: dieselbe Kennung wie ohne Zusammenlegen
+    allein = _bestimmen(Kataloge({("dnb", "weit"): [AUFLAGEN[2]]}), Wahl(0))
+    assert k["ausgabe"] == allein.kandidaten[0]["ausgabe"]
+    gekuerzt = _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN[2:]}), Wahl(0))
+    assert gekuerzt.kandidaten[0]["ausgabe"] != k["ausgabe"], "leere Felder, also eine eigene Zeile"
+
+
+def test_zur_isbn_mit_lauter_auflagen_braucht_es_kein_modell():
+    wahl = Wahl(0)
+    ergebnis = _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN}), wahl, isbn="9783000000010")
+    assert (ergebnis.gewaehlt, len(ergebnis.kandidaten), wahl.texte) == (0, 1, [])
+    assert ergebnis.kandidaten[0]["erscheinungsjahr"] is None
+
+
+def test_wie_frueher_wird_nichts_zusammengelegt():
+    """Sonst gälte die gespeicherte Antwort nicht mehr."""
+    wahl = Wahl(0)
+    _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN}), wahl, wie_frueher=True)
+    assert len(wahl.texte[0]["ausgaben"]) == 5
+
+
 # --- was ein Mensch berichtigt hat ---
 
 def test_bei_einem_berichtigten_buch_verwirft_kein_vergleich_die_wahl():
@@ -409,13 +448,14 @@ def test_mit_isbn_waehlt_das_modell_wie_bisher():
     assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
 
 
-def _sicheres_buch_mit_zwei_auflagen(welt, index):
+def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None):
     # Ein Rücken auf zwei Fotos: Zwei gleiche Lesungen machen ihn auch ohne eindeutigen Treffer sicher
     doppelt = [x for x in welt.modell.ruecken.values() if x["titel"] == "Paper Harbours"]
     assert len(doppelt) == 2
     for lesung in doppelt:
         lesung["sprache"] = "de"  # Die gestellte DNB antwortet hier für das Buch
-    zwei = [_marc(n, "Beispiel", jahr, titel=lesung["titel"]) for n, jahr in enumerate(["1958", "1972"])]
+    zwei = [_marc(n, "Beispiel", jahr, titel=lesung["titel"], isbn=isbn)
+            for n, jahr in enumerate(["1958", "1972"])]
     anderes, antworte = welt.kataloge, welt.modell.antworte
 
     def abruf(url):
@@ -494,4 +534,15 @@ def test_im_lauf_zaehlen_jahr_und_verlag_von_den_seiten(welt):
     abrufe, aufrufe, abzug = len(welt.kataloge.abrufe), len(welt.modell.aufrufe), welt.abzug()
     welt.lauf()
     assert (len(welt.kataloge.abrufe), len(welt.modell.aufrufe)) == (abrufe, aufrufe)
+    assert welt.abzug() == abzug
+
+
+def test_im_lauf_steht_der_zusammengelegte_eintrag_in_den_tabellen(welt):
+    abruf, eigene = _sicheres_buch_mit_zwei_auflagen(welt, 0, isbn="9783000000010")
+    (meldung,) = eigene()
+    ausgabe = meldung["ausgabe"]
+    assert (ausgabe["isbn"], ausgabe["erscheinungsjahr"], ausgabe["auflage"]) == ("9783000000010", None, None)
+    assert [z["erscheinungsjahr"] for z in welt.zeilen("ausgaben") if z["ausgabe"] == ausgabe["ausgabe"]] == [None]
+    abzug = welt.abzug()
+    welt.lauf(abruf=abruf)
     assert welt.abzug() == abzug
