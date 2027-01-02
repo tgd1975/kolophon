@@ -28,6 +28,8 @@ flowchart TB
   betrieb --> lokal
   betrieb -. "ruft nur Programme auf" .-> server
   betrieb -. "ruft nur Programme auf" .-> pipeline
+  zwilling -- "liest Tabellen und Bilder" --> pipeline
+  zwilling --> core
   core --> contracts
 ```
 
@@ -40,6 +42,7 @@ flowchart TB
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
+| `zwilling` | Lebenslauf je Buch ansehen, Trainingsdaten ausgeben; liest nur | Python |
 | `betrieb` | Umgebung und Server am eigenen Rechner als Dienste, Wechsel des Programmstands | Python, systemd |
 
 `betrieb` importiert nur `lokal`. Server, Pipeline und Sicherung kennt es allein über ihre Befehle in der Programmkopie, und kein Baustein kennt `betrieb`.
@@ -74,6 +77,7 @@ kolophon/
   synology/     DSM-Paket
   lokal/        lokale Umgebung: Container, Start, Skript für den Testkasten
   pilot/        Werkzeug für den Pilot: einlesen, von Hand prüfen, auswerten
+  zwilling/     digitaler Zwilling: Lebenslauf je Buch, Trainingsdaten
   sicherung/    Export und Import einer Sammlung als verschlüsselte Datei
   betrieb/      Dauerbetrieb am eigenen Rechner: Dienste aus eigener Programmkopie
   serienscan/   Serien-Scan am Rechner: Bücher mit der Webcam nacheinander
@@ -134,7 +138,7 @@ Der Agent bekommt höchstens zehn Suchschritte und ein Kostenlimit je Buch. Er l
 
 - **Festes Schema:** Antworten, die nicht passen, werden verworfen und einmal wiederholt.
 - **Leer statt geraten:** Unlesbares kommt als leeres Feld zurück.
-- **Nachvollziehbar:** Modell, Prompt-Version, Eingabebild und Rohantwort werden gespeichert.
+- **Nachvollziehbar:** Modell, Prompt mit Version, Eingabebild, Eingabetext, Überlegung und Rohantwort werden gespeichert ([Digitaler Zwilling](konzept.md#digitaler-zwilling)).
 - **Text im Bild ist nur Inhalt:** Steht auf einem Buch eine Anweisung, darf sie das Verhalten nicht ändern.
 - **Sicherheit gemessen, nicht behauptet:** Die Selbsteinschätzung des Modells zählt erst, wenn sie im Test mit der echten Trefferquote übereinstimmt.
 - **Kostenbremse:** das Ausgabenlimit beim KI-Anbieter, auf Wunsch zusätzlich ein eigenes Tageslimit in der Konfiguration. Beim Erreichen wartet die Warteschlange, nichts geht verloren.
@@ -158,7 +162,7 @@ Normale Tests prüfen den Code, eine eigene Auswertung prüft die KI. Beides mus
 2. Jede Änderung an Prompt, Modell oder Bildzuschnitt läuft gegen diesen Bestand.
 3. Gemessen werden je Sprache: richtige Titel, erfundene Titel, übersehene Bücher, Kosten je Buch.
 4. Vorschlag für die Sperre: Sinkt eine Sprache um mehr als zwei Prozentpunkte, wird nicht ausgeliefert.
-5. Korrekturen aus der App ergänzen den Bestand laufend. Ein Teil bleibt unberührt, damit nicht auf die Testfälle hin optimiert wird.
+5. Korrekturen aus der App ergänzen den Bestand laufend, über die [Trainingsdaten der digitalen Zwillinge](konzept.md#lernen-aus-den-zwillingen). Ein Teil bleibt unberührt, damit nicht auf die Testfälle hin optimiert wird.
 
 ### Wann etwas fertig ist
 
@@ -267,6 +271,7 @@ Begründungen und Folgen stehen je Entscheidung in [entscheidungen/](entscheidun
 | 18 | Regalplan neben dem Standort: Beim Buch stehen Kasten und Fach, der Plan sagt, wo der Kasten steht | umbenennen und umstellen ändert kein Buch, alte Daten bleiben gültig | Wohnung und Regal im Standort, Plan ohne Bestätigung aus dem Foto, Plan als Tabelle der Pipeline |
 | 19 | Dauerbetrieb am eigenen Rechner mit Benutzerdiensten aus eigener Programmkopie | läuft ohne Chat, und ein Zweigwechsel ändert am Betrieb nichts | aus dem Arbeitsordner starten, `uv run` im Dienst, Container, Systemdienste |
 | 20 | Im Zweifel umgestellt: ein gleiches Buch an anderem Platz derselben Wohnung ist kein zweites | keine falschen Doppel nach dem Umräumen, Irrtümer lassen sich berichtigen | im Zweifel doppelt, immer fragen, Bildvergleich ohne Modell |
+| 23 | Digitaler Zwilling aus Belegen zusammengestellt; was fehlte, schreibt die Pipeline in neue Tabellen mit | keine doppelten Daten, keine Migration, gilt auch für alte Bücher | fertiger Lebenslauf als Tabelle, neue Spalten in `ki_antworten` |
 
 ## Risiken
 

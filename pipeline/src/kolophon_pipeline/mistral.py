@@ -81,6 +81,20 @@ def _token(wert: object) -> int | None:
     return wert if type(wert) is int and 0 <= wert < 2**31 else None
 
 
+def _gedanken(teile: list) -> str | None:
+    """Der Text der Teile `thinking`. Eine unerwartete Form darf die bezahlte Antwort nicht kosten."""
+    texte = []
+    for teil in teile:
+        if not isinstance(teil, dict) or teil.get("type") != "thinking":
+            continue
+        gedacht = teil.get("thinking")
+        for stueck in gedacht if isinstance(gedacht, list) else [gedacht]:
+            text = stueck.get("text") if isinstance(stueck, dict) else stueck
+            if isinstance(text, str):
+                texte.append(text)
+    return "".join(texte) or None
+
+
 def lies_antwort(roh: bytes) -> Antwort:
     """Was nicht die erwartete Form hat, ergibt eine leere Antwort: Sie ist dann ungültig."""
     try:
@@ -88,12 +102,14 @@ def lies_antwort(roh: bytes) -> Antwort:
         verbrauch = daten.get("usage") or {}
         wahl = daten["choices"][0]
         inhalt = wahl["message"].get("content")  # fehlt vielleicht, wenn nur nachgedacht wurde
+        gedanken = None
         if isinstance(inhalt, list):  # Modelle mit Nachdenkschritt liefern Teile
+            gedanken = _gedanken(inhalt)
             inhalt = "".join(t.get("text", "") for t in inhalt if t.get("type") == "text")
         if inhalt is not None and not isinstance(inhalt, str):
             inhalt = None
         return Antwort(
             inhalt, _token(verbrauch.get("prompt_tokens")), _token(verbrauch.get("completion_tokens")),
-            abgeschnitten=wahl.get("finish_reason") in ("length", "model_length"))
+            abgeschnitten=wahl.get("finish_reason") in ("length", "model_length"), gedanken=gedanken)
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         return Antwort(None)

@@ -1,0 +1,19 @@
+{
+  "name": "ki_eingaben",
+  "schicht": "bronze",
+  "beschreibung": "Was die KI genau bekam. Die Spalte eingabe ist dieselbe wie in ki_antworten; was davor gefragt wurde, ist daraus nicht zu lesen.",
+  "schluessel": [
+    "aufgabe",
+    "eingabe",
+    "inhalt"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_antworten"},
+    {"name": "eingabe", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_antworten"},
+    {"name": "inhalt", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme aus Text und Prüfsumme des Bilds; anders, wenn dieselbe Eingabe anders verschickt wird, etwa nach geänderter Bildgröße"},
+    {"name": "text", "typ": "STRING", "pflicht": false, "beschreibung": "Text der Frage, unverändert"},
+    {"name": "bild_sha256", "typ": "STRING", "pflicht": false, "beschreibung": "das verschickte Bild, bilder/<sha256>.jpg; leer ohne Bild und bei Nachgetragenem"},
+    {"name": "nachgetragen", "typ": "BOOLEAN", "pflicht": true, "beschreibung": "true: später nachgerechnet, nicht beim Fragen festgehalten"}
+  ]
+}

@@ -226,12 +226,60 @@ Bronze und Silber sind für beide Sammlungen gleich aufgebaut, Gold nicht. Jede 
 | Bronze | `katalogantworten` | Anfrage, Quelle, Zeitpunkt und Rohantwort; Grundlage für eine Neuberechnung ohne neue Abfragen |
 | Bronze | `importe` | Buchdaten aus BOOKcook, Zeile für Zeile, mit Datei und Profilversion; nur Bibliothek |
 | Silber | `statusverlauf` | jeder Statuswechsel mit Zeitpunkt, Grundlage der Reports |
+| Bronze | `ki_eingaben`, `ki_prompts`, `ki_aufrufe` | was die KI genau bekam, mit welchem Prompt, und was sie dabei überlegte |
+| Silber | `spuren` | welcher Beleg je zu welchem Buch gehörte; wird nur ergänzt |
+| Technik | `laeufe` | jeder Lauf mit Änderungen: Programmstand, Einstellungen, letzte Nummern |
 | Silber | `nutzung` | Lesestatus, Bewertung, Notizen und Schlagwörter; nur auf dem Synology, nicht in Databricks |
 | Gold Bibliothek | `bilder` | Thumbnails von Cover und Buchrücken in zwei Größen |
 
 - **Originalfoto behalten:** Nur mit dem Original lässt sich ein Buchrücken später besser freistellen.
 - **Ausgabe und Exemplar trennen:** Zwei gleiche Bücher teilen sich Cover und Klappentext, haben aber eigene Standorte.
 - **Standort mit Verlauf:** Wird ein Buch umgestellt, bleibt der alte Standort nachvollziehbar.
+
+## Digitaler Zwilling
+
+Jedes physische Buch hat einen digitalen Zwilling: seine ganze Geschichte vom ersten Foto des Rückens bis heute, mit allen Bildern. Nichts davon wird überschrieben, auch kein Irrtum. Er beantwortet zwei Fragen: „Was ist mit diesem Buch passiert?“ und „Woraus kann die Erkennung lernen?“ Begründung: [Entscheidung 0023](entscheidungen/0023-digitaler-zwilling-aus-belegen.md).
+
+| Teil | Inhalt | Woher |
+| --- | --- | --- |
+| Bilder | jedes Regalfoto mit dem Rahmen um das Buch, jeder Ausschnitt, jede Buchseite | `fotos`, `buchruecken`, `buchseiten` |
+| Versuche | jeder KI-Aufruf, auch gescheiterte und spätere mit neuem Prompt: Bild oder Text der Frage, Überlegung, Antwort, Modell, Kosten | `ki_antworten`, `ki_eingaben`, `ki_aufrufe`, `ki_prompts` |
+| Kataloge | jede Abfrage zu diesem Buch samt Antwort, auch ohne Treffer | `katalogantworten`, `spuren` |
+| Eingaben | Scan, Korrektur, Bestätigung, Vormerkung, Status, Ankauf und Paket, mit dem Wert davor | `ereignisse`, `rueckmeldungen` |
+| Orte | jeder Standort mit Zeitraum, jedes Umstellen mit beiden Rückenbildern | `standorte`, `sichtungen` |
+| Fassungen | was das System wann für dieses Buch hielt und mit welchem Programmstand | `rueckmeldungen`, `laeufe` |
+| Frühere Zuordnung | Belege, die einmal zu diesem Buch zählten und jetzt zu einem anderen | `spuren` |
+
+- **Zusammengestellt, nicht doppelt gespeichert:** Der Zwilling entsteht aus den Tabellen. Eine bessere Darstellung gilt damit sofort auch für alte Bücher.
+- **Kennzahlen je Buch:** Zahl der Sichtungen, Versuche, Korrekturen und Umzüge sowie die KI-Kosten.
+- **Ansehen:** Ein Befehl am Rechner schreibt je Buch eine Seite und dazu eine Übersicht mit Suche (`zwilling/`). Derselbe Verlauf liegt als JSON daneben.
+- **Bleibt mit der Sammlung:** Der Zwilling gehört zu genau einer Sammlung, wird mit ihr gesichert und mit ihr gelöscht. Ein abgegebenes Buch behält seinen.
+- **Privat:** Fotos und Standorte zeigen Räume und Besitz. Nichts davon verlässt den Rechner von selbst.
+
+### Lernen aus den Zwillingen
+
+Ein zweiter Befehl macht aus den Zwillingen Beispiele mit Frage und richtiger Antwort, je Aufgabe der KI eine Datei mit den Bildern dazu. Trainiert wird dabei nichts.
+
+| Aufgabe | Beispiel | Richtig ist |
+| --- | --- | --- |
+| Rücken lesen | Ausschnitt | Titel und Autor laut Bestätigung, Scan oder eindeutigem Katalogtreffer |
+| Seite lesen | Foto einer Buchseite | ebenso |
+| Ausgabe wählen | Gelesenes und Liste der Treffer | der Platz der bestätigten Ausgabe |
+| Rücken finden | Regalfoto | die Rahmen; je Rahmen steht dabei, ob das Buch bestätigt ist |
+
+- **Herkunft zählt:** Jedes Beispiel nennt, worauf die richtige Antwort beruht: `mensch`, `scan` oder `katalog`. Was nur die KI behauptet, wird nie zur Wahrheit.
+- **Fehler sind wertvoll:** Zu jedem Beispiel stehen die falschen Antworten dabei, auch die aus früheren Versuchen. Daraus lassen sich Vergleichspaare bilden und schwache Stellen je Sprache ablesen.
+- **Lernen und Prüfen getrennt:** Ein fester Teil ist nur zum Prüfen da. Geteilt wird nach Werk, damit dasselbe Buch nie auf beiden Seiten steht. Die zurückgehaltenen Böden des Pilots gehören immer zum Prüfteil.
+- **Was am Rücken steht, geht vor:** Nennt der Katalog einen längeren Titel, gilt die Lesung als richtig, wenn sie denselben Titel meint. Sonst lernte das Modell, mehr zu „lesen“, als dasteht.
+- **Rechte:** Nach den [Bedingungen von Mistral](https://legal.mistral.ai/terms/commercial-terms-of-service) (Stand 25.9.2026) gehören die Antworten dem Kunden; untersagt ist, damit die Produkte von Mistral nachzubauen. Die Zusatzbedingungen sind nicht geprüft. Vor einem Training mit den Überlegungen des Modells noch einmal nachlesen. Das ist eine Einschätzung, keine Rechtsberatung.
+
+### Was später dazukommen kann
+
+- **Lebenslauf in der App:** beim Buch antippen, was mit ihm passiert ist. Braucht einen neuen Aufruf der API.
+- **Bilder aus dem Serien-Scan:** das beste Bild mit Strichcode und jeder Fehlversuch, als Lernstoff für das Lesen der ISBN. Setzt voraus, dass der Serien-Scan Bilder aufhebt.
+- **Zustand über die Zeit:** Rückenbilder desselben Buchs aus verschiedenen Jahren nebeneinander, etwa für Verblassen und Schäden.
+- **Erinnerungen:** Widmung, Herkunft und Notizen mit Foto, als eigene Eingabe.
+- **Nachbarn:** neben welchen Büchern es stand, aus den Positionen am Boden.
 
 ## Sprachen
 
@@ -559,6 +607,15 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 
 Übernahme und Umstellung im echten Bestand brauchen deine ausdrückliche Freigabe.
 
+### Nebenher: digitaler Zwilling
+
+Jede Stufe ist für sich nützlich. Die erste eilt, denn was nicht mitgeschrieben wird, fehlt für immer.
+
+1. **Mitschreiben:** Die Pipeline hebt Fragen, Überlegungen, Prompts, Zuordnungen und Läufe auf. Fertig, wenn ein zweiter Lauf nichts ändert und nach einer Korrektur die frühere Frage noch dasteht.
+2. **Ansehen:** je Buch eine Seite. Fertig, wenn ein Buch mit Fehlversuch, Korrektur und Umzug alles davon in der richtigen Reihenfolge zeigt.
+3. **Trainingsdaten:** Beispiele je Aufgabe. Fertig, wenn kein Werk in beiden Teilen steht und nichts Unbestätigtes als richtig gilt.
+4. **Später:** Lebenslauf in der App, Bilder aus dem Serien-Scan.
+
 ### Danach: Bibliothek
 
 Vorgezogen sind der Regalplan und das Scannen in eine leere Bibliothek, damit der Katalog schon während des MVP entsteht.
@@ -571,7 +628,7 @@ Die Regel für umgestellte Bücher kommt früher, sobald es den Regalplan gibt: 
 
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
 2. Welcher Katalog eignet sich für Spanisch?
-3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
+3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind? Bis zur Antwort bleiben die digitalen Zwillinge samt Fotos.
 4. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
 5. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?
 6. Wie sieht eine echte Exportdatei aus BOOKcook aus: Feldnamen, Zeichensatz, Cover?

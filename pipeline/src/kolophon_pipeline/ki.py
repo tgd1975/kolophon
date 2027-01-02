@@ -18,6 +18,7 @@ import kolophon_contracts as vertrag
 
 from . import ids
 from .konfiguration import Konfiguration
+from .mitschrift import Mitschrift
 from .modell import Anfrage, Bildmodell, ModellLehntAb, ModellNichtErreichbar
 from .tabellen import Tabellen
 
@@ -67,6 +68,7 @@ class _Aufruf:
     frage: Frage
     zeile: dict  # für ki_antworten, noch ohne die Antwort
     antwort: Future
+    mitgeschrieben: dict | None = None  # für ki_aufrufe, noch ohne die Gedanken
 
     @property
     def ausgefallen(self) -> bool:
@@ -130,8 +132,9 @@ def auslesen(aufgabe: str, inhalt: str | None, pruefung: Callable[[dict], bool] 
 
 class KiDienst:
     def __init__(self, tabellen: Tabellen, modell: Bildmodell | None, konfig: Konfiguration,
-                 uhr: Callable, *, neu: bool = False):
+                 uhr: Callable, *, neu: bool = False, mitschrift: Mitschrift | None = None):
         self.tabellen, self.modell, self.konfig, self.uhr, self.neu = tabellen, modell, konfig, uhr, neu
+        self._mitschrift = mitschrift
         self._puffer: list[dict] = []
         self._zeilen: dict[tuple[str, str], list[dict]] | None = None
         self._ausgefallen = False
@@ -344,6 +347,7 @@ class KiDienst:
             "aufgabe": aufgabe, "eingabe": f.eingabe, "aufnahme": f.aufnahme, "modell": modell,
             "prompt_version": prompt.version, "versuch": versuch,
         }
+        mitgeschrieben = self._mitschrift.gefragt(zeile, anfrage) if self._mitschrift else None
         antwort: Future = Future()
 
         def aufrufen():
@@ -355,7 +359,7 @@ class KiDienst:
         # daemon: Nach Strg+C wartet das Programm nicht auf offene Aufrufe
         threading.Thread(target=aufrufen, name=f"ki-{aufgabe}", daemon=True).start()
         # Erst jetzt: Auf einen Thread, der nicht startet, wartete der Lauf sonst für immer
-        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort)
+        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort, mitgeschrieben)
 
     def _abholen(self, schluessel: tuple[str, str]) -> Ergebnis | Offen | None:
         """Wartet auf den Aufruf und hält ihn fest. None: unbrauchbar, vielleicht noch einmal fragen."""
@@ -363,6 +367,9 @@ class KiDienst:
         wait([aufruf.antwort])
         del self._laufend[schluessel]
         f, kosten = aufruf.frage, self._kosten_von(aufruf)
+        if self._mitschrift:
+            da = None if aufruf.antwort.exception() else aufruf.antwort.result()
+            self._mitschrift.beendet(aufruf.mitgeschrieben, da and da.gedanken)
         try:
             antwort = aufruf.antwort.result()
         except ModellNichtErreichbar as fehler:
@@ -420,3 +427,6 @@ class KiDienst:
         if self._puffer:
             self.tabellen.anhaengen("ki_antworten", self._puffer)
             self._puffer = []
+        # Erst danach: Eine bezahlte Antwort geht vor
+        if self._mitschrift:
+            self._mitschrift.spuelen()

@@ -1,0 +1,17 @@
+{
+  "name": "ki_prompts",
+  "schicht": "bronze",
+  "beschreibung": "Jeder Prompt, mit dem je gefragt wurde, samt Antwortschema.",
+  "schluessel": [
+    "prompt_sha256"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "prompt_sha256", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme aus allen übrigen Spalten"},
+    {"name": "aufgabe", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_antworten"},
+    {"name": "prompt_version", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_antworten"},
+    {"name": "nachdenken", "typ": "STRING", "pflicht": false, "beschreibung": "Einstellung des Modells; leer: Vorgabe"},
+    {"name": "text", "typ": "STRING", "pflicht": true, "beschreibung": "der Prompt"},
+    {"name": "schema", "typ": "STRING", "pflicht": true, "beschreibung": "Schema der Antwort als JSON"}
+  ]
+}

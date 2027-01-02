@@ -11,11 +11,13 @@ from .kataloge import KatalogDienst
 from .ki import KiDienst
 from .konfiguration import Konfiguration
 from .kontext import Kontext
+from .mitschrift import Mitschrift
 from .modell import Bildmodell
 from .schritte import (aenderungen, auftraege, bestimmen, eingang, einordnen, ereignisse, finden,
-                       gold_verkauf, lesen, rueckmeldungen, seiten, silber, stand, thumbnails,
-                       verarbeitet)
+                       gold_verkauf, laeufe, lesen, rueckmeldungen, seiten, silber, spuren, stand,
+                       thumbnails, verarbeitet)
 from .tabellen import Speicher, Tabellen
+from .vorbereiten import bilddatei
 
 protokoll = logging.getLogger("kolophon_pipeline")
 
@@ -33,11 +35,13 @@ SCHRITTE: tuple[tuple[str, Callable], ...] = (
     ("bestimmen", bestimmen.lauf),
     ("einordnen", einordnen.lauf),
     ("silber", silber.lauf),
+    ("spuren", spuren.lauf),
     ("gold_verkauf", _gold_und_verarbeitet),  # `verarbeitet` erst danach
     ("auftraege", auftraege.lauf),
     ("rueckmeldungen", rueckmeldungen.lauf),
     ("aenderungen", aenderungen.lauf),
     ("thumbnails", thumbnails.lauf),
+    ("laeufe", laeufe.lauf),
     ("stand", stand.lauf),
 )
 
@@ -49,8 +53,10 @@ def kontext(sammlung: str, *, speicher: Speicher, ablage: OrdnerAblage, konfig: 
     tabellen = Tabellen(speicher, schema_name(sammlung))
     kataloge = KatalogDienst(tabellen, konfig.kataloge, abruf, uhr,
                              **({"schlaf": schlaf} if schlaf else {}))
+    mitschrift = Mitschrift(
+        tabellen, lambda sha, bild: ablage.speichern(sammlung, bilddatei(sha), bild))
     return Kontext(sammlung, zweck, tabellen, ablage, konfig,
-                   KiDienst(tabellen, modell, konfig, uhr, neu=neu), kataloge, uhr)
+                   KiDienst(tabellen, modell, konfig, uhr, neu=neu, mitschrift=mitschrift), kataloge, uhr)
 
 
 def anlegen(k: Kontext) -> None:

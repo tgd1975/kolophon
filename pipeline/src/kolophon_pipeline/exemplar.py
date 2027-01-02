@@ -32,6 +32,9 @@ class Exemplar:
     zeit: datetime | None = None
     wahl: ausgaben.Wahl = field(default_factory=ausgaben.Wahl)
     wahl_offen: bool = False  # das Modell hat noch nicht gewählt
+    # Für den digitalen Zwilling (`schritte/spuren.py`): Aufgabe und Eingabe -> Text der Frage
+    fragen: dict[tuple[str, str], str] = field(default_factory=dict)
+    nachgeschlagen: set[str] = field(default_factory=set)  # Katalogantworten, auch ohne Treffer
     # nach den Ereignissen
     ereignisse: list[Ereignis] = field(default_factory=list)
     stand: dict[str, Angabe] = field(default_factory=dict)

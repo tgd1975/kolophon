@@ -92,6 +92,7 @@ class Tabellen:
         self.speicher, self.schema = speicher, schema
         self.geaendert = False
         self._gelesen: dict[str, dict[tuple, dict]] = {}
+        self._schluessel: dict[str, set[tuple]] = {}  # nur für `ergaenzen`
 
     def anlegen(self) -> None:
         self.speicher.anlegen(self.schema)
@@ -118,6 +119,26 @@ class Tabellen:
         if neu:
             self.speicher.einfuegen(self.schema, tabelle, list(neu.values()))
             stand.update(neu)
+            self.geaendert = True
+        return len(neu)
+
+    def ergaenzen(self, tabelle: str, zeilen: Iterable[dict]) -> int:
+        """Wie `anhaengen`, liest aber nur die Schlüssel: für große Tabellen, die der Lauf nicht braucht."""
+        zeilen = [zeile(tabelle, werte) for werte in zeilen]
+        if not zeilen:
+            return 0
+        if tabelle not in self._schluessel:
+            spalten = ", ".join(vertrag.tabelle(tabelle)["schluessel"])
+            self._schluessel[tabelle] = {
+                schluessel(tabelle, z) for z in self.abfragen(f"SELECT {spalten} FROM {{{tabelle}}}")}
+        da = self._schluessel[tabelle]
+        neu: dict[tuple, dict] = {}
+        for z in zeilen:
+            if (s := schluessel(tabelle, z)) not in da:
+                neu.setdefault(s, z)
+        if neu:
+            self.speicher.einfuegen(self.schema, tabelle, list(neu.values()))
+            da.update(neu)
             self.geaendert = True
         return len(neu)
 

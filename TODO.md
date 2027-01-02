@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-51
+Nächste Kennung: TD-67
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -27,6 +27,12 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 - [ ] TD-48 - **Foto-Ordner:** Fotos ablegen genügt, der Rest läuft von selbst – [#81](https://github.com/tgd1975/kolophon/issues/81).
 - [ ] TD-49 - **Statusseite:** was läuft, was wartet, was hängt – [#82](https://github.com/tgd1975/kolophon/issues/82).
+
+## Digitaler Zwilling
+
+- [ ] TD-64 - **Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand aufheben – [#111](https://github.com/tgd1975/kolophon/issues/111).
+- [ ] TD-65 - **Ansehen:** je Buch eine Seite mit der ganzen Geschichte und allen Bildern – [#112](https://github.com/tgd1975/kolophon/issues/112).
+- [ ] TD-66 - **Trainingsdaten:** Beispiele aus bestätigten Büchern – [#113](https://github.com/tgd1975/kolophon/issues/113).
 
 ## Erledigt
 

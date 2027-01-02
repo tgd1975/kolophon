@@ -1,0 +1,8 @@
+{
+  "prompt_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "aufgabe": "ausgabe_waehlen",
+  "prompt_version": "2",
+  "nachdenken": "high",
+  "text": null,
+  "schema": "{\"type\":\"object\"}"
+}
