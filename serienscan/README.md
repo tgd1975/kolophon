@@ -72,11 +72,14 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    - **Hat ein Buch mehrere gezeigt, zählt aus dem Aufdruck keine von selbst**, auch wenn die Texterkennung
      danach nur noch eine sieht. Das gilt auch, wenn davor schon eine gezählt wurde: Dann kommt die Frage mit
      „schon gescannt“. Ein einzelner Strichcode zählt weiterhin sofort.
-   - **Beim nächsten Buch gilt alles neu.** Erkannt wird es daran, dass sich etwas bewegt hat und das Bild danach
-     deutlich andere Farben hat, oder daran, dass der leere Karton zu sehen war. Nur zurechtgerückt gibt keine
-     zweite Frage. Zwei gleich aussehende Bücher, etwa zwei weiße Impressumseiten, die direkt getauscht werden,
-     hält das Programm für eines: Dieselben Nummern geben dann keine zweite Frage und keinen Ton. Dazwischen kurz
-     den leeren Karton zeigen.
+   - **Beim nächsten Buch gilt alles neu.** Erkannt wird es daran, dass sich etwas bewegt hat und danach das Bild
+     deutlich andere Farben hat, der leere Karton zu sehen ist oder keine der bisher gesehenen Nummern mehr dasteht.
+     Nur zurechtgerückt gibt keine zweite Frage. Bei einem Buch mit drei ISBN kann deshalb die dritte, erst nach dem
+     Umdrehen gelesene, von selbst zählen.
+   - **Gleich aussehende Bücher**, etwa zwei weiße Impressumseiten, die direkt getauscht werden, hält das Programm
+     für eines, solange eine Nummer gleich bleibt: Dieselben Nummern geben keine zweite Frage und keinen Ton, und
+     nach der Wahl zählt eine schon gesehene Nummer am nächsten Blatt nicht. Dazwischen den leeren Karton zeigen.
+     Das hilft nur, wenn er deutlich anders aussieht als die Seite.
    - Nach der Wahl wird das liegende Buch nicht noch einmal gefragt. Wird es wieder aufgelegt oder die Kamera neu
      gestartet, kann die Frage wiederkommen, mit „schon gescannt“ bei der gewählten Nummer.
 
