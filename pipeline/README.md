@@ -213,6 +213,9 @@ Mehrere Sätze mit derselben ISBN, etwa fünf Auflagen eines Taschenbuchs, werde
 sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN bleiben einzeln. Es gilt der Satz, der am besten zum
 Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer.
 
+Ein einziger Treffer macht ein Buch nur sicher, wenn der Katalog nicht mehr nennt, als die Antwort enthält, oder wenn
+er die gescannte ISBN trägt.
+
 Eine Berichtigung ändert die Suche nicht und damit auch die Wahl nicht. Ist keine Ausgabe gewählt, steht nach der
 Berichtigung nur das Berichtigte und das Gelesene da: keine ISBN, kein Jahr und keine Auflage aus einer Ausgabe, die
 niemand gewählt hat.

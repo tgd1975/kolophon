@@ -37,8 +37,8 @@ def _art(url):
     return quelle, "weit"
 
 
-def _sru(saetze):
-    return (f'<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>{len(saetze)}'
+def _sru(saetze, nennt=None):
+    return (f'<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>{nennt or len(saetze)}'
             f'</numberOfRecords>{"".join(saetze)}</searchRetrieveResponse>')
 
 
@@ -547,6 +547,34 @@ def test_eine_bestaetigte_ausgabe_ausserhalb_der_engeren_suche_bleibt(welt):
     assert [z["exemplar"] for z in welt.zeilen("korrekturen") if z["feld"] == "isbn_gescannt"] == [
         meldung["exemplar"]]
     assert len(welt.zeilen("exemplare")) == vorhanden
+
+
+@pytest.mark.parametrize("nennt, scan, erkennung", [
+    (None, None, "sicher"), (99, None, "unsicher"), (99, ISBN_A, "sicher"),
+], ids=["alle-saetze", "mehr-treffer", "mehr-treffer-mit-scan"])
+def test_ein_einziger_eintrag_ist_nicht_eindeutig_wenn_der_katalog_mehr_nennt(welt, nennt, scan, erkennung):
+    """Fünf Auflagen auf der ersten Seite sagen nicht, was auf den weiteren steht."""
+    titel = "Die Apfelkammer"  # nur einmal gelesen: Sicher macht es erst der eindeutige Treffer
+    saetze = [_marc(n, "Beispiel", jahr, titel=titel, isbn=ISBN_A) for n, jahr in enumerate(["1958", "1972"])]
+    anderes = welt.kataloge
+
+    def abruf(url):
+        abfrage = _werte(url).get("query", "")
+        if "services.dnb.de" in url and (abfrage.startswith("num=") or f'"{titel}"' in abfrage):
+            return 200, _sru(saetze, nennt)
+        return anderes(url)
+
+    welt.lege_ab()
+    welt.lauf(abruf=abruf)
+
+    def das_buch():
+        (e,) = [e for e in welt.zeilen("exemplare") if e["gelesen_titel"] == titel]
+        return e
+
+    if scan:
+        welt.ereignis("isbn_gescannt", {"exemplar": das_buch()["exemplar"], "isbn": scan})
+        welt.lauf(abruf=abruf)
+    assert (das_buch()["erkennung"], das_buch()["ausgabe"] is not None) == (erkennung, True)
 
 
 def test_das_modell_sieht_was_gelesen_ist():

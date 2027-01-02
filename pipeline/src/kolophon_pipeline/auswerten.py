@@ -107,8 +107,11 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.bestaetigt = bool(bestaetigte or korrigiert or bestaetigte_ausgabe)
 
     if e.ruecken is not None:
-        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung
-        eindeutig = gewaehlt is not None and len(e.wahl.kandidaten) == 1 and not e.wahl.locker
+        # Was erst eine lockere Suche fand, ersetzt keine zweite Lesung. Nennt der Katalog mehr Treffer,
+        # ist ein einziger Eintrag nur mit der gescannten ISBN eindeutig
+        eindeutig = gewaehlt is not None and len(e.wahl.kandidaten) == 1 and not e.wahl.locker and (
+            not e.wahl.weitere
+            or e.isbn_gescannt is not None and e.wahl.kandidaten[0]["isbn"] == e.isbn_gescannt)
         e.erkennung = str(erkennung_nach_katalog(e.ruecken, eindeutig, schwellen))
     elif gewaehlt is not None and gescannte_isbn(e.ereignisse) and not e.wahl.locker:
         e.erkennung = "sicher"  # Der Barcode entscheidet
