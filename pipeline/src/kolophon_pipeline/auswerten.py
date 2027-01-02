@@ -1,7 +1,7 @@
 """Aus Lesung, Katalog, Seiten und Ereignissen: was über ein Exemplar gilt."""
 
 from kolophon_core.hinweise import gruende_von_hand
-from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben
+from kolophon_core.ki_angaben import AUSGABEFELDER, ki_angaben, wahl_widerlegt
 from kolophon_core.korrekturen import KiAngabe, aktueller_stand
 from kolophon_core.sperre import sperrangaben
 from kolophon_core.status import Status, status_verlauf
@@ -40,13 +40,32 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
 
 
+def _gewaehlt(e: Exemplar) -> dict | None:
+    return None if e.wahl.gewaehlt is None else e.wahl.kandidaten[e.wahl.gewaehlt]
+
+
+def _widerlegt(e: Exemplar) -> bool:
+    """Eine Ausgabe ist gewählt, und eine Berichtigung verwirft sie."""
+    ausgabe = _gewaehlt(e)
+    return ausgabe is not None and wahl_widerlegt(ausgabe, e.ereignisse)
+
+
+def verworfene_isbn(e: Exemplar) -> str | None:
+    """Die der widerlegten Ausgabe, solange niemand die ISBN von Hand nennt. Sie sagt nichts über das
+    Buch, zählt aber beim Schutz vorgemerkter Bücher: Vielleicht war nur ein Tippfehler berichtigt."""
+    if not _widerlegt(e) or any(x.feld == "isbn" for x in e.ereignisse):
+        return None
+    return _gewaehlt(e).get("isbn")
+
+
 def angaben_der_ki(e: Exemplar, einordnung: dict | None = None) -> list[KiAngabe]:
     """Was Lesung, Katalog, Seiten und Einordnung sagen (`core`).
 
-    Hat ein Mensch die Ausgabe bestätigt, sagt die Wahl der KI nichts mehr.
+    Hat ein Mensch die Ausgabe bestätigt oder Titel oder Autor berichtigt (`wahl_widerlegt`),
+    sagt die Wahl der KI nichts mehr.
     """
     bestaetigt = any(x.feld == "ausgabe" for x in e.ereignisse)
-    gewaehlt = None if e.wahl.gewaehlt is None or bestaetigt else e.wahl.kandidaten[e.wahl.gewaehlt]
+    gewaehlt = None if bestaetigt or _widerlegt(e) else _gewaehlt(e)
     return ki_angaben(
         e.kennung, e.zeit, ruecken=e.gelesen, ausgabe=gewaehlt, seiten=e.seiten,
         einordnung=einordnung)
@@ -59,7 +78,8 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
     e.zeit = max([e.zeit, *(x.zeitpunkt for x in e.ereignisse)])
     gewaehlt = None if e.wahl.gewaehlt is None else e.wahl.kandidaten[e.wahl.gewaehlt]["ausgabe"]
     bestaetigte = e.menschlich("ausgabe")
-    basis = bestaetigte or gewaehlt
+    widerlegt = _widerlegt(e)
+    basis = bestaetigte or (None if widerlegt else gewaehlt)
     e.ausgabe = basis
     korrigiert = {
         feld for feld, a in e.stand.items()
@@ -74,6 +94,10 @@ def auswerten(b, e: Exemplar, korrekturen: set[str], schwellen, start: Status) -
             aus_stand = angabe is not None and (angabe.bestaetigt or not bestaetigte)
             wert = angabe.wert if aus_stand else grundlage.get(feld)
             werte[feld] = list(wert) if isinstance(wert, tuple) else wert
+        # Mit der Wahl fällt nicht der Scan
+        isbn = e.stand.get("isbn")
+        if widerlegt and e.isbn_gescannt and not (isbn and isbn.bestaetigt):
+            werte["isbn"] = e.isbn_gescannt
         eigene = ausgaben.von_hand(e.kennung, werte)
         b.ausgaben[eigene["ausgabe"]] = eigene
         e.ausgabe = eigene["ausgabe"]

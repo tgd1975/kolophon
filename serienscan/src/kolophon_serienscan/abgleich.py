@@ -51,6 +51,9 @@ def kaesten(bestand: Bestand, wartendes: Sequence[Mapping]) -> list[Kasten]:
 def _korrigiert(b: Boxbuch, feld: str, wert) -> Boxbuch:
     """Was von hier aus korrigiert wird (Hefte ohne ISBN). Das Buch gilt dann als von Hand bestimmt."""
     buch, sicht = {"bestaetigt": True}, {}
+    if feld in ("titel", "autoren") and not b.buch.bestaetigt:
+        # Die gewählte Ausgabe war die eines anderen Buchs (contracts/README.md, „Korrektur“)
+        buch.update(isbn=None, ausgaben=frozenset())
     if feld == "titel":
         buch["titel"] = sicht["titel"] = wert
     elif feld == "autoren":
