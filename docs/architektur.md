@@ -25,6 +25,9 @@ flowchart TB
   serienscan --> contracts
   serienscan --> core
   serienscan -- "Kataloganschlüsse" --> pipeline
+  betrieb --> lokal
+  betrieb -. "ruft nur Programme auf" .-> server
+  betrieb -. "ruft nur Programme auf" .-> pipeline
   core --> contracts
 ```
 
@@ -37,6 +40,9 @@ flowchart TB
 | `synology` | natives DSM-Paket: API der Bibliothek, Abgleich in Intervallen | Go, SQLite |
 | `apps` | Erfassungs-App, Bibliotheks-App und gemeinsame Module | Kotlin, Jetpack Compose |
 | `serienscan` | Bücher mit der Webcam nacheinander scannen; spricht mit dem Server nur über den Vertrag | Python, OpenCV, RapidOCR, FastAPI als Seite auf 127.0.0.1 |
+| `betrieb` | Umgebung und Server am eigenen Rechner als Dienste, Wechsel des Programmstands | Python, systemd |
+
+`betrieb` importiert nur `lokal`. Server, Pipeline und Sicherung kennt es allein über ihre Befehle in der Programmkopie, und kein Baustein kennt `betrieb`.
 
 `serienscan` nimmt aus `pipeline` allein die Kataloganschlüsse, ohne Spark. Den Anschluss an die Zeitschriftendatenbank, für den Namen zur ISSN, hat es selbst. Die Zuordnung eines Scans zu einem Buch liegt in `core`.
 

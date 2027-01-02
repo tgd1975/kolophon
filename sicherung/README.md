@@ -110,6 +110,15 @@ uv run --project sicherung kolophon-sicherung wiederherstellen <datei> ...   # j
 uv run --project server kolophon-server schluessel-erzeugen <sammlung> --name "<Gerät>"
 ```
 
+- Mit [Dauerbetrieb](../betrieb/README.md) statt `uv run --project sicherung` und `uv run --project server` die Programme
+  seiner Kopie nehmen (`~/.local/share/kolophon/betrieb/aktuell/<baustein>/.venv/bin/…`): Sie passen zu dem Stand, der
+  danach läuft. Zum Schluss die von Hand gestartete Umgebung beenden (solange sie läuft, wartet der Dienst) und die Dienste
+  wieder starten:
+  ```sh
+  uv run --project lokal kolophon-lokal stop --umgebung echt
+  systemctl --user start kolophon-umgebung kolophon-server
+  uv run --project betrieb kolophon-betrieb status
+  ```
 - Vorher nicht `kolophon-server migrieren` aufrufen und keine Sammlung anlegen: Die Umgebung muss leer sein.
 - Der umbenannte Ordner läuft nur unter seinem alten Namen wieder, weil Unity Catalog volle Pfade speichert.
 - `data/pilot-fotos/` bleibt liegen; ist auch das verloren, aus deiner Kopie zurücklegen.
@@ -138,7 +147,8 @@ uv run --project sicherung kolophon-sicherung migrieren --ziel <ordner>
 ```
 
 Sichert zuerst jede Sammlung des Servers (geprüft) und migriert dann, ohne dass dazwischen etwas geschrieben werden
-kann.
+kann. Läuft der [Dauerbetrieb](../betrieb/README.md), nimm die Befehle, die `kolophon-betrieb` dazu ausgibt: Sie rufen
+die Programme des neuen Stands auf.
 
 ## Ohne dieses Werkzeug
 

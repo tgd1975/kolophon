@@ -20,7 +20,20 @@ uv run --project betrieb kolophon-betrieb status
 
 Beim ersten Mal dauert es einige Minuten. Läuft noch etwas von Hand, richtet `einrichten` trotzdem alles ein und sagt,
 was im Weg ist. Die Dienste warten dann und übernehmen, sobald es beendet ist. Beendet wird von ihnen nichts
-Fremdes. Ein zweiter Aufruf ändert nichts.
+Fremdes. Ein zweiter Aufruf ändert nichts. Bricht er ab, einfach wiederholen.
+
+Am Ende wartet `einrichten` bis zu 5 Minuten auf die Umgebung und sagt, ob eine Migration ansteht, samt den Befehlen.
+Dann läuft die Umgebung, der Server aber erst nach diesem Schritt:
+
+| Lage | Was zu tun ist |
+| --- | --- |
+| Datenbank leer, noch nie eingerichtet | `kolophon-server migrieren` |
+| Migration steht an, Daten sind da | `kolophon-sicherung migrieren --ziel <Ordner>`, sichert zuerst |
+| Tabellen fehlen Spalten | `kolophon-sicherung sichern`, dann `kolophon-pipeline anpassen --ausfuehren` |
+
+Alle diese Programme aus der Kopie nehmen (`~/.local/share/kolophon/betrieb/aktuell/<baustein>/.venv/bin/…`), nicht aus
+dem Arbeitsordner: Der kann auf einem anderen Stand sein. Die ausgegebenen Zeilen tun das schon. Konnte `einrichten`
+nicht prüfen, sagt es später `status`, und bei leerer oder alter Datenbank der Server.
 
 | Option von `einrichten` | Bedeutung |
 | --- | --- |
@@ -39,20 +52,26 @@ Vorgaben für `--name` oder `--ziel` verwendet, gibt sie auch bei den anderen Be
 
 | Befehl | Wirkung |
 | --- | --- |
-| `status` | je Dienst, ob er läuft und sonst warum nicht, der Stand des Programms und ob der Schlüssel für Mistral da ist. Rückgabewert 0, wenn alles läuft |
+| `status` | je Dienst, ob er läuft und sonst warum nicht, der Stand des Programms, ob der Schlüssel für Mistral da ist und ob Tabellen und Programm zusammenpassen. Rückgabewert 0, wenn alles läuft und nichts ansteht. Dauert bei laufender Umgebung etwas, weil es die Tabellen liest |
 | `aktualisieren` | holt `main` von `origin`, baut die Kopie und wechselt. Ohne diesen Befehl bleibt der Stand, wie er ist |
 | `zurueck` | wechselt auf den vorigen Stand (ein zweites Mal: wieder vor) |
 | `entfernen` | nimmt Dienste und Programmkopie weg. Daten und Zugangsdaten bleiben |
 
 Jeder Wechsel beendet beide Dienste und startet sie neu. Läuft gerade ein Lauf der Pipeline, darf er Bezahltes noch
-festhalten, der nächste Start holt den Rest nach.
+festhalten, der nächste Start holt den Rest nach. Bricht ein Wechsel ab, bringt ihn derselbe Befehl noch einmal zu
+Ende; dasselbe gilt für `entfernen`. Liegt in einer Programmkopie ein Ordner `data/`, etwa nach einem Aufruf daraus ohne
+`--wurzel`, wird er nie gelöscht, sondern gemeldet.
 
 ### Wenn eine Migration ansteht
 
-`aktualisieren` und `zurueck` fragen mit dem Programm des anderen Stands, ob die Datenbank und die Tabellen dazu
-passen. Steht eine Migration an, wechseln sie nicht, der alte Stand läuft weiter, und die Meldung nennt die Befehle:
-zuerst sichern mit [`kolophon-sicherung`](../sicherung/README.md#migration-der-datenbank) auf einen eigenen
-Datenträger, dann `aktualisieren` wiederholen. Nie aus dem Arbeitsordner migrieren, solange die Dienste laufen.
+`aktualisieren` und `zurueck` fragen mit den Programmen des anderen Stands (`kolophon-server migrationsstand`,
+`kolophon-pipeline anpassen --json`, beide nur lesend), ob die Datenbank und die Tabellen dazu passen. Steht eine
+Migration an, wechseln sie nicht, der alte Stand läuft weiter, und die Meldung nennt die Befehle: Server anhalten,
+sichern mit [`kolophon-sicherung`](../sicherung/README.md#migration-der-datenbank) auf einen eigenen Datenträger,
+ergänzen, `aktualisieren` wiederholen. Nie aus dem Arbeitsordner migrieren, solange die Dienste laufen.
+
+Zurück auf einen Stand, der eine Spalte oder Migration noch nicht kennt, geht nicht: Er könnte die Tabellen lesen, aber
+kein Lauf könnte mehr schreiben. Dann hilft nur eine Sicherung von vorher in eine leere Umgebung.
 
 Die Frage braucht die laufende Umgebung. Lässt sie sich nicht stellen, wird nicht gewechselt. Kommt die Umgebung mit
 dem installierten Stand gar nicht mehr hoch: `entfernen`, dann neu `einrichten`. Der Server startet auch dann nicht,
@@ -62,16 +81,23 @@ solange eine Migration der Datenbank aussteht, und `status` sagt es.
 
 - **Protokolle:** `journalctl --user -u kolophon-server -u kolophon-umgebung`. Die Ausgabe der Pipeline steht in
   `~/.cache/kolophon/logs/<umgebung>/pipeline.log`, die von Spark daneben in `spark.log`.
+- **Vor dem Weitergeben:** Meldungen von `status` und Protokolle durchsehen, bevor sie in ein Issue kommen. Sie nennen
+  Pfade mit dem Benutzernamen und können Namen von Sammlungen enthalten.
 - **Anhalten:** `systemctl --user stop kolophon-umgebung` beendet auch den Server;
   `systemctl --user start kolophon-umgebung kolophon-server` holt beide wieder, die nächste Anmeldung ebenso.
   Dauerhaft weg: `entfernen`.
 - **Nicht daneben von Hand:** Solange die Dienste laufen, kein `kolophon-lokal stop` und kein `kolophon-server start`
   für dieselbe Umgebung. Vor einer [Wiederherstellung](../sicherung/README.md#im-ernstfall-den-echten-bestand-wiederherstellen)
   die Dienste anhalten.
-- **Sammlungen und Geräteschlüssel** legst du wie bisher an ([`server/`](../server/README.md)):
-  `eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"`, dann `kolophon-server …`.
+- **Sammlungen und Geräteschlüssel** legst du wie bisher an ([`server/`](../server/README.md)), aber mit den Programmen
+  der Kopie, also etwa:
+  ```sh
+  eval "$(uv run --project lokal kolophon-lokal status --umgebung echt --env)"
+  ~/.local/share/kolophon/betrieb/aktuell/server/.venv/bin/kolophon-server sammlung-anlegen …
+  ```
 - **Mistral:** Der Schlüssel steht in `~/.config/kolophon/mistral.env` (`MISTRAL_API_KEY=…`, nur für dich lesbar). Er
-  wird beim Start des Servers gelesen; nach einer Änderung `systemctl --user restart kolophon-server`. Ohne die Datei
+  wird beim Start des Servers gelesen; nach einer Änderung `systemctl --user restart kolophon-server`. Gelesen wird nur
+  die Datei, nicht die Shell; beim Start werden ihre Rechte auf 0600 gesetzt. Ohne die Datei
   läuft der Server, neue Fotos bleiben ungelesen. Mit ihr holt jeder Start des Servers nach, was liegen blieb, das
   kostet wie bisher.
 - **Handy:** Der Server lauscht nur an `127.0.0.1`, das Handy erreicht ihn per USB (`adb reverse tcp:8000 tcp:8000`).
@@ -94,8 +120,18 @@ solange eine Migration der Datenbank aussteht, und `status` sagt es.
 - **Grenzen:** Ein Spark, das hängt, aber seinen Port offen hält, bleibt unbemerkt. Wer sich abmeldet, beendet die
   Dienste.
 
-Ein weiterer Dienst braucht einen Eintrag in `DIENSTE` und seinen Text in
-[`units.py`](src/kolophon_betrieb/units.py) und ein Programm hinter `kolophon-betrieb dienst`.
+### Ein weiterer Dienst
+
+1. [`units.py`](src/kolophon_betrieb/units.py): Name in `DIENSTE` (Reihenfolge des Starts) und Dienstdatei in `texte()`;
+   braucht er die Umgebung, mit `PartOf`, `Wants` und `After` wie der Server.
+2. [`cli.py`](src/kolophon_betrieb/cli.py): Name bei den Auswahlen von `dienst` und eigener Zweig in `_dienst`, dort
+   auch in der Prüfung auf bekannte Namen.
+3. Liegt sein Programm in einem anderen Baustein: Eintrag in `BAUSTEINE` in [`programm.py`](src/kolophon_betrieb/programm.py).
+4. `status` zeigt ihn als „läuft“, sobald systemd ihn führt. Wartet er auf etwas, sagt er es mit
+   `zustand.setze_grund`; soll mehr geprüft werden als „Prozess lebt“, ein Zweig in `status.py`.
+5. Tests in `tests/test_units.py` und `tests/test_dienste.py`.
+
+Dienstdateien, die ein älterer Stand nicht kennt, nimmt er beim Wechsel zurück selbst weg.
 
 ## Tests
 
