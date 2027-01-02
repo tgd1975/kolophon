@@ -8,11 +8,12 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import cv2
 import uvicorn
 
-from . import einstellungen, kamera
+from . import alles, einstellungen, kamera
 from .betrieb import Kamerabetrieb
 from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
@@ -41,6 +42,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--auswertung", action="store_true",
                    help="zeigen, wie lange das Erkennen gedauert hat und woran es lag, und aufhören")
     p.add_argument("--kein-browser", action="store_true", help="die Seite nicht selbst öffnen")
+    p.add_argument("--alles", action="store_true",
+                   help="lokale Umgebung und Server mitstarten, falls sie nicht laufen, und nur das "
+                        "selbst Gestartete beenden")
+    p.add_argument("--umgebung", choices=("test", "echt"), default="echt",
+                   help="mit --alles: welcher Datenbestand gestartet wird")
     return p
 
 
@@ -77,6 +83,11 @@ def schlussmeldung(rest: dict) -> list[str]:
     return zeilen
 
 
+def _eigener_rechner(adresse: str) -> bool:
+    teile = urlsplit(adresse)
+    return teile.scheme == "http" and teile.hostname in ("127.0.0.1", "localhost") and bool(teile.port)
+
+
 def _pruefe(server: Server, datei: Path) -> bool:
     """False: Dieser Schlüssel gilt nicht, dann startet nichts."""
     try:
@@ -106,41 +117,8 @@ def _sitzungen(server: list[Server], schlange: Warteschlange, nachschlagen: Nach
     return sitzungen
 
 
-def main(argumente: list[str] | None = None) -> int:
-    args = parser().parse_args(argumente)
-    if args.liste:
-        for nummer, name in kamera.kameras():
-            print(nummer, name)
-        return 0
-    if not einstellungen.daten_erlaubt(args.daten):
-        print("Fehler: Im Repository darf --daten nur unter data/ liegen.", file=sys.stderr)
-        return 1
-    if args.auswertung:
-        print(bericht(args.daten / "messung"))
-        return 0
-    try:
-        konfig = einstellungen.konfiguration()
-        dateien = einstellungen.schluesseldateien(args.schluesseldatei, os.environ)
-        sende = transport(konfig["server"]["zeitlimit_sekunden"])
-        server = [Server(args.server, einstellungen.schluessel(d, os.environ), sende) for d in dateien]
-    except (einstellungen.Fehlt, ValueError) as fehler:
-        print(f"Fehler: {fehler}", file=sys.stderr)
-        return 1
-
-    try:
-        halter = sperre(args.daten)  # bis zum Ende offen halten
-    except Belegt as fehler:
-        print(f"Fehler: {fehler}", file=sys.stderr)
-        return 1
-    stecker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    stecker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        stecker.bind(("127.0.0.1", args.port))
-    except OSError:
-        print(f"Fehler: Port {args.port} ist belegt. Läuft der Serien-Scan schon? Sonst --port.",
-              file=sys.stderr)
-        return 1
-
+def _scanne(args, konfig: dict, server: list[Server], dateien: list[Path], stecker: socket.socket) -> int:
+    """Vom ersten Gespräch mit dem Server bis zum Ende der Seite."""
     if not all(_pruefe(einer, datei) for einer, datei in zip(server, dateien)):
         return 1
     cv2.setNumThreads(konfig["lesen"]["faeden_opencv"])
@@ -176,8 +154,69 @@ def main(argumente: list[str] | None = None) -> int:
         sammlungen.sende()
         for satz in schlussmeldung(sammlungen.rest()):
             print(satz)
-        halter.close()
     return 0
+
+
+def main(argumente: list[str] | None = None) -> int:
+    args = parser().parse_args(argumente)
+    if args.liste:
+        for nummer, name in kamera.kameras():
+            print(nummer, name)
+        return 0
+    if not einstellungen.daten_erlaubt(args.daten):
+        print("Fehler: Im Repository darf --daten nur unter data/ liegen.", file=sys.stderr)
+        return 1
+    if args.auswertung:
+        print(bericht(args.daten / "messung"))
+        return 0
+    if args.alles and not _eigener_rechner(args.server):
+        print("Fehler: --alles startet den Server am eigenen Rechner: --server http://127.0.0.1:<port>.",
+              file=sys.stderr)
+        return 1
+    try:
+        konfig = einstellungen.konfiguration()
+        dateien = einstellungen.schluesseldateien(args.schluesseldatei, os.environ)
+        sende = transport(konfig["server"]["zeitlimit_sekunden"])
+        server = [Server(args.server, einstellungen.schluessel(d, os.environ), sende) for d in dateien]
+    except (einstellungen.Fehlt, ValueError) as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
+
+    try:
+        halter = sperre(args.daten)  # bis zum Ende offen halten
+    except Belegt as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
+    stecker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    stecker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        stecker.bind(("127.0.0.1", args.port))
+    except OSError:
+        print(f"Fehler: Port {args.port} ist belegt. Läuft der Serien-Scan schon? Sonst --port.",
+              file=sys.stderr)
+        return 1
+
+    dienste = None
+    if args.alles:
+        dienste = alles.Dienste(args.umgebung, urlsplit(args.server).port, args.daten / "server.log")
+        # Auch beim Schließen des Terminals aufräumen
+        signal.signal(signal.SIGTERM, _geordnet_beenden)
+        signal.signal(signal.SIGHUP, _geordnet_beenden)
+    try:
+        if dienste:
+            dienste.starte()
+        return _scanne(args, konfig, server, dateien, stecker)
+    except alles.StartFehler as fehler:
+        print(f"Fehler: {fehler}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        if dienste:
+            for nummer in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                signal.signal(nummer, signal.SIG_IGN)  # Das Aufräumen läuft zu Ende
+            dienste.beende()
+        halter.close()
 
 
 if __name__ == "__main__":
