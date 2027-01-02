@@ -1,0 +1,181 @@
+"""Mehrere Sammlungen mit je einem Geräteschlüssel: wählen, anzeigen, nie vermischen."""
+import pytest
+
+import nachgestellt
+from nachgestellt import ADRESSE, ANDERE, DRITTE, ISBN, ZUFALL, Server, exemplar, plane, regal, regalkasten
+from kolophon_serienscan import einstellungen
+from kolophon_serienscan.betrieb import Kamerabetrieb
+from kolophon_serienscan.cli import parser
+from kolophon_serienscan.sammlungen import Sammlungen
+from kolophon_serienscan.server import Server as Anschluss
+from kolophon_serienscan.sitzung import Sitzung, SitzungsFehler
+from kolophon_serienscan.warteschlange import Warteschlange
+from kolophon_serienscan.web import create_app
+
+
+def fern(kennung, name, schluessel):
+    """Eine leere Sammlung mit einem Regal. Der Server prüft, dass nur ihre eigenen Eingaben kommen."""
+    server = plane(Server(), regal(1, regalkasten("R1-A")))
+    server.sammlung, server.name, server.schluessel = kennung, name, schluessel
+    server.datenbestand = nachgestellt.kennung(500 + len(schluessel))
+    return server
+
+
+class Zwei:
+    def __init__(self, ordner, verbinden=True):
+        self.eins, self.zwei = fern("eins", "Bibliothek", "schluessel-eins"), fern("zwei", "Keller", "schluessel-zwei-x")
+        self.schlange = Warteschlange(ordner)
+        self.sitzungen = [
+            Sitzung(Anschluss("http://127.0.0.1:8000", f.schluessel, f.sende), self.schlange,
+                    hintergrund=lambda tun: tun())
+            for f in (self.eins, self.zwei)]
+        if verbinden:
+            for s in self.sitzungen:
+                s.verbinde()
+        self.sammlungen = Sammlungen(self.sitzungen, self.schlange)
+
+    def scanne(self, isbn):
+        self.sammlungen.aktiv.waehle("R1-A", None, "B1")
+        self.sammlungen.halte_fest()
+        self.sammlungen.lies(isbn)
+
+    def isbns(self, server):
+        return sorted(e["daten"]["isbn"] for e in server.ereignisse.values())
+
+
+@pytest.fixture
+def zwei(tmp_path):
+    return Zwei(tmp_path / "daten")
+
+
+def test_die_aktive_steht_da(zwei):
+    stand = zwei.sammlungen.ansicht()
+    assert stand["sammlung"]["name"] == "Bibliothek"
+    assert [(s["name"], s["aktiv"]) for s in stand["sammlungen"]] == [("Bibliothek", True), ("Keller", False)]
+    zwei.sammlungen.wechsle(1)
+    assert zwei.sammlungen.ansicht()["sammlung"]["name"] == "Keller"
+
+
+def test_was_fuer_eine_wartet_geht_nie_an_die_andere(zwei):
+    zwei.eins.weg = True
+    zwei.scanne(ISBN)
+    zwei.sammlungen.wechsle(1)
+    assert zwei.sammlungen.ansicht()["wartend"] == 0  # die Wartende ist nicht die der aktiven
+    assert zwei.sammlungen.ansicht()["fremd"] == 0  # und auch keine fremde
+    zwei.scanne(ANDERE)
+    zwei.sammlungen.sende()
+    assert (zwei.isbns(zwei.eins), zwei.isbns(zwei.zwei)) == ([], [ANDERE])
+    zwei.eins.weg = False
+    zwei.sammlungen.auffrischen()
+    assert (zwei.isbns(zwei.eins), zwei.isbns(zwei.zwei)) == ([ISBN], [ANDERE])
+
+
+def test_dieselbe_isbn_ist_in_jeder_sammlung_ein_eigenes_buch(zwei):
+    zwei.scanne(ISBN)
+    zwei.sammlungen.wechsle(1)
+    zwei.scanne(ISBN)
+    assert zwei.sammlungen.aktiv.ansicht()["meldungen"][-1]["kopf"] == "Neues Buch"
+
+
+def test_die_zuletzt_gewaehlte_steht_beim_naechsten_start_vorne(zwei, tmp_path):
+    zwei.sammlungen.wechsle(1)
+    assert Zwei(tmp_path / "daten").sammlungen.ansicht()["sammlung"]["name"] == "Keller"
+
+
+def test_ohne_server_steht_beim_start_die_erste_und_nichts_ist_fremd(tmp_path):
+    zwei = Zwei(tmp_path / "daten", verbinden=False)
+    stand = zwei.sammlungen.ansicht()
+    assert stand["sammlung"] is None and stand["fremd"] == 0
+    assert [s["name"] for s in stand["sammlungen"]] == [None, None]
+
+
+def test_die_schlussmeldung_zaehlt_ueber_alle(zwei):
+    zwei.eins.weg = zwei.zwei.weg = True
+    zwei.scanne(ISBN)
+    zwei.sammlungen.wechsle(1)
+    zwei.scanne(ANDERE)
+    assert zwei.sammlungen.rest() == {"wartend": 2, "zweifel": 0, "fremd": 0}
+
+
+def test_ohne_den_zweiten_schluessel_ist_sein_eintrag_fremd(zwei):
+    zwei.zwei.weg = True
+    zwei.sammlungen.wechsle(1)
+    zwei.scanne(ISBN)
+    nur_eine = Sammlungen(zwei.sitzungen[:1], zwei.schlange)
+    assert nur_eine.ansicht()["fremd"] == 1 and nur_eine.rest()["fremd"] == 1
+
+
+# Über die Seite
+
+
+@pytest.fixture
+def seite(zwei, konfig):
+    from fastapi.testclient import TestClient
+    from kunstkamera import Kunstkamera
+
+    betrieb = Kamerabetrieb(
+        konfig, lambda: Kunstkamera([nachgestellt.LEER]), zwei.schlange, zwei.sammlungen.lies,
+        ocr=lambda bild: [], hefte=zwei.sammlungen, fragen=zwei.sammlungen)
+    app = create_app(zwei.sammlungen, betrieb, konfig, port=8765, zufall=ZUFALL)
+    client = TestClient(app, base_url=ADRESSE)
+    client.get(f"/start?zufall={ZUFALL}")
+    client.headers["Origin"] = ADRESSE
+    yield client
+    betrieb.aus()
+
+
+def test_eine_alte_seite_startet_nicht_in_der_falschen_sammlung(zwei, seite):
+    seite.post("/api/sammlung", json={"nummer": 1})
+    wahl = {"kasten": "R1-A", "raum": None, "boden": "B1"}
+    antwort = seite.post("/api/start", json={**wahl, "sammlung": "eins"})
+    assert antwort.status_code == 409 and "andere Sammlung" in antwort.json()["meldung"]
+    assert seite.get("/api/stand").json()["phase"] == "wahl"
+    assert seite.post("/api/start", json={**wahl, "sammlung": "zwei"}).status_code == 200
+    stand = seite.get("/api/stand").json()
+    assert (stand["phase"], stand["sammlung"]["name"], stand["ort"]["boden"]) == ("scannen", "Keller", "B1")
+
+
+def test_ein_wechsel_beendet_das_scannen(zwei, seite):
+    seite.post("/api/start", json={"kasten": "R1-A", "raum": None, "boden": "B1"})
+    assert seite.post("/api/sammlung", json={"nummer": 1}).status_code == 200
+    stand = seite.get("/api/stand").json()
+    assert stand["phase"] == "wahl" and not stand["kamera"]["laeuft"]
+    assert seite.post("/api/sammlung", json={"nummer": 9}).status_code == 409
+
+
+def test_regal_anlegen_ueber_die_seite(zwei, seite):
+    entwurf = {"wohnung": "Wohnung 1", "zimmer": "Zimmer 2", "name": "Regal 2", "sammlung": "eins",
+               "kaesten": [{"kasten": None, "buchstabe": None, "spalte": 1, "ebene": 1, "aufsatz": False,
+                            "faecher": [None, None]}]}
+    assert seite.post("/api/regal", json=entwurf).status_code == 200
+    assert [r["name"] for r in seite.get("/api/stand").json()["regale"]] == ["Regal 1", "Regal 2"]
+    assert seite.post("/api/regal", json={**entwurf, "sammlung": "zwei"}).status_code == 409
+    umstellen = {**entwurf, "name": "Regal 3", "kaesten": [{**entwurf["kaesten"][0], "kasten": "R1-A"}]}
+    antwort = seite.post("/api/regal", json=umstellen)
+    assert antwort.status_code == 409 and antwort.json()["umstellen"] is True
+    assert seite.post("/api/regal", json={**umstellen, "umstellen": True}).status_code == 200
+
+
+# Schlüsseldateien
+
+
+def test_jede_schluesseldatei_im_ordner_zaehlt(tmp_path):
+    for name in ("serienscan.token", "serienscan-keller.token", "anderes.token", "mistral.env"):
+        (tmp_path / name).write_text("erfunden")
+    gefunden = einstellungen.schluesseldateien(None, {}, tmp_path)
+    assert [p.name for p in gefunden] == ["serienscan.token", "serienscan-keller.token"]
+
+
+def test_genannte_dateien_gehen_vor(tmp_path):
+    argumente = parser().parse_args(["--schluesseldatei", "a", "--schluesseldatei", "b"])
+    assert [p.name for p in einstellungen.schluesseldateien(argumente.schluesseldatei, {}, tmp_path)] == ["a", "b"]
+
+
+def test_der_schluessel_aus_der_umgebung_gilt_allein(tmp_path):
+    (tmp_path / "serienscan.token").write_text("erfunden")
+    umgebung = {einstellungen.SCHLUESSEL_VARIABLE: "aus-der-umgebung"}
+    assert len(einstellungen.schluesseldateien(None, umgebung, tmp_path)) == 1
+
+
+def test_ohne_datei_nennt_die_meldung_die_uebliche(tmp_path):
+    assert [p.name for p in einstellungen.schluesseldateien(None, {}, tmp_path)] == ["serienscan.token"]

@@ -672,6 +672,7 @@ class Sitzung:
             ergebnis["kasten"] = {"kasten": self._kasten[0], "raum": self._kasten[1]}
             ergebnis["zaehler"] = {
                 "gescannt": len(buecher) - len(ohne), "buecher": sum(not b.neu for b in buecher.values()),
+                "neu": sum(b.neu for b in buecher.values()),
                 "fach": sum(b.buch.gescannt is not None and b.buch.standort.get("boden") == self._fach
                             for b in buecher.values()) if self._fach else None,
                 "zweifel": len(zweifel), "wartend": rest["wartend"]}

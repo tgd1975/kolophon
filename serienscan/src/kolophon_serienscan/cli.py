@@ -17,6 +17,7 @@ from .betrieb import Kamerabetrieb
 from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
 from .leistung import Leistung
+from .sammlungen import Sammlungen
 from .server import Server, ServerFehler, transport
 from .sitzung import Sitzung
 from .warteschlange import Belegt, Warteschlange, sperre
@@ -28,8 +29,10 @@ def parser() -> argparse.ArgumentParser:
         prog="kolophon-serienscan", description="Bücher mit der Webcam nacheinander scannen")
     p.add_argument("--server", default="http://127.0.0.1:8000",
                    help="Adresse des Servers; http nur für den eigenen Rechner")
-    p.add_argument("--schluesseldatei", type=Path, default=einstellungen.SCHLUESSELDATEI,
-                   help=f"Geräteschlüssel, nur für dich lesbar (oder {einstellungen.SCHLUESSEL_VARIABLE})")
+    p.add_argument("--schluesseldatei", type=Path, action="append",
+                   help="Geräteschlüssel, nur für dich lesbar, je Sammlung eine Angabe; ohne: alle "
+                        f"{einstellungen.SCHLUESSELDATEI.stem}*.token in "
+                        f"{einstellungen.SCHLUESSELDATEI.parent} (oder {einstellungen.SCHLUESSEL_VARIABLE})")
     p.add_argument("--daten", type=Path, default=einstellungen.WURZEL / "data" / "serienscan",
                    help="Warteschlange und Gemerktes")
     p.add_argument("--port", type=int, default=8765, help="der Seite, immer nur auf 127.0.0.1")
@@ -41,13 +44,13 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def _nebenher(sitzung: Sitzung, pause: float, ende: threading.Event) -> None:
+def _nebenher(sammlungen: Sammlungen, pause: float, ende: threading.Event) -> None:
     """Liegengebliebenes senden, gleich nach jedem Scan und sonst in Abständen."""
     while not ende.is_set():
-        sitzung.neues.wait(pause)
-        sitzung.neues.clear()
+        sammlungen.neues.wait(pause)
+        sammlungen.neues.clear()
         try:
-            sitzung.auffrischen()
+            sammlungen.auffrischen()
         except Exception as fehler:  # der Faden darf nicht enden, nichts geht verloren
             print(f"Senden: {type(fehler).__name__}", flush=True)
 
@@ -74,6 +77,35 @@ def schlussmeldung(rest: dict) -> list[str]:
     return zeilen
 
 
+def _pruefe(server: Server, datei: Path) -> bool:
+    """False: Dieser Schlüssel gilt nicht, dann startet nichts."""
+    try:
+        server.info()
+    except ServerFehler as fehler:
+        if fehler.status == 401:
+            print(f"Fehler: Der Geräteschlüssel gilt nicht ({datei}).", file=sys.stderr)
+            return False
+    except Exception:
+        print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
+    return True
+
+
+def _sitzungen(server: list[Server], schlange: Warteschlange, nachschlagen: Nachschlagen) -> list[Sitzung]:
+    """Je Schlüssel eine Sitzung; zwei Schlüssel derselben Sammlung wären eine zu viel."""
+    sperre_, neues = threading.RLock(), threading.Event()
+    sitzungen, bekannt = [], set()
+    for einer in server:
+        sitzung = Sitzung(einer, schlange, nachschlagen=nachschlagen, reihenname=nachschlagen.reihe,
+                          sperre=sperre_, neues=neues)
+        sitzung.verbinde()
+        if sitzung.herkunft in bekannt:
+            print(f"Zwei Schlüssel für die Sammlung {sitzung.sammlung['name']}: Es gilt der erste.")
+            continue
+        bekannt |= {sitzung.herkunft} - {None}
+        sitzungen.append(sitzung)
+    return sitzungen
+
+
 def main(argumente: list[str] | None = None) -> int:
     args = parser().parse_args(argumente)
     if args.liste:
@@ -88,19 +120,12 @@ def main(argumente: list[str] | None = None) -> int:
         return 0
     try:
         konfig = einstellungen.konfiguration()
-        schluessel = einstellungen.schluessel(args.schluesseldatei, os.environ)
-        server = Server(args.server, schluessel, transport(konfig["server"]["zeitlimit_sekunden"]))
+        dateien = einstellungen.schluesseldateien(args.schluesseldatei, os.environ)
+        sende = transport(konfig["server"]["zeitlimit_sekunden"])
+        server = [Server(args.server, einstellungen.schluessel(d, os.environ), sende) for d in dateien]
     except (einstellungen.Fehlt, ValueError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
         return 1
-    try:
-        server.info()
-    except ServerFehler as fehler:
-        if fehler.status == 401:
-            print("Fehler: Der Geräteschlüssel gilt nicht.", file=sys.stderr)
-            return 1
-    except Exception:
-        print("Der Server ist nicht erreichbar. Die Seite startet trotzdem.", file=sys.stderr)
 
     try:
         halter = sperre(args.daten)  # bis zum Ende offen halten
@@ -116,25 +141,26 @@ def main(argumente: list[str] | None = None) -> int:
               file=sys.stderr)
         return 1
 
+    if not all(_pruefe(einer, datei) for einer, datei in zip(server, dateien)):
+        return 1
     cv2.setNumThreads(konfig["lesen"]["faeden_opencv"])
     schlange = Warteschlange(args.daten)
     nachschlagen = Nachschlagen(konfig["kataloge"], konfig["katalog"]["zeitlimit_sekunden"])
-    sitzung = Sitzung(server, schlange, nachschlagen=nachschlagen, reihenname=nachschlagen.reihe)
-    sitzung.verbinde()
+    sammlungen = Sammlungen(_sitzungen(server, schlange, nachschlagen), schlange)
     betrieb = Kamerabetrieb(
-        konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sitzung.lies,
-        hefte=sitzung, fragen=sitzung, miss=Messprotokoll(args.daten / "messung"),
+        konfig, lambda: kamera.oeffne(args.kamera, konfig["kamera"]), schlange, sammlungen.lies,
+        hefte=sammlungen, fragen=sammlungen, miss=Messprotokoll(args.daten / "messung"),
         leistung=Leistung(konfig["rechner"]["energieprofil"]))
     ende = threading.Event()
     threading.Thread(target=_nebenher, daemon=True,
-                     args=(sitzung, konfig["server"]["erneut_senden_sekunden"], ende)).start()
+                     args=(sammlungen, konfig["server"]["erneut_senden_sekunden"], ende)).start()
 
     zufall = secrets.token_urlsafe(32)
     url = f"http://127.0.0.1:{args.port}/start?zufall={zufall}"
     print(f"Serien-Scan: {url}\nBeenden mit Strg+C.", flush=True)
     if not args.kein_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
-    app = create_app(sitzung, betrieb, konfig, port=args.port, zufall=zufall)
+    app = create_app(sammlungen, betrieb, konfig, port=args.port, zufall=zufall)
     # uvicorn gibt SIGTERM nach seinem Ende weiter; ohne eigene Antwort entfiele das Aufräumen
     signal.signal(signal.SIGTERM, _geordnet_beenden)
     try:
@@ -147,8 +173,8 @@ def main(argumente: list[str] | None = None) -> int:
     finally:
         betrieb.aus()
         ende.set()
-        sitzung.sende()
-        for satz in schlussmeldung(sitzung.rest()):
+        sammlungen.sende()
+        for satz in schlussmeldung(sammlungen.rest()):
             print(satz)
         halter.close()
     return 0

@@ -12,6 +12,8 @@ let ton = null;
 let meldungBis = 0;
 let tasteBis = 0;
 let tasten = null; // die Auswahl zwischen ISBN, für die gerade die Zifferntasten gelten
+let mitPlan = false; // dann heißen die Böden Fächer
+let kennungGezeigt = null; // die Sammlung auf der Seite; sie geht mit jeder Wahl eines Fachs mit
 
 function neu(art, eigenschaften, ...kinder) {
   const element = document.createElement(art);
@@ -90,7 +92,7 @@ const fremdText = (n) => (n === 1
   : `${n} Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im Datenordner und werden nicht gesendet.`);
 
 const platz = (b) => [
-  b.boden ? `Boden ${b.boden}` : null,
+  b.boden ? (mitPlan ? fachName(b.boden) : `Boden ${b.boden}`) : null,
   b.reihe && b.reihe > 1 ? `Reihe ${b.reihe}` : null,
   b.position ? `Platz ${b.position}` : null,
 ].filter(Boolean).join(" · ");
@@ -261,6 +263,27 @@ function kastenName(k) {
   return k.raum ? `${k.kasten} (${k.raum})` : k.kasten;
 }
 
+function starte(kasten, raum, boden) {
+  tonAn(); // Der Klick erlaubt dem Browser die Töne
+  sende("/api/start", { kasten, raum, boden, sammlung: kennungGezeigt });
+}
+
+// Was die Zeichnung als gewählt hervorhebt
+const zuletztGewaehlt = (stand) => stand.gemerkter_kasten &&
+  { kasten: stand.gemerkter_kasten[0], boden: stand.gemerktes_fach };
+
+function sammlungsWahl(stand) {
+  $("sammlungen").hidden = stand.sammlungen.length < 2;
+  zeichne("sammlungen", stand.sammlungen, () => [neu("span", {}, "Sammlung wählen:"),
+    ...stand.sammlungen.map((s) => {
+      const k = neu("button", { type: "button", className: s.aktiv ? "haupt" : "" },
+        s.name || `Sammlung ${s.nummer + 1} (nicht verbunden)`);
+      k.setAttribute("aria-pressed", String(s.aktiv));
+      k.addEventListener("click", () => sende("/api/sammlung", { nummer: s.nummer }));
+      return k;
+    })]);
+}
+
 function wahl(stand) {
   tasten = null;
   const offen = stand.zweifel_offen;
@@ -268,6 +291,21 @@ function wahl(stand) {
     stand.wartend ? wartenText(stand.wartend) : null,
     offen ? `${offen} ${offen === 1 ? "Frage ist" : "Fragen sind"} offen` : null,
   ].filter(Boolean).join(" · ");
+  sammlungsWahl(stand);
+  if (editor && editor.sammlung !== kennungGezeigt) schliesseEditor();
+  $("wahl-titel").textContent = mitPlan ? "Welches Fach scannst du?"
+    : stand.plan_moeglich && !stand.kaesten.length ? "Noch kein Regal angelegt"
+      : "Welchen Kasten scannst du?";
+  $("regal-neu").hidden = !stand.plan_moeglich;
+  $("ohne-regal").hidden = !(mitPlan && stand.kaesten.length);
+  zeichne("plan", [stand.regale, stand.gemerkter_kasten, stand.gemerktes_fach], () =>
+    planAnsicht(stand.regale, (kasten, boden) => starte(kasten, null, boden),
+      (r) => oeffneEditor(zuletztGesehen, zuletztGesehen.regale.find((x) => x.regal === r.regal)),
+      zuletztGewaehlt(stand)));
+  const plaene = stand.abgelehnt.filter((a) => a.art.startsWith("regal_"));
+  $("wahl-abgelehnt").hidden = !plaene.length;
+  zeichne("wahl-abgelehnt", plaene, () => plaene.map((a) =>
+    neu("li", {}, `Vom Server abgelehnt: ${abgelehntText(a)}`)));
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
@@ -276,12 +314,29 @@ function wahl(stand) {
       k.hefte ? neu("span", {}, `, ${hefteText(k.hefte)}`) : null);
     const [kasten, raum] = stand.gemerkter_kasten || [];
     if (kasten === k.kasten && raum === k.raum) knopf.className = "haupt";
-    knopf.addEventListener("click", () => {
-      tonAn(); // Der Klick erlaubt dem Browser die Töne
-      sende("/api/start", { kasten: k.kasten, raum: k.raum });
-    });
+    knopf.addEventListener("click", () => starte(k.kasten, k.raum, null));
     return knopf;
   }));
+}
+
+const abgelehntText = (a) => {
+  const was = a.art.startsWith("regal_") ? `Regal „${a.name}“`
+    : a.isbn ? `ISBN ${a.isbn}` : a.art === "angabe_korrigiert" ? "Angabe" : "Ausgabe";
+  return `${was}: ${a.meldung}`;
+};
+
+// Der ganze Weg zum gewählten Fach, groß über dem Kamerabild
+function fachGross(stand) {
+  const o = stand.ort;
+  $("fach-gross").hidden = !o;
+  $("fach-name").textContent = !o ? "" : o.buchstabe
+    ? `${fachName(o.boden)} · Kasten ${o.buchstabe}` : `Kasten ${kastenName(stand.kasten)}`;
+  $("fach-weg").textContent = o && o.name ? `${o.name} · ${o.zimmer} · ${o.wohnung}` : "";
+  const regal = o && stand.regale.find((r) => r.regal === o.regal);
+  zeichne("regal-klein", [regal, o], () => regal ? [
+    neu("p", { className: "klein" }, "Anderes Fach? Antippen, ab dann gehören die Bücher dorthin."),
+    regalZeichnung(regal, { aktiv: o, tippe: (kasten, boden) => starte(kasten, null, boden) }),
+  ] : []);
 }
 
 // Der Bildstrom beginnt erst, wenn die Kamera offen ist, und endet mit ihr
@@ -309,7 +364,8 @@ function scannen(stand) {
   zeichne("treffer", m || null, () => {
     if (!m) return [];
     const text = neu("div", {},
-      m.exemplar ? neu("p", { className: "titel" }, m.titel || "Titel nicht gelesen") : null,
+      m.exemplar && (m.titel || !m.exemplar.startsWith("neu:"))
+        ? neu("p", { className: "titel" }, m.titel || "Titel nicht gelesen") : null,
       m.autor ? neu("p", {}, m.autor) : null,
       m.exemplar ? neu("p", {}, platz(m)) : null,
       m.katalog ? neu("p", {}, `Laut Katalog: ${m.katalog}`) : null,
@@ -317,9 +373,11 @@ function scannen(stand) {
     return [neu("div", { className: "treffer" }, m.exemplar && m.bild ? ruecken(m) : null, text)];
   });
 
+  fachGross(stand);
   const z = stand.zaehler;
   $("gescannt").textContent = z.gescannt;
-  $("buecher").textContent = z.buecher;
+  $("buecher").textContent = z.buecher + z.neu;
+  $("im-fach").textContent = z.fach === null ? "" : `, ${z.fach} in diesem Fach`;
   tasten = stand.auswahl;
   zeichne("auswahl", stand.auswahl, () => stand.auswahl ? [
     neu("div", { className: "wahl-isbn" }, ...isbnWahl(stand.auswahl, true)),
@@ -336,7 +394,8 @@ function scannen(stand) {
 
 function abschluss(stand) {
   const z = stand.zaehler;
-  $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher} gescannt` +
+  $("anderer").textContent = mitPlan ? "Anderes Fach" : "Anderer Kasten";
+  $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher + z.neu} gescannt` +
     (z.wartend ? `, ${wartenText(z.wartend)}` : "");
   $("zweifel-titel").textContent = `Offene Fragen (${stand.zweifel.length})`;
   tasten = stand.zweifel.find((x) => x.wahl) || null; // die oberste
@@ -354,7 +413,7 @@ function abschluss(stand) {
   zeichne("wartet", stand.wartet_am_server, () => stand.wartet_am_server.map(wartetZeile));
   $("abgelehnt-teil").hidden = !stand.abgelehnt.length;
   zeichne("abgelehnt", stand.abgelehnt, () => stand.abgelehnt.map((a) =>
-    neu("li", {}, `${a.isbn ? `ISBN ${a.isbn}` : a.art === "angabe_korrigiert" ? "Angabe" : "Ausgabe"}: ${a.meldung}`)));
+    neu("li", {}, abgelehntText(a))));
 }
 
 function toene(stand) {
@@ -363,11 +422,22 @@ function toene(stand) {
   neue.filter((m) => m.ton).forEach((m, i) => spiele(m.ton, i * 0.7));
 }
 
+let zuletztGesehen = null;
+
+function ortKurz(stand) {
+  if (!stand.kasten || stand.phase === "scannen") return ""; // beim Scannen steht er groß da
+  const o = stand.ort;
+  return o && o.buchstabe ? `${o.name} · Kasten ${o.buchstabe} · ${fachName(o.boden)}`
+    : `Kasten ${kastenName(stand.kasten)}`;
+}
+
 function zeige(stand) {
+  zuletztGesehen = stand;
+  mitPlan = stand.regale.length > 0;
+  kennungGezeigt = stand.sammlung ? stand.sammlung.kennung : null;
   toene(stand);
-  const sammlung = stand.sammlung ? `Sammlung ${stand.sammlung.name}` : "";
-  $("ort").textContent = [sammlung, stand.kasten ? `Kasten ${kastenName(stand.kasten)}` : ""]
-    .filter(Boolean).join(" · ");
+  $("sammlung").textContent = stand.sammlung ? `Sammlung ${stand.sammlung.name}` : "Sammlung unbekannt";
+  $("ort").textContent = ortKurz(stand);
   $("hinweis").textContent = stand.server_hinweis || "";
   $("hinweis").hidden = !stand.server_hinweis;
   $("fremd").textContent = stand.fremd ? fremdText(stand.fremd) : "";
@@ -378,6 +448,7 @@ function zeige(stand) {
     phase = stand.phase;
     for (const name of ["wahl", "scannen", "abschluss"]) $(name).hidden = name !== phase;
     gezeigt.clear();
+    if (editor) schliesseEditor();
     window.scrollTo(0, 0);
   }
   bildstrom(phase === "scannen" && stand.kamera.laeuft);
@@ -404,6 +475,11 @@ for (const [id, pfad] of [["fertig", "/api/fertig"], ["weiter", "/api/weiter"], 
   });
 }
 $("ton").addEventListener("click", tonAn);
+$("regal-neu").addEventListener("click", () => oeffneEditor(zuletztGesehen, null));
+$("editor").addEventListener("submit", (e) => {
+  e.preventDefault();
+  speichereRegal(false);
+});
 document.addEventListener("keydown", (e) => {
   if (!tasten || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
   if (e.target.closest?.("select, input, textarea") || Date.now() < tasteBis) return;
