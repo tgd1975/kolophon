@@ -17,7 +17,7 @@ GESICHERT = [
     "aenderungen", "aufnahmen", "auftraege", "ausgaben", "besondere", "buchruecken", "buchseiten",
     "ereignisse", "exemplare", "fotos", "isbn_listen", "katalogantworten", "kennzahlen",
     "ki_antworten", "korrekturen", "pakete", "rueckmeldungen", "sichtungen", "standorte",
-    "statusverlauf", "verarbeitet", "verkauf", "vorschlaege",
+    "statusverlauf", "verarbeitet", "verkauf", "vorschlaege", "werke",
 ]
 
 

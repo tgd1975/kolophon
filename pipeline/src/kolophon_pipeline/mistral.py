@@ -2,12 +2,23 @@
 import base64
 import http.client
 import json
+import logging
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 from .modell import Anfrage, Antwort, ModellLehntAb, ModellNichtErreichbar
 
+protokoll = logging.getLogger("kolophon_pipeline")
+
 _HOECHSTENS_BYTES = 2_000_000
+# Sekunden Pause nach „zu viele Anfragen“, jede doppelt so lang wie die davor, solange nichts durchkommt
+_PAUSE, _PAUSE_HOECHSTENS = 5, 40
+
+
+class _ZuVieleAnfragen(Exception):
+    pass
 
 
 class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
@@ -18,11 +29,19 @@ class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
 
 
 class Mistral:
-    def __init__(self, adresse: str, schluessel: str, zeitlimit: float):
+    """`geduld`: Lehnt das Modell so viele Sekunden lang jeden Aufruf ab, weil es zu viele sind, gilt es
+    als nicht erreichbar."""
+
+    def __init__(self, adresse: str, schluessel: str, zeitlimit: float, *, geduld: float = 0,
+                 uhr: Callable[[], float] = time.monotonic, schlaf: Callable[[float], None] = time.sleep):
         if not adresse.startswith("https://"):
             raise ValueError("Der Schlüssel geht nur über https")
         self.adresse, self._schluessel, self.zeitlimit = adresse, schluessel, zeitlimit
         self._oeffner = urllib.request.build_opener(_KeineWeiterleitung)
+        self._geduld, self._uhr, self._schlaf = geduld, uhr, schlaf
+        self._frei_ab = float("-inf")  # bis dahin fragt niemand
+        self._erfolg = float("-inf")  # da kam zuletzt eine Antwort, gleich auf welchen Aufruf
+        self._gemeldet = False
 
     def koerper(self, anfrage: Anfrage) -> dict:
         teile = []
@@ -48,6 +67,33 @@ class Mistral:
         }
 
     def frage(self, anfrage: Anfrage) -> Antwort:
+        """Nach „zu viele Anfragen“ (HTTP 429) warten alle Aufrufe gemeinsam und fragen dann noch einmal.
+
+        Aufgegeben wird erst, wenn die ganze Geduld lang keiner durchkommt: Bekommen andere Antwort,
+        ist das Modell erreichbar, und auch der Aufruf, der bisher Pech hatte, kommt noch dran.
+        """
+        pause = seit = absage = None  # die nächste Pause, die erste und die letzte Absage
+        while True:
+            while (rest := self._frei_ab - self._uhr()) > 0:
+                self._schlaf(rest)
+            try:
+                antwort = self._sende(anfrage)
+                self._erfolg = self._uhr()
+                return antwort
+            except _ZuVieleAnfragen:
+                jetzt = self._uhr()
+                if absage is None or self._erfolg > absage:
+                    pause, seit = _PAUSE, jetzt  # Seither kam etwas durch: Das Zählen beginnt neu
+                absage = jetzt
+                if jetzt + pause - seit > self._geduld:
+                    raise ModellNichtErreichbar("HTTP 429") from None
+                if not self._gemeldet:
+                    self._gemeldet = True
+                    protokoll.info("Zu viele Anfragen an das Modell (HTTP 429): Die Aufrufe warten kurz")
+                self._frei_ab = max(self._frei_ab, jetzt + pause)
+                pause = min(2 * pause, _PAUSE_HOECHSTENS)
+
+    def _sende(self, anfrage: Anfrage) -> Antwort:
         sendung = urllib.request.Request(
             self.adresse,
             data=json.dumps(self.koerper(anfrage)).encode(),
@@ -58,9 +104,11 @@ class Mistral:
             with self._oeffner.open(sendung, timeout=self.zeitlimit) as antwort:
                 roh = antwort.read(_HOECHSTENS_BYTES)
         except urllib.error.HTTPError as fehler:
+            if fehler.code == 429:
+                raise _ZuVieleAnfragen from None
             # Nur der Status: Körper und Köpfe gehören nicht ins Protokoll
             # 402: Ausgabenlimit erreicht oder Guthaben leer, das liegt nicht an der Eingabe
-            if 300 <= fehler.code < 400 or fehler.code in (401, 402, 403, 408, 429) or fehler.code >= 500:
+            if 300 <= fehler.code < 400 or fehler.code in (401, 402, 403, 408) or fehler.code >= 500:
                 raise ModellNichtErreichbar(f"HTTP {fehler.code}") from None
             raise ModellLehntAb(f"HTTP {fehler.code}") from None
         except TimeoutError:

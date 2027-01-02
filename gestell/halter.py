@@ -125,6 +125,7 @@ json.dump(
         fuss=FUSS,
         halb=halb,
         pb=PB,
+        raster=R,
         loch_y=LOCH_Y,
         loch_z=LOCH_Z,
         neigung=NEIGUNG,
