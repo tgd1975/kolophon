@@ -129,9 +129,13 @@ def nur_nummern(texte: Sequence[str]) -> str:
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
     """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
     from rapidocr_onnxruntime import RapidOCR
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
 
-    leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1,
-                     det_limit_type="max", det_limit_side_len=konfig["ocr_seite"])
+    leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1)
+    # Die Zeilen im kleineren Bild suchen, gelesen wird im großen. Die Einstellung `det_limit_side_len`
+    # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
+    suche = leser.text_det
+    suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
 
     def lies(grau: np.ndarray) -> list:
         ergebnis = leser(np.dstack([grau] * 3))[0] or ()

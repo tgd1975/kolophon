@@ -11,6 +11,7 @@ import numpy as np
 
 from .aufdruck import Textleser, rapidocr
 from .kamera import KeineKamera, Neuestes
+from .leistung import Leistung
 from .leser import Leser
 from .messung import Messung
 from .schaerfe import Schaerfe
@@ -23,11 +24,13 @@ _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
                  gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None,
-                 miss: Callable[[dict], None] | None = None):
+                 miss: Callable[[dict], None] | None = None, leistung: Leistung | None = None):
         """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
-        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `miss` zu jedem Buch die Zeitmessung."""
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `miss` zu jedem Buch die Zeitmessung.
+        `leistung` gilt, solange die Kamera läuft."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
         self._ocr, self._hefte, self._miss = ocr, hefte, miss
+        self._leistung = leistung or Leistung("")
         self._sperre = threading.RLock()
         self._strom: Neuestes | None = None
         self._faden: threading.Thread | None = None
@@ -64,6 +67,7 @@ class Kamerabetrieb:
                 self.fehler = str(fehler)
                 return
             self.fehler = None
+            self._leistung.an()
             self._halt = threading.Event()
             rahmen, kamera = self._konfig["fenster"]["rahmen"], self._konfig["kamera"]
             schaerfe = Schaerfe(
@@ -89,6 +93,7 @@ class Kamerabetrieb:
             if not self._strom:
                 return
             self._halt.set()
+            self._leistung.aus()
             self._faden.join(10)
             self._leser.ende()
             self._leser.text.ende()
