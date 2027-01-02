@@ -52,11 +52,7 @@ def lauf(k: Kontext) -> None:
                 return None
         return Frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text)
 
-    zuletzt = None
     for (_, _, e), ergebnis in k.ki.der_reihe_nach(deque(_faellig(k, b)), frage_zu):
-        if e.aufnahme != zuletzt:
-            k.ki.spuelen()
-            zuletzt = e.aufnahme
         if isinstance(ergebnis, Offen):
             protokoll.info("Exemplar %s nicht eingeordnet: %s", e.kennung, ergebnis.grund)
     k.ki.spuelen()

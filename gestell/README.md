@@ -6,7 +6,8 @@ Abstand immer 120 mm, und die Schärfe muss nur einmal eingestellt werden. Im Bi
 
 ![Fertiger Scan-Karton mit leuchtendem Fenster, vorne die Gegenstreifen und das Drehpoti](../docs/bilder/scan-karton/karton-gebaut.webp)
 
-Auf den Fotos sitzt das Drehpoti noch ohne die beiden Scheiben aus Schritt 5 direkt in der Pappe.
+Auf den Fotos sitzt das Drehpoti noch ohne die beiden Scheiben aus Schritt 5 direkt in der Pappe, und die Fensterkante
+[zu den LEDs](#fensterkante-nachschneiden) ist noch nicht schräg.
 
 Alles zusammen zum Ausdrucken: [scan-karton.pdf](scan-karton.pdf)
 
@@ -41,8 +42,11 @@ gedreht, wie sie gedruckt werden.
 Alles wird im offenen Karton gebaut, der verklebte Boden ist dabei unten. Umgedreht wird erst am Schluss. „Falz“ heißt die
 Kante am offenen Rand, an der die Laschen umklappen.
 
-1. Nach der Zeichnung innen anzeichnen und ausschneiden: am Boden das Fenster 160 × 80 mm an einer langen Wand. An beiden
-   langen Wänden je vier Löcher für M3 stechen.
+1. Nach der Zeichnung innen anzeichnen und ausschneiden: am Boden das Fenster 160 × 80 mm an einer langen Wand. Seine
+   lange Kante zur Vorderwand, wo die LEDs hinkommen, gleich [schräg nachschneiden](#fensterkante-nachschneiden): Auf der
+   Auflage bleibt das Fenster 160 × 80 mm, innen wird es zu den LEDs hin 10 mm weiter. Dafür den leeren Karton kurz
+   umdrehen, dort nur die Punkte 3 bis 5 machen und ihn wieder zurückdrehen. An beiden langen Wänden je vier Löcher für M3
+   stechen.
 2. Abstandshalter an der Kamerawand in der Mitte an den Falz halten, das Kabelloch durch seinen Ausschnitt anzeichnen und
    ausschneiden.
 3. Leuchtleiste am Tisch auf den Lichthalter schrauben: das Brett auf die schrägen Rippen legen, Reihe A an der
@@ -67,8 +71,8 @@ Kante am offenen Rand, an der die Laschen umklappen.
    Kabelloch hinaus, die Kamera ohne Halterung mit der Linse nach oben in den Köcher stellen, **die breite Seite (58 mm)
    entlang der Kamerawand**.
 8. Buch auflegen und das Bild ansehen. Wird es nicht scharf, den Karton auf die Seite legen und den Köcher verschieben
-   (± 5 mm). Die Linse soll 120 mm unter dem Buch sitzen. Passt es, unten
-   zuklappen. Die Helligkeit stellst du außen am Drehpoti ein.
+   (± 5 mm): Die Linse soll 120 mm unter dem Buch sitzen. Danach den Karton wieder hinstellen, das Buch auflegen und im
+   Programm „Neu scharfstellen“ antippen. Passt es, unten zuklappen. Die Helligkeit stellst du außen am Drehpoti ein.
 
 Von oben durchs Fenster sieht es dann so aus, im Bild unten die Kamera im Köcher, oben die Leuchtleiste an der
 Vorderwand. Das gefaltete Papier zwischen Kamera und Köcher ist ein Behelf und in der Anleitung nicht vorgesehen:
@@ -77,13 +81,44 @@ Vorderwand. Das gefaltete Papier zwischen Kamera und Köcher ist ein Behelf und 
 
 Fotos der eingebauten Teile stehen in [TEILE.md](TEILE.md), die der Leuchtleiste in [licht/LOETEN.md](licht/LOETEN.md#fertig).
 
+## Fensterkante nachschneiden
+
+Die lange Fensterkante zu den LEDs gehört schräg, sonst wirft sie einen Schatten aufs Buch (in der Zeichnung als
+Einzelheit). Bei einem fertigen Karton geht das in ein paar Minuten, er bleibt dabei zusammen. Du brauchst nur ein
+Stanleymesser mit frischer Klinge, rund 3 cm ausgefahren.
+
+1. Durchs Fenster ein Blatt Papier über die Kamera legen, es fängt Keil und Krümel auf.
+2. Von oben schneiden, also von der Auflage her durchs Fenster, und nur an der langen Kante zur Vorderwand, wo außen das
+   Drehpoti sitzt.
+3. Die Klinge genau an der oberen Kante ansetzen, die Spitze nach unten zu den LEDs, und flach halten: rund 35° zur
+   Auflage. Lieber flacher als steiler, über 45° wird es knapp. Die freie Hand hält den Karton außen, nie durchs Fenster
+   unter die Kante und nie vor die Klinge: Innen ragt die Spitze ungesehen heraus.
+4. In mehreren leichten Zügen über die ganzen 160 mm ziehen, bis ein Keil abfällt. Was an den Ecken noch hält, mit der
+   Spitze durchtrennen. Innen ist die Öffnung dort dann rund 10 mm weiter als oben.
+5. Bei einem üblichen Faltkarton liegen an den beiden Enden der Kante, je rund 3 cm, zwei Lagen übereinander, weil dort
+   die innere Klappe der Schmalseite darunter liegt. Im selben Winkel durch beide schneiden, innen sind es dort rund 20 mm.
+6. Das Papier samt Krümeln herausziehen, die LEDs einschalten, ein weißes Blatt auflegen und das Bild ansehen: Zu den
+   LEDs hin darf kein dunkler Streifen mehr sein.
+
+Dabei nicht verletzen:
+
+- **Die obere Kante:** Auf der Auflage bleibt das Fenster 160 × 80 mm, sonst fehlt dem Buch Auflage.
+- **Die anderen drei Kanten:** Sie bleiben gerade.
+- **Die Klebenaht in der Mitte des Bodens:** Sie liegt 40 mm hinter der Kante, der Schnitt bleibt weit davor.
+
+Hängt Klebeband über die Kante, mitschneiden, sonst wirft es selbst Schatten.
+
 ## Warum so
 
 - **Kein Anschlag:** Die ISBN steht an vielen verschiedenen Stellen, das Buch muss frei beweglich sein.
 - **Kamera an der langen Wand:** Die Klebenaht des Bodens bleibt ganz, und links und rechts vom Fenster bleibt genug Pappe.
 - **Licht unten an der Gegenwand:** Die LEDs sitzen tiefer als die Linse, leuchten also nicht hinein. Ihr Spiegelbild auf
   glänzenden Umschlägen liegt rund 30 mm außerhalb des Fensters. Gerechnet sind voll aufgedreht rund 60 bis 175 Lux im
-  Fenster, an der Kante zu den LEDs wirft die Pappe einen schmalen Schatten.
+  Fenster.
+- **Schräge Fensterkante zu den LEDs:** Gerade geschnitten, wirft die 7 mm starke Pappe dort einen 6 mm breiten Schatten
+  aufs Buch, oft auf Strichcode und ISBN. Ist die Öffnung innen 10 mm weiter, steht die Kante dem Licht nicht mehr im Weg,
+  und oben ändert sich nichts. Die anderen drei Kanten verdecken nichts: Die zur Kamera liegt dem Licht gegenüber, und
+  links und rechts sitzen die LEDs weiter innen als die Fensterkanten.
 
 ## Ändern
 
