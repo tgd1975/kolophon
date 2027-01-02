@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-34
+Nächste Kennung: TD-41
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -9,16 +9,23 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** nach [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen. Die normalen Fotos sind vollständig, auch für Englisch, Französisch und Russisch; andere Sprachen werden vorerst nicht getestet.
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
-- [ ] TD-31 - **Titel der drei Sprachböden prüfen:** die Prüfblätter der Sammlung `pilot-sprachen` ausfüllen, nach [pilot/README.md](pilot/README.md), „2. Prüfen“, dann `uv run --project pilot kolophon-pilot auswerten --sammlung pilot-sprachen` – erst damit gibt es ein Urteil für Französisch und Russisch.
+- [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
 - [ ] TD-29 - **Serien-Scan ausprobieren:** einen Kasten mit der Webcam scannen, nach [serienscan/README.md](serienscan/README.md) – Tempo, Schärfe und Töne zeigen sich nur am echten Gerät. Geht auch ohne Scan-Karton.
 
 ## Phase 1 (lokal)
 
+- [ ] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen** – [#69](https://github.com/tgd1975/kolophon/issues/69).
+- [ ] TD-36 - **Regalplan aus Fotos vorschlagen und berichtigen** – [#70](https://github.com/tgd1975/kolophon/issues/70).
+- [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
+- [ ] TD-38 - **Serien-Scan: Buch ohne ISBN über das Impressum erfassen** – [#72](https://github.com/tgd1975/kolophon/issues/72).
+- [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 
 ## Erledigt
 
 - [x] TD-33 - **Serien-Scan fragt bei mehreren ISBN:** eine ausdrücklich andere Ausgabe fällt weg, sonst eine kurze Auswahl mit einer Taste; offene Fragen stehen sichtbar auf der Seite – [#67](https://github.com/tgd1975/kolophon/issues/67). [2027-01-02]
+- [x] TD-34 - **Regalplan: Wohnung, Zimmer, Regal, Kasten und Fach:** der Vertrag kennt ganze Regale, der Server zeigt den Plan unter `GET /v1/shelves` sofort, Bücher bleiben unverändert – [#68](https://github.com/tgd1975/kolophon/issues/68). [2027-01-02]
+- [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]
 - [x] TD-32 - **Keine falsche ISBN nach einer Korrektur von Hand:** wer Titel oder Autor berichtigt, verwirft damit die unbestätigten Angaben der falsch gewählten Ausgabe – [#57](https://github.com/tgd1975/kolophon/issues/57). [2027-01-02]
 - [x] TD-30 - **Serien-Scan erkennt Hefte ohne ISBN:** ISSN und Reclam-Nummer bekommen einen eigenen Ton und eine Liste am Schluss – [#55](https://github.com/tgd1975/kolophon/issues/55). [2027-01-02]

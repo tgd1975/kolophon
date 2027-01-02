@@ -233,6 +233,15 @@ def test_ereignisse_und_sperre(welt, server):
     assert in_listen(server) == [E_FREI]  # nun gilt, was in verkauf steht
 
 
+def test_regalplan(welt, server):
+    regal = daten.regal_beschrieben(daten.kennung("regal"), sammlung=welt.sammlung, zeitpunkt=FRUEHER)
+    antwort = server.post("/v1/events", json={"ereignisse": [regal]})
+    assert antwort.json()["ergebnisse"][0]["ergebnis"] == "angenommen", antwort.text
+    assert hole(server, "/v1/shelves", "Regale") == {
+        "regale": [regal["daten"] | {"zeitpunkt": FRUEHER}],
+        "vergeben": [{"kasten": "R1-A", "boeden": ["B1", "OBEN"]}]}
+
+
 def test_fehler_der_tabellen_ohne_werte_im_protokoll(welt, server):
     """pyspark protokolliert sonst selbst, samt Abfrage und Werten."""
     welt.sql(f"DROP TABLE {welt.tabellen.name(welt.sammlung, 'kennzahlen')}")

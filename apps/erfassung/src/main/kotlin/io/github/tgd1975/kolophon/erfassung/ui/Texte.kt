@@ -136,6 +136,8 @@ fun spracheText(kuerzel: String): String =
 
 fun quelleText(quelle: String) = mapOf(
     "dnb" to "Deutsche Nationalbibliothek",
+    "bnf" to "Bibliothèque nationale de France",
+    "fantlab" to "FantLab",
     "openlibrary" to "Open Library",
     "lesung" to "aus dem Foto gelesen",
     "ki" to "KI",

@@ -57,6 +57,12 @@ def test_unbekanntes_ziel_ist_kein_ablehnungsgrund():
     assert not antwort(grund="unbekanntes_ziel")
 
 
+def test_ablehnung_eines_regalplans_ist_endgueltig():
+    assert antwort(grund="plan_widerspruechlich")
+    # Ein Kasten in zwei Regalen ist kein Grund: Das jüngere bekommt ihn
+    assert not antwort(grund="kasten_vergeben")
+
+
 def test_verkaufsweg_ist_ein_status():
     assert gemeinsam("Verkaufsweg")["enum"] == ["verkaufen", "antiquariat", "spenden"]
 
@@ -405,7 +411,8 @@ def test_vorlaeufige_und_endgueltige_ablehnung():
     spaeter = set(defs["EreignisGrundSpaeter"]["enum"])
     endgueltig = set(defs["EreignisGrundEndgueltig"]["enum"])
     assert spaeter == {"zeit_falsch", "geraet_falsch", "sammlung_falsch"}
-    assert endgueltig == {"schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig"}
+    assert endgueltig == {"schema", "inhalt_abweichend", "zweck_falsch", "vorgemerkt", "isbn_ungueltig",
+                          "plan_widerspruechlich"}
     for grund in spaeter | endgueltig:
         assert antwort(grund=grund)
 
