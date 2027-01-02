@@ -266,7 +266,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "opencv-python", specifier = ">=4.10,<5" },
     { name = "openvino", specifier = ">=2025.0,<2027" },
-    { name = "openvino-telemetry", specifier = ">=2026.5" },
+    { name = "openvino-telemetry", specifier = ">=2026.5.1" },
     { name = "rapidocr-onnxruntime", specifier = ">=1.4,<2" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
     { name = "zxing-cpp", specifier = ">=2.2,<4" },
