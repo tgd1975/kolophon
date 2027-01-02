@@ -50,9 +50,9 @@ Schreibt je Aufgabe eine Datei (`ruecken_lesen.jsonl`, `seite_lesen.jsonl`, `aus
 | Feld | Bedeutung |
 | --- | --- |
 | `bild` oder `text` | die Frage, so wie die KI sie bekam |
-| `richtig` | nur, was geprüft ist: beim Lesen Titel und Autor, bei der Wahl der Platz in der Liste, beim Finden die Rahmen. Der Autor fehlt, wenn ihn niemand bestätigt hat |
-| `lesung` | beim Lesen und Wählen die ganze Antwort der KI, die `richtig` traf, in der Form der Aufgabe (`contracts/ki/`). Ihre übrigen Felder, etwa Verlag und Sprache, hat niemand geprüft. Leer: So hat die KI nie geantwortet, und vielleicht ist es auf dem Bild gar nicht zu lesen. Zum Lernen dann nur mit Prüfung von Hand, sonst lernt ein Modell zu raten |
-| `falsch` | was die KI sonst antwortete, auch Unbrauchbares. Weicht nur der Untertitel ab, ist das unklar: Die Antwort steht dann nirgends |
+| `richtig` | nur, was geprüft ist: beim Lesen Titel und Autor, bei der Wahl der Platz in der Liste, beim Finden die Rahmen. Der Autor fehlt, wenn ihn niemand bestätigt oder die KI ihn nicht gelesen hat |
+| `lesung` | beim Lesen und Wählen die ganze Antwort der KI, wenn jedes Wort in Titel und Autor belegt ist, in der Form der Aufgabe (`contracts/ki/`). Ihre übrigen Felder, etwa Verlag und Sprache, hat niemand geprüft. Leer: So hat die KI nie geantwortet, und vielleicht ist es auf dem Bild gar nicht zu lesen. Zum Lernen dann nur mit Prüfung von Hand, sonst lernt ein Modell zu raten |
+| `falsch` | was die KI sonst antwortete, auch Unbrauchbares. Nicht hier steht, was unklar ist: dasselbe Werk, aber mit einem Wort in Titel oder Autor, das die Bestätigung nicht kennt |
 | `herkunft` | `mensch`, `scan`, `freigabe` oder `katalog`, das Sicherste zuerst: worauf `richtig` beruht. Beim Finden eine Liste, je Rahmen in `richtig` ein Eintrag; leer heißt, dass niemand das Buch darin bestätigt hat |
 | `teil` | `lernen` oder `pruefen` |
 

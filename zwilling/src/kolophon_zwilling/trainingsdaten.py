@@ -9,9 +9,11 @@ from pathlib import Path
 
 from kolophon_core import lebenslauf
 from kolophon_core.lebenslauf import Sammlung, antwort, ausschnitt, gewendete_eingabe
+from kolophon_core.suchfassungen import titelform
 from kolophon_core.trainingswahrheit import Wahrheit, im_pruefteil, platz, stimmt, wahrheit
 from kolophon_pipeline import bilder, ids, vorbereiten
 from kolophon_pipeline.ablage import OrdnerAblage
+from kolophon_pipeline.ki import auslesen
 
 from . import ordner
 from .zugang import ist_bild
@@ -64,8 +66,8 @@ def _antworten(s: Sammlung, aufgabe: str, eingabe: str) -> list[dict]:
 def _lesung(s: Sammlung, aufgabe: str, eingabe: str, w: Wahrheit) -> dict:
     """`richtig` sagt nur, was geprüft ist: Titel und, wenn er feststeht, Autor.
 
-    Nennt eine Lesung das Werk, gilt ihre Schreibweise: Sie hält sich an das, was dasteht. Sie steht
-    dann auch ganz da; ihre übrigen Felder hat niemand geprüft.
+    Ist jedes Wort einer Lesung belegt, gilt ihr Umfang: Sie hält sich an das, was dasteht. Sie steht dann
+    auch ganz da; ihre übrigen Felder hat niemand geprüft.
     """
     alle = _antworten(s, aufgabe, eingabe)
     urteil = [a["gueltig"] and stimmt(a["antwort"], w) for a in alle]
@@ -76,7 +78,8 @@ def _lesung(s: Sammlung, aufgabe: str, eingabe: str, w: Wahrheit) -> dict:
     autoren = list(w.autoren or ())
     werk = lesung or {"titel": w.titel, namen: autoren if namen == "autoren" else "; ".join(autoren) or None}
     return {
-        "richtig": {n: werk.get(n) for n in ("titel", namen) if n == "titel" or w.autoren is not None},
+        # Ohne Autor in der Lesung fehlt er auch hier: Leer hieße, dass keiner dasteht
+        "richtig": {n: werk[n] for n in ("titel", namen) if n == "titel" or w.autoren and werk.get(n)},
         "lesung": lesung,
         # None, also unklar, ist weder das eine noch das andere
         "falsch": [a for a, u in zip(alle, urteil) if u is False],
@@ -164,10 +167,12 @@ def _rahmen(s: Sammlung, wahrheiten: Mapping[str, Wahrheit], hole) -> Iterator[d
     """
     buch_zu = {f: k for k, e in s.exemplare.items() for f in e["buchruecken"]}
     for kennung, foto in sorted(s.fotos.items()):
-        gueltige = [a for a in _antworten(s, "buchruecken_finden", foto["sha256"]) if a["gueltig"]]
+        gueltige = [z for z in s.antworten.get(("buchruecken_finden", foto["sha256"]), ()) if z["gueltig"]]
         if not gueltige:
             continue
-        rahmen = gueltige[-1]["antwort"]["buchruecken"]
+        # Wie die Pipeline: am Bildrand gestutzt, sonst passt auch die Kennung des Funds nicht
+        juengste = max(gueltige, key=lambda z: (z["zeitpunkt"], z["ki_antwort"]))
+        rahmen = (auslesen("buchruecken_finden", juengste["rohantwort"]) or {"buchruecken": []})["buchruecken"]
         je = [wahrheiten.get(buch_zu.get(vorbereiten.fund_kennung(kennung, r["rahmen"]), "")) for r in rahmen]
         if any(je) and (bild := hole("buchruecken_finden", foto["sha256"], foto["datei"])):
             yield {"aufgabe": "buchruecken_finden", "eingabe": foto["sha256"], "bild": bild, "kasten": foto["kasten"],
@@ -177,7 +182,9 @@ def _rahmen(s: Sammlung, wahrheiten: Mapping[str, Wahrheit], hole) -> Iterator[d
 def beispiele(s: Sammlung, hole, anteil: float, zurueck: set[str], zeichen: Mapping[str, int]) -> Iterator[dict]:
     """`hole`: wie `_Bilder.hole`. `zurueck`: Böden, die nie in den Lernteil kommen. `zeichen`: wie bei `platz`."""
     wahrheiten = _wahrheiten(s)
-    nur_pruefen = {w.werk for k, w in wahrheiten.items() if _boeden(s, k) & zurueck}
+    # Auch ein Buch, zu dem nichts bestätigt ist: Sein Werk ist trotzdem zum Prüfen aufgehoben
+    nur_pruefen = {titelform(t) for k, e in s.exemplare.items() if _boeden(s, k) & zurueck
+                   for t in ((s.ausgaben.get(e["ausgabe"]) or {}).get("titel"), e["gelesen_titel"]) if t}
     for kennung, w in wahrheiten.items():
         teil = "pruefen" if w.werk in nur_pruefen or im_pruefteil(f"werk:{w.werk}", anteil) else "lernen"
         for b in (*_vom_ruecken(s, kennung, w, hole), *_von_den_seiten(s, kennung, w, hole),

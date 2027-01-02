@@ -3,12 +3,12 @@ Zwillingen“). Was nur die KI behauptet, gilt nie.
 """
 import hashlib
 import json
+import unicodedata
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
 from .bandvergleich import anderer_band
 from .suchfassungen import derselbe_titel, titelform
-from .vergleich import vergleichsform
 
 # Keine Kataloge: am Buch gelesen oder von Hand eingegeben
 _KEIN_KATALOG = ("lesung", "hand")
@@ -42,24 +42,52 @@ def _juengste(korrekturen: Iterable[Mapping], feld: str) -> Mapping | None:
     return zeile if zeile and zeile["wert"] is not None else None
 
 
-def _vergleich(lesung: Mapping, titel: str | None, autoren: Iterable[str] | None,
-               woertlich: bool = False) -> bool | None:
-    """Nennt die Lesung dieses Buch? None: dasselbe Werk, aber beim Untertitel unklar.
-
-    `autoren`: None, wenn sie nicht feststehen; dann entscheidet der Titel.
+def _worte(text: str | None) -> list[str]:
+    """Kleingeschrieben und ohne Satzzeichen, aber mit Artikel, Umlauten und Akzenten: Hier geht es darum,
+    ob etwas richtig gelesen ist, nicht ob es dasselbe meint.
     """
-    gelesen, namen = lesung.get("titel"), lesung.get("autoren")
-    autor = None if autoren is None else "; ".join(namen) if namen else lesung.get("autor")
-    if not derselbe_titel(gelesen, autor, titel, autoren or ()) or anderer_band(gelesen, {"titel": titel}):
+    form = unicodedata.normalize("NFKC", text or "").casefold()
+    return "".join(z if z.isalnum() or unicodedata.category(z).startswith("M") else " " for z in form).split()
+
+
+def _belegt(gelesen: str | None, text: str | None) -> bool:
+    """Steht alles Gelesene auch im Text? Getrennt oder zusammengeschrieben ist gleich."""
+    teil, ganz = _worte(gelesen), _worte(text)
+    return set(teil) <= set(ganz) or "".join(ganz).startswith("".join(teil))
+
+
+def _autor_belegt(namen: Iterable[str], autoren: Iterable[str]) -> bool:
+    """Jeder gelesene Name, auch mit abgekürztem Vornamen."""
+    bekannt = {w for a in autoren for w in _worte(a)}
+    return all(w in bekannt or len(w) == 1 and any(b.startswith(w) for b in bekannt)
+               for name in namen for w in _worte(name))
+
+
+def _namen(lesung: Mapping) -> list[str]:
+    return list(lesung.get("autoren") or filter(None, [lesung.get("autor")]))
+
+
+def _vergleich(lesung: Mapping, titel: str, autoren: tuple[str, ...] | None, woertlich: bool) -> bool | None:
+    """True: Jedes gelesene Wort in Titel und Autor ist belegt. False: ein anderes Buch oder ein verworfener
+    Titel. None: wohl dieses Werk, aber etwas daran ist anders oder zu viel.
+    """
+    gelesen, namen = lesung.get("titel"), _namen(lesung)
+    if (not derselbe_titel(gelesen, "; ".join(namen) if autoren else None, titel, autoren or ())
+            or anderer_band(gelesen, {"titel": titel})):
         return False
-    eine, andere = vergleichsform(gelesen, "de"), vergleichsform(titel, "de")
-    kurz, lang = sorted((eine.replace(" ", ""), andere.replace(" ", "")), key=len)
-    worte, mehr = sorted((set(eine.split()), set(andere.split())), key=len)
-    fehlt_nur = worte <= mehr or lang.startswith(kurz)
-    if woertlich:
-        return kurz == lang or (None if fehlt_nur else False)
+    gleich = "".join(_worte(gelesen)) == "".join(_worte(titel))
+    if woertlich and not gleich:
+        # Ein fehlender Untertitel kann auch einfach nicht dastehen, alles andere hat jemand berichtigt
+        return None if _belegt(gelesen, titel) else False
     # Ein fehlender Untertitel ist kein Fehler: Er steht oft nicht da
-    return fehlt_nur or None
+    return _belegt(gelesen, titel) and (autoren is None or _autor_belegt(namen, autoren)) or None
+
+
+def _bestaetigt_sich(lesung: Mapping, titel: str, autoren: tuple[str, ...]) -> bool:
+    """Lesung und Katalog nennen dasselbe, nur darf einer von beiden mehr Untertitel haben."""
+    urteil = _vergleich(lesung, titel, autoren, False)
+    return urteil or urteil is None and bool(autoren) and _autor_belegt(_namen(lesung), autoren) and _belegt(
+        titel, lesung["titel"])
 
 
 def wahrheit(exemplar: Mapping, ausgabe: Mapping | None, korrekturen: Iterable[Mapping],
@@ -71,8 +99,13 @@ def wahrheit(exemplar: Mapping, ausgabe: Mapping | None, korrekturen: Iterable[M
         return None
     korrekturen = list(korrekturen)
     titel, autoren = ausgabe["titel"], tuple(ausgabe["autoren"])
-    bestaetigt = _juengste(korrekturen, "ausgabe")
-    einzeln = bestaetigt is not None and bestaetigt["ereignis"] not in freigaben
+    # Eine Freigabe der eigenen, berichtigten Ausgabe wiederholt nur, was schon berichtigt war
+    eigene = json.dumps(ausgabe["ausgabe"]) if ausgabe["quelle"] == "hand" else None
+    bestaetigungen = [z for z in korrekturen if z["feld"] == "ausgabe" and z["wert"] != eigene]
+    bestaetigt = _juengste(bestaetigungen, "ausgabe")
+    # Wer einzeln bestätigt und dann den Boden freigibt, hat die Ausgabe angesehen
+    einzeln = bestaetigt is not None and any(
+        z["wert"] == bestaetigt["wert"] and z["ereignis"] not in freigaben for z in bestaetigungen)
     # Eine Bestätigung setzt alle Angaben, nur Jüngeres gilt darüber (contracts/README.md, „Jüngste gewinnt“)
     darueber = lambda z: z is not None and (bestaetigt is None or _alter(z) > _alter(bestaetigt))
     if darueber(_juengste(korrekturen, "titel")):
@@ -87,18 +120,18 @@ def wahrheit(exemplar: Mapping, ausgabe: Mapping | None, korrekturen: Iterable[M
     if isbn and isbn == ausgabe["isbn"] and vom_katalog:
         return Wahrheit(titel, autoren, "scan", ausgabe)
     # Ein Tipp für den ganzen Boden: Welche Ausgabe es ist, hat dabei vielleicht niemand angesehen
-    if bestaetigt:
+    if _juengste(korrekturen, "ausgabe"):
         return Wahrheit(titel, autoren, "freigabe", None)
     # Gesucht wurde mit der Lesung. Nennt ein Katalog aber denselben Titel samt Autor, gibt es dieses Werk,
     # und die Lesung ist nicht erfunden. Welche Ausgabe es ist, bleibt offen: Die wählte die KI
     if exemplar["erkennung"] == "sicher" and vom_katalog and any(
-            (x.get("autor") or x.get("autoren")) and _vergleich(x, titel, autoren) for x in lesungen):
+            _namen(x) and _bestaetigt_sich(x, titel, autoren) for x in lesungen):
         return Wahrheit(titel, autoren, "katalog", None)
     return None
 
 
 def stimmt(lesung: Mapping, w: Wahrheit) -> bool | None:
-    """Nennt die Lesung dieses Werk? None: nicht zu sagen, weil nur der Untertitel abweicht."""
+    """Ist richtig gelesen, was in Titel und Autor steht? None: nicht zu sagen."""
     return _vergleich(lesung, w.titel, w.autoren, w.woertlich)
 
 

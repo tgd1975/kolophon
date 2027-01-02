@@ -98,6 +98,10 @@ def titel(e: Eintrag) -> str:
     return _ARTEN[e.art]
 
 
+def _bestaetigte(daten: Mapping) -> str:
+    return ausgabe(daten["angaben"]) if daten["angaben"] else "so, wie die Angaben von Hand damals lauteten"
+
+
 def _eingabe(d: Mapping) -> list[str]:
     daten, was = d["daten"], d["was"]
     vorher = lambda feld: [f"vorher: {wert(feld, d['vorher'])}"] if "vorher" in d else []
@@ -105,13 +109,13 @@ def _eingabe(d: Mapping) -> list[str]:
         feld = daten["feld"]
         return [f"{FELDER.get(feld, feld)}: {wert(feld, daten['wert'])}", *vorher(feld)]
     if was == "ausgabe_bestaetigt":
-        return [ausgabe(daten["angaben"]), *vorher("ausgabe")]
+        return [_bestaetigte(daten), *vorher("ausgabe")]
     if was == "standort_geaendert":
         return [ort(daten.get("standort")), *vorher("standort")]
     if was == "status_geaendert":
         return [status(daten["status"]), *(["vorher: " + status(d["vorher"])] if "vorher" in d else [])]
     if was == "freigegeben":
-        return [ort(daten), *([ausgabe(daten["angaben"]), *vorher("ausgabe")] if daten["angaben"]
+        return [ort(daten), *([_bestaetigte(daten), *vorher("ausgabe")] if daten["ausgabe"]
                               else ["nur gesehen, keine Ausgabe bestätigt"])]
     if was == "isbn_gescannt":
         return [daten["isbn"], *([ort(daten["standort"])] if daten.get("standort") else [])]

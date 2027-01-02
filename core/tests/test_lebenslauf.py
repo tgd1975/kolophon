@@ -226,3 +226,90 @@ def test_was_zu_einem_anderen_buch_gehoert_zaehlt_dort():
     l = lebenslauf(s, "e1")
     assert {e.art for e in l.eintraege if e.frueher} == {"gesehen", "gefragt"}
     assert (l.kennzahlen["sichtungen"], l.kennzahlen["versuche"], l.kennzahlen["kosten_usd"]) == (0, 0, 0)
+
+
+def test_vorher_kommt_nie_aus_der_eigenen_ausgabe_denn_ihr_inhalt_aendert_sich():
+    eigene = AUSGABE | {"ausgabe": "h", "titel": "C", "quelle": "hand"}
+    eingaben = [eingabe("k1", "angabe_korrigiert", 5, {"feld": "titel", "wert": "B"}),
+                eingabe("k2", "freigegeben", 10, {"kasten": "K1", "boden": None, "exemplare": [
+                    {"exemplar": "e1", "ausgabe": "h"}]}),
+                eingabe("k3", "angabe_korrigiert", 15, {"feld": "titel", "wert": "C"})]
+    s = sammlung(
+        exemplare=[exemplar()], ausgaben=[eigene], ereignisse=eingaben, spuren=[spur(f"k{i}") for i in (1, 2, 3)],
+        korrekturen=[berichtigt("k1", "titel", "B", 5), berichtigt("k2", "ausgabe", "h", 10),
+                     berichtigt("k3", "titel", "C", 15)], rueckmeldungen=[fassung(1, 0, titel="A")])
+    eintraege = {e.beleg: e.daten for e in lebenslauf(s, "e1").eintraege if e.art == "eingabe"}
+    assert (eintraege["k1"]["vorher"], eintraege["k3"]["vorher"]) == ("A", "B")
+    assert eintraege["k2"]["daten"]["ausgabe"] == "h" and eintraege["k2"]["daten"]["angaben"] is None
+
+
+def test_eine_ausgabe_setzt_nur_was_sie_weiss():
+    def vorher(feld, alt, **ausgabe):
+        eingaben = [eingabe("k1", "angabe_korrigiert", 5, {"feld": feld, "wert": alt}),
+                    eingabe("k2", "ausgabe_bestaetigt", 10, {"ausgabe": "a1"}),
+                    eingabe("k3", "angabe_korrigiert", 15, {"feld": feld, "wert": "Y"})]
+        s = sammlung(exemplare=[exemplar()], ausgaben=[AUSGABE | ausgabe], ereignisse=eingaben,
+                     spuren=[spur(f"k{i}") for i in (1, 2, 3)],
+                     korrekturen=[berichtigt("k1", feld, alt, 5), berichtigt("k2", "ausgabe", "a1", 10)])
+        return next(e.daten["vorher"] for e in lebenslauf(s, "e1").eintraege if e.beleg == "k3")
+    assert vorher("verlag", "X", verlag=None) == "X"
+    assert vorher("zustand", "gut") == "gut"
+    assert vorher("verlag", "X") == "V"
+
+
+def test_eine_eingabe_zwischen_foto_und_erstem_lauf():
+    """Gefragt wurde erst danach: Die Fassung steht hinter allen Antworten dieses Laufs, nicht nach der ersten."""
+    s = sammlung(
+        exemplare=[exemplar()], fotos=[FOTO], buchruecken=[fund()],
+        ki_antworten=[antwort("aa", 20), antwort("aa", 21, 2)],
+        ereignisse=[eingabe("k1", "vorgemerkt", 10, {})], spuren=[spur("k1")],
+        rueckmeldungen=[fassung(1, 0, titel="Alt")])
+    assert [e.art for e in lebenslauf(s, "e1").eintraege] == ["gesehen", "eingabe", "gefragt", "gefragt", "fassung"]
+
+
+def test_ein_einzeln_aufgenommenes_buch_mit_seiten_strichcode_und_fragen():
+    aufnahme = {"aufnahme": "x9", "art": "buch", "exemplar": None, "abgeschlossen": um(3), **ORT}
+    seiten = [{"aufnahme": "x9", "bild": b, "seite": n, "sha256": b * 2, "barcode": c}
+              for b, n, c in (("s1", "vorderseite", None), ("s2", "rueckseite", "9783000000003"))]
+    fotos = [FOTO | {"bild": b, "datei": f"bilder/{b}.jpg"} for b in ("s1", "s2")]
+    s = sammlung(exemplare=[exemplar(buchruecken=[], aufnahme="x9")], aufnahmen=[aufnahme], buchseiten=seiten,
+                 fotos=fotos, ki_antworten=[antwort("s1s1", 5, aufgabe="seite_lesen")])
+    auf, gefragt = lebenslauf(s, "e1").eintraege
+    assert [(b.art, b.datei) for b in auf.bilder] == [("vorderseite", "bilder/s1.jpg"), ("rueckseite", "bilder/s2.jpg")]
+    assert auf.daten["barcodes"] == ["9783000000003"] and auf.daten["kasten"] == "K1"
+    assert gefragt.daten["aufgabe"] == "seite_lesen" and gefragt.bilder[0].datei == "bilder/s1.jpg"
+
+
+def test_der_rahmen_am_regalfoto_ist_der_des_funds():
+    l = lebenslauf(sammlung(exemplare=[exemplar()], fotos=[FOTO], buchruecken=[fund()]), "e1")
+    assert l.eintraege[0].bilder[0].rahmen == (0.1, 0.2, 0.3, 0.4)
+    assert l.eintraege[0].bilder[1].datei == "bilder/aa.jpg"
+
+
+def test_orte_und_status_stehen_einzeln_da_und_vorher_ist_der_letzte():
+    orte = [{"exemplar": "e1", **ORT, "kasten": k, "gueltig_von": um(v), "gueltig_bis": b and um(b)}
+            for k, v, b in (("K1", 0, 10), ("K2", 10, 20), ("K3", 20, None))]
+    status = [{"exemplar": "e1", "status": w, "zeitpunkt": um(m), "ereignis": None}
+              for w, m in (("offen", 1), ("verkaufen", 11), ("spenden", 21))]
+    eingaben = [eingabe("k1", "standort_geaendert", 20, {"standort": ORT | {"kasten": "K3"}}),
+                eingabe("k2", "status_geaendert", 21, {"status": "spenden"})]
+    l = lebenslauf(sammlung(exemplare=[exemplar()], standorte=orte, statusverlauf=status, ereignisse=eingaben,
+                            spuren=[spur("k1"), spur("k2")]), "e1")
+    assert [e.daten["kasten"] for e in l.eintraege if e.art == "standort"] == ["K1", "K2", "K3"]
+    assert [e.daten["bis"] for e in l.eintraege if e.art == "standort"] == [um(10), um(20), None]
+    assert [e.daten["status"] for e in l.eintraege if e.art == "status"] == ["offen", "verkaufen", "spenden"]
+    davor = {e.beleg: e.daten["vorher"] for e in l.eintraege if e.art == "eingabe"}
+    assert (davor["k1"]["kasten"], davor["k2"]) == ("K2", "verkaufen")
+    assert l.jetzt["standort"]["kasten"] == "K3" and l.kennzahlen["umzuege"] == 2
+
+
+def test_jede_antwort_zeigt_ihre_eigene_frage():
+    def frage(inhalt, **anders):
+        return {"aufgabe": "ruecken_lesen", "eingabe": "aa", "inhalt": inhalt, "text": inhalt, "bild_sha256": None,
+                "nachgetragen": False} | anders
+    zeilen = dict(
+        exemplare=[exemplar()], fotos=[FOTO], buchruecken=[fund()], ki_antworten=[antwort("aa", 5), antwort("aa", 6, 2)],
+        ki_eingaben=[frage("eins"), frage("zwei"), frage("drei", nachgetragen=True)],
+        ki_aufrufe=[{"ki_antwort": "ruecken_lesen-aa-2", "inhalt": "zwei", "prompt_sha256": "p", "gedanken": "hm"}])
+    texte = [e.daten["text"] for e in lebenslauf(sammlung(**zeilen), "e1").eintraege if e.art == "gefragt"]
+    assert texte == ["drei", "zwei"], "ohne mitgeschriebenen Aufruf gilt nur die nachgetragene Frage"

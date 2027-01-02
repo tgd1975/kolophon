@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 from conftest import BOESE
-from kolophon_core.lebenslauf import GEBRAUCHT, Eintrag, Sammlung, antwort, lebenslauf
+from kolophon_core.lebenslauf import GEBRAUCHT, Bild, Eintrag, Sammlung, antwort, lebenslauf
 from kolophon_zwilling import ansehen, cli, ordner, seite
 from kolophon_zwilling.ordner import MARKE
 
@@ -108,6 +108,10 @@ def test_seiten_sind_vollstaendig_privat_und_harmlos(erlebt, anschluss, tmp_path
     bilder = set(re.findall(r'<img[^>]* src="([^"]+)"', html))
     assert bilder and all((ziel / b).is_file() for b in bilder)
     assert "Datei fehlt" not in html
+    assert re.search(r'<span style="left:[\d.]+%;top:[\d.]+%;width:[\d.]+%;height:[\d.]+%"></span>', html)
+    l = lebenslauf(Sammlung(_zeilen(erlebt)), erlebt.buch)
+    for name, wert in (("Korrekturen", 1), ("Umzüge", 1), ("KI-Aufrufe", l.kennzahlen["versuche"])):
+        assert f"<dt>{name}</dt><dd>{wert}</dd>" in html
     prompts = set(re.findall(r'href="(prompt-[0-9a-f]{64}\.txt)"', html))
     assert prompts and all((ziel / p).read_text().strip() for p in prompts)
 
@@ -257,11 +261,33 @@ def test_freigabe_und_unbekannte_zeit_in_worten():
                "isbn": None, "quelle": "hand"}
     def zeige(art, daten):
         return seite._eintrag(Eintrag(zeit, art, "b", daten), lambda d: None)
-    frei = {"was": "freigegeben", "daten": {"kasten": "K07", "boden": None, "exemplare": [], "angaben": ausgabe}}
+    frei = {"was": "freigegeben", "daten": {"kasten": "K07", "boden": None, "exemplare": [], "ausgabe": "a", "angaben": ausgabe}}
     assert "<p>K07</p><p>Erfunden, B, von Hand</p><p>vorher: keine</p>" in zeige("eingabe", frei | {"vorher": None})
     frei["daten"]["angaben"] = None
+    assert "von Hand damals" in zeige("eingabe", frei)
+    frei["daten"]["ausgabe"] = None
     assert "nur gesehen" in zeige("eingabe", frei)
     fassung = {"geloescht": False, "geaendert": {}, "programm": None}
     assert "mit Belegen bis <time" in zeige("fassung", fassung | {"zeit_bekannt": False})
     assert "mit Belegen bis" not in zeige("fassung", fassung | {"zeit_bekannt": True})
     assert "zurückgehalten" in zeige("status", {"status": "zurueckgehalten"})
+
+
+def test_der_rahmen_sitzt_wo_der_fund_ist_und_frueheres_ist_gekennzeichnet():
+    bild = Bild("foto", "bilder/x.jpg", (0.1, 0.2, 0.3, 0.4))
+    daten = {"kasten": "K1", "boden": None}
+    html = seite._eintrag(Eintrag(datetime(2030, 3, 4, tzinfo=UTC), "gesehen", "b", daten, (bild,), True), lambda d: d)
+    assert 'style="left:10.00%;top:20.00%;width:30.00%;height:40.00%"' in html
+    assert "Gehört inzwischen zu einem anderen Buch" in html and "frueher" in html
+
+
+def test_eine_halb_wiederhergestellte_sammlung_wird_abgelehnt(erlebt, anschluss, tmp_path, capsys):
+    from kolophon_pipeline.ablage import UNVOLLSTAENDIG
+    marke = erlebt.ablage.ordner(erlebt.sammlung) / UNVOLLSTAENDIG
+    marke.touch()
+    try:
+        aufruf = ["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")]
+        assert cli.main(aufruf, anschluss=anschluss) == 2
+    finally:
+        marke.unlink()
+    assert "Wiederherstellung" in capsys.readouterr().err

@@ -244,6 +244,14 @@ def _kurz(ausgabe: Mapping | None) -> dict | None:
     return ausgabe and {n: ausgabe.get(n) for n in _AUSGABE}
 
 
+def _angaben(s: Sammlung, kennung: str | None) -> dict:
+    """Was eine bestätigte Ausgabe sagt. Nichts bei der eigenen eines berichtigten Buchs: Ihre Kennung bleibt,
+    ihr Inhalt ändert sich mit jeder Korrektur, und wie er damals lautete, steht nirgends.
+    """
+    ausgabe = s.ausgaben.get(kennung) or {}
+    return {} if ausgabe.get("quelle") == "hand" else ausgabe
+
+
 def _davor(s: Sammlung, exemplar: str, x: Mapping) -> dict:
     """Was vor einer Eingabe galt: `{"vorher": …}`, oder nichts, wenn es niemand mehr weiß."""
     daten, wann = json.loads(x["daten"]), x["zeitpunkt"]
@@ -257,15 +265,14 @@ def _davor(s: Sammlung, exemplar: str, x: Mapping) -> dict:
         return {}
     feld = daten.get("feld", "ausgabe")
     fruehere = [z for z in s.korrekturen.get(exemplar, ()) if z["zeitpunkt"] < wann]
-    # Eine bestätigte Ausgabe setzt alle Angaben, auch früher berichtigte
-    dazu = [z for z in fruehere if z["feld"] in (feld, "ausgabe")]
-    if dazu and feld != "ausgabe":
-        z = max(dazu, key=lambda z: (z["zeitpunkt"], z["ereignis"]))
-        wert = None if z["wert"] is None else json.loads(z["wert"])
-        if z["feld"] == feld:
-            return {"vorher": wert}
-        ausgabe = s.ausgaben.get(wert) or {}
-        return {"vorher": ausgabe[feld]} if feld in ausgabe else {}
+    if feld != "ausgabe":
+        for z in sorted(fruehere, key=lambda z: (z["zeitpunkt"], z["ereignis"]), reverse=True):
+            wert = None if z["wert"] is None else json.loads(z["wert"])
+            if z["feld"] == feld:
+                return {"vorher": wert}
+            # Eine bestätigte Ausgabe setzt, was sie weiß, auch früher Berichtigtes
+            if z["feld"] == "ausgabe" and (gesetzt := _angaben(s, wert).get(feld)) not in (None, "", []):
+                return {"vorher": gesetzt}
     # Die Zeit einer Rückmeldung ist die ihres jüngsten Belegs: Liegt sie davor, kannte sie die Eingabe nicht
     fassungen = [z for z in s.fassungen.get(exemplar, ()) if z["daten"] and z["zeitpunkt"] < wann]
     if not fassungen:
@@ -287,12 +294,11 @@ def _eingaben(s: Sammlung, exemplar: str) -> Iterator[Eintrag]:
         if x is None:
             continue
         daten = json.loads(x["daten"])
-        if x["art"] == "ausgabe_bestaetigt":
-            daten["angaben"] = _kurz(s.ausgaben.get(daten["ausgabe"]))
-        elif x["art"] == "freigegeben":
-            eigene = next((z.get("ausgabe") for z in daten["exemplare"] if z["exemplar"] == exemplar), None)
-            daten["angaben"] = _kurz(s.ausgaben.get(eigene))
-        davor = {} if x["art"] == "freigegeben" and not daten["angaben"] else _davor(s, exemplar, x)
+        if x["art"] == "freigegeben":
+            daten["ausgabe"] = next((z.get("ausgabe") for z in daten["exemplare"] if z["exemplar"] == exemplar), None)
+        if x["art"] in ("ausgabe_bestaetigt", "freigegeben"):
+            daten["angaben"] = _kurz(_angaben(s, daten["ausgabe"]) or None)
+        davor = {} if x["art"] == "freigegeben" and not daten["ausgabe"] else _davor(s, exemplar, x)
         gilt_fuer = {z["exemplar"] for z in s.korrigiert.get(kennung, ())}
         yield Eintrag(x["zeitpunkt"], "eingabe", kennung, {
             "was": x["art"], "geraet": x["geraet"], "empfangen": x["empfangen"], "daten": daten, **davor,
@@ -325,9 +331,13 @@ def _platz_ohne_lauf(zeitpunkt: datetime, antwortzeiten: list[datetime], marken:
     Ihr Zeitpunkt ist der des jüngsten Belegs, etwa des Fotos. Gefragt wurde danach, aber vor der
     nächsten Marke.
     """
-    ende = next((m for m in marken if m > zeitpunkt), None)
-    davor = [t for t in antwortzeiten if ende is None or t < ende] or [min(antwortzeiten, default=zeitpunkt)]
-    return max(zeitpunkt, *davor)
+    def bis(wann: datetime) -> list[datetime]:
+        ende = next((m for m in marken if m > wann), None)
+        return [t for t in antwortzeiten if ende is None or t < ende]
+
+    # Kam vor der ersten Frage schon die nächste Eingabe, zählt, was ab der ersten Frage zusammengehört
+    davor = bis(zeitpunkt) or (bis(min(antwortzeiten)) if antwortzeiten else [])
+    return max([zeitpunkt, *davor])
 
 
 def _fassungen(s: Sammlung, exemplar: str, antwortzeiten: list[datetime],

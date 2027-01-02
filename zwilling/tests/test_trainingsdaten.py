@@ -85,7 +85,7 @@ def test_nach_einem_neuen_versuch_steht_jeder_ruecken_einmal_da(erlebt):
     alt = next(z for z in zeilen["ki_antworten"] if z["aufgabe"] == "buchruecken_finden" and z["gueltig"])
     daten = json.loads(alt["rohantwort"])
     for r in daten["buchruecken"][1:]:
-        r["rahmen"]["x"] += 0.001
+        r["rahmen"]["x"] -= 0.001
     neu = alt | {"ki_antwort": "neu", "versuch": 9, "rohantwort": json.dumps(daten),
                  "zeitpunkt": alt["zeitpunkt"] + timedelta(days=1)}
     foto = next(f for f in zeilen["fotos"] if f["sha256"] == alt["eingabe"])
@@ -172,3 +172,10 @@ def test_ein_weggefallenes_buch_gibt_keine_beispiele(erlebt):
     zeilen["rueckmeldungen"] = [*zeilen["rueckmeldungen"], letzte | {
         "nummer": 10**6, "geloescht": True, "daten": None}]
     assert not any(b.get("exemplar") == erlebt.buch for b in _beispiele(zeilen, 0.5))
+
+
+def test_die_folge_der_zeilen_aus_der_datenbank_aendert_nichts(erlebt):
+    zeilen = {t: erlebt.zeilen(t) for t in GEBRAUCHT}
+    umgekehrt = {t: z[::-1] for t, z in zeilen.items()}
+    sortiert = lambda alle: sorted(map(ids.kanonisch, alle))
+    assert sortiert(_beispiele(umgekehrt, 0.5)) == sortiert(_beispiele(zeilen, 0.5))

@@ -157,7 +157,7 @@ def test_gekuerzt_wird_nach_der_grenze_der_angabe():
 
 
 @pytest.mark.parametrize("gelesen, urteil", [
-    ("Erfundener Führer: Wien", True), ("Erfundener Führer", True), ("Erfundener Führer: Wien, mit Stadtplan", True),
+    ("Erfundener Führer: Wien", True), ("Erfundener Führer", True), ("Erfundener Führer: Wien, mit Stadtplan", None),
     ("Erfundener Führer: Graz", None), ("Ein anderer Führer: Wien", False)])
 def test_ein_abweichender_untertitel_ist_unklar(gelesen, urteil):
     w = _bestaetigt(titel="Erfundener Führer: Wien")
@@ -191,3 +191,66 @@ def test_eine_freigabe_ist_eine_eigene_herkunft():
     assert wahrheit(exemplar(isbn_gescannt=AUSGABE["isbn"]), AUSGABE, frei, [], {"e0"}).herkunft == "scan"
     titel = wahrheit(exemplar(), AUSGABE | {"quelle": "hand"}, [*frei, korrektur("titel", '"x"', 1)], [], {"e0"})
     assert (titel.herkunft, titel.autoren) == ("mensch", None)
+
+
+@pytest.mark.parametrize("alt, neu", [
+    ("Die Mutter", "Die Mütter"), ("Der Leiter", "Die Leiter"), ("Schon", "Schön"), ("La cote", "La côté"),
+    ("Die Chronik, Band 1", "Die Chronik, Band 2"), ("Faust. Erster Teil", "Faust. Zweiter Teil")])
+def test_die_verworfene_lesung_ist_falsch_auch_bei_einem_einzigen_zeichen(alt, neu):
+    w = wahrheit(exemplar(), AUSGABE | {"ausgabe": "h", "quelle": "hand", "titel": neu}, [korrektur("titel", '"x"')], [])
+    assert stimmt({"titel": alt, "autor": None}, w) is False
+    assert stimmt({"titel": neu.upper(), "autor": None}, w) is True, "am Rücken steht oft alles groß"
+    # Ist nur die Ausgabe bestätigt, ist ein anderer Umlaut ein Lesefehler, kein anderes Buch
+    assert stimmt({"titel": alt, "autor": None}, _bestaetigt(titel=neu)) is not True
+
+
+@pytest.mark.parametrize("lesung, urteil", [
+    ({"titel": "Der erfundene Garten", "autor": "Erika Erfunden"}, True),
+    ({"titel": "Der erfundene Garten", "autor": "E. Erfunden"}, True),
+    ({"titel": "Der erfundene Garten", "autor": None}, True),
+    ({"titel": "Der erfundene Garten", "autor": "Hans Erfunden; Niemand Dazu"}, None),
+    ({"titel": "Der erfundene Garten (Band 7)", "autor": "Erfunden"}, None),
+    ({"titel": "Der erfundene Garten: Frei erfunden", "autor": "Erfunden"}, None),
+    ({"titel": "Der erfundene Garten", "autor": "Jemand"}, False),
+])
+def test_richtig_gelesen_heisst_jedes_wort_ist_belegt(lesung, urteil):
+    assert stimmt(lesung, _bestaetigt()) is urteil
+
+
+def test_eine_ausgabe_ohne_autor_macht_die_lesung_nicht_falsch():
+    w = _bestaetigt(autoren=[])
+    assert stimmt({"titel": "Der erfundene Garten", "autor": "Erfunden"}, w) is None
+    assert stimmt({"titel": "Der erfundene Garten", "autor": None}, w) is True
+
+
+def test_am_ruecken_darf_mehr_untertitel_stehen_als_im_katalog():
+    kurz = AUSGABE | {"titel": "Der erfundene Garten"}
+    lesung = {"titel": "Der erfundene Garten: Roman aus dem Süden", "autor": "Erfunden"}
+    w = wahrheit(exemplar(), kurz, [], [lesung])
+    assert (w.herkunft, stimmt(lesung, w)) == ("katalog", None)
+
+
+def test_ein_scan_ohne_katalog_bestaetigt_nur_die_nummer():
+    e = exemplar(isbn_gescannt=AUSGABE["isbn"])
+    for quelle in ("lesung", "hand"):
+        assert wahrheit(e, AUSGABE | {"quelle": quelle}, [], [LESUNG]) is None
+
+
+def test_eine_spaetere_freigabe_stuft_nichts_herab():
+    einzeln, frei = korrektur("ausgabe", '"a1"'), korrektur("ausgabe", '"a1"', 2)
+    w = wahrheit(exemplar(), AUSGABE, [einzeln, frei], [], {"e2"})
+    assert (w.herkunft, w.ausgabe) == ("mensch", AUSGABE)
+    hand = AUSGABE | {"ausgabe": "h", "quelle": "hand"}
+    k = [korrektur("titel", '"x"'), korrektur("ausgabe", '"h"', 2)]
+    w = wahrheit(exemplar(), hand, k, [], {"e2"})
+    assert (w.herkunft, w.woertlich, w.autoren) == ("mensch", True, None)
+    nur_verlag = [korrektur("verlag", '"x"'), korrektur("ausgabe", '"h"', 2)]
+    assert wahrheit(exemplar(), hand, nur_verlag, [], {"e2"}).herkunft == "freigabe"
+
+
+@pytest.mark.parametrize("feld, wert", [
+    ("autoren", ["Otto Zweiter"]), ("verlag", "Anderer"), ("auflage", "2. Auflage"), ("erscheinungsjahr", 2001)])
+def test_ohne_isbn_zaehlt_jede_angabe(feld, wert):
+    w = _bestaetigt(isbn=None)
+    assert platz(_liste(_zeile(isbn=None)), w, ZEICHEN) == (True, 0)
+    assert platz(_liste(_zeile(isbn=None, **{feld: wert})), w, ZEICHEN) == (False, None)
