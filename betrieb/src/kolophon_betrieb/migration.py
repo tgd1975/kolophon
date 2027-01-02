@@ -115,7 +115,7 @@ def _meldung(inst, ordner, stand, wechsel):
             kopf = "Eine Migration der Datenbank steht an, zuerst sichert und migriert kolophon-sicherung"
             schritt = f"{sicherung} migrieren {ziel}"
         else:
-            kopf = "Die Datenbank ist leer und noch nicht eingerichtet"
+            kopf = "Die Datenbank hat noch keine Aufnahmen und Ereignisse, migriert wird ohne Sicherung"
             schritt = f"{server} migrieren"
         # Sonst liefe der jetzige Stand gegen die migrierte Datenbank weiter
         halt = f"\n  systemctl --user stop {inst.unit('server')}" if wechsel else ""

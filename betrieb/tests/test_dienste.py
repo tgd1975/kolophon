@@ -160,8 +160,10 @@ def lage():
 
 def test_dauerbetrieb(lage):
     erster = git(lage.ursprung, "rev-parse", "HEAD")
-    lage.betrieb("einrichten", "--name", NAME, "--umgebung", "test", "--port", lage.port, "--fluechtig")
+    _, text = lage.betrieb("einrichten", "--name", NAME, "--umgebung", "test", "--port", lage.port, "--fluechtig")
     assert lage.stand()["aktuell"] == erster
+    # Am Ende sagt `einrichten` selbst, was bei der leeren Datenbank zu tun ist
+    assert "kolophon-server migrieren" in text and "kolophon-sicherung" not in text
 
     # Frische Datenbank: Der Server startet nicht, status sagt warum
     _warte("Umgebung läuft", lambda: any(UMGEBUNG in z and z.rstrip().endswith("läuft")
@@ -169,7 +171,9 @@ def test_dauerbetrieb(lage):
     _warte("status nennt die Migration", lambda: "migrieren" in lage.betrieb("status", pruefe=False)[1], 120)
     lage.server("migrieren")
     _warte("beide Dienste laufen", lage.laeuft)
+    beginn = time.monotonic()
     text = lage.betrieb("status")[1]
+    print(f"status dauert {time.monotonic() - beginn:.0f} s", flush=True)
     assert erster[:7] in text and "fehlt (MISTRAL_API_KEY" in text
 
     # Die Dienste behalten ihre Prozesse: Spark und Server liegen in ihren Gruppen
@@ -180,6 +184,7 @@ def test_dauerbetrieb(lage):
     # Die Pipeline läuft direkt aus ihrer Umgebung und protokolliert
     assert "nicht gelungen" not in lage.server("sammlung-anlegen", "probe", "--name", "Probe",
                                                 "--zweck", "aufloesen")
+    assert lage.laeuft()  # auch mit den Tabellen der Sammlung steht nichts an
     assert (lage.wurzel / "test" / "bilder" / "probe" / "stand.json").exists()
     assert (lage.e.logs / "pipeline.log").stat().st_size > 0
 
@@ -266,7 +271,9 @@ def test_dauerbetrieb(lage):
         "server/src/kolophon_server/speicher/migrationen/9999_probe.sql": "CREATE TABLE probe (x int);\n"})
     server_pid = _wert(SERVER, "MainPID")
     rc, text = lage.betrieb("aktualisieren", pruefe=False)
-    assert rc == 1 and "9999_probe.sql" in text and "kolophon-sicherung migrieren" in text
+    # Die Probesammlung hat keine Aufnahmen: Der Server selbst darf migrieren, vorher wird er angehalten
+    assert rc == 1 and "9999_probe.sql" in text and "kolophon-server migrieren" in text
+    assert f"systemctl --user stop {SERVER}" in text
     assert lage.stand()["aktuell"] == erster and _wert(SERVER, "MainPID") == server_pid
 
     # Entfernen nimmt Dienste und Programm weg, nie Daten
