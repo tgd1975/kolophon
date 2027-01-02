@@ -116,6 +116,11 @@ def _rang_seiten(gelesen: Mapping, ausgabe: Mapping) -> int:
 _MERKMALE = (_rang_verlag, _rang_auflage, _rang_seiten)
 
 
+def verlag_passt(verlag: str | None, ausgabe: Mapping) -> bool:
+    """Nennt die Ausgabe den gelesenen Verlag, ganz oder zum Teil, als Verlag oder Reihe?"""
+    return _rang_verlag({"verlag": verlag}, ausgabe) > 0
+
+
 def passende(gelesen: Mapping, ausgaben: Sequence[Mapping]) -> tuple[int, ...]:
     """Die Plätze der Ausgaben, die nach dem Gelesenen in Frage bleiben.
 

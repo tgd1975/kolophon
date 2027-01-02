@@ -1,7 +1,7 @@
 """Welche von mehreren Ausgaben zum Gelesenen passen (Issue 71). Alles ist erfunden oder allgemein bekannt."""
 import pytest
 
-from kolophon_core.ausgabenvergleich import auflagennummer, passende, verlag_suchworte
+from kolophon_core.ausgabenvergleich import auflagennummer, passende, verlag_passt, verlag_suchworte
 
 
 def _a(verlag=None, auflage=None, reihe=None, seiten=None):
@@ -95,3 +95,13 @@ def test_auflagennummer(text, nummer):
 ])
 def test_suchworte_fuer_den_katalog(verlag, worte):
     assert verlag_suchworte(verlag) == worte
+
+
+@pytest.mark.parametrize("gelesen, ausgabe, passt", [
+    ("Suhrkamp Verlag", _a("Suhrkamp"), True),
+    ("rororo", _a("Rowohlt", reihe="Rororo"), True),
+    ("folio", _a("Gallimard"), False),
+    (None, _a("Gallimard"), False),
+])
+def test_nennt_die_ausgabe_den_gelesenen_verlag(gelesen, ausgabe, passt):
+    assert verlag_passt(gelesen, ausgabe) is passt
