@@ -15,6 +15,7 @@ from kolophon_core.hefte import Kennzeichen
 from kolophon_serienscan import aufdruck, cli, einstellungen
 from kolophon_serienscan.aufdruck import Lesung, Textleser, befund_im_text, isbns_im_text, nur_nummern
 from kolophon_serienscan.auswertung import Messprotokoll, bericht
+from kolophon_serienscan.buchwechsel import Buchwechsel
 from kolophon_serienscan.gruende import GRUENDE, gruende
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.messung import Auflage, Blick, Messung, bildguete
@@ -322,7 +323,8 @@ def test_schaerfe_haengt_nicht_an_der_menge_des_texts(konfig, groesse):
 def leser_mit(konfig, schreibe, ocr, strichcodes):
     uhr = SimpleNamespace(jetzt=0.0)
     text = Textleser(ocr, 2, 2, 3, uhr=lambda: uhr.jetzt)
-    return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe))
+    return uhr, text, Leser(konfig["lesen"], strichcodes, text, Fest(), Messung(konfig, schreibe),
+                            wechsel=Buchwechsel(konfig))
 
 
 @pytest.mark.parametrize("zeile,ergebnis,nummer,art", [

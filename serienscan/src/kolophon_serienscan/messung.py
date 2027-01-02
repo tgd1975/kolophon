@@ -16,6 +16,9 @@ import numpy as np
 from kolophon_core.hefte import Kennzeichen
 
 from .aufdruck import Lesung
+from .buchwechsel import abstand, gleiche_farben
+from .buchwechsel import farben as farbanteile
+from .buchwechsel import form as ohne_helligkeit
 from .gruende import gruende
 
 
@@ -94,23 +97,6 @@ class Auflage:
         return statistics.median(g[n] for g in self.guete) if self.guete else None
 
 
-def _form(winzig: np.ndarray) -> np.ndarray:
-    """Ohne die Gesamthelligkeit: Die Kamera regelt nach jedem Buch nach."""
-    grau = winzig.mean(axis=2)
-    return grau / max(float(grau.mean()), 1.0)
-
-
-def _farben(winzig: np.ndarray) -> np.ndarray:
-    """Anteil je Farbe, egal wo im Bild: bleibt fast gleich, wenn dasselbe Buch verschoben wird."""
-    stufen = np.clip((winzig / max(float(winzig.mean()), 1.0) * 3).astype(int), 0, 7)
-    zahl = np.bincount((stufen @ (64, 8, 1)).ravel(), minlength=512)
-    return zahl / zahl.sum()
-
-
-def _abstand(a: np.ndarray, b: np.ndarray) -> float:
-    return float(abs(a - b).mean())
-
-
 class Messung:
     def __init__(self, konfig, schreibe: Callable[[dict], None]):
         """`konfig`: das ganze serienscan.toml; `schreibe` bekommt je Buch einen Eintrag."""
@@ -130,11 +116,11 @@ class Messung:
         self._zuletzt = jetzt
         self._still_seit = None if blick.bewegt else jetzt if self._still_seit is None else self._still_seit
         self._ordne_zu(lesungen)
-        form = _form(blick.winzig)
+        form = ohne_helligkeit(blick.winzig)
         if self._leer is None:
             self._lerne(form, blick.bewegt or blick.liegt)
             return
-        self._abstand = _abstand(form, self._leer)
+        self._abstand = abstand(form, self._leer)
         if self._da is None:
             self._warte(form, jetzt)
         elif self._abstand < self._k["frei"]:
@@ -220,10 +206,10 @@ class Messung:
         for n, frueher in enumerate(self._offen[:-1]):
             if (not frueher.ist_buch and frueher.form is not None and frueher.ab > self._leer_gesehen
                     and any(a.fertig for a in self._offen[n + 1:])
-                    and _abstand(frueher.form, da.form) < self._k["frei"]):
+                    and abstand(frueher.form, da.form) < self._k["frei"]):
                 self._leer, self._da = da.form, None
                 self._offen = [a for a in self._offen
-                               if a.ist_buch or a.form is None or _abstand(a.form, self._leer) >= self._k["frei"]]
+                               if a.ist_buch or a.form is None or abstand(a.form, self._leer) >= self._k["frei"]]
                 return
 
     # Ein Buch kommt, liegt, geht
@@ -255,17 +241,17 @@ class Messung:
         ruhig = self._still_seit is not None and jetzt - self._still_seit >= pause
         if da.form is None:
             if ruhig:
-                da.form, da.farben = form, _farben(blick.winzig)
+                da.form, da.farben = form, farbanteile(blick.winzig)
                 self._vergleiche(blick)
             return
-        if _abstand(form, da.form) <= self._k["belegt"]:
+        if abstand(form, da.form) <= self._k["belegt"]:
             self._seit_anders = None
             self._vergleiche(blick)
             return
         self._seit_anders = jetzt if self._seit_anders is None else self._seit_anders
         if not ruhig or jetzt - self._seit_anders < pause:
             return
-        farben = _farben(blick.winzig)
+        farben = farbanteile(blick.winzig)
         if self._gleiche_farben(farben, da.farben):  # nur verschoben
             da.form, da.farben, self._seit_anders = form, farben, None
             return
@@ -276,7 +262,7 @@ class Messung:
         self._vergleiche(blick)
 
     def _gleiche_farben(self, a: np.ndarray | None, b: np.ndarray | None) -> bool:
-        return a is not None and b is not None and float(np.minimum(a, b).sum()) >= self._k["gleiche_farben"]
+        return gleiche_farben(a, b, self._k["gleiche_farben"])
 
     def _vergleiche(self, blick: Blick) -> None:
         """Ist das, was daliegt, wirklich neu? Mit dem, was davor war; bei jedem Bild, denn eine Lesung
@@ -301,7 +287,7 @@ class Messung:
         if (davor and davor.form is not None and vorige.bis - vorige.ab <= self._k["hand_ruht_sekunden"]
                 and (davor.ist_buch or da.ist_buch) and self._gleiche_farben(davor.farben, da.farben)
                 and not (davor.isbn and da.isbn and davor.isbn != da.isbn)
-                and _abstand(davor.form, da.form) <= self._k["belegt"]):
+                and abstand(davor.form, da.form) <= self._k["belegt"]):
             return 2  # nur die Hand dazwischen
         return 0
 

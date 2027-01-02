@@ -79,6 +79,7 @@ button.zweifel-zahl:hover, button.zweifel-zahl:focus-visible { border-color: var
 .wahl-isbn { display: flex; flex-direction: column; gap: .6rem; margin: .75rem 0 .25rem; }
 button.isbn { display: flex; gap: 1rem; align-items: center; text-align: left; overflow-wrap: anywhere; }
 button.isbn span { display: block; min-width: 0; }
+button.isbn .gescannt { color: var(--gut); font-weight: 700; }
 button.isbn kbd { font: 700 2rem/1 system-ui, sans-serif; border: 2px solid var(--rand); border-radius: .4rem;
   padding: .35rem .7rem; }
 .heft { border: 2px solid var(--ohne); border-radius: .75rem; background: var(--flaeche);

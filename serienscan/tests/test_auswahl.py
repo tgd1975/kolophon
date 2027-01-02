@@ -14,6 +14,9 @@ from nachgestellt import (DRITTE, LEER, TEXT, TEXT_ANDERE, Aufbau, Fest, Strichc
                           daten, kasten, kennung, warte)
 from kolophon_serienscan import cli, einstellungen
 from kolophon_serienscan.aufdruck import Textleser
+from kolophon_serienscan.betrieb import weiterreichen
+from kolophon_serienscan.buchwechsel import Buchwechsel
+from kolophon_serienscan.strichcode import Fund
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.sitzung import SitzungsFehler
 
@@ -27,22 +30,30 @@ EINS = {"titel": "Der Garten der Zahlen", "autoren": ["Vera Muster"], "verlag": 
         "erscheinungsjahr": 1971, "sprache": "de"}
 
 
-def grau(hell):
-    return bilder.kamerabild(grund=hell)
+def buch(farbe, x=360, y=190):
+    """Ein Buch im Karton: eine Fläche dieser Farbe (BGR) mit Streifen. `x`, `y`: wo es liegt."""
+    teil = np.zeros((700, 1200, 3), np.uint8)
+    teil[:] = farbe
+    teil[::50] = tuple(c // 2 for c in farbe)
+    return bilder.kamerabild((teil, x, y))
 
 
-def nach_bild(**je):
-    """Texterkennung, deren Antwort von der Helligkeit des Bilds abhängt: `g90=["…"]`."""
-    return lambda bild: Texterkennung(je.get(f"g{round(float(bild.mean()), -1):.0f}", []))(bild)
+ROTES, GRUENES, BLAUES = buch((40, 40, 200)), buch((40, 180, 40)), buch((200, 80, 30))
+GERUECKT = buch((40, 40, 200), 460, 230)  # das rote, zurechtgerückt
+
+
+def zeile(text):
+    return ([[10, 10], [200, 10], [200, 40], [10, 40]], text)
 
 
 class Lauf:
-    def __init__(self, konfig, ocr=None, strichcode=None):
+    def __init__(self, konfig, ocr=None, strichcode=None, sitzung=None):
         lesen = konfig["lesen"]
         self.text = Textleser(ocr or Texterkennung(), lesen["gleiche_lesungen"], lesen["leere_lesungen"],
                               lesen["versuche_je_bild"])
-        self.leser = Leser(lesen, strichcode or Strichcodes(), self.text, Fest())
-        self.n, self.gezaehlt, self.gefragt, self.geklaert = 0, [], [], []
+        self.leser = Leser(lesen, strichcode or Strichcodes(), self.text, Fest(), wechsel=Buchwechsel(konfig))
+        self.sitzung = sitzung
+        self.n, self.gezaehlt, self.gefragt = 0, [], []
 
     def __call__(self, folge):
         """Bilder im Abstand von 0,1 s."""
@@ -51,11 +62,54 @@ class Lauf:
                 self.gezaehlt.append(isbn)
             if self.leser.auswahl:
                 self.gefragt.append(self.leser.auswahl)
-            if self.leser.geklaert:
-                self.geklaert.append(self.leser.geklaert)
+            if self.sitzung:
+                weiterreichen(self.leser, isbn, self.sitzung.lies, self.sitzung, self.sitzung)
             self.n += 1
             self.text.abarbeiten()  # statt des eigenen Fadens
         return self
+
+
+class Tisch:
+    """Was vor der Kamera liegt: ein Bild, die gedruckten Zeilen und die Strichcodes darauf."""
+
+    def __init__(self, konfig, sitzung):
+        self.zeilen, self.codes = (), KEINE
+        self.lauf = Lauf(konfig, lambda bild: [zeile(z) for z in self.zeilen], self, sitzung)
+
+    def lies(self, grau, gruendlich=True):  # als Strichcodeleser
+        return Fund(self.codes, None)
+
+    def __call__(self, bild, *zeilen, codes=KEINE, n=30):
+        self.zeilen, self.codes = zeilen, codes
+        self.lauf([bild] * n)
+
+    def waehle(self, isbn):
+        """Auf der Seite, zur ersten offenen Frage."""
+        sitzung = self.lauf.sitzung
+        (z,) = fragen(sitzung)
+        self.lauf.leser.beantwortet(sitzung.waehle_isbn(z["kennung"], isbn))
+
+
+def fragen(sitzung):
+    return [z for z in sitzung.ansicht()["zweifel"] if z["grund"] == "auswahl"]
+
+
+def offen(welt):
+    """Je offener Frage: die Nummern, und ob daneben „schon gescannt“ steht."""
+    return [[(w["isbn"], w["gescannt"]) for w in z["wahl"]] for z in fragen(welt.sitzung)]
+
+
+def gesendet(welt):
+    return [d["isbn"] for _, d in daten(welt.sende())]
+
+
+NEU_AB = [(ISBN, False), (ANDERE, False)]
+A_GESCANNT = [(ISBN, True), (ANDERE, False)]
+
+
+@pytest.fixture
+def tisch(konfig, welt):
+    return Tisch(konfig, welt.sitzung)
 
 
 # Vor der Kamera
@@ -84,34 +138,147 @@ def test_drei_gedruckte(konfig):
     assert lauf.leser.hinweis.startswith("Mehrere ISBN")
 
 
-def test_angestossen_fragt_es_nicht_noch_einmal(konfig):
-    ocr = nach_bild(g90=[TEXT, TEXT_ANDERE], g100=[TEXT, TEXT_ANDERE])
-    assert Lauf(konfig, ocr)([grau(90)] * 30 + [grau(100)] * 60).gefragt == [AB]
+def test_zurechtgerueckt_gibt_keine_zweite_frage(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GERUECKT, TEXT, TEXT_ANDERE)
+    tisch(ROTES)  # und die Texterkennung sieht am liegenden Buch gar nichts
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    assert (offen(welt), tisch.lauf.gefragt) == ([NEU_AB], [AB])
 
 
-def test_weggenommen_und_wieder_hingelegt_wird_wieder_gefragt(konfig):
-    """Ob die Frage schon da steht, entscheidet die Sitzung."""
-    lauf = Lauf(konfig, nach_bild(g90=[TEXT, TEXT_ANDERE]))
-    lauf([grau(90)] * 30 + [grau(150)] * 60 + [grau(90)] * 30)
-    assert lauf.gefragt == [AB, AB]
+def test_weggenommen_und_wieder_hingelegt_wird_wieder_gefragt(tisch):
+    """Ob es dasselbe Buch ist, weiß niemand: eine Frage zu viel."""
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(LEER, n=60)
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    assert tisch.lauf.gefragt == [AB, AB]
 
 
-def test_das_naechste_buch_zaehlt_die_frage_bleibt(konfig):
-    ocr = nach_bild(g90=[TEXT, TEXT_ANDERE], g150=[TEXT_DRITTE])
-    lauf = Lauf(konfig, ocr)([grau(90)] * 30 + [grau(150)] * 40)
-    assert (lauf.gefragt, lauf.gezaehlt, lauf.geklaert) == ([AB], [DRITTE], [])
+# Eine Frage verschwindet nur durch Wahl oder „Verwerfen“
 
 
-def test_die_andere_zugehalten_beantwortet_die_frage(konfig):
-    ocr = nach_bild(g90=[TEXT, TEXT_ANDERE], g150=[TEXT])
-    lauf = Lauf(konfig, ocr)([grau(90)] * 30 + [grau(150)] * 40)
-    assert (lauf.gefragt, lauf.gezaehlt, lauf.geklaert) == ([AB], [ISBN], [AB])
+@pytest.mark.parametrize("je", [{"zeilen": (TEXT,)}, {"codes": A}], ids=["gedruckt", "strichcode"])
+def test_das_naechste_buch_mit_nur_einer_davon_zaehlt_und_die_frage_bleibt(tisch, welt, je):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GRUENES, *je.get("zeilen", ()), codes=je.get("codes", KEINE))
+    assert (gesendet(welt), offen(welt)) == ([ISBN], [A_GESCANNT])
 
 
-def test_danach_zaehlt_die_zweite_nummer_desselben_buchs_nicht_mehr(konfig):
-    ocr = nach_bild(g90=[TEXT, TEXT_ANDERE], g150=[TEXT], g120=[TEXT_ANDERE])
-    lauf = Lauf(konfig, ocr)([grau(90)] * 30 + [grau(150)] * 40 + [grau(120)] * 40)
-    assert (lauf.gezaehlt, lauf.geklaert) == ([ISBN], [AB])
+def test_ein_einzelner_strichcode_am_selben_buch_zaehlt_und_die_frage_bleibt(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(ROTES, codes=A)
+    assert (gesendet(welt), offen(welt)) == ([ISBN], [A_GESCANNT])
+
+
+def test_ist_ein_strichcode_laenger_weg_zaehlt_der_andere_und_die_frage_bleibt(tisch, welt):
+    tisch(ROTES, codes=AB, n=5)
+    tisch(ROTES, codes=A, n=20)
+    assert (gesendet(welt), offen(welt)) == ([ISBN], [A_GESCANNT])
+
+
+# Direkter Buchwechsel, ohne leeren Karton
+
+
+@pytest.mark.parametrize("zweites", [GRUENES, ROTES], ids=["anderes", "gleich_aussehend"])
+@pytest.mark.parametrize("je", [{"zeilen": (TEXT,)}, {"codes": A}], ids=["gedruckt", "strichcode"])
+def test_nach_einem_gezaehlten_wird_beim_naechsten_mit_beiden_gefragt(tisch, welt, je, zweites):
+    """Auch am selben Buch, umgedreht oder weitergeblättert."""
+    tisch(ROTES, *je.get("zeilen", ()), codes=je.get("codes", KEINE))
+    tisch(zweites, TEXT, TEXT_ANDERE)
+    assert (gesendet(welt), offen(welt)) == ([ISBN], [A_GESCANNT])
+
+
+def test_zwei_baende_hintereinander_mit_denselben_nummern_geben_zwei_fragen(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GRUENES, TEXT, TEXT_ANDERE)
+    assert offen(welt) == [NEU_AB, NEU_AB]
+
+
+def test_zwei_baende_mit_zwei_strichcodes_geben_zwei_fragen(tisch, welt):
+    tisch(ROTES, codes=AB)
+    tisch(GRUENES, codes=AB)
+    assert offen(welt) == [NEU_AB, NEU_AB]
+
+
+def test_nach_der_wahl_zaehlt_das_naechste_buch_mit_einer_davon(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch.waehle(ISBN)
+    tisch(GRUENES, TEXT_ANDERE)
+    assert (gesendet(welt), offen(welt)) == ([ISBN, ANDERE], [])
+
+
+def test_nach_dem_leeren_karton_zaehlt_auch_ein_gleich_aussehendes_buch(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(LEER, n=60)
+    tisch(ROTES, TEXT_DRITTE)
+    assert [z["isbn"] for z in welt.zweifel] == [None, DRITTE]
+
+
+# Hat das Buch mehrere gezeigt, zählt keine gedruckte von selbst
+
+
+def test_wackelt_das_buch_und_eine_wird_uebersehen_zaehlt_keine(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GERUECKT, TEXT)
+    assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+def test_schon_eine_lesung_mit_beiden_genuegt_fuer_die_frage(konfig, welt):
+    ocr = Texterkennung([TEXT, TEXT_ANDERE], *[[TEXT]] * 300)
+    Lauf(konfig, ocr, sitzung=welt.sitzung)([LEER] * 150)
+    assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+def test_auch_nach_zwei_leeren_lesungen_am_selben_buch_zaehlt_keine(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GERUECKT)
+    tisch(GERUECKT, TEXT)
+    assert (gesendet(welt), offen(welt)) == ([], [NEU_AB])
+
+
+# Nach der Wahl
+
+
+def test_nach_der_wahl_zaehlt_am_liegenden_buch_keine_mehr_und_nichts_wird_gefragt(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch.waehle(ISBN)
+    tisch(ROTES, TEXT, TEXT_ANDERE, n=5)
+    assert tisch.lauf.leser.liegt and tisch.lauf.leser.hinweis.startswith("Gelesen")
+    tisch(GERUECKT, TEXT_ANDERE)
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(ROTES, codes=B)
+    assert (gesendet(welt), offen(welt), tisch.lauf.gezaehlt) == ([ISBN], [], [])
+
+
+def test_wieder_aufgelegt_darf_gefragt_werden_mit_schon_gescannt(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch.waehle(ISBN)
+    tisch(LEER, n=60)
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    assert offen(welt) == [A_GESCANNT]
+
+
+def test_laeuft_der_leser_neu_steht_schon_gescannt_dabei(konfig, tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch.waehle(ISBN)
+    Tisch(konfig, welt.sitzung)(ROTES, TEXT, TEXT_ANDERE)
+    assert offen(welt) == [A_GESCANNT]
+
+
+# Kommt eine Nummer dazu
+
+
+def test_am_unbewegten_buch_ersetzt_die_groessere_frage_die_kleinere(tisch, welt):
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(ROTES, TEXT, TEXT_ANDERE, TEXT_DRITTE)
+    assert [len(z) for z in offen(welt)] == [3]
+
+
+def test_nach_einer_bewegung_bleiben_beide_fragen(tisch, welt):
+    """Es könnte das nächste Buch sein, das dem ersten gleicht."""
+    tisch(ROTES, TEXT, TEXT_ANDERE)
+    tisch(GERUECKT, TEXT, TEXT_ANDERE, TEXT_DRITTE)
+    assert [len(z) for z in offen(welt)] == [2, 3]
 
 
 def test_am_unveraenderten_bild_beantwortet_ein_aussetzer_nichts(konfig):
@@ -122,37 +289,9 @@ def test_am_unveraenderten_bild_beantwortet_ein_aussetzer_nichts(konfig):
     assert "wählen" in lauf.leser.hinweis
 
 
-def test_der_strichcode_beantwortet_die_frage_auch_ohne_bewegung(konfig):
-    funde = Strichcodes(*[KEINE] * 30, *[A] * 20)
-    lauf = Lauf(konfig, Texterkennung(*[[TEXT, TEXT_ANDERE]] * 100), funde)([LEER] * 50)
-    assert (lauf.gefragt, lauf.gezaehlt, lauf.geklaert) == ([AB], [ISBN], [AB])
-
-
 def test_setzt_ein_strichcode_kurz_aus_bleibt_die_frage(konfig):
     lauf = Lauf(konfig, strichcode=Strichcodes(AB, AB, A, A, A, AB, A, A))([LEER] * 8)
     assert (lauf.gefragt, lauf.gezaehlt) == ([AB], [])
-
-
-def test_ist_ein_strichcode_laenger_weg_gilt_der_andere(konfig):
-    lauf = Lauf(konfig, strichcode=Strichcodes(*[AB] * 5, *[A] * 20))([LEER] * 25)
-    assert (lauf.gezaehlt, lauf.geklaert) == ([ISBN], [AB])
-
-
-def test_was_schon_gezaehlt_ist_wird_nicht_mehr_gefragt(konfig):
-    ocr = Texterkennung(*[[TEXT]] * 2, *[[TEXT, TEXT_ANDERE]] * 100)
-    lauf = Lauf(konfig, ocr)([LEER] * 100)
-    assert (lauf.gezaehlt, lauf.gefragt) == ([ISBN], [])
-    assert lauf.leser.hinweis.startswith("Gelesen")
-
-
-def test_nach_der_wahl_zaehlt_am_liegenden_buch_keine_mehr(konfig):
-    ocr = nach_bild(g90=[TEXT, TEXT_ANDERE], g150=[TEXT_ANDERE])
-    lauf = Lauf(konfig, ocr)([grau(90)] * 30)
-    lauf.leser.beantwortet(AB)
-    lauf([grau(90)] * 5)
-    assert lauf.leser.liegt and lauf.leser.hinweis.startswith("Gelesen")
-    lauf([grau(150)] * 40)
-    assert lauf.gezaehlt == [] and lauf.geklaert == []
 
 
 def test_ein_heft_mit_zwei_isbn_ist_kein_heft_ohne(konfig):
@@ -207,8 +346,9 @@ def test_faellt_der_katalog_aus_bleiben_die_nummern(tmp_path):
 
 
 def test_die_wahl_geht_den_normalen_weg(welt):
-    welt.sitzung.auswahl(AB)
-    assert welt.sitzung.waehle_isbn(frage(welt)["kennung"], ISBN) == AB
+    marke = object()  # das liegende Buch, zu dem die Frage gehört
+    welt.sitzung.auswahl(AB, marke)
+    assert welt.sitzung.waehle_isbn(frage(welt)["kennung"], ISBN) is marke
     assert welt.zweifel == [] and welt.sitzung.ansicht()["auswahl"] is None
     assert welt.sitzung.ansicht()["meldungen"][-1]["ton"] == "ok"
     assert daten(welt.sende()) == [("isbn_gescannt", {"isbn": ISBN, "exemplar": kennung(1)})]
@@ -263,26 +403,65 @@ def test_das_naechste_buch_laesst_die_frage_offen(welt):
     assert [z["grund"] for z in welt.zweifel] == ["auswahl", "keines"]
 
 
-def test_dieselbe_auswahl_entsteht_nicht_zweimal(welt):
+def test_dieselben_nummern_am_naechsten_buch_sind_eine_eigene_frage(welt):
     welt.sitzung.auswahl(AB)
     welt.lies(DRITTE)
     welt.sitzung.auswahl(AB)
-    stand = welt.sitzung.ansicht()
-    assert [z["grund"] for z in welt.zweifel] == ["auswahl", "keines"]
-    assert stand["meldungen"][-1]["ton"] == "schon" and stand["auswahl"]["grund"] == "auswahl"
+    assert [z["grund"] for z in welt.zweifel] == ["auswahl", "keines", "auswahl"]
+    assert welt.sitzung.ansicht()["auswahl"] == welt.zweifel[2]
 
 
-def test_kommt_am_selben_buch_eine_nummer_dazu_gibt_es_eine_frage(welt):
+def test_ersetzt_wird_nur_was_der_leser_nennt(welt):
     welt.sitzung.auswahl(AB)
-    welt.sitzung.auswahl(ABC)
+    welt.sitzung.auswahl(ABC, ersetzt=AB)
     assert [w["isbn"] for w in frage(welt)["wahl"]] == [ISBN, ANDERE, DRITTE]
+    welt.sitzung.auswahl(AB)
+    assert len(welt.zweifel) == 2
 
 
-def test_beantwortet_die_kamera_die_frage_verschwindet_sie(welt):
+def test_eine_gezaehlte_nummer_steht_bei_der_frage_als_schon_gescannt(welt):
     welt.sitzung.auswahl(AB)
     welt.lies(ISBN)
-    welt.sitzung.geklaert(AB)
-    assert welt.zweifel == [] and len(welt.sende()) == 1
+    assert offen(welt) == [A_GESCANNT] and len(welt.sende()) == 1
+    assert offen(welt) == [A_GESCANNT]  # auch wenn der Scan schon beim Server ist
+
+
+def test_auch_eine_noch_ungeklaerte_zaehlt_als_schon_gescannt(welt):
+    welt.sitzung.auswahl(frozenset({ISBN, DRITTE}))
+    welt.lies(DRITTE)  # passt zu keinem Buch: selbst eine offene Frage
+    assert offen(welt) == [[(ISBN, False), (DRITTE, True)]]
+
+
+# Titel, Verlag und Jahr nachholen
+
+
+def _ausfall(isbn):
+    raise RuntimeError("nicht erreichbar")
+
+
+def test_fehlende_titel_werden_beim_start_nachgeholt(tmp_path):
+    welt = Welt(tmp_path, kasten())
+    welt.katalog_fragt = _ausfall
+    welt.start().sitzung.auswahl(AB)
+    welt.nachschlagen_fertig()
+    neu = Welt(tmp_path, welt.fern, {ISBN: [EINS]}).start()
+    neu.nachschlagen_fertig()
+    assert frage(neu)["wahl"][0]["titel"] == "Der Garten der Zahlen"
+    assert neu.gefragt == [ISBN, ANDERE]
+    neu.sitzung.verbinde()  # einmal je Start, nicht bei jeder Störung wieder
+    assert neu.spaeter == []
+
+
+def test_fehlende_titel_werden_bei_fertig_nachgeholt(tmp_path):
+    welt = Welt(tmp_path, kasten(), {ISBN: [EINS]}).start()
+    antwort, welt.katalog_fragt = welt.katalog_fragt, _ausfall
+    welt.sitzung.auswahl(AB)
+    welt.nachschlagen_fertig()
+    assert frage(welt)["wahl"][0]["titel"] is None
+    welt.katalog_fragt = antwort
+    welt.sitzung.fertig()
+    welt.nachschlagen_fertig()
+    assert frage(welt)["wahl"][0]["titel"] == "Der Garten der Zahlen"
 
 
 def test_nach_fertig_entsteht_keine_frage_mehr(welt):
@@ -329,7 +508,6 @@ def test_beim_beenden_mit_strg_c_steht_sie_da(welt, monkeypatch, capsys):
 
 def test_vom_aufdruck_bis_zur_wahl_ueber_die_seite(aufbau):
     seite = aufbau.seite()
-    zeile = lambda t: ([[10, 10], [200, 10], [200, 40], [10, 40]], t)
     aufbau.betrieb._ocr = lambda bild: [zeile(TEXT), zeile(TEXT_ANDERE)]
     seite.post("/api/start", json={"kasten": "K01", "raum": None})
     auswahl = warte(lambda: seite.get("/api/stand").json()["auswahl"])
@@ -341,6 +519,19 @@ def test_vom_aufdruck_bis_zur_wahl_ueber_die_seite(aufbau):
     warte(lambda: seite.get("/api/stand").json()["kamera"]["hinweis"].startswith("Gelesen"))
     antwort = seite.post("/api/isbn", json=wahl)
     assert (antwort.status_code, antwort.json()["meldung"]) == (409, "Diese Frage gibt es nicht mehr.")
+
+
+def test_im_betrieb_zaehlt_nach_der_wahl_das_naechste_buch(aufbau):
+    seite, zeilen = aufbau.seite(), [TEXT, TEXT_ANDERE]
+    aufbau.betrieb._ocr = lambda bild: [zeile(z) for z in zeilen]
+    aufbau.kamera.zeige(ROTES)
+    seite.post("/api/start", json={"kasten": "K01", "raum": None})
+    auswahl = warte(lambda: seite.get("/api/stand").json()["auswahl"])
+    seite.post("/api/isbn", json={"kennung": auswahl["kennung"], "isbn": ISBN})
+    zeilen[:] = [TEXT_ANDERE]
+    aufbau.kamera.zeige(GRUENES)
+    # Die zweite passt hier zu keinem Buch: eine offene Frage, also ist sie gezählt
+    warte(lambda: [z["isbn"] for z in seite.get("/api/stand").json()["zweifel"]] == [ANDERE])
 
 
 def test_vom_strichcode_zur_frage_und_fertig_zeigt_sie(aufbau):
@@ -379,5 +570,6 @@ def test_die_offenen_fragen_sind_ein_knopf_zu_den_fragen():
     assert html.count('id="zweifel-zahl"') == 1 and '<button id="zweifel-zahl"' in html
     skript = (SEITE / "seite.js").read_text(encoding="utf-8")
     assert '["zweifel-zahl", "/api/fertig"]' in skript and "offene Frage" in skript
+    assert "w.gescannt" in skript and "schon gescannt" in skript
     assert '"keydown"' in skript and "/api/isbn" in skript
     assert "zuhalten" not in skript + html

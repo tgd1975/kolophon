@@ -88,11 +88,13 @@ def halbe_isbn(zeilen: Sequence[str]) -> bool:
 
 
 class Befund(NamedTuple):
-    """Was die letzte Lesung für ein Heft ohne ISBN ergab; `hefte` zählt mit."""
+    """Was die letzte Lesung ergab; `hefte` und `auswahl` zählen mit."""
 
     nummer: int = 0  # der Lesung, fortlaufend
     isbn: bool = False  # eine ISBN stand im Bild: Dann zählt nur sie
     kennzeichen: Kennzeichen | None = None
+    nummern: frozenset[str] = frozenset()  # die ISBN der Lesung, ohne die anderer Ausgaben
+    merkmal: tuple | None = None  # was `gib` zum Bild mitgegeben hat
 
 
 class Lesung(NamedTuple):
@@ -193,8 +195,9 @@ class Textleser:
         if self._faden:
             self._faden.join(5)
 
-    def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None) -> None:
-        self._auftrag = (bild, gruen, self._uhr())
+    def gib(self, bild: np.ndarray, gruen: np.ndarray | None = None, merkmal: tuple | None = None) -> None:
+        """`merkmal` kommt mit dem Befund dieses Bilds zurück."""
+        self._auftrag = (bild, gruen, self._uhr(), merkmal)
         self._neu.set()
 
     def neues_bild(self) -> None:
@@ -219,7 +222,8 @@ class Textleser:
             if not self._aus:
                 self.abarbeiten()
 
-    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None) -> None:
+    def lese(self, bild: np.ndarray, gruen: np.ndarray | None = None, gegeben: float | None = None,
+             merkmal: tuple | None = None) -> None:
         beginn = self._uhr()
         war_gruen = self.gruen and gruen is not None
         if war_gruen:
@@ -235,7 +239,7 @@ class Textleser:
         halb = halb and self._halbe <= self._versuche
         da = bool(isbns) or halb  # Auch eine unlesbare ISBN heißt: kein Heft ohne ISBN
         kennzeichen = None if da else kennzeichen_im_text(_alte_ziffern(texte))
-        self.befund = Befund(self.befund.nummer + 1, da, kennzeichen)
+        self.befund = Befund(self.befund.nummer + 1, da, kennzeichen, frozenset(isbns), merkmal)
         self._halte_fest(beginn if gegeben is None else gegeben, beginn, texte, isbns, halb)
         zwei = len(isbns) > 1
         menge = frozenset(isbns if zwei else ())

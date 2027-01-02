@@ -215,7 +215,8 @@ function isbnWahl(z, mitTasten) {
       neu("span", {},
         w.titel ? neu("strong", {}, w.titel) : null,
         w.verlag || w.jahr ? neu("span", {}, [w.verlag, w.jahr].filter(Boolean).join(" · ")) : null,
-        neu("span", { className: w.titel ? "klein" : "" }, `ISBN ${w.isbn}`)));
+        neu("span", { className: w.titel ? "klein" : "" }, `ISBN ${w.isbn}`),
+        w.gescannt ? neu("span", { className: "gescannt" }, "schon gescannt") : null));
     knopf.addEventListener("click", () => waehleIsbn(z, w));
     return knopf;
   });

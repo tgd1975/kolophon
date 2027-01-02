@@ -10,6 +10,7 @@ import numpy as np
 
 from .aufdruck import Textleser
 from .auswahl import Auswahlzaehler
+from .buchwechsel import Buchwechsel
 from .hefte import Heftzaehler
 from .messung import Blick, Messung
 from .strichcode import Strichcodeleser, breite
@@ -18,16 +19,16 @@ from .zaehler import Zaehler
 
 class Leser:
     def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe,
-                 messung: Messung | None = None):
+                 messung: Messung | None = None, *, wechsel: Buchwechsel):
+        self._wechsel = wechsel
         self._konfig, self._strichcode, self.text, self.schaerfe = konfig, strichcode, text, schaerfe
         self._zaehler = Zaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
         self._messung = messung
         self._hefte = Heftzaehler(konfig["ohne_isbn_lesungen"], konfig["ohne_isbn_sekunden"],
                                   konfig["leere_lesungen"], konfig["weg_sekunden"])
-        self._auswahl = Auswahlzaehler(konfig["gleiche_lesungen"], konfig["leere_lesungen"],
-                                       konfig["weg_sekunden"], konfig["ruhig"])
+        self._auswahl = Auswahlzaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
         self.auswahl = None  # die in diesem Bild gestellte Frage: zwischen diesen ISBN
-        self.geklaert = None  # die Frage, die die in diesem Bild gezählte ISBN beantwortet
+        self.ersetzt: frozenset[str] = frozenset()  # und die Frage zum selben Buch, die sie ablöst
         self.heft = None  # das in diesem Bild gemeldete Heft ohne ISBN
         self.ueberholt = None  # das Heft, das in diesem Bild doch eine ISBN zeigt
         self._befund = 0
@@ -47,25 +48,33 @@ class Leser:
         return (self._zaehler.liegt is not None or self._auswahl.gewaehlt
                 or self._hefte.liegt(self._bewegt))
 
-    def beantwortet(self, nummern: frozenset[str]) -> None:
+    @property
+    def buch(self) -> object:
+        """Sagt, zu welchem liegenden Buch eine Frage gehört."""
+        return self._auswahl.buch
+
+    def beantwortet(self, buch: object) -> None:
         """Auf der Seite wurde gewählt; kommt aus deren Faden."""
-        self._auswahl.beantwortet(nummern)
+        self._auswahl.beantwortet(buch)
 
     def verarbeite(self, bild: np.ndarray, jetzt: float) -> str | None:
         """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None. Dazu `heft`,
-        `ueberholt`, `auswahl` und `geklaert`."""
+        `ueberholt`, `auswahl` und `ersetzt`."""
         beginn = time.perf_counter()
-        self.heft = self.ueberholt = self.auswahl = self.geklaert = None
+        self.heft = self.ueberholt = self.auswahl = None
         self._nummer += 1
         # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
         mitteln = self._nummer % self._konfig["grau_jedes"] != 0
         grau = bild[:, :, 2].copy() if mitteln else cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
         fund = self._strichcode.lies(grau, self._nummer % self._konfig["gruendlich_jedes"] == 0)
         self._beobachte(bild, grau, jetzt, mitteln)
+        # Strichcodes gelten am ruhigen Bild: In Bewegung wäre die Hand mit im Vergleich
+        if fund.isbns and jetzt > self._bewegt and self._wechsel.nummer(jetzt, self._bewegt, self._winzig):
+            self._auswahl.anderes_buch()
         befund = self.text.befund  # vom anderen Faden, als Ganzes
         if befund.nummer != self._befund:
             self._befund = befund.nummer
-            self._auswahl.lesung(befund.isbn, self._bewegt)
+            self._pruefe_wechsel(befund)
             if self._hefte.lesung(befund, jetzt):
                 self.text.leerlauf = 0
         if fund.isbns:
@@ -96,7 +105,8 @@ class Leser:
             elif mitteln and (self.text.leerlauf < self._konfig["versuche_je_bild"]
                               or not self._erledigt
                               and jetzt - self._gegeben >= self._konfig["erneut_sekunden"]):
-                self.text.gib(self._ruhig.astype(np.uint8), self._gruen.astype(np.uint8))
+                self.text.gib(self._ruhig.astype(np.uint8), self._gruen.astype(np.uint8),
+                              (jetzt, self._bewegt, self._winzig))
                 self._gegeben = jetzt
             isbn = self.text.isbn
             zwei = self.text.zwei
@@ -105,14 +115,12 @@ class Leser:
         self.schaerfe.schritt(grau, isbn or menge or self._hefte.kandidat(jetzt), jetzt)
         if zwei:
             self._zaehler.verwirf()
-        zaehlbar = isbn if isbn and self._auswahl.darf(
-            isbn, bool(fund.isbns), self._bewegt, self._winzig, jetzt) else None
+        zaehlbar = isbn if isbn and self._auswahl.darf(isbn, bool(fund.isbns), jetzt) else None
         neu = not self.schaerfe.sucht and self._zaehler.nimm(zaehlbar, jetzt)
-        if menge and not self.schaerfe.sucht:
-            self.auswahl = self._auswahl.frage(menge, jetzt, self._winzig) or None
+        if not self.schaerfe.sucht:
+            frage, self.ersetzt = self._auswahl.faellig(jetzt, self._bewegt)
+            self.auswahl = frage or None
         self._erledigt = self._erledigt or neu
-        if neu:
-            self.geklaert = self._auswahl.gezaehlt(zaehlbar, jetzt) or None
         if neu or self.auswahl:
             self.ueberholt = self._hefte.zurueck(self._bewegt)
             self._hefte.isbn(jetzt)
@@ -120,13 +128,24 @@ class Leser:
             # Anders als ein gezähltes Buch wird ein Heft weiter gelesen: Seine ISBN kann noch kommen
             self.heft = self._hefte.nimm(jetzt, self._bewegt, self._zaehler.liegt is not None)
             if self.heft:
-                self._auswahl.vergiss()
+                self._auswahl.anderes_buch()
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
         lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
         self.hinweis = self._sage(sicht, isbn, fund.kasten if lange else None)
         if self._messung:
             self._miss(fund, grau, isbn if neu else None, jetzt, time.perf_counter() - beginn)
         return isbn if neu else None
+
+    def _pruefe_wechsel(self, befund) -> None:
+        """Eine neue Lesung: ob sie ein anderes Buch zeigt, und welche Nummern dazu gehören."""
+        if befund.merkmal:
+            um, bewegt, winzig = befund.merkmal
+            if self._wechsel.veraltet(um):
+                return
+            pruefe = self._wechsel.nummer if befund.isbn else self._wechsel.nichts
+            if pruefe(um, bewegt, winzig):
+                self._auswahl.anderes_buch()
+        self._auswahl.gedruckt(befund.nummern)
 
     def _miss(self, fund, grau: np.ndarray, gezaehlt: str | None, jetzt: float, rechenzeit: float) -> None:
         """Ein Fehler hier beendet nur das Messen, nie das Scannen."""
@@ -181,7 +200,8 @@ class Leser:
     def _sage(self, sicht: frozenset[str], isbn: str | None, kasten) -> str:
         if self.schaerfe.sucht:
             return "Einmal einstellen: Buch vor die Kamera, still halten"
-        if hinweis := self._auswahl.hinweis(sicht, isbn):
+        gezaehlt = isbn and not sicht and isbn == self._zaehler.liegt
+        if not gezaehlt and (hinweis := self._auswahl.hinweis(sicht, isbn)):
             return hinweis
         if self._zaehler.liegt is not None:
             return "Gelesen – nächstes Buch"

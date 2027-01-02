@@ -6,8 +6,8 @@ Zweifel steht sofort in der Warteschlange. Senden und Abgleich: `versand` und `a
 Ein Heft ohne ISBN ist kein Scan: Es steht in einer eigenen Liste, bis ein Mensch es abhakt oder
 einem Buch zuordnet. Nur dann gehen Titel, Autor, Reihe und Nummer hinaus.
 
-Ein Buch mit mehreren ISBN ist ein Zweifel mit `isbns` statt `isbn`, bis ein Mensch eine wählt: Vorher
-gilt keine als gescannt.
+Ein Buch mit mehreren ISBN ist ein Zweifel mit `isbns` statt `isbn`. Er verschwindet nur durch Wahl oder
+„Verwerfen“: Welches Buch vor der Kamera liegt, ist nie sicher genug, um selbst zu entscheiden.
 """
 import itertools
 import threading
@@ -45,6 +45,8 @@ class Sitzung:
         # Nur den Eintrag, den die letzte Meldung angelegt hat, darf eine ISBN zurücknehmen
         self._neues_heft: tuple[Kennzeichen, str] | None = None
         self._auswahl_jetzt: str | None = None  # die Frage zum Buch, das gerade vor der Kamera war
+        self._buch_der_frage: dict[str, object] = {}  # je Frage das Buch laut Leser, nur bis zum Neustart
+        self._nachgeholt = False  # fehlende Titel zu den Fragen, einmal je Start
         self._sperre = threading.RLock()
         self._versand = Versand(server, warteschlange, self._sperre, self._jetzt)
         self._schlange = warteschlange
@@ -67,6 +69,9 @@ class Sitzung:
         with self._sperre:
             self._vorschlaege.clear()
             self._heftkarten.clear()
+            if not self._nachgeholt:
+                self._nachgeholt = True
+                self._hole_ausgaben_nach()
         return True
 
     def sende(self) -> None:
@@ -151,6 +156,7 @@ class Sitzung:
         with self._sperre:
             if self._kasten:
                 self.phase, self._auswahl_jetzt = "abschluss", None
+                self._hole_ausgaben_nach()
 
     def weiter(self) -> None:
         with self._sperre:
@@ -193,27 +199,32 @@ class Sitzung:
 
     # Mehrere ISBN an einem Buch
 
-    def auswahl(self, isbns: frozenset[str]) -> None:
-        """Vor der Kamera liegt ein Buch mit mehreren ISBN: fragen, welche seine ist."""
+    def auswahl(self, isbns: frozenset[str], buch: object = None,
+                ersetzt: frozenset[str] = frozenset()) -> None:
+        """Vor der Kamera liegt ein Buch mit mehreren ISBN: fragen, welche seine ist. Jedes Buch bekommt
+        seine eigene Frage, auch mit denselben Nummern. `ersetzt`: die kleinere Frage zum selben Buch."""
         with self._sperre:
             if self.phase != "scannen":
                 return
-            menge = sorted(isbns)
-            fragen = [z for z in self._zweifel(self._kasten) if z.get("isbns")]
-            vorige = next((z for z in fragen if z["kennung"] == self._auswahl_jetzt), None)
-            eintrag = next((z for z in fragen if z["isbns"] == menge), None)
-            if eintrag:
-                ton = "schon"
-            else:
-                ton = "zweifel"
-                eintrag = {**self._eintrag(None, "auswahl"), "isbns": menge, "ausgaben": {}}
-                self._schlange.lege(eintrag)
-                if vorige and set(vorige["isbns"]) < isbns:  # am selben Buch kam eine Nummer dazu
-                    self._schlange.entferne(vorige["kennung"])
+            eintrag = {**self._eintrag(None, "auswahl"), "isbns": sorted(isbns), "ausgaben": {}}
+            self._schlange.lege(eintrag)
+            vorige = self._offener_zweifel(self._auswahl_jetzt) if self._auswahl_jetzt else None
+            if ersetzt and vorige and vorige.get("isbns") == sorted(ersetzt) \
+                    and self._buch_der_frage.get(vorige["kennung"]) is buch:
+                self._schlange.entferne(vorige["kennung"])  # erst danach: Nie steht keine Frage da
             self._auswahl_jetzt = eintrag["kennung"]
-            self._melde(ton, "Mehrere ISBN – welche ist es?", None)
-            if self._nachschlagen and set(menge) - set(eintrag["ausgaben"]):
+            self._buch_der_frage[eintrag["kennung"]] = buch
+            self._melde("zweifel", "Mehrere ISBN – welche ist es?", None)
+            if self._nachschlagen:
                 self._hintergrund(lambda: self._ausgaben_nachgeschlagen(eintrag["kennung"]))
+
+    def _hole_ausgaben_nach(self) -> None:
+        """Titel, Verlag und Jahr, die bei einer Frage fehlen: Abbruch oder Katalog nicht erreichbar."""
+        if not self._nachschlagen:
+            return
+        for z in self._versand.offen():
+            if not z["ereignis"] and set(z.get("isbns", ())) - set(z.get("ausgaben", ())):
+                self._hintergrund(lambda kennung=z["kennung"]: self._ausgaben_nachgeschlagen(kennung))
 
     def _ausgaben_nachgeschlagen(self, kennung: str) -> None:
         """Titel, Verlag und Jahr je ISBN, jede sofort, wenn sie da ist."""
@@ -238,9 +249,9 @@ class Sitzung:
                     return  # inzwischen gewählt oder verworfen
                 self._schlange.lege({**stand, "ausgaben": {**stand["ausgaben"], isbn: ausgabe}})
 
-    def waehle_isbn(self, kennung: str, isbn: str) -> frozenset[str]:
+    def waehle_isbn(self, kennung: str, isbn: str) -> object:
         """Ein Mensch sagt, welche ISBN das Buch hat; ab da geht sie den Weg jedes Scans. Zurück:
-        alle Nummern, zwischen denen zu wählen war."""
+        das Buch laut Leser, zu dem die Frage gehörte."""
         with self._sperre:
             eintrag = self._offener_zweifel(kennung)
             if eintrag is None or not self._kasten or not abgleich.im_eintrag(eintrag, self._kasten) \
@@ -249,16 +260,7 @@ class Sitzung:
             self._ordne_ein(isbn)
             self._doch_kein_heft(isbn)
             self._schlange.entferne(kennung)  # erst danach, damit bei einem Abbruch nichts verloren geht
-            return frozenset(eintrag["isbns"])
-
-    def geklaert(self, isbns: frozenset[str]) -> None:
-        """Dasselbe liegende Buch zeigt jetzt eindeutig eine der Nummern: Die Frage erledigt sich."""
-        with self._sperre:
-            if self.phase != "scannen":
-                return
-            for z in self._zweifel(self._kasten):
-                if z.get("isbns") == sorted(isbns):
-                    self._schlange.entferne(z["kennung"])
+            return self._buch_der_frage.pop(kennung, None)
 
     def _ordne_ein(self, isbn: str) -> None:
         if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
@@ -533,7 +535,8 @@ class Sitzung:
             ergebnis["zaehler"] = {
                 "gescannt": len(buecher) - len(ohne), "buecher": sum(not b.neu for b in buecher.values()),
                 "zweifel": len(zweifel), "wartend": rest["wartend"]}
-            ergebnis["zweifel"] = [self._frage(z, buecher, ohne) for z in zweifel]
+            schon = {b.buch.gescannt for b in buecher.values()} | {z["isbn"] for z in zweifel}
+            ergebnis["zweifel"] = [self._frage(z, buecher, ohne, schon) for z in zweifel]
             ergebnis["auswahl"] = next(
                 (z for z in ergebnis["zweifel"] if z["kennung"] == self._auswahl_jetzt), None)
             liste = self._liste(self._kasten)
@@ -546,9 +549,9 @@ class Sitzung:
                     if abgleich.im_eintrag(e, self._kasten)]
             return ergebnis
 
-    def _frage(self, eintrag: dict, buecher: dict[str, Boxbuch], ohne: list[Boxbuch]) -> dict:
+    def _frage(self, eintrag: dict, buecher: dict[str, Boxbuch], ohne: list[Boxbuch], schon: set) -> dict:
         if eintrag.get("isbns"):
-            return anzeige.auswahl(eintrag)
+            return anzeige.auswahl(eintrag, schon)
         stand = (eintrag["kennung"], bool(eintrag["angaben"]),
                  tuple((b.buch.exemplar, b.buch.gescannt, b.buch.isbn) for b in buecher.values()))
         if (z := self._vorschlaege.get(stand)) is None:

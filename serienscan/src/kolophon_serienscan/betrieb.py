@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 from .aufdruck import Textleser, rapidocr
+from .buchwechsel import Buchwechsel
 from .kamera import KeineKamera, Neuestes
 from .leistung import Leistung
 from .leser import Leser
@@ -21,14 +22,28 @@ from .warteschlange import Warteschlange
 _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 
 
+def weiterreichen(leser: Leser, isbn: str | None, gelesen: Callable[[str], None], hefte=None,
+                  fragen=None) -> None:
+    """Was der Leser zu einem Bild meldet, der Reihe nach an die Sitzung."""
+    if hefte:
+        if leser.ueberholt:  # vor der ISBN: Deren Meldung steht dann zuletzt da
+            hefte.heft_mit_isbn(leser.ueberholt)
+        if leser.heft:
+            hefte.heft(leser.heft)
+    if isbn:
+        gelesen(isbn)
+    if fragen and leser.auswahl:
+        fragen.auswahl(leser.auswahl, leser.buch, leser.ersetzt)
+
+
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
                  gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None,
                  miss: Callable[[dict], None] | None = None, leistung: Leistung | None = None,
                  fragen=None):
         """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
-        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `fragen` die mit mehreren (`auswahl`,
-        `geklaert`), `miss` zu jedem Buch die Zeitmessung. `leistung` gilt, solange die Kamera läuft."""
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`), `fragen` die mit mehreren (`auswahl`),
+        `miss` zu jedem Buch die Zeitmessung. `leistung` gilt, solange die Kamera läuft."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
         self._ocr, self._hefte, self._fragen, self._miss = ocr, hefte, fragen, miss
         self._leistung = leistung or Leistung("")
@@ -82,7 +97,8 @@ class Kamerabetrieb:
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
             self._leser = Leser(self._konfig["lesen"], Strichcodeleser(), text, schaerfe,
-                                Messung(self._konfig, self._miss) if self._miss else None)
+                                Messung(self._konfig, self._miss) if self._miss else None,
+                                wechsel=Buchwechsel(self._konfig))
             self._strom = Neuestes(quelle)
             self._faden = threading.Thread(
                 target=self._lies, args=(self._strom, self._leser, self._halt), daemon=True)
@@ -114,28 +130,17 @@ class Kamerabetrieb:
             letzte = strom.nummer
             try:
                 isbn = leser.verarbeite(strom.bild, time.monotonic())
-                if self._hefte:
-                    if leser.ueberholt:  # vor der ISBN: Deren Meldung steht dann zuletzt da
-                        self._hefte.heft_mit_isbn(leser.ueberholt)
-                    if leser.heft:
-                        self._hefte.heft(leser.heft)
-                if isbn:
-                    self._gelesen(isbn)
-                if self._fragen:
-                    if leser.geklaert:  # nach der ISBN: Bricht es dazwischen ab, bleibt die Frage
-                        self._fragen.geklaert(leser.geklaert)
-                    if leser.auswahl:
-                        self._fragen.auswahl(leser.auswahl)
+                weiterreichen(leser, isbn, self._gelesen, self._hefte, self._fragen)
             except Exception as fehler:  # ein Fehler darf das Lesen nicht still beenden
                 self.fehler = f"Fehler beim Lesen ({type(fehler).__name__}). {_NEU_OEFFNEN}"
                 print(self.fehler, flush=True)
                 return
 
-    def beantwortet(self, isbns: frozenset[str]) -> None:
-        """Auf der Seite wurde gewählt: Am liegenden Buch zählt keine dieser Nummern mehr."""
+    def beantwortet(self, buch: object) -> None:
+        """Auf der Seite wurde gewählt: Liegt das Buch noch da, ist es damit erledigt."""
         with self._sperre:
             if self._leser:
-                self._leser.beantwortet(isbns)
+                self._leser.beantwortet(buch)
 
     def neu_scharfstellen(self) -> None:
         with self._sperre:

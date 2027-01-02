@@ -1,30 +1,33 @@
-"""Mehrere ISBN an einem Buch: wann gefragt wird, und wann eine allein die Frage beantwortet.
+"""Mehrere ISBN an einem Buch: wann gefragt wird, und welche Nummer dann noch von selbst zählt.
 
-Gefragt wird einmal je liegendem Buch. Es gilt als weg, wenn ein anderes gemeldet wird oder wenn nach
-einer Bewegung im Aufdruck mehrmals keine ISBN mehr steht.
+Im Zweifel eine Frage zu viel: Hat das liegende Buch auch nur einmal mehrere gezeigt, zählt aus dem
+Aufdruck keine mehr ohne Wahl. Wann ein anderes Buch liegt, sagt `buchwechsel`.
 """
-import numpy as np
-
 _NIE = float("-inf")
 
 
 class Auswahlzaehler:
-    def __init__(self, gleiche: int, leere: int, weg: float, ruhig: float):
-        self._gleiche, self._leere, self._weg, self._ruhig = gleiche, leere, weg, ruhig
-        # Strichcodes
-        self._codes: frozenset[str] = frozenset()  # zuletzt mehrere zugleich
-        self._codes_male, self._codes_um = 0, _NIE
-        self.vergiss()
+    def __init__(self, gleiche: int, weg: float):
+        self._gleiche, self._weg = gleiche, weg
+        self.anderes_buch()
 
-    def vergiss(self) -> None:
-        """Das Buch ist weg."""
-        self._nummern: frozenset[str] = frozenset()  # die des Buchs, das zuletzt gezählt oder gefragt wurde
-        self.gefragt = self.gewaehlt = False
-        self._um, self._bild, self._leer = _NIE, None, 0
+    def anderes_buch(self) -> None:
+        """Ab jetzt gilt alles neu."""
+        self.buch = object()  # sagt, zu welchem liegenden Buch eine Frage gehört
+        self._gesehen: frozenset[str] = frozenset()  # alle Nummern, seit mehrere zugleich da waren
+        self._gefragt: frozenset[str] = frozenset()
+        self._gefragt_um = _NIE
+        self.gewaehlt = False
+        self._male = 0  # Lesungen des Aufdrucks mit Nummer, seit mehrere da waren
+        self._codes: frozenset[str] = frozenset()  # zuletzt mehrere Strichcodes zugleich
+        self._codes_male = 0
+        self._codes_um: dict[str, float] = {}  # je Nummer: wann zuletzt neben einer anderen
 
-    def _merke(self, nummern: frozenset[str], jetzt: float) -> None:
-        self.vergiss()
-        self._nummern, self._um = nummern, jetzt
+    def gedruckt(self, nummern: frozenset[str]) -> None:
+        """Die Nummern einer Lesung des Aufdrucks."""
+        if len(nummern) > 1 or self._gesehen and nummern:
+            self._gesehen |= nummern
+            self._male += 1
 
     def codes(self, isbns: frozenset[str], jetzt: float) -> frozenset[str]:
         """Die ISBN-Strichcodes eines Bildes. Zurück: die Menge, wenn mehrere oft genug gleich da waren."""
@@ -32,62 +35,42 @@ class Auswahlzaehler:
             self._codes_male = 0
             return frozenset()
         self._codes_male = self._codes_male + 1 if self._codes_male and isbns == self._codes else 1
-        self._codes, self._codes_um = isbns, jetzt
+        self._codes = isbns
+        self._codes_um.update(dict.fromkeys(isbns, jetzt))
+        self._gesehen |= isbns
         return isbns if self._codes_male >= self._gleiche else frozenset()
 
-    def frage(self, menge: frozenset[str], jetzt: float, bild: np.ndarray) -> frozenset[str]:
-        """Zurück: die Menge, wenn jetzt nach ihr zu fragen ist. `bild`: verkleinert, wie bei der Frage."""
-        schon = menge <= self._nummern if self.gefragt else menge & self._nummern
-        if not menge or schon:
-            return frozenset()
-        self._merke(menge, jetzt)
-        self.gefragt, self._bild = True, bild
-        return menge
+    def faellig(self, jetzt: float, bewegt: float) -> tuple[frozenset[str], frozenset[str]]:
+        """Wonach jetzt zu fragen ist, sonst leer. Dazu die Frage, die diese ersetzt: nur die zum selben,
+        seither unbewegten Buch."""
+        if max(self._male, self._codes_male) < self._gleiche or self._gesehen <= self._gefragt:
+            return frozenset(), frozenset()
+        ersetzt = self._gefragt if bewegt <= self._gefragt_um else frozenset()
+        self._gefragt, self._gefragt_um = self._gesehen, jetzt
+        return self._gefragt, ersetzt
 
-    def darf(self, isbn: str, strichcode: bool, bewegt: float, bild: np.ndarray, jetzt: float) -> bool:
-        """Darf diese eine Nummer zählen?"""
-        if isbn not in self._nummern:
-            return True
-        if self.gewaehlt:
+    def darf(self, isbn: str, strichcode: bool, jetzt: float) -> bool:
+        """Darf diese eine Nummer von selbst zählen?"""
+        if self.gewaehlt and isbn in self._gefragt:
             return False
-        if not self.gefragt:
-            return True
-        if strichcode:  # zwei Codes, von denen einer kurz aussetzt, sind noch keine Antwort
-            return isbn not in self._codes or jetzt - self._codes_um > self._weg
-        # Am unveränderten Bild hat nur die Texterkennung eine übersehen: Das wäre geraten
-        return bewegt > self._um or float(abs(bild - self._bild).mean()) > self._ruhig
+        if strichcode:  # von zwei Codes setzt einer kurz aus: noch kein einzelner
+            return jetzt - self._codes_um.get(isbn, _NIE) > self._weg
+        return not self._gesehen
 
-    def gezaehlt(self, isbn: str, jetzt: float) -> frozenset[str]:
-        """Eine Nummer wurde gezählt. Zurück: die Frage, die damit beantwortet ist."""
-        if self.gefragt and isbn in self._nummern:
-            self.gewaehlt = True  # die übrigen Nummern dieses Buchs zählen jetzt nicht mehr
-            return self._nummern
-        self._merke(frozenset({isbn}), jetzt)
-        return frozenset()
-
-    def beantwortet(self, nummern: frozenset[str]) -> None:
-        """Ein Mensch hat auf der Seite gewählt."""
-        if nummern <= self._nummern:
+    def beantwortet(self, buch: object) -> None:
+        """Ein Mensch hat auf der Seite gewählt. `buch`: zu welchem liegenden Buch die Frage gehörte."""
+        if buch is self.buch:
             self.gewaehlt = True
-
-    def lesung(self, isbn_im_bild: bool, bewegt: float) -> None:
-        """Eine neue Lesung des Aufdrucks."""
-        if isbn_im_bild:
-            self._leer = 0
-        elif bewegt > self._um:
-            self._leer += 1
-            if self._leer >= self._leere:
-                self.vergiss()
 
     def hinweis(self, sicht: frozenset[str], isbn: str | None) -> str | None:
         """Was dazu auf der Seite steht. `sicht`: die mehreren Nummern, die gerade zu sehen sind."""
         if not sicht:
-            if not (self.gefragt and isbn in self._nummern):
+            if isbn not in self._gesehen:
                 return None
-            sicht = self._nummern
+            sicht = self._gesehen
         wort = "Zwei" if len(sicht) == 2 else "Mehrere"
-        if not sicht & self._nummern:
+        if not sicht <= self._gefragt:
             return f"{wort} verschiedene ISBN, weiter still halten"
-        if self.gewaehlt or not self.gefragt:
+        if self.gewaehlt:
             return "Gelesen – nächstes Buch"
         return f"{wort} ISBN: eine wählen oder nächstes Buch"

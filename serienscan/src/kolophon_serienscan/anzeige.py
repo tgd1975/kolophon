@@ -42,11 +42,13 @@ def frage(eintrag: Mapping, z: Zuordnung, buecher: Mapping[str, Boxbuch],
     }
 
 
-def auswahl(eintrag: Mapping) -> dict:
-    """Die Frage, welche von mehreren ISBN ein Buch hat, mit dem, was der Katalog je Nummer nennt."""
+def auswahl(eintrag: Mapping, gescannt: set) -> dict:
+    """Die Frage, welche von mehreren ISBN ein Buch hat, mit dem, was der Katalog je Nummer nennt, und
+    ob in diesem Kasten schon eine davon gescannt ist."""
     return {
         "kennung": eintrag["kennung"], "isbn": None, "grund": eintrag["grund"], "titel": None,
-        "wahl": [{"isbn": isbn, **{n: eintrag["ausgaben"].get(isbn, {}).get(n) for n in ("titel", "verlag", "jahr")}}
+        "wahl": [{"isbn": isbn, "gescannt": isbn in gescannt,
+                  **{n: eintrag["ausgaben"].get(isbn, {}).get(n) for n in ("titel", "verlag", "jahr")}}
                  for isbn in eintrag["isbns"]],
     }
 
