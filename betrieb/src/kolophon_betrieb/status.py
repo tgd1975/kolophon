@@ -85,4 +85,4 @@ def _mistral(inst):
     schluessel, warum = server_dienst.mistral_schluessel(inst, variable)  # nur die Datei, wie der Dienst
     if schluessel:
         return f"Schlüssel für Mistral: vorhanden ({datei})"
-    return f"Schlüssel für Mistral: fehlt ({datei}: {warum}). Neue Fotos werden nicht gelesen."
+    return f"Schlüssel für Mistral: fehlt ({variable} in {datei}: {warum}). Neue Fotos werden nicht gelesen."

@@ -63,10 +63,15 @@ def test_gestoppt_ohne_eigenen_grund_zeigt_das_journal(lage, systemd):
     assert rc == 1 and "letzte Zeile im Journal" in text
 
 
+def server_dienst_datei(inst):
+    return inst.lokal().konfig / "mistral.env"
+
+
 def test_fehlender_mistral_schluessel(lage, systemd, monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "nur-in-dieser-shell")  # der Dienst sieht sie nicht
     text, _ = _bericht(lage, systemd)
-    assert "mistral.env" in text and "fehlt" in text
+    # Mit dem Namen der Variable: Sonst wüsste niemand, was in die Datei gehört
+    assert f"fehlt (MISTRAL_API_KEY in {server_dienst_datei(lage)}: die Datei fehlt)" in text
 
 
 def test_fehlende_spalten_machen_aus_laeuft_kein_gut(lage, systemd, systemctl):

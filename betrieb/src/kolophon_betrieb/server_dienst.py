@@ -41,7 +41,7 @@ def mistral_schluessel(inst, variable):
                 wert = "".join(shlex.split(rest, comments=True)) or None
             except ValueError:  # offenes Anführungszeichen: diese Zeile gilt nicht
                 continue
-    return wert, "" if wert else f"{variable} steht nicht darin"
+    return wert, "" if wert else "die Variable steht nicht darin"
 
 
 def schluessel_variable(ordner):
