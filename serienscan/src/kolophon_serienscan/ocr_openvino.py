@@ -35,7 +35,9 @@ def ersetze(leser, faeden: int) -> None:
     modelle = Path(rapidocr_onnxruntime.__file__).parent / "models"
     # f32 wie bei onnxruntime: Mit halber Genauigkeit läsen die beiden Wege verschieden
     angaben = {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_PRECISION_HINT": "f32",
-               "INFERENCE_NUM_THREADS": faeden}
+               "INFERENCE_NUM_THREADS": faeden,
+               # Sonst behält OpenVINO zu jeder Zeilenbreite, die vorkam, ein paar MB, und fast jede ist neu
+               "CPU_RUNTIME_CACHE_CAPACITY": 0}
 
     def netz(name: str):
         modell = core.read_model(str(modelle / f"{name}.onnx"))
