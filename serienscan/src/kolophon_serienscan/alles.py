@@ -167,6 +167,10 @@ class Dienste:
                 env=_fremde_umgebung(), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True)
         self._warte(lambda: self._lauscht(self._port), f"Siehe {self._protokoll}", self._server)
+        if self._genannt and not self._gehoert_zur_umgebung():  # inzwischen ein anderer am selben Port?
+            raise StartFehler(
+                f"An Port {self._port} antwortet ein Server, der nicht nachweislich zur Umgebung "
+                f"{self._umgebung} gehört. Was hier gestartet wurde, wird wieder beendet.")
 
     def _warte(self, fertig, hinweis: str, prozess=None) -> None:
         ende = self._uhr() + _WARTEN_SEKUNDEN

@@ -33,12 +33,18 @@ class Rechner:
     """Was läuft, welche Befehle kamen und welche Signale."""
 
     def __init__(self, umgebung=GESTOPPT, server=False, dienste=(), startet=True, server_startet=True,
-                 name="echt", port=8000, am_port=()):
-        self.name, self.port, self.am_port = name, port, list(am_port)
+                 name="echt", port=8000, am_port=None):
+        """`am_port`: was der Nachweis am Port sieht; ohne Angabe den hier gestarteten Server."""
+        self.name, self.port, self.am_port = name, port, am_port
         self.umgebung, self.server_laeuft, self.dienste = umgebung, server, set(dienste)
         self.startet, self.server_startet = startet, server_startet
         self.befehle, self.signale, self.meldungen, self.zeit = [], [], [], 0.0
         self.eigener = None
+
+    def sieht(self, port):
+        if self.am_port is not None:
+            return self.am_port
+        return [bestand(self.name)] if self.eigener else []
 
     def lauf(self, befehl, **kw):
         assert befehl[:5] == ["uv", "run", "--project", "lokal", "--frozen"]
@@ -91,7 +97,7 @@ class Rechner:
     def dienste_(self, tmp_path, genannt=False):
         return alles.Dienste(
             self.name, self.port, tmp_path / "server.log", genannt=genannt,
-            umgebung_am_port=lambda port: self.am_port, lauf=self.lauf, starte=self.popen,
+            umgebung_am_port=self.sieht, lauf=self.lauf, starte=self.popen,
             lauscht=lambda port: self.server_laeuft, aktiv=lambda name: name in self.dienste,
             gruppe=self.gruppe, schlafe=self.schlafe, uhr=lambda: self.zeit, melde=self.meldungen.append)
 
@@ -184,6 +190,16 @@ def test_die_genannte_umgebung_und_der_port_kommen_ueberall_an(tmp_path):
     rechner = Rechner(name="test", port=8123)  # Befehle und Server prüfen beides
     ganz(rechner, tmp_path, genannt=True)
     assert rechner.befehle == ["status", "start", "server", "stop"]
+
+
+@pytest.mark.parametrize("am_port", [[bestand("echt")], []], ids=["ein anderer", "nicht zu sehen"])
+def test_auch_nach_dem_eigenen_start_muss_der_server_am_port_zur_genannten_umgebung_gehoeren(tmp_path, am_port):
+    """Inzwischen kann ein anderer Server am selben Port gestartet sein."""
+    rechner = Rechner(name="test", am_port=am_port)
+    with pytest.raises(alles.StartFehler) as fehler:
+        ganz(rechner, tmp_path, genannt=True)
+    assert "nicht nachweislich zur Umgebung test" in str(fehler.value)
+    assert rechner.befehle == ["status", "start", "server", "stop"] and rechner.signale == [signal.SIGINT]
 
 
 @pytest.mark.parametrize("am_port", [[bestand("test")], [{**bestand("test"), "ANDERES": "x"}] * 2])
