@@ -17,7 +17,7 @@ _ANDERS = (  # eines davon sagt: eine andere Ausgabe
     r"(?:isbn|nummer|nr)(?:der|des|ofthe)(?:[a-zäöüß]+schen)?original(?:ausgabe|edition|es|s)?",
     r"originalisbn",
     r"eisbn", r"ebook", r"epub", r"pdf", r"mobi",
-    r"gesamtwerk(?:es|s)?", r"gesamtausgabe",
+    r"gesamtwerk(?:es|s)?",  # die Nummer des ganzen Werks; „Gesamtausgabe“ kann das Buch selbst sein
 )
 _NEBENBEI = (  # das darf außerdem dastehen
     r"isbn", r"nummer", r"nr", r"ausgabe", r"edition", r"version", r"format", r"der", r"des",

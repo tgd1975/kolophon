@@ -29,7 +29,7 @@ def uebrig(*zeilen):
     f"ISBN E-Book: {B}", f"E-Book-ISBN {B}", f"E-ISBN {B}", f"eISBN: {B}", f"ISBN {B} (E-Book)",
     f"ISBN {B} (epub)", f"ISBN {B} PDF", f"ePUB: {B}", f"ISBN (E-PUB) {B}", f"E-Book-Ausgabe: {B}",
     f"ISBN {B} (E-Book) € 4,99",
-    f"ISBN des Gesamtwerks: {B}", f"ISBN Gesamtwerk {B}", f"ISBN {B} (Gesamtausgabe)",
+    f"ISBN des Gesamtwerks: {B}", f"ISBN Gesamtwerk {B}", f"ISBN {B} (Gesamtwerk)",
     f"Gesamtwerk: ISBN-13: {B}",
     f"ISBN {B} (E-B00k)", f"ISBN der Origina1ausgabe: {B}",  # wie die Texterkennung sie liest
 ])
@@ -41,7 +41,7 @@ def test_in_derselben_zeile_faellt_die_andere_ausgabe_weg(zeile):
 
 @pytest.mark.parametrize("davor", [
     "ISBN der Originalausgabe:", "Nummer des Originals:", "E-Book:", "ISBN E-Book", "ePUB:",
-    "ISBN des Gesamtwerks", "Gesamtausgabe:",
+    "ISBN des Gesamtwerks", "Gesamtwerk:",
 ])
 @pytest.mark.parametrize("nummer", [B, f"ISBN {B}"])
 def test_die_beschriftung_davor_zaehlt(davor, nummer):
@@ -86,6 +86,13 @@ def test_von_drei_bleiben_zwei():
     ["E-Book:", f"ISBN {A} (Print)", f"ISBN {B}"],
     # Welches Wort zu welcher Nummer gehört, ist offen
     [f"ISBN {A} E-Book {B}"],
+    # Das Buch kann selbst die Gesamtausgabe sein
+    [f"ISBN {A}", f"ISBN {B} (Gesamtausgabe)"],
+    [f"Gesamtausgabe ISBN {A}", f"ISBN {B}"],
+    ["Gesamtausgabe:", f"ISBN {A}", f"ISBN {B}"],
+    # „Gesamtwerk“ nicht als Beschriftung der Nummer
+    ["Das Gesamtwerk", f"ISBN {A}", f"ISBN {B}"],
+    [f"Das Gesamtwerk in zwei Bänden ISBN {A}", f"ISBN {B}"],
     # Einmal so, einmal so
     [f"ISBN {A}", f"E-Book: ISBN {A}", f"ISBN {B}"],
 ], ids=lambda z: " / ".join(z)[:50])
