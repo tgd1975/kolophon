@@ -53,6 +53,10 @@ Der Schlüssel liegt verschlüsselt am Handy und gilt nur für die eingestellte 
 
 Steht bei einem Verkaufsvorschlag „Titel eintragen“ oder „Von Hand prüfen“, fragt der Posteingang danach: Titel eingeben oder entscheiden. Eine Freigabe unterwegs zeigt die App, bis sich am Buch etwas ändert; ein neues Regalfoto erkennt erst der Server. Ein Buch mit einem abgeschlossenen Nachfoto fehlt in Paketen, ISBN-Listen und Vorschlägen, bis der Rechner das Foto verarbeitet hat. Ein Nachfoto, das der Server nicht annimmt, blendet nichts aus, außer das Buch ist darin als besonders vorgemerkt.
 
+## Umgestellte Bücher
+
+Gilt ein Buch als umgestellt, zeigt die Buchseite den alten und den neuen Platz, die Rückenbilder, soweit vorhanden, und das Ergebnis des Vergleichs; in Listen steht „Umgestellt von …“. Im Posteingang steht es nur, wenn die Rücken nicht sicher zusammenpassen. „Doch zwei Bücher“ gibt es an beiden Stellen. Ist offen, welches Buch gesehen wurde, fragt der Posteingang nach: eines der möglichen oder keines davon. Beides geht ohne Verbindung und wird später gesendet. Weil sich zwei Bücher nicht wieder zusammenlegen lassen, fragt die App vor „Doch zwei Bücher“ und vor „Keines davon“ noch einmal. Was dabei gilt, steht in [`contracts/README.md`](../contracts/README.md) unter „Umgestellt oder doppelt“.
+
 ## Mögliche Ausgaben
 
 Stehen bei einem Buch mehrere Ausgaben zur Wahl, zeigt die Buchseite je Ausgabe Jahr, Verlag und ISBN und dazu nur, worin sie sich unterscheiden: Einband, Seitenzahl, Höhe, Auflage, notfalls Titel, Autor, Sprache und Quelle. Fehlt eine Angabe, steht dort nichts. Nennt der Katalog mehr Treffer, als abgerufen oder gezeigt wurden, sagt die App, dass die eigene Ausgabe fehlen kann, außer eine davon hat die gescannte ISBN. Bei nur einer Ausgabe zeigt die Karte alles, was der Katalog nennt.
