@@ -93,7 +93,7 @@ Ob ein Rücken, ein einzeln aufgenommenes Buch oder ein Scan am Regal ein vorhan
 - **Rückenvergleich:** nur, wenn ISBN oder Titel, Autor und Band schon passen; der Reihe nach im Fach nie. Gefragt
   wird im Schritt `bestimmen`, die anderen Schritte nehmen die gespeicherte Antwort. Fehlt die Antwort des Modells,
   bleibt die Sichtung offen.
-- **Zuordnungszeit:** `zugeordnet_um` ist die Startzeit des Laufs (`Kontext.beginn`), die einzige Zeit aus der Uhr.
+- **Zuordnungszeit:** `zugeordnet_um` ist die Startzeit des Laufs (`Kontext.beginn`), neben `laeufe.beginn` die einzige Zeit aus der Uhr.
 - **Warten:** Worauf eine Entscheidung warten müsste, eine Katalogabfrage oder die Wahl der Ausgabe, fragt `bestimmen`
   vor dem Entscheiden. Aufgegeben ist eine Abfrage nach `versuche_bis_aufgegeben` in `config/kataloge.toml`, ein
   Aufruf nach dem gleichnamigen Wert in `config/ki.toml`.
