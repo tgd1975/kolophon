@@ -102,6 +102,18 @@ def test_hart_abgebrochener_bau_gilt_nicht_als_fertig(inst, quelle, uv):
     assert not (ordner / "rest").exists() and (ordner / "marke.txt").exists() and len(uv.aufrufe) == 5
 
 
+def test_fertig_erst_nach_dem_letzten_schritt(inst, quelle, uv):
+    """Sonst gälte ein hart abgebrochener Bau als fertig."""
+    marke = inst.programm(quelle.commit) / ".fertig"
+
+    def waehrend(befehl):
+        assert not marke.exists()
+        return uv(befehl)
+
+    programm.baue(inst, quelle.commit, waehrend)
+    assert marke.exists()
+
+
 def test_daten_in_einer_kopie_werden_nie_geloescht(inst, quelle, uv):
     datei = inst.programm(quelle.commit) / "data" / "bestand"
     datei.parent.mkdir(parents=True)
