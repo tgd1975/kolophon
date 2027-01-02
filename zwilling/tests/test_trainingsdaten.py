@@ -1,5 +1,6 @@
 """Die Beispiele aus einer ganzen Sammlung: vollständig, getrennt und wiederholbar."""
 import json
+import shutil
 import stat
 from datetime import timedelta
 from types import SimpleNamespace
@@ -132,6 +133,15 @@ def test_zurueckgehaltene_boeden_sind_nie_im_lernteil(erlebt):
     ohne = _teile(erlebt, 1e-9)
     assert {b["teil"] for b in ohne} == {"lernen"}
     assert {b["teil"] for b in _teile(erlebt, 1e-9, boeden)} == {"pruefen"}
+
+
+@pytest.mark.parametrize("anteil, teil", [(0.999999, "pruefen"), (0.000001, "lernen")])
+def test_der_anteil_kommt_aus_der_konfiguration(erlebt, anschluss, tmp_path, anteil, teil):
+    anschluss.config = shutil.copytree(anschluss.config, tmp_path / "config")
+    (anschluss.config / "zwilling.toml").write_text(f"pruefteil_anteil = {anteil:f}\n")
+    ziel = tmp_path / "aus"
+    assert cli.main(["trainingsdaten", "--sammlung", erlebt.sammlung, "--ziel", str(ziel)], anschluss=anschluss) == 0
+    assert {b["teil"] for a in trainingsdaten.AUFGABEN for b in _lies(ziel, a)} == {teil}
 
 
 def test_der_pilot_nennt_die_zurueckgehaltenen_boeden(tmp_path):

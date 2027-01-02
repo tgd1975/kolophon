@@ -198,6 +198,12 @@ def test_vorher_ist_was_die_bestaetigte_ausgabe_sagte_nicht_die_aeltere_berichti
     assert (vorher["k1"], vorher["k3"], vorher["k4"]) == ("Null", "B", "C")
 
 
+def test_vorher_gilt_auch_fuer_autoren_obwohl_die_fassung_sie_anders_nennt():
+    vorher = _vorher([eingabe("k1", "angabe_korrigiert", 5, {"feld": "autoren", "wert": ["Neu"]})],
+                     [berichtigt("k1", "autoren", ["Neu"], 5)], [fassung(1, 0, autor="Alt")])
+    assert vorher == {"k1": "Alt"}
+
+
 def test_vorher_der_ausgabe_fehlt_wenn_sie_seit_der_letzten_fassung_berichtigt_wurde():
     eingaben = [eingabe("k1", "angabe_korrigiert", 5, {"feld": "verlag", "wert": "Neu"}),
                 eingabe("k2", "ausgabe_bestaetigt", 10, {"ausgabe": "a1"})]

@@ -123,6 +123,19 @@ def test_die_wahl_nennt_den_platz_der_gescannten_ausgabe():
     assert _wahl([fremd], 0, buch={"titel": "Anderes", "autor": None}) == [], "gefragt war nach einem anderen Buch"
 
 
+def test_dieselbe_frage_zu_zwei_gleichen_buechern_steht_einmal_da(tmp_path):
+    z = Zeilen().buch("e1").buch("e2").antwort("ausgabe_waehlen", "w", {"index": 0, "begruendung": "x"})
+    for e in ("e1", "e2"):
+        z.dazu("spuren", exemplar=e, art="ki_eingabe", beleg="ausgabe_waehlen/w")
+    z.dazu("ki_eingaben", aufgabe="ausgabe_waehlen", eingabe="w", bild_sha256=None,
+           text=json.dumps({"buch": GARTEN, "ausgaben": [{"titel": GARTEN["titel"], "isbn": ISBN}]}))
+    assert len(z.beispiele("ausgabe_waehlen")) == 2
+    konfig = konfiguration.laden(CONFIG, WURZEL / "prompts")
+    zahlen = trainingsdaten.schreibe(z.t, "probe", None, konfig, 0.5, set(), tmp_path / "aus", "probe")
+    assert len((tmp_path / "aus" / "ausgabe_waehlen.jsonl").read_text().splitlines()) == 1
+    assert zahlen.total() == 1
+
+
 def test_am_bildrand_gestutzt_wie_in_der_pipeline():
     ragt = {"rahmen": {"x": 0.9, "y": 0.1, "breite": 0.11, "hoehe": 0.5}, "winkel": 0, "boden": 1}
     fremd = {"rahmen": {"x": 0.1, "y": 0.1, "breite": 0.1, "hoehe": 0.5}, "winkel": 0, "boden": 1}

@@ -168,6 +168,14 @@ def test_nie_ueber_einen_verweis_zu_den_bildern(erlebt, anschluss, tmp_path):
     assert not (erlebt.ablage.ordner(erlebt.sammlung) / "neu").exists()
 
 
+def test_ein_verweis_ist_auch_auf_einen_leeren_ordner_kein_ziel(erlebt, anschluss, tmp_path):
+    (tmp_path / "leer").mkdir()
+    weg = tmp_path / "weg"
+    weg.symlink_to(tmp_path / "leer")
+    assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(weg)], anschluss=anschluss) == 2
+    assert weg.is_symlink() and not any((tmp_path / "leer").iterdir())
+
+
 def test_git_sieht_auch_den_zwischenordner_nicht(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
 

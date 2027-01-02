@@ -249,7 +249,7 @@ def test_eine_spaetere_freigabe_stuft_nichts_herab():
 
 
 @pytest.mark.parametrize("feld, wert", [
-    ("autoren", ["Otto Zweiter"]), ("verlag", "Anderer"), ("auflage", "2. Auflage"), ("erscheinungsjahr", 2001)])
+    ("autoren", ["Otto Zweiter"]), ("autoren", ["Erika Erfunden", "Otto Zweiter"]), ("verlag", "Anderer"), ("auflage", "2. Auflage"), ("erscheinungsjahr", 2001)])
 def test_ohne_isbn_zaehlt_jede_angabe(feld, wert):
     w = _bestaetigt(isbn=None)
     assert platz(_liste(_zeile(isbn=None)), w, ZEICHEN) == (True, 0)
