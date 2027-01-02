@@ -202,8 +202,10 @@ Bestand neu.
 Die gedruckte ISBN liest das Programm mit OpenVINO; geht das nicht, mit onnxruntime, beides mit denselben Modellen.
 Die eingebaute Grafikeinheit wäre schneller, blieb beim Messen aber mehrmals hängen, auch ohne Fehlermeldung; deshalb
 rechnet nur der Prozessor. Fällt OpenVINO während des Scannens aus, übernimmt onnxruntime, bis zum Beenden. Welcher
-Weg liest, steht in der Ausgabe. Ändern oder abschalten lässt sich das mit `ocr_wege` in `config/serienscan.toml`. Die
-übersetzten Modelle liegen in `~/.cache/kolophon/openvino` (oder unter `KOLOPHON_CACHE`); der Ordner darf jederzeit
+Weg liest, steht in der Ausgabe. Ändern oder abschalten lässt sich das mit `ocr_wege` in `config/serienscan.toml`. Mit
+OpenVINO belegt das Programm rund 700 MB Arbeitsspeicher, mit onnxruntime rund 270.
+
+Die übersetzten Modelle liegen in `~/.cache/kolophon/openvino` (oder unter `KOLOPHON_CACHE`); der Ordner darf jederzeit
 gelöscht werden, danach dauert der nächste Start einmal länger. Liest das Programm auf einmal keinen Aufdruck mehr,
 hilft ebenfalls, ihn zu löschen: Ein beschädigter Zwischenspeicher fällt OpenVINO nicht immer auf. Die Meldungen, die
 OpenVINO sonst beim Laden an Google Analytics schickt, sind abgeschaltet.
