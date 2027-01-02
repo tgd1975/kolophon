@@ -206,6 +206,23 @@ def test_bei_ungleicher_zahl_zaehlt_ein_gesperrtes_fuer_alle_unlesbaren_dort():
     assert not w.verglichen
 
 
+def test_bei_ungleicher_zahl_zaehlt_ein_gesperrtes_auch_fuer_einen_neu_lesbaren_ruecken():
+    # Zwei Bücher ohne Titel, eines gesperrt; das neue Foto zeigt nur noch einen Rücken, jetzt lesbar
+    for gesperrt, frei in (("E-a.1", "E-a.2"), ("E-a.2", "E-a.1")):
+        w = kasten_mit(None, None)
+        w.buecher[gesperrt].gesperrt = True
+        w.lauf(w.foto("b", 2, [NEBEL]))
+        assert w.wo("b.1") in (gesperrt, frei)
+        assert {w.wo("b.1"), *w.zeilen["b.1"].gleich_fuer_sperre} >= {gesperrt}
+
+
+def test_bei_ungleicher_zahl_zaehlt_kein_gesperrtes_fuer_einen_ruecken_mit_gleichem_titel():
+    w = kasten_mit(ATLAS, None, None)
+    w.buecher["E-a.2"].gesperrt = True
+    w.lauf(w.foto("b", 2, [ATLAS]))
+    assert w.wo("b.1") == "E-a.1" and not w.zeilen["b.1"].gleich_fuer_sperre
+
+
 def test_bei_gleicher_zahl_zaehlt_kein_gesperrtes_fuer_die_anderen():
     w = kasten_mit(None, None)
     w.buecher["E-a.1"].eingaben = w.buecher["E-a.1"].gesperrt = True

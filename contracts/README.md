@@ -69,7 +69,7 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 ## Pipeline: wiederholbar
 
 - **Nummern** vergibt nur die Pipeline, und nur, wenn sich `daten` oder `geloescht` vom letzten Eintrag gleicher `art` und `kennung` unterscheiden.
-- **Zeiten** in Silber und Gold stammen aus den Eingaben (Abschluss oder Ereignis), nie aus der Uhr. Einzige Ausnahme: `sichtungen.zugeordnet_um` ist die Startzeit des Laufs, der die Sichtung zugeordnet hat, einmal gespeichert und nie geändert („Umgestellt oder doppelt“, Regel 9).
+- **Zeiten** in Silber und Gold stammen aus den Eingaben (Abschluss oder Ereignis), nie aus der Uhr. Einzige Ausnahme: `sichtungen.zugeordnet_um` ist die Startzeit des Laufs, der die Sichtung zugeordnet hat, nach dem Zuordnen nie mehr geändert („Umgestellt oder doppelt“, Regel 9).
 - **Funde und Lesungen:** `buchruecken` hält nur den Fund. Lesungen stehen allein in `ki_antworten`, gefunden über Prüfsumme, Modell, Prompt-Version und Versuch. Nur eine gültige zählt; ein Fehlschlag sperrt keinen neuen Versuch.
 - **Exemplare bleiben:** Ein neuer Fund gehört zu dem Exemplar, dessen früherer Fund im selben Bild sich am stärksten mit ihm überlappt, ab der Schwelle aus `config/`; je Bild und Finde-Antwort (`ki_antwort_finden`) höchstens ein Fund je Exemplar. Die Antworten werden in der Reihenfolge von `gefunden` zugeordnet, bei Gleichstand nach Kennung. Erst sonst wird zwischen Bildern zusammengeführt, gesucht („Umgestellt oder doppelt“) oder neu angelegt; passen dabei mehrere Exemplare, geht eines mit einem ganz gesehenen Fund vor. Ein Anschnitt (Fund am linken oder rechten Bildrand), dessen Buch erst ein späteres Foto ganz zeigt, ergibt zunächst ein eigenes Exemplar. Sobald die erste Antwort zu jedem Bild seiner Aufnahme zugeordnet ist, geht ein neues Exemplar, das allein aus Anschnitten dieser Antworten besteht, in dem auf, das denselben Rücken ganz zeigt; gesucht wird erst danach. Schon vergebene Exemplare bleiben; zeigt erst eine spätere Aufnahme das Buch ganz, bleiben beide. Die Kennung folgt aus dem Fund, mit dem das Exemplar angelegt wurde, ohne Fund (Buchaufnahme, ISBN-Scan mit Standort) aus Aufnahme oder Ereignis; das aufnehmende Exemplar behält seine, auch wenn ein aufgegangener Anschnitt älter ist. Den Platz am Boden bekommt ein Exemplar, das den Rücken ganz zeigt, vor einem, das nur Anschnitte kennt. Ein neuer Prompt entfernt kein Exemplar.
 - **Aufnahmen** stehen erst in `aufnahmen`, wenn alle Bilder da sind und ihre Prüfsummen stimmen.
@@ -184,13 +184,15 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
    verbliebenen widerspricht. Nie gegen widersprechenden Titel oder Band der geltenden Angabe, also auch der aus
    gescannter oder bestätigter Ausgabe und aus Korrekturen, und nie an ein `abgegebenes` Exemplar. Dieselbe Lesung
    wie früher widerspricht nie; ähnlich sind Titel ab `titel_aehnlich_ab` aus `config/schwellen.toml`. Ein gelesener
-   Rücken, dessen Buch laut Bestand anderswo in der Wohnung steht, nimmt keines ohne Titel. Wer wartet (Regel 12),
+   Rücken, dessen Buch laut Bestand anderswo in der Wohnung steht, nimmt keines ohne Titel. Auch hier scheidet aus,
+   wer im selben Durchgang an einem anderen Platz fotografiert wurde (Regel 4). Wer wartet (Regel 12),
    hält seinen Platz in der Reihe; solange ein unlesbarer Rücken wartet, sind die nicht gesehenen Bücher seines
    Fachs seine Kandidaten (Regel 8).
 
    Eingaben eines Menschen (Scan, Korrektur, Bestätigung, Vormerkung, Status) bleiben beim Exemplar. Ist die Zahl
    der Rücken ohne Buch ungleich der Zahl der nicht gesehenen Bücher und steht ein gesperrtes Exemplar zur Wahl,
-   zählt es für die Sperre für jeden dort zugeordneten oder neu angelegten unlesbaren Rücken als das gleiche Buch.
+   zählt es für die Sperre für jeden dort zugeordneten oder neu angelegten Rücken als das gleiche Buch, außer der Rücken
+   kam über einen ähnlichen Titel zu seinem Buch oder widerspricht dem gesperrten.
    Bleibt sonst ein Rücken übrig, zählt es auch für ihn.
 3. **Im selben Kasten,** ohne Rückenvergleich: erst unter den Kandidaten (Regel 4) im Fach der Sichtung oder ohne Fach,
    passt dort keiner, unter den übrigen im Kasten – unter diesen nur bei einem Fund auf einer Aufnahme des ganzen Kastens

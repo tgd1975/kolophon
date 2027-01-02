@@ -385,11 +385,13 @@ class _Lauf:
         paare = ergaenzt([i for i in zu_vergeben if i not in gelesen], frei_dann, paare, passt)
         paare |= gelesen
 
-        # Bei ungleicher Zahl sieht niemand, welcher unlesbare Rücken das gesperrte Buch ist
+        # Bei ungleicher Zahl sieht niemand, welcher Rücken das gesperrte Buch ist;
+        # sicher ist nur, wer zu einem ähnlichen Titel kam
         ungleich = len(zu_vergeben) != len(frei)
         for i in zu_vergeben:
             s = folge[i][2]
-            wahl = frei_dann if ungleich and not s.lesung.titel else (
+            sicher = i in paare and aehnlich(s, alt[paare[i]])
+            wahl = frei_dann if ungleich and not sicher else (
                 [] if i in paare else [j for j in frei_dann if j not in paare.values()])
             self.gleich[s.kennung] |= {
                 alt[j].exemplar for j in wahl
