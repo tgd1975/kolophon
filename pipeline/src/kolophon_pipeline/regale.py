@@ -120,6 +120,8 @@ def zuordnen(k: Kontext, aufnahmen: list[dict], fotos: dict[str, dict],
             antworten, boden.bilder, bisher, lambda f: ids.kennung("exemplar", f),
             k.konfig.schwellen, k.konfig.grenzen)
         regale.zuordnung.update({f: zuordnung[f] for f in boden.funde if f in zuordnung})
+        # Wer den Rücken ganz zeigt, bekommt den Platz vor einem, das nur Anschnitte kennt
+        mit_ganzem = {zuordnung[f] for f, x in funde.items() if f in zuordnung and not x.angeschnitten}
 
         ansicht = [Foto(b, tuple(juengste[b])) for b in boden.bilder if b in juengste]
         gelesen = lies_boden(ansicht, k.konfig.schwellen, k.konfig.grenzen)
@@ -127,7 +129,8 @@ def zuordnen(k: Kontext, aufnahmen: list[dict], fotos: dict[str, dict],
         for abschnitt in gelesen.abschnitte:
             for ruecken in abschnitt.ruecken:
                 stimmen = Counter(zuordnung[f] for f in ruecken.funde)
-                for exemplar, _ in sorted(stimmen.items(), key=lambda s: (-s[1], s[0])):
+                for exemplar, _ in sorted(
+                        stimmen.items(), key=lambda s: (s[0] not in mit_ganzem, -s[1], s[0])):
                     if exemplar not in regale.positionen:
                         platz += 1
                         regale.positionen[exemplar] = platz
