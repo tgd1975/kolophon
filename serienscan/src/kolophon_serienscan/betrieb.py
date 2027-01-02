@@ -21,10 +21,11 @@ _NEU_OEFFNEN = "„Fertig“ antippen, dann „Weiter scannen“."
 
 class Kamerabetrieb:
     def __init__(self, konfig, oeffne: Callable, merkzettel: Warteschlange,
-                 gelesen: Callable[[str], None], ocr: Callable | None = None):
-        """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch."""
+                 gelesen: Callable[[str], None], ocr: Callable | None = None, hefte=None):
+        """`oeffne()` liefert eine Quelle wie `cv2.VideoCapture`; `gelesen` bekommt jedes Buch,
+        `hefte` die ohne ISBN (`heft`, `heft_mit_isbn`)."""
         self._konfig, self._oeffne, self._merkzettel, self._gelesen = konfig, oeffne, merkzettel, gelesen
-        self._ocr = ocr
+        self._ocr, self._hefte = ocr, hefte
         self._sperre = threading.RLock()
         self._strom: Neuestes | None = None
         self._faden: threading.Thread | None = None
@@ -69,7 +70,8 @@ class Kamerabetrieb:
                 self._merkzettel.gemerkt("schaerfe"),
                 lambda wert: self._merkzettel.merke("schaerfe", wert))
             lesen = self._konfig["lesen"]
-            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"])
+            text = Textleser(self._texterkennung, lesen["gleiche_lesungen"], lesen["leere_lesungen"],
+                             lesen["versuche_je_bild"])
             text.starte()
             # Die Modelle jetzt laden, nicht erst beim ersten Buch ohne Strichcode
             text.gib(np.zeros((64, 64), np.uint8))
@@ -101,7 +103,13 @@ class Kamerabetrieb:
                 continue
             letzte = strom.nummer
             try:
-                if isbn := leser.verarbeite(strom.bild, time.monotonic()):
+                isbn = leser.verarbeite(strom.bild, time.monotonic())
+                if self._hefte:
+                    if leser.ueberholt:  # vor der ISBN: Deren Meldung steht dann zuletzt da
+                        self._hefte.heft_mit_isbn(leser.ueberholt)
+                    if leser.heft:
+                        self._hefte.heft(leser.heft)
+                if isbn:
                     self._gelesen(isbn)
             except Exception as fehler:  # ein Fehler darf das Lesen nicht still beenden
                 self.fehler = f"Fehler beim Lesen ({type(fehler).__name__}). {_NEU_OEFFNEN}"

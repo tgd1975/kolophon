@@ -5,6 +5,7 @@
   --gut: #15803d; --gut-grund: #dcfce7;
   --frage: #a16207; --frage-grund: #fef3c7;
   --schon: #1d4ed8; --schon-grund: #dbeafe;
+  --ohne: #7e22ce; --ohne-grund: #f3e8ff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -13,6 +14,7 @@
     --gut: #4ade80; --gut-grund: #10331d;
     --frage: #facc15; --frage-grund: #3a2f08;
     --schon: #93b4ff; --schon-grund: #172554;
+    --ohne: #d8b4fe; --ohne-grund: #33194f;
   }
 }
 * { box-sizing: border-box; }
@@ -56,6 +58,7 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .karte.ok { border-color: var(--gut); background: var(--gut-grund); }
 .karte.zweifel { border-color: var(--frage); background: var(--frage-grund); }
 .karte.schon { border-color: var(--schon); background: var(--schon-grund); }
+.karte.ohne { border-color: var(--ohne); background: var(--ohne-grund); }
 .kopf { font-size: 2.4rem; font-weight: 700; line-height: 1.2; margin: 0 0 .5rem; }
 .treffer { display: flex; gap: 1rem; align-items: flex-start; }
 .treffer img { max-height: 16rem; max-width: 9rem; }
@@ -64,12 +67,16 @@ button.haupt { background: var(--haupt); border-color: var(--haupt); color: var(
 .zaehler { font-size: 2rem; margin: 1rem 0 0; }
 .zaehler strong { font-size: 3.5rem; }
 .zweifel-zahl { font-size: 1.8rem; margin: .25rem 0; color: var(--frage); }
+.hefte-zahl { font-size: 1.4rem; margin: .25rem 0; color: var(--ohne); }
 .liste { padding-left: 1.2rem; margin: .25rem 0; }
 .liste button { margin: .2rem 0; }
 
 .frage { border: 2px solid var(--frage); border-radius: .75rem; background: var(--flaeche);
   padding: .75rem 1rem 1rem; margin-bottom: 1rem; }
 .frage h3 { margin: .25rem 0; font-size: 1.3rem; }
+.heft { border: 2px solid var(--ohne); border-radius: .75rem; background: var(--flaeche);
+  padding: .75rem 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.heft h3 { margin: .25rem 0; font-size: 1.3rem; }
 .buecher { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; }
 .buch { display: flex; flex-direction: column; align-items: center; gap: .35rem; width: 11rem; padding: .6rem;
   text-align: center; background: var(--flaeche); border: 2px solid var(--rand); border-radius: .5rem;

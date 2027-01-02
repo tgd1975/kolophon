@@ -1,7 +1,7 @@
 """Schärfe: einmal einstellen, merken, danach nie mehr suchen. Den Abstand gleicht die Hand aus.
 
 Eingestellt wird auf das, was nahe vor der Kamera ist, mit oder ohne Strichcode. Gemerkt wird es,
-sobald damit wirklich eine ISBN gelesen wurde.
+sobald damit wirklich eine ISBN oder die Nummer eines Hefts gelesen wurde.
 """
 from collections.abc import Callable
 
@@ -49,8 +49,8 @@ class Schaerfe:
         self._stufe, self._seit, self._werte = 0, None, [[] for _ in stufen]
         self._stelle(stufen[0])
 
-    def schritt(self, grau: np.ndarray, isbn: str | None, jetzt: float) -> None:
-        """Je Bild einmal. `isbn`: was mit diesem Bild gelesen wurde."""
+    def schritt(self, grau: np.ndarray, gelesen: object | None, jetzt: float) -> None:
+        """Je Bild einmal. `gelesen`: die ISBN oder das Kennzeichen eines Hefts aus diesem Bild."""
         if not self.vorlaeufig:
             return
         if self._seit is None:
@@ -58,7 +58,7 @@ class Schaerfe:
             return
         vergangen = jetzt - self._seit
         if not self.sucht:
-            if isbn:
+            if gelesen:
                 self.vorlaeufig = False
                 self._merke(self.wert)
             elif vergangen > self._konfig["probe_sekunden"]:

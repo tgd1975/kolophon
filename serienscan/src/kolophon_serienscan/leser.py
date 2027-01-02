@@ -1,11 +1,13 @@
-"""Bild für Bild: Strichcode, sonst der Aufdruck; gemeldet wird jedes Buch einmal.
+"""Bild für Bild: Strichcode, sonst der Aufdruck; gemeldet wird jedes Buch einmal, auch ein Heft
+ohne ISBN.
 
-Kein Bild wird gespeichert. Gehalten wird nur das gemittelte Bild für die Texterkennung.
+Kein Bild wird gespeichert. Gehalten werden nur die gemittelten Bilder für die Texterkennung.
 """
 import cv2
 import numpy as np
 
 from .aufdruck import Textleser
+from .hefte import Heftzaehler
 from .strichcode import Strichcodeleser, breite
 from .zaehler import Zaehler
 
@@ -14,32 +16,48 @@ class Leser:
     def __init__(self, konfig, strichcode: Strichcodeleser, text: Textleser, schaerfe):
         self._konfig, self._strichcode, self.text, self.schaerfe = konfig, strichcode, text, schaerfe
         self._zaehler = Zaehler(konfig["gleiche_lesungen"], konfig["weg_sekunden"])
+        self._hefte = Heftzaehler(konfig["ohne_isbn_lesungen"], konfig["ohne_isbn_sekunden"],
+                                  konfig["leere_lesungen"], konfig["weg_sekunden"])
+        self.heft = None  # das in diesem Bild gemeldete Heft ohne ISBN
+        self.ueberholt = None  # das Heft, das in diesem Bild doch eine ISBN zeigt
+        self._befund = 0
         self.hinweis = ""
         self._nummer = 0
         self._code_zuletzt = float("-inf")
         self._bewegt = 0.0
         self._gegeben = float("-inf")
         self._erledigt = False  # dieses ruhige Bild hat schon ein Buch gezählt
-        self._winzig = self._ruhig = None
+        self._winzig = self._ruhig = self._gruen = None
         self._hell = 0.0
         self._kasten_bilder = 0
 
     @property
     def liegt(self) -> bool:
         """Das Buch vor der Kamera ist schon gezählt."""
-        return self._zaehler.liegt is not None
+        return self._zaehler.liegt is not None or self._hefte.liegt(self._bewegt)
 
     def verarbeite(self, bild: np.ndarray, jetzt: float) -> str | None:
-        """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None."""
+        """`bild`: BGR. Zurück: die ISBN eines neu gehaltenen Buchs, sonst None. Dazu `heft` und
+        `ueberholt`."""
+        self.heft = self.ueberholt = None
         self._nummer += 1
         # Rot wie bei Handscannern: Schwarz auf Rot wird so zu Schwarz auf Weiß. Dazwischen auch grau.
         mitteln = self._nummer % self._konfig["grau_jedes"] != 0
         grau = bild[:, :, 2].copy() if mitteln else cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
         fund = self._strichcode.lies(grau, self._nummer % self._konfig["gruendlich_jedes"] == 0)
         self._beobachte(bild, grau, jetzt, mitteln)
+        befund = self.text.befund  # vom anderen Faden, als Ganzes
+        if befund.nummer != self._befund:
+            self._befund = befund.nummer
+            if self._hefte.lesung(befund, jetzt):
+                self.text.leerlauf = 0
+        if fund.isbns:
+            self._hefte.isbn(jetzt)
+        elif not self.schaerfe.sucht:
+            self._hefte.strichcode(fund.issns, jetzt)
 
         if self.schaerfe.sucht:  # danach ist es ein neues Bild, auch wenn sich nichts bewegt hat
-            self.text.leerlauf = 0
+            self.text.neues_bild()
         if self.schaerfe.sucht or self._bewegt == jetzt:
             self._erledigt = False
         isbn = None
@@ -55,27 +73,33 @@ class Leser:
             # Wird das Bild langsam heller oder rückt das Buch ein wenig, gilt das nicht als Bewegung.
             # Ein gezähltes Buch, das liegen bleibt, zählte dabei aber noch einmal
             if jetzt - self._bewegt <= self._konfig["still_sekunden"]:
-                self.text.leerlauf = 0
+                self.text.neues_bild()
             elif mitteln and (self.text.leerlauf < self._konfig["versuche_je_bild"]
                               or not self._erledigt
                               and jetzt - self._gegeben >= self._konfig["erneut_sekunden"]):
-                self.text.gib(self._ruhig.astype(np.uint8))
+                self.text.gib(self._ruhig.astype(np.uint8), self._gruen.astype(np.uint8))
                 self._gegeben = jetzt
             isbn = self.text.isbn
             zwei = self.text.zwei
 
-        self.schaerfe.schritt(grau, isbn, jetzt)
+        self.schaerfe.schritt(grau, isbn or self._hefte.kandidat(jetzt), jetzt)
         if zwei:
             self._zaehler.verwirf()
         neu = not self.schaerfe.sucht and self._zaehler.nimm(isbn, jetzt)
         self._erledigt = self._erledigt or neu
+        if neu:
+            self.ueberholt = self._hefte.zurueck(self._bewegt)
+            self._hefte.isbn(jetzt)
+        elif not (isbn or zwei or self.schaerfe.sucht):
+            # Anders als ein gezähltes Buch wird ein Heft weiter gelesen: Seine ISBN kann noch kommen
+            self.heft = self._hefte.nimm(jetzt, self._bewegt, self._zaehler.liegt is not None)
         self._kasten_bilder = self._kasten_bilder + 1 if fund.kasten is not None else 0
         lange = self._kasten_bilder > self._konfig["hinweis_bilder"]
         self.hinweis = self._sage(zwei, fund.kasten if lange else None)
         return isbn if neu else None
 
     def _beobachte(self, bild: np.ndarray, grau: np.ndarray, jetzt: float, mitteln: bool) -> None:
-        """Helligkeit, Bewegung und das gemittelte Bild."""
+        """Helligkeit, Bewegung und die gemittelten Bilder."""
         h, b = grau.shape
         hell = float(bild[h // 4:h - h // 4:8, b // 4:b - b // 4:8].mean())
         self._hell = 0.9 * self._hell + 0.1 * hell if self._nummer > 1 else hell
@@ -87,15 +111,22 @@ class Leser:
         if mitteln or self._ruhig is None:
             neu = self._bewegt == jetzt or self._ruhig is None or self.schaerfe.sucht
             self._ruhig = grau.astype(np.float32) if neu else 0.7 * self._ruhig + 0.3 * grau
+            gruen = cv2.extractChannel(bild, 1)
+            if neu:
+                self._gruen = gruen.astype(np.float32)
+            else:
+                cv2.accumulateWeighted(gruen, self._gruen, 0.3)
 
     def _sage(self, zwei: bool, kasten) -> str:
         if self.schaerfe.sucht:
             return "Einmal einstellen: Buch vor die Kamera, still halten"
         if zwei:
             return "Zwei verschiedene ISBN im Bild: die falsche zuhalten"
-        if self.liegt:
+        if self._zaehler.liegt is not None:
             return "Gelesen – nächstes Buch"
-        if self.schaerfe.vorlaeufig:
+        if self._hefte.liegt(self._bewegt):
+            return "Keine ISBN, weglegen"
+        if self.schaerfe.vorlaeufig or self._hefte.sieht_strichcode:
             return "Lese, weiter still halten"
         if kasten is not None:
             kurz, lang = self._konfig["code_breite"]
