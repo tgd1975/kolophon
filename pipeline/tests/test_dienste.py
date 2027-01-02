@@ -4,6 +4,7 @@
 
 Jeder Test hat seine eigene Sammlung und räumt ihr Schema wieder weg.
 """
+import json
 import subprocess
 import sys
 import uuid
@@ -160,3 +161,19 @@ def test_anpassen_ergaenzt_eine_alte_tabelle_und_der_lauf_geht_weiter(
     assert "gruppe" in spark.table(f"{ziel}.verkauf").columns
     welt.lauf()
     assert welt.zeilen("verkauf")
+
+
+def test_anpassen_nennt_unbekannte_spalten_und_kommt_ohne_schema_aus(
+        tmp_path, sammlung, spark, kolophon_umgebung, capsys):  # noqa: F811
+    schema = sammlung.replace("-", "_")
+    ziel = f"{kolophon_umgebung.katalog}.{schema}"
+    anpassen = ["anpassen", "--sammlung", sammlung, "--wurzel", str(tmp_path), "--json"]
+    assert cli.main(anpassen) == 0
+    assert json.loads(capsys.readouterr().out) == {"fehlt": {}, "unbekannt": {}}
+
+    spark.sql(f"CREATE SCHEMA {ziel}").collect()
+    spalten = ", ".join(f"`{s['name']}` {s['typ']}{' NOT NULL' if s['pflicht'] else ''}"
+                        for s in vertrag.tabelle("verkauf")["spalten"])
+    spark.sql(f"CREATE TABLE {ziel}.verkauf ({spalten}, spaeter STRING) USING DELTA").collect()
+    assert cli.main(anpassen) == 0
+    assert json.loads(capsys.readouterr().out) == {"fehlt": {}, "unbekannt": {"verkauf": ["spaeter"]}}

@@ -88,6 +88,9 @@ class _Anpassbar:
         self.aufrufe.append((schema, ausfuehren, gesperrt))
         return {"verkauf": ["gruppe"]}
 
+    def unbekannte(self, schema):
+        return {"pakete": ["spaeter"]}
+
 
 @pytest.mark.parametrize("schalter", [[], ["--ausfuehren"]])
 def test_anpassen_aendert_nur_mit_ausfuehren_und_unter_der_laufsperre(
@@ -100,6 +103,19 @@ def test_anpassen_aendert_nur_mit_ausfuehren_und_unter_der_laufsperre(
     assert speicher.aufrufe == [("probe_a", bool(schalter), True)]
     assert all(wort in caplog.text for wort in ("kolophon_test", "verkauf", "gruppe"))
     assert ("--ausfuehren" in caplog.text) is not bool(schalter)
+
+
+@pytest.mark.parametrize("schalter", [[], ["--ausfuehren"]])
+def test_anpassen_als_json_wartet_nur_zum_aendern_auf_einen_lauf(start, monkeypatch, capsys, schalter):
+    """Für den Dauerbetrieb: lesen, auch während ein Lauf läuft."""
+    speicher = _Anpassbar(start.wurzel)
+    monkeypatch.setattr(cli, "_speicher", lambda katalog: speicher)
+    (start.wurzel / "probe_a").mkdir()
+    assert cli.main(["anpassen", "--sammlung", "probe-a", "--wurzel", str(start.wurzel), "--json",
+                     *schalter]) == 0
+    assert speicher.aufrufe == [("probe_a", bool(schalter), bool(schalter))]
+    assert json.loads(capsys.readouterr().out) == {
+        "fehlt": {"verkauf": ["gruppe"]}, "unbekannt": {"pakete": ["spaeter"]}}
 
 
 @pytest.mark.parametrize("vorhanden", [True, False])
