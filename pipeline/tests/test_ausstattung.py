@@ -265,6 +265,7 @@ def test_fantlab_nennt_den_einband_bei_der_reihe(reihe, einband):
     ("fantlab", _fantlab("16", 16), True),  # Zahlen kommen auch als Text
     ("fantlab", _fantlab(None, 6), True),
     ("fantlab", _fantlab("viele", 1), False),
+    ("fantlab", '{"total_found": 1e999, "matches": []}', False),
     ("fantlab", "<html>", False),
     ("openlibrary", _ol(1), False),
     ("openlibrary", _ol(9, werke=5), True),

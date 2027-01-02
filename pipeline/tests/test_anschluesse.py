@@ -103,9 +103,21 @@ def test_fantlab_nimmt_nicht_angegeben_nicht_als_angabe():
         "Туман", [], None, None, None)
 
 
+def test_fantlab_behaelt_einen_titel_mit_denselben_worten():
+    (satz,) = vorhandene()["fantlab"].lies(json.dumps({"matches": [
+        {"edition_id": 1, "name": "Адрес не указан", "publisher": "не указано"}]}))
+    assert (satz["titel"], satz["verlag"]) == ("Адрес не указан", None)
+
+
+def test_fantlab_liest_von_einer_riesigen_antwort_nur_den_anfang():
+    saetze = vorhandene()["fantlab"].lies(json.dumps({"matches": [{"edition_id": 1}] * 2000}))
+    assert len(saetze) == 500
+
+
 @pytest.mark.parametrize("suche, frage", [
     (Suche(titel="«Туман-Туман» | !(да) @x", autor="Э. Выдуманная"), "Туман Туман да x Э Выдуманная"),
     (Suche(titel="Туман"), "Туман"),
+    (Suche(titel="Трои\u0306ка за\u0301мок"), "Тройка замок"),  # zerlegtes й, Betonung
     (Suche(isbn="9785000000014"), "9785000000014"),
 ])
 def test_fantlab_fragt_nur_mit_woertern(suche, frage):

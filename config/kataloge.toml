@@ -71,7 +71,8 @@ abstand_sekunden = 1.0
 gebunden = ["rel", "relié", "cart", "cartonné"]
 broschiert = ["br", "broché"]
 
-# FantLab: öffentliche Schnittstelle ohne Anmeldung (github.com/FantLab/FantLab-API), kein Limit genannt.
+# FantLab: öffentliche Schnittstelle ohne Anmeldung (github.com/FantLab/FantLab-API), Stand 2027-01-02. Weder
+# Limit noch Lizenz genannt; gespeichert werden nur Angaben zu den eigenen Büchern.
 [fantlab]
 abstand_sekunden = 1.0
 
