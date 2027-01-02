@@ -58,6 +58,17 @@ Erfassen und Prüfen laufen unabhängig voneinander. Die Kamera wartet nie auf N
 | Regalfoto | Nachfotos, kleine Regale | Pipeline, Foto für Foto | je Boden |
 | Einzelnes Buch | unsichere, wertvolle und neue Bücher | Seiten und Barcode am Handy, Text in der Pipeline | je Buch |
 
+### Standorte und Regalplan
+
+Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fach**. Ein Regal ist eine Einheit aus einem oder mehreren Kästen neben- und übereinander. Ein Aufsatz gehört zu seinem Kasten, ein daraufgestellter Kasten ist ein eigener. Bücher oben auf einem Kasten stehen „obenauf“. Was wo steht, hält der Regalplan fest; beim Buch steht nur die Kennung von Kasten und Fach ([Entscheidung 0018](entscheidungen/0018-regalplan-neben-dem-standort.md)).
+
+1. **Fotografieren:** das ganze Regal. Lesbar müssen die Buchrücken dafür nicht sein.
+2. **Vorschlag:** Die KI erkennt Kästen und Fächer. Der Plan liegt mit Kennungen (Kasten A, Fach 3) über dem Foto.
+3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlte regelmäßig das unterste Fach, vor allem wenn etwas davor steht. Ohne deine Bestätigung gilt kein Plan.
+4. **Anstückeln:** Passt das Regal nicht auf ein Foto, überlappen sich mehrere um etwa einen halben Kasten. Gleiche Bücher und Bretter geben den Anschluss vor; ist er nicht eindeutig, wird gefragt. Annahme, geprüft wird sie an echten Fotos.
+
+Ohne Foto lässt sich ein Regal von Hand anlegen: Zimmer, Name, Zahl der Kästen und Fächer. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
+
 ### Erfassen: Regalfoto
 
 1. **Standort setzen:** QR-Etikett am Regalboden scannen, zum Beispiel `sammlung-a/K03/B2`. Alle folgenden Fotos gehören zu diesem Boden.
@@ -96,6 +107,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
+- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede ISBN legt dann ein neues Buch an, Regalfotos können später dazukommen.
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
 - **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel.
@@ -418,6 +430,7 @@ Das Plugin liest direkt über die [SQL-Schnittstelle](https://docs.databricks.co
 | `POST /v1/events` | Änderungen aus der App: Notiz, Lesestatus, Korrektur, Status |
 | `POST /v1/captures` | Aufnahmen hochladen: Kasten, Regalfoto oder Buch; Bilder einzeln, dann Abschluss |
 | `GET /v1/results?since=…` | Rückmeldungen für den Posteingang |
+| `GET /v1/shelves` | Regalplan: welche Kästen und Fächer es gibt und wo sie stehen |
 | `GET /v1/images/{hash}` | Thumbnail in gewünschter Größe |
 | `GET /v1/verkauf/vorschlaege` | Verkaufsweg je Buch; nur Databricks |
 | `GET /v1/verkauf/listen` | ISBN-Listen; nur Databricks |
@@ -516,6 +529,8 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 Übernahme und Umstellung im echten Bestand brauchen deine ausdrückliche Freigabe.
 
 ### Danach: Bibliothek
+
+Vorgezogen sind der Regalplan und das Scannen in eine leere Bibliothek, damit der Katalog schon während des MVP entsteht.
 
 Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
 
