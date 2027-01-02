@@ -542,6 +542,51 @@
         "katalognummer": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
       }
     },
+    "Werk": {
+      "description": "Worin die möglichen Ausgaben übereinstimmen, solange keine bestimmt ist. Die Felder von Ausgabe ohne die, die immer nur zu einer gehören",
+      "type": "object",
+      "required": [
+        "autoren",
+        "uebersetzer",
+        "illustratoren",
+        "titel",
+        "originaltitel",
+        "originalsprache",
+        "reihe",
+        "band",
+        "verlag",
+        "auflage",
+        "erscheinungsjahr",
+        "sprache",
+        "originalschreibweise",
+        "umschrift"
+      ],
+      "properties": {
+        "autoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "uebersetzer": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "illustratoren": { "type": "array", "items": { "$ref": "../gemeinsam.schema.json#/$defs/Text" } },
+        "titel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "originaltitel": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "originalsprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "reihe": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "band": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "verlag": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "auflage": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "erscheinungsjahr": { "$ref": "../gemeinsam.schema.json#/$defs/Jahr" },
+        "sprache": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sprache" }, { "type": "null" }] },
+        "originalschreibweise": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" },
+        "umschrift": { "$ref": "../gemeinsam.schema.json#/$defs/TextOderLeer" }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["ausgabe"] },
+          { "required": ["druckjahr"] },
+          { "required": ["isbn"] },
+          { "required": ["quelle"] },
+          { "required": ["katalognummer"] }
+        ]
+      }
+    },
     "Exemplar": {
       "type": "object",
       "required": [
@@ -593,8 +638,26 @@
         },
         "paket": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Code" }, { "type": "null" }] },
         "angenommen": { "type": ["boolean", "null"] },
-        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] }
-      }
+        "ruecken_bild": { "anyOf": [{ "$ref": "../gemeinsam.schema.json#/$defs/Sha256" }, { "type": "null" }] },
+        "ausgabe_wahrscheinlich": {
+          "description": "Die Ausgabe ist nur gewählt und durch nichts belegt. Weggelassen heißt nein",
+          "const": true
+        },
+        "werk": {
+          "description": "Das Werk steht fest, die Ausgabe ist offen. Weggelassen heißt: Es steht nicht fest, oder das Buch hat eine Ausgabe",
+          "$ref": "#/$defs/Werk"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["ausgabe_wahrscheinlich"] },
+          "then": { "properties": { "ausgabe": { "not": { "type": "null" } } } }
+        },
+        {
+          "if": { "required": ["werk"] },
+          "then": { "properties": { "ausgabe": { "type": "null" } } }
+        }
+      ]
     },
     "EreignisStapel": {
       "type": "object",

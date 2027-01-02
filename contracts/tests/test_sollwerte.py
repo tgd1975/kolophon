@@ -118,6 +118,7 @@ FREIWILLIG = {
     # Später ergänzt: Gespeicherte Rückmeldungen ohne sie bleiben gültig
     "api/schema.json#/$defs/Kandidat": {"einband", "seiten", "hoehe_cm"},
     "api/schema.json#/$defs/BuchMeldung": {"mehr_ausgaben", "umgestellt"},
+    "api/schema.json#/$defs/Exemplar": {"ausgabe_wahrscheinlich", "werk"},
 }
 
 
@@ -155,6 +156,7 @@ TABELLEN = {
     "ereignisse": (["ereignis"], True),
     "ausgaben": (["ausgabe"], False),
     "exemplare": (["exemplar"], False),
+    "werke": (["exemplar"], False),
     "vorschlaege": (["exemplar", "ausgabe"], False),
     "sichtungen": (["sichtung"], False),
     "standorte": (["exemplar", "gueltig_von"], False),
