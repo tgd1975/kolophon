@@ -43,3 +43,14 @@ sicher_ab_sicherheit = 0.9
 titel_je_sprache = 20
 falsche_titel_hoechstens = 2
 erfundene_titel_hoechstens = 0
+
+# Umgestellt oder doppelt: Vergeht zwischen dem Ende einer Regalaufnahme und dem Beginn der
+# nächsten höchstens so lange, sind sie ein Durchgang. Annahme bis zum Pilot.
+durchgang_pause_minuten = 30
+
+# Rückenvergleich: Ein Urteil unter dieser Sicherheit gilt als „unklar“. Annahme bis zum Pilot.
+vergleich_sicher_ab = 0.8
+
+# Umgestellt: Ab dieser Ähnlichkeit (0 bis 1) gelten zwei Lesungen desselben Titels als gleich
+# genug, um ein Buch im Fach wiederzuerkennen. Annahme bis zum Pilot.
+titel_aehnlich_ab = 0.8
