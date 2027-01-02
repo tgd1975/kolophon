@@ -169,7 +169,7 @@ Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
 2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Einige Modellaufrufe laufen gleichzeitig (`config/ki.toml`), ausgewertet wird in fester Reihenfolge; Silber rechnet der Treiber. Wie viele Aufrufe sinnvoll sind, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
-4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke. Ob ein Buch schon an einem anderen Platz im Bestand steht, wird erst danach geprüft ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
+4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke. Ein am Bildrand abgeschnittenes Buch geht innerhalb einer Aufnahme in dem auf, das ein anderes Foto an dieser Stelle ganz zeigt; weil schräg aufgenommene Fotos am Rand schlecht aufeinanderliegen, zählt dafür auch, neben welchem Rücken es im eigenen Foto steht. Ob ein Buch schon an einem anderen Platz im Bestand steht, wird erst danach geprüft ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 
 **Einzelaufnahmen, Rückstau und Fehler**
 

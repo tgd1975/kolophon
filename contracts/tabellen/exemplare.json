@@ -7,7 +7,7 @@
   ],
   "anhaengen": false,
   "spalten": [
-    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung, stabil über Neuberechnungen; aus dem ältesten Fund, ohne Fund aus Aufnahme oder Ereignis"},
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung, stabil über Neuberechnungen; aus dem Fund, mit dem es angelegt wurde, ohne Fund aus Aufnahme oder Ereignis; bleibt, wenn Anschnitte darin aufgehen"},
     {"name": "ausgabe", "typ": "STRING", "pflicht": false, "beschreibung": "bestimmte Ausgabe"},
     {"name": "aufnahme", "typ": "STRING", "pflicht": false, "beschreibung": "Aufnahme; leer, wenn nur durch ISBN-Scan angelegt"},
     {"name": "buchruecken", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "zusammengeführte Funde, auch frühere"},
