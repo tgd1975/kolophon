@@ -205,3 +205,45 @@ def test_zwei_schluessel_derselben_sammlung_gelten_einmal(tmp_path, capsys):
     anschluss = Anschluss("http://127.0.0.1:8000", eins.schluessel, eins.sende)
     sitzungen = cli._sitzungen([anschluss, anschluss], Warteschlange(tmp_path), Kataloge())
     assert len(sitzungen) == 1 and "gilt der erste" in capsys.readouterr().out
+
+
+class Gestoppt(Exception):
+    """Hier würde es weitergehen: Der Schlüssel darf hinaus."""
+
+
+def bis_zum_datenordner(monkeypatch, tmp_path, *argumente) -> bool:
+    """Ob `main` so weit kommt, dass ein Schlüssel an den Server ginge."""
+    def sperre(ordner):
+        raise Gestoppt
+
+    monkeypatch.setattr(cli, "sperre", sperre)
+    try:
+        cli.main(["--daten", str(tmp_path / "daten"), *argumente])
+    except Gestoppt:
+        return True
+    return False
+
+
+def test_ein_gefundener_schluessel_geht_nur_an_den_eigenen_rechner(tmp_path, monkeypatch, capsys):
+    datei = tmp_path / "serienscan.token"
+    datei.write_text("erfunden")
+    datei.chmod(0o600)
+    monkeypatch.setattr(einstellungen, "schluesseldateien", lambda genannt, umgebung: genannt or [datei])
+    anderswo = ["--server", "https://anderswo.invalid"]
+    assert not bis_zum_datenordner(monkeypatch, tmp_path, *anderswo)
+    assert "--schluesseldatei" in capsys.readouterr().err
+    assert bis_zum_datenordner(monkeypatch, tmp_path, *anderswo, "--schluesseldatei", str(datei))
+    assert bis_zum_datenordner(monkeypatch, tmp_path, "--server", "http://localhost:8000")
+    monkeypatch.setenv(einstellungen.SCHLUESSEL_VARIABLE, "ausdruecklich")
+    assert bis_zum_datenordner(monkeypatch, tmp_path, *anderswo)
+
+
+@pytest.mark.parametrize("inhalt", ["zwei worte\n", "", "gehéim123"])
+def test_die_meldung_nennt_die_datei_und_nie_den_inhalt(tmp_path, capsys, inhalt):
+    datei = tmp_path / "serienscan-kaputt.token"
+    datei.write_text(inhalt, encoding="utf-8")
+    datei.chmod(0o600)
+    assert cli.main(["--daten", str(tmp_path / "daten"), "--schluesseldatei", str(datei)]) == 1
+    meldung = capsys.readouterr().err
+    assert "serienscan-kaputt.token" in meldung
+    assert not any(wort in meldung for wort in inhalt.split())

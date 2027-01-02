@@ -26,6 +26,10 @@ class ServerFehler(Exception):
         self.status = status
 
 
+def ist_eigener_rechner(wert: str) -> bool:
+    return urlsplit(wert).hostname in _EIGENER_RECHNER
+
+
 def adresse(wert: str) -> str:
     """Ohne Verschlüsselung nur der eigene Rechner; keine Zugangsdaten und Abfragen in der Adresse."""
     teile = urlsplit(wert)

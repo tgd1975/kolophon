@@ -19,7 +19,7 @@ from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
 from .leistung import Leistung
 from .sammlungen import Sammlungen
-from .server import Server, ServerFehler, transport
+from .server import Server, ServerFehler, ist_eigener_rechner, transport
 from .sitzung import Sitzung
 from .warteschlange import Belegt, Warteschlange, sperre
 from .web import create_app
@@ -195,6 +195,11 @@ def _befehl(args) -> int:
     if args.alles and not _eigener_rechner(args.server):
         print("Fehler: --alles startet den Server am eigenen Rechner: --server http://127.0.0.1:<port>.",
               file=sys.stderr)
+        return 1
+    if not (args.schluesseldatei or einstellungen.SCHLUESSEL_VARIABLE in os.environ
+            or ist_eigener_rechner(args.server)):
+        print("Fehler: Für einen anderen Server die Schlüsseldatei nennen (--schluesseldatei). Von selbst "
+              "gefundene Schlüssel gehen nur an den eigenen Rechner.", file=sys.stderr)
         return 1
     try:
         konfig = einstellungen.konfiguration()

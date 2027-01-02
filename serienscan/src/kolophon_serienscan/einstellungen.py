@@ -47,6 +47,7 @@ def schluessel(datei: Path, umgebung: MutableMapping[str, str]) -> str:
     Die Meldungen nennen nie den Inhalt.
     """
     wert = umgebung.pop(SCHLUESSEL_VARIABLE, None)
+    woher = SCHLUESSEL_VARIABLE if wert is not None else datei
     if wert is None:
         try:
             angaben = datei.stat()
@@ -60,5 +61,5 @@ def schluessel(datei: Path, umgebung: MutableMapping[str, str]) -> str:
                 f"Kein Geräteschlüssel: {datei} fehlt, und {SCHLUESSEL_VARIABLE} ist nicht gesetzt.") from None
     wert = wert.strip()
     if not wert or not all("!" <= z <= "~" for z in wert):
-        raise Fehlt("Der Geräteschlüssel ist leer oder enthält Zeichen, die nicht hineingehören.")
+        raise Fehlt(f"Der Geräteschlüssel in {woher} ist leer oder enthält Zeichen, die nicht hineingehören.")
     return wert
