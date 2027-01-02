@@ -11,6 +11,7 @@ import bilder
 import nachgestellt
 from bilder import ANDERE, ISBN
 from nachgestellt import TEXT, Fest, Strichcodes, Texterkennung, Welt, daten, kasten, kennung, warte
+from kolophon_serienscan.buchwechsel import Buchwechsel
 from kolophon_serienscan.aufdruck import Textleser, isbns_im_text, rapidocr
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.sitzung import SitzungsFehler
@@ -63,7 +64,7 @@ def laeuft(konfig, ocr, folge, strichcode=None):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: ISBNs, gemeldete und zurückgenommene Hefte."""
     lesen = konfig["lesen"]
     text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
-    leser = Leser(lesen, strichcode or Strichcodes(), text, Fest())
+    leser = Leser(lesen, strichcode or Strichcodes(), text, Fest(), wechsel=Buchwechsel(konfig))
     isbns, hefte, zurueck = [], [], []
     for n, bild in enumerate(folge):
         if isbn := leser.verarbeite(bild, n * 0.1):
@@ -106,7 +107,7 @@ def test_vor_der_meldung_bekommt_der_aufdruck_seine_chance(konfig):
     ocr = Texterkennung()
     lesen = konfig["lesen"]
     text = Textleser(ocr, lesen["gleiche_lesungen"], lesen["leere_lesungen"], lesen["versuche_je_bild"])
-    leser = Leser(lesen, Codes(issns=[NUMMER]), text, Fest())
+    leser = Leser(lesen, Codes(issns=[NUMMER]), text, Fest(), wechsel=Buchwechsel(konfig))
     for n in range(60):
         leser.verarbeite(LEER, n * 0.1)
         if leser.heft:

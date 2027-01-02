@@ -16,6 +16,7 @@ import numpy as np
 from kolophon_core.hefte import Kennzeichen
 
 from .aufdruck import Lesung
+from .buchwechsel import farben, gleiche_farben
 from .gruende import gruende
 
 
@@ -49,6 +50,7 @@ class Blick:
     code_breite: float  # 0: kein Strichcode zu sehen
     code_isbn: str | None
     rechenzeit: float
+    mehrere: bool = False  # mehrere ISBN-Strichcodes im Bild
 
 
 @dataclass
@@ -63,7 +65,9 @@ class Auflage:
     ohne_luecke: bool = False  # der Karton war davor nicht leer
     isbn: str | None = None
     heft: Kennzeichen | None = None
-    art: str | None = None  # „strichcode“ oder „aufdruck“
+    art: str | None = None  # „strichcode“, „aufdruck“ oder „auswahl“
+    auswahl: frozenset[str] = frozenset()  # zwischen diesen ISBN wurde gefragt
+    mehrere: bool = False  # mehrere Strichcodes zugleich
     erkannt: float | None = None
     ruhig: float | None = None
     vorher: float = 0.0
@@ -95,13 +99,6 @@ def _form(winzig: np.ndarray) -> np.ndarray:
     """Ohne die Gesamthelligkeit: Die Kamera regelt nach jedem Buch nach."""
     grau = winzig.mean(axis=2)
     return grau / max(float(grau.mean()), 1.0)
-
-
-def _farben(winzig: np.ndarray) -> np.ndarray:
-    """Anteil je Farbe, egal wo im Bild: bleibt fast gleich, wenn dasselbe Buch verschoben wird."""
-    stufen = np.clip((winzig / max(float(winzig.mean()), 1.0) * 3).astype(int), 0, 7)
-    zahl = np.bincount((stufen @ (64, 8, 1)).ravel(), minlength=512)
-    return zahl / zahl.sum()
 
 
 def _abstand(a: np.ndarray, b: np.ndarray) -> float:
@@ -145,30 +142,50 @@ class Messung:
             self._beobachte(self._da, blick, jetzt)
         self._schreibe_fertige(jetzt)
 
+    def zeigt_leer(self, winzig: np.ndarray) -> bool:
+        """Ist der leere Karton zu sehen? Nein, solange keiner gelernt ist."""
+        return self._leer is not None and _abstand(_form(winzig), self._leer) < self._k["frei"]
+
     def erkannt(self, isbn: str, art: str, jetzt: float) -> None:
         """Ein Buch wurde gezählt."""
         da = self._da
         if da and da.isbn == isbn:
             da.nochmals += 1
             return
-        if da is None:
+        anderes = bool(da and (da.isbn or da.auswahl and isbn not in da.auswahl))
+        if da := self._auflage_zu(anderes, jetzt):
+            da.isbn, da.art, da.erkannt, da.heft = isbn, art, jetzt, None
+
+    def auswahl(self, isbns: frozenset[str], jetzt: float) -> None:
+        """Nach mehreren ISBN wurde gefragt: Das Buch ist gelesen, welche gilt, sagt ein Mensch."""
+        da = self._da
+        if da and (da.isbn in isbns or da.auswahl == isbns):
+            return
+        anderes = bool(da and (da.isbn or da.auswahl and not da.auswahl < isbns))
+        if da := self._auflage_zu(anderes, jetzt):
+            if not da.auswahl:
+                da.art, da.erkannt, da.heft = "auswahl", jetzt, None
+            da.auswahl = isbns
+
+    def _auflage_zu(self, anderes: bool, jetzt: float) -> Auflage | None:
+        """Das Buch, zu dem eine Meldung gehört; None, wenn die Messung keines führen kann."""
+        if self._da is None:
             if self._leer is None:
-                return
+                return None
             if self._seit_belegt is None and self._abstand < self._k["frei"]:
                 # Es liegt ein Buch da, und das Bild gilt als leer: Dann stimmt das leere nicht
                 self._leer, self._anfang = None, []
-                return
+                return None
             self._oeffne(jetzt if self._seit_belegt is None else self._seit_belegt,
                          bekannt=self._seit_belegt is not None)
-        elif da.isbn or self._seit_anders is not None:
-            # Gleich das nächste Buch, gezählt, bevor der Wechsel feststand; sieht es dem vorigen sehr
+        elif anderes or self._seit_anders is not None:
+            # Gleich das nächste Buch, gemeldet, bevor der Wechsel feststand; sieht es dem vorigen sehr
             # ähnlich, war er gar nicht zu sehen
             ab = jetzt if self._seit_anders is None else self._seit_anders
             bekannt = self._seit_anders is not None
             self._schliesse(ab)
             self._oeffne(ab, bekannt, ohne_luecke=True)
-        da = self._da
-        da.isbn, da.art, da.erkannt, da.heft = isbn, art, jetzt, None
+        return self._da
 
     def heft(self, kennzeichen: Kennzeichen, jetzt: float) -> None:
         """Ein Heft ohne ISBN wurde gemeldet."""
@@ -236,7 +253,7 @@ class Messung:
         ruhig = self._still_seit is not None and jetzt - self._still_seit >= pause
         if da.form is None:
             if ruhig:
-                da.form, da.farben = form, _farben(blick.winzig)
+                da.form, da.farben = form, farben(blick.winzig)
                 self._vergleiche(blick)
             return
         if _abstand(form, da.form) <= self._k["belegt"]:
@@ -246,18 +263,18 @@ class Messung:
         self._seit_anders = jetzt if self._seit_anders is None else self._seit_anders
         if not ruhig or jetzt - self._seit_anders < pause:
             return
-        farben = _farben(blick.winzig)
-        if self._gleiche_farben(farben, da.farben):  # nur verschoben
-            da.form, da.farben, self._seit_anders = form, farben, None
+        anteile = farben(blick.winzig)
+        if self._gleiche_farben(anteile, da.farben):  # nur verschoben
+            da.form, da.farben, self._seit_anders = form, anteile, None
             return
         ab = self._seit_anders
         self._schliesse(ab)
         self._oeffne(ab, ohne_luecke=True)
-        self._da.form, self._da.farben = form, farben
+        self._da.form, self._da.farben = form, anteile
         self._vergleiche(blick)
 
     def _gleiche_farben(self, a: np.ndarray | None, b: np.ndarray | None) -> bool:
-        return a is not None and b is not None and float(np.minimum(a, b).sum()) >= self._k["gleiche_farben"]
+        return gleiche_farben(a, b, self._k["gleiche_farben"])
 
     def _vergleiche(self, blick: Blick) -> None:
         """Ist das, was daliegt, wirklich neu? Mit dem, was davor war; bei jedem Bild, denn eine Lesung
@@ -273,8 +290,8 @@ class Messung:
         ruhig im Bild und sah wie ein eigenes Buch aus."""
         da, vorige = self._da, self._offen[-1]
         if vorige.fertig:
-            nummern = (da.isbn, blick.code_isbn, *(z.isbn for z in da.lesungen))
-            return int(bool(vorige.isbn and vorige.isbn in nummern
+            nummern = {da.isbn, blick.code_isbn, *(z.isbn for z in da.lesungen), *da.auswahl} - {None}
+            return int(bool(({vorige.isbn} | vorige.auswahl) & nummern
                             or vorige.heft and vorige.heft in (da.heft, *(z.heft for z in da.lesungen))))
         if da.fertig and self._gleiche_farben(vorige.farben, da.farben):
             return 1  # gerückt und gleich gezählt, bevor das ruhige Bild da war
@@ -290,7 +307,8 @@ class Messung:
         erste, *weitere = [*self._offen[-n:], self._da]
         del self._offen[-n:]
         for a in weitere:
-            if not erste.fertig:  # danach gehört nichts mehr zur Wartezeit
+            # Danach gehört nichts mehr zur Wartezeit, außer auf eine Frage folgt doch die eine ISBN
+            if not erste.fertig or a.isbn and not erste.isbn:
                 erste.isbn, erste.heft, erste.art, erste.erkannt = a.isbn, a.heft, a.art, a.erkannt
                 erste.ruhig = a.ruhig if erste.ruhig is None else erste.ruhig
                 erste.ruhezeit += a.ruhezeit
@@ -301,6 +319,8 @@ class Messung:
                 erste.guete += a.guete
                 erste.lesungen += a.lesungen
             erste.nochmals += a.nochmals
+            erste.auswahl |= a.auswahl
+            erste.mehrere |= a.mehrere
         letzte = weitere[-1]
         erste.bis, erste.form, erste.farben = None, letzte.form, letzte.farben
         erste.vorher, erste.still, erste.guete_bei = letzte.vorher, letzte.still, letzte.guete_bei
@@ -318,6 +338,7 @@ class Messung:
         seit = jetzt - da.vorher
         da.vorher = jetzt
         da.bildzeiten.append(blick.rechenzeit)
+        da.mehrere |= blick.mehrere
         if blick.sucht:
             da.sucht += seit
         if blick.code_breite and self._seit_anders is None:  # sonst vielleicht schon vom nächsten Buch
@@ -352,7 +373,7 @@ class Messung:
         seit = self._zuletzt - da.ab
         self._schreibe({
             "zeit": (datetime.now().astimezone() - timedelta(seconds=seit)).isoformat(timespec="seconds"),
-            "ergebnis": "isbn" if da.isbn else "heft" if da.heft else "nichts",
+            "ergebnis": "isbn" if da.isbn else "auswahl" if da.auswahl else "heft" if da.heft else "nichts",
             "isbn": da.isbn,
             "art": da.art or da.heft and da.heft.art,
             "bis_erkannt": rund(da.erkannt),

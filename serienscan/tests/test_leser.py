@@ -5,6 +5,7 @@ import pytest
 import bilder
 from bilder import ANDERE, ISBN, ROT
 from nachgestellt import TEXT, TEXT_ANDERE, Fest, Strichcodes, Texterkennung
+from kolophon_serienscan.buchwechsel import Buchwechsel
 from kolophon_serienscan.aufdruck import Textleser
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.strichcode import Strichcodeleser
@@ -18,7 +19,8 @@ def laeuft(konfig, ocr, folge, strichcode=None, schaerfe=None):
     """`folge`: Bilder im Abstand von 0,1 s. Zurück: die gezählten ISBNs und der Leser."""
     text = Textleser(ocr, konfig["lesen"]["gleiche_lesungen"], konfig["lesen"]["leere_lesungen"],
                      konfig["lesen"]["versuche_je_bild"])
-    leser = Leser(konfig["lesen"], strichcode or Strichcodeleser(), text, schaerfe or Fest())
+    leser = Leser(konfig["lesen"], strichcode or Strichcodeleser(), text, schaerfe or Fest(),
+                  wechsel=Buchwechsel(konfig))
     gezaehlt = []
     for n, bild in enumerate(folge):
         if isbn := leser.verarbeite(bild, n * 0.1):

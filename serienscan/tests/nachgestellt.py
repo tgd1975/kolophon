@@ -239,7 +239,7 @@ class Aufbau:
         self.kamera = kamera or Kunstkamera([LEER])
         self.betrieb = Kamerabetrieb(
             konfig, lambda: self.kamera, self.schlange, self.sitzung.lies, ocr=lambda bild: [],
-            hefte=self.sitzung)
+            hefte=self.sitzung, fragen=self.sitzung)
         self.app = create_app(self.sitzung, self.betrieb, konfig, port=8765, zufall=ZUFALL)
 
     def seite(self, angemeldet=True):

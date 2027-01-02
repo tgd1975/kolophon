@@ -49,7 +49,8 @@ def _tag(name: str, eintraege: list[dict]) -> list[str]:
     zeilen = [f"{name}: {len(eintraege)} aufgelegt"]
     erkannt = [e for e in eintraege if e["ergebnis"] != "nichts"]
     for art, titel in (("strichcode", "Strichcode"), ("aufdruck", "gedruckte ISBN"),
-                       ("issn", "Heft mit ISSN"), ("reclam", "Reclam-Heft")):
+                       ("auswahl", "Auswahl zwischen ISBN"), ("issn", "Heft mit ISSN"),
+                       ("reclam", "Reclam-Heft")):
         if werte := sorted(e["bis_erkannt"] for e in erkannt
                            if e["art"] == art and e["bis_erkannt"] is not None):
             zeilen.append(f"  {titel}: {len(werte)} erkannt, Mitte {_sek(statistics.median(werte))}, "
@@ -67,7 +68,8 @@ def _tag(name: str, eintraege: list[dict]) -> list[str]:
         zeilen.append("  Am längsten:")
     for e in langsam[:_LANGSAMSTE]:
         dauer = e["lag"] if e["bis_erkannt"] is None else e["bis_erkannt"]
-        was = e["isbn"] or (GRUENDE[e["art"]] if e["ergebnis"] == "heft" else "nicht erkannt")
+        ohne = {"heft": GRUENDE.get(e["art"]), "auswahl": "mehrere ISBN"}
+        was = e["isbn"] or ohne.get(e["ergebnis"], "nicht erkannt")
         zeilen.append(f"    {e['zeit'][11:16]} Uhr, {_sek(dauer)}  {was}: {', '.join(GRUENDE.get(g, g) for g in e['gruende'])}")
     return zeilen
 
