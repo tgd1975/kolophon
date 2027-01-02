@@ -300,6 +300,12 @@ def test_eine_einzelne_falsche_nummer_ist_noch_kein_anderes_buch(tisch, welt):
     assert (gesendet(welt), offen(welt), zweifel(welt)) == ([], [NEU_AB], [None])
 
 
+def test_ohne_bewegung_gehoert_eine_neue_nummer_noch_zum_selben_buch(tisch, welt):
+    tisch(OBEN, TEXT, TEXT_ANDERE)
+    tisch(OBEN, TEXT_DRITTE)
+    assert (gesendet(welt), offen(welt)) == ([], [[(ISBN, False), (ANDERE, False), (DRITTE, False)]])
+
+
 @pytest.mark.parametrize("je", [
     {"zeilen": (TEXT_DRITTE, TEXT_VIERTE)}, {"codes": frozenset({DRITTE, VIERTE})},
 ], ids=["gedruckt", "strichcodes"])
