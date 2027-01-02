@@ -171,6 +171,11 @@ TABELLEN = {
     "rueckmeldungen": (["nummer"], True),
     "aenderungen": (["nummer"], True),
     "verarbeitet": (["ereignis"], True),
+    "ki_eingaben": (["aufgabe", "eingabe", "inhalt"], True),
+    "ki_prompts": (["prompt_sha256"], True),
+    "ki_aufrufe": (["ki_antwort"], True),
+    "spuren": (["exemplar", "art", "beleg"], True),
+    "laeufe": (["lauf"], True),
 }
 
 

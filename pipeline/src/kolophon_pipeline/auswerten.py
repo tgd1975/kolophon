@@ -25,7 +25,12 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     sprache = e.seiten.get("sprache") or sprachkuerzel(e.gelesen.get("sprache")) or None
     offen: list[str] = []
 
+    def nachschlagen(quelle, suche):
+        e.nachgeschlagen.add((quelle, suche))
+        return hole(quelle, suche)
+
     def fragen(eingabe: str, text: str, anzahl: int):
+        e.fragen["ausgabe_waehlen", eingabe] = text
         antwort = waehle(e, eingabe, text, anzahl)
         if antwort is None:
             offen.append(eingabe)
@@ -37,7 +42,7 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
         isbn=isbn or e.impressum_isbn, grenzen=k.konfig.ki["aufgaben"]["ausgabe_waehlen"],
         isbn_herkunft="gescannten ISBN" if isbn else "ISBN aus dem Impressum")
     e.wahl = ausgaben.bestimmen(
-        k.kataloge, hole, fragen, **angaben,
+        k.kataloge, nachschlagen, fragen, **angaben,
         jahr=e.seiten.get("erscheinungsjahr"), auflage=e.seiten.get("auflage"))
     e.wahl_offen = any(not k.ki.einmal_aufgegeben("ausgabe_waehlen", x) for x in offen)
 

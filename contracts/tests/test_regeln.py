@@ -30,11 +30,12 @@ STATUS_AUFLOESEN = {
 TABELLEN = {
     "bronze": {
         "aufnahmen", "fotos", "buchseiten", "buchruecken", "ki_antworten", "katalogantworten", "ereignisse",
+        "ki_eingaben", "ki_prompts", "ki_aufrufe",
     },
     "silber": {"ausgaben", "exemplare", "vorschlaege", "standorte", "korrekturen", "statusverlauf",
-               "sichtungen", "werke"},
+               "sichtungen", "spuren", "werke"},
     "gold_verkauf": {"verkauf", "besondere", "isbn_listen", "pakete", "kennzahlen"},
-    "technik": {"auftraege", "rueckmeldungen", "aenderungen", "verarbeitet"},
+    "technik": {"auftraege", "rueckmeldungen", "aenderungen", "verarbeitet", "laeufe"},
 }
 
 

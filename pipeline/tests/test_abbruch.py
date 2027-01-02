@@ -5,7 +5,7 @@ from collections import Counter
 import nachgestellt
 import pytest
 
-from hilfen import Speicher, Welt
+from hilfen import NUR_MITGESCHRIEBEN, Speicher, Welt
 
 
 class Abbrechend(Speicher):
@@ -63,12 +63,22 @@ def test_abbruch_bei_jedem_schreiben_endet_im_selben_stand(tmp_path, kleiner_kas
 
     for bei in range(1, schreibzugriffe + 1):
         welt = _welt(tmp_path / str(bei), kleiner_kasten, Abbrechend(bei))
-        with pytest.raises(RuntimeError):
+        try:
             welt.lauf()
+        except RuntimeError:
+            assert welt.stand()["stand"] is None, "der Stand kommt zuletzt"
+            weiter = False
+        else:
+            weiter = True
         wo = welt.speicher.abgebrochen
-        assert welt.stand()["stand"] is None, f"Abbruch bei {wo}: der Stand kommt zuletzt"
+        assert weiter == (wo in NUR_MITGESCHRIEBEN), f"Abbruch bei {wo}"
         welt.lauf()
-        assert _ohne_stand(welt) == soll, f"Abbruch beim {bei}. Schreiben ({wo})"
+        ist = _ohne_stand(welt)
+        if wo == "laeufe":
+            # Der nächste Lauf ändert nichts und weiß nicht, wann der erste begann: Erfunden wird keiner
+            assert "laeufe" not in ist["tabellen"]
+            ist["tabellen"]["laeufe"] = soll["tabellen"]["laeufe"]
+        assert ist == soll, f"Abbruch beim {bei}. Schreiben ({wo})"
         # Nichts wird zweimal bezahlt oder abgefragt, außer das Festhalten selbst ist gescheitert
         if wo != "ki_antworten":
             assert _fragen(welt) == _fragen(ganz), f"Abbruch bei {wo}"

@@ -1,6 +1,7 @@
 """Gold Verkauf: Listen, Pakete, besondere Bücher und was davon gesperrt ist."""
 import json
 import uuid
+from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -11,7 +12,7 @@ from kolophon_core.hinweise import TITEL_FEHLT, VON_HAND
 from kolophon_core.sperre import PRUEFUNG_AUSSTEHT
 
 import nachgestellt
-from hilfen import Speicher, Welt, lege_buch_ab, seite, seitenbild
+from hilfen import NUR_MITGESCHRIEBEN, Speicher, Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline import ids, lauf
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from kolophon_pipeline.schritte import gold_verkauf
@@ -375,6 +376,7 @@ class Beobachtet(Speicher):
     def _schreiben(self, methode, schema, tabelle, zeilen):
         self.zaehler += 1
         if self.zaehler == self.bei:
+            self.abgebrochen = tabelle
             raise RuntimeError(f"Abbruch bei {tabelle}")
         getattr(super(), methode)(schema, tabelle, zeilen)
         self.pruefen()
@@ -387,6 +389,17 @@ class Beobachtet(Speicher):
 
     def loeschen(self, schema, tabelle, zeilen):
         self._schreiben("loeschen", schema, tabelle, zeilen)
+
+
+@contextmanager
+def abbruch(welt):
+    """Ein gescheitertes Schreiben beendet den Lauf, außer es war nur mitgeschrieben (Entscheidung 0023)."""
+    try:
+        yield
+    except RuntimeError:
+        assert welt.speicher.abgebrochen not in NUR_MITGESCHRIEBEN
+    else:
+        assert welt.speicher.abgebrochen in NUR_MITGESCHRIEBEN
 
 
 def _vor_dem_sperren(ordner, kasten):
@@ -443,7 +456,7 @@ def test_abbruch_bei_jedem_schreiben_laesst_kein_gesperrtes_buch_in_einer_liste(
         welt, _, _ = _vor_dem_sperren(tmp_path / str(bei), kleiner_kasten)
         welt.speicher.zaehler, welt.speicher.bei = 0, bei
         welt.speicher.pruefen = lambda: _gueltig_fuer_den_server(welt)
-        with pytest.raises(RuntimeError):
+        with abbruch(welt):
             welt.lauf()
         _gueltig_fuer_den_server(welt)
         welt.lauf()

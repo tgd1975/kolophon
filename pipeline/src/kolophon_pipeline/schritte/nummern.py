@@ -7,6 +7,15 @@ from ..kontext import Kontext
 _SCHEMA = {"rueckmeldungen": "api/Rueckmeldung", "aenderungen": "api/Aenderung"}
 
 
+def letzte(k: Kontext) -> dict[str, int]:
+    """Die höchsten vergebenen Nummern, 0 ohne."""
+    return {
+        feld: max((z["nummer"] for z in k.tabellen.lesen(tabelle)), default=0)
+        for feld, tabelle in (("letzte_aenderung", "aenderungen"),
+                              ("letzte_rueckmeldung", "rueckmeldungen"))
+    }
+
+
 def fortschreiben(k: Kontext, tabelle: str, soll: list[tuple]) -> None:
     """`soll`: je Eintrag (art, kennung, zeitpunkt, daten), in der Reihenfolge der Nummern.
 
