@@ -144,9 +144,9 @@ def nur_nummern(texte: Sequence[str]) -> str:
 
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
     """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`. Gerechnet wird auf dem ersten Weg aus `ocr_wege`,
-    der geht (rechenwege.py); ohne Angabe auf dem Prozessor mit onnxruntime."""
+    der geht (rechenwege.py); ohne Angabe mit onnxruntime."""
 
-    def baue(geraet: str | None):
+    def baue(weg: str):
         from rapidocr_onnxruntime import RapidOCR
         from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
 
@@ -155,15 +155,14 @@ def rapidocr(konfig) -> Callable[[np.ndarray], list]:
         # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
         suche = leser.text_det
         suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
-        if geraet:
+        if weg == "openvino":
             from .ocr_openvino import ersetze
 
-            ersetze(leser, geraet, konfig["faeden_ocr"], konfig["ocr_seite"])
+            ersetze(leser, konfig["faeden_ocr"])
         return leser
 
     wege = rechenwege.pruefe(konfig.get("ocr_wege", ["onnxruntime"]))
-    rechne = rechenwege.Rueckfall(
-        [(name, partial(baue, geraet)) for name, geraet in map(rechenwege.WEGE.get, wege)])
+    rechne = rechenwege.Rueckfall([(rechenwege.WEGE[weg], partial(baue, weg)) for weg in wege])
 
     def lies(grau: np.ndarray) -> list:
         ergebnis = rechne(np.dstack([grau] * 3))[0] or ()

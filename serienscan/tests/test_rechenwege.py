@@ -1,8 +1,6 @@
 """Welcher Weg die Texterkennung rechnet: Reihenfolge und Rückfall, mit nachgestellten Wegen."""
-import gc
 import threading
 import tomllib
-import weakref
 
 import numpy as np
 import pytest
@@ -25,13 +23,13 @@ class Weg:
     def baue(self):
         self.gebaut += 1
         if not self.baut:
-            raise RuntimeError("kein Gerät")
+            raise RuntimeError("lädt nicht")
         return self.lies
 
     def lies(self, bild):
         self.gelesen.append(bild)
         if self.kaputt is not None and len(self.gelesen) >= self.kaputt:
-            raise RuntimeError("CL_OUT_OF_RESOURCES")
+            raise RuntimeError("rechnet nicht")
         return self.name
 
 
@@ -71,25 +69,6 @@ def test_faellt_er_mitten_im_scannen_aus_liest_der_naechste_dasselbe_bild(capsys
     assert meldungen(capsys) == [
         "Texterkennung: Erster.",
         "Texterkennung: Erster ist ausgefallen (RuntimeError), weiter geht es mit Zweiter."]
-
-
-def test_der_ausgefallene_wird_nie_freigegeben():
-    """Nach einem Hänger der Grafikeinheit beendet das Freigeben sonst das ganze Programm."""
-    class Leser:
-        def __call__(self, bild):
-            raise RuntimeError("GPU hang")
-
-    gebaut = []
-
-    def baue():
-        gebaut.append(weakref.ref(leser := Leser()))
-        return leser
-
-    rechne = Rueckfall([("Erster", baue), ("Zweiter", Weg("Zweiter").baue)])
-    rechne(BILD)
-    del rechne
-    gc.collect()
-    assert gebaut[0]() is not None
 
 
 def test_scheitert_auch_der_letzte_kommt_die_ausnahme_durch(capsys):
@@ -132,14 +111,14 @@ def test_nie_zwei_zugleich():
     assert zugleich == [False, False]
 
 
-def test_in_der_konfiguration_stehen_die_drei_wege_der_reihe_nach(konfig):
-    assert konfig["lesen"]["ocr_wege"] == ["openvino-gpu", "openvino-cpu", "onnxruntime"]
+def test_in_der_konfiguration_stehen_die_wege_der_reihe_nach(konfig):
+    assert konfig["lesen"]["ocr_wege"] == ["openvino", "onnxruntime"]
     assert pruefe(konfig["lesen"]["ocr_wege"]) == konfig["lesen"]["ocr_wege"]
 
 
-@pytest.mark.parametrize("wege", [["openvino-gpu", "cuda"], [], "onnxruntime"])
+@pytest.mark.parametrize("wege", [["openvino", "cuda"], ["openvino-gpu"], [], "onnxruntime"])
 def test_eine_unbekannte_angabe_ist_ein_fehler(wege):
-    with pytest.raises(ValueError, match="ocr_wege.*openvino-gpu, openvino-cpu, onnxruntime"):
+    with pytest.raises(ValueError, match="ocr_wege.*openvino, onnxruntime"):
         pruefe(wege)
 
 
