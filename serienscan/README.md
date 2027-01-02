@@ -47,13 +47,13 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    | Ton | Bedeutet |
    | --- | --- |
    | ein hoher | gescannt |
-   | zwei tiefe, raue | Zweifel, Frage am Schluss; bei mehreren ISBN steht die Auswahl sofort da |
-   | zwei kurze mittlere | schon gescannt oder steht schon bei den Zweifeln oder in der Liste |
+   | zwei tiefe, raue | unklar, Frage am Schluss; bei mehreren ISBN steht die Auswahl sofort da |
+   | zwei kurze mittlere | schon gescannt oder steht schon bei den offenen Fragen oder in der Liste |
    | drei weiche, abwärts | keine ISBN, weglegen: Das Heft steht in der Liste |
 
    Passt keine ISBN im Kasten, fragt das Programm die Kataloge nach Titel und Autor. Der Ton kommt dann ein paar
    Sekunden später, das nächste Buch kann sofort davor. Ist dann schon ein anderer Kasten dran, bleiben Meldung und
-   Ton aus; zugeordnet oder bei den Zweifeln notiert wird im Kasten, in dem gescannt wurde.
+   Ton aus; zugeordnet oder bei den offenen Fragen notiert wird im Kasten, in dem gescannt wurde.
 
    **Mehrere ISBN an einem Buch.** Steht direkt bei einer gedruckten Nummer, dass sie zu einer anderen Ausgabe
    gehört, fällt sie weg: „ISBN der Originalausgabe“, „Nummer des Originals“, E-Book, ePUB, PDF, Gesamtwerk oder
@@ -83,7 +83,7 @@ wird dann hörbar; abschalten lässt sich das mit `energieprofil` in `config/ser
    die zur Nummer gehört, verschwindet der Eintrag im selben Kasten von selbst; bleibt einer übrig, am Schluss
    abhaken.
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da, zuoberst die offenen Fragen:
-   - die **Zweifel**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
+   - die **offenen Fragen**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu. Bei mehreren ISBN steht dieselbe Auswahl wie
      beim Scannen da, dazu „Verwerfen“; die Zifferntasten gelten für die oberste,
    - die **Hefte ohne ISBN**: je Nummer ein Eintrag, bei einer ISSN mit dem Namen der Reihe, falls die

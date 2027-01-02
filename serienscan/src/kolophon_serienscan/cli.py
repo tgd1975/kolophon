@@ -61,8 +61,8 @@ def schlussmeldung(rest: dict) -> list[str]:
     saetze = (
         ("wartend", "Eingabe wartet noch und geht beim nächsten Start hinaus.",
          "Eingaben warten noch und gehen beim nächsten Start hinaus."),
-        ("zweifel", "Zweifel ist offen und steht beim nächsten Start wieder da.",
-         "Zweifel sind offen und stehen beim nächsten Start wieder da."),
+        ("zweifel", "Frage ist offen und steht beim nächsten Start wieder da.",
+         "Fragen sind offen und stehen beim nächsten Start wieder da."),
         ("fremd", "Eintrag einer anderen Sammlung oder eines anderen Datenbestands liegt im "
                   "Datenordner und wird nicht gesendet.",
          "Einträge einer anderen Sammlung oder eines anderen Datenbestands liegen im "

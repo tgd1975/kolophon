@@ -263,13 +263,13 @@ function wahl(stand) {
   const offen = stand.zweifel_offen;
   $("wahl-wartend").textContent = [
     stand.wartend ? wartenText(stand.wartend) : null,
-    offen ? `${offen} Zweifel ${offen === 1 ? "ist" : "sind"} offen` : null,
+    offen ? `${offen} ${offen === 1 ? "Frage ist" : "Fragen sind"} offen` : null,
   ].filter(Boolean).join(" · ");
   zeichne("kaesten", [stand.kaesten, stand.gemerkter_kasten], () => stand.kaesten.map((k) => {
     const knopf = neu("button", { type: "button" },
       neu("strong", {}, kastenName(k)),
       neu("span", {}, `${buecherText(k.buecher)}, ${k.ohne_scan} ohne Scan`),
-      k.zweifel ? neu("span", {}, `, ${k.zweifel} Zweifel offen`) : null,
+      k.zweifel ? neu("span", {}, `, ${k.zweifel} offene ${k.zweifel === 1 ? "Frage" : "Fragen"}`) : null,
       k.hefte ? neu("span", {}, `, ${hefteText(k.hefte)}`) : null);
     const [kasten, raum] = stand.gemerkter_kasten || [];
     if (kasten === k.kasten && raum === k.raum) knopf.className = "haupt";
@@ -335,12 +335,12 @@ function abschluss(stand) {
   const z = stand.zaehler;
   $("stand-kurz").textContent = `${z.gescannt} von ${z.buecher} gescannt` +
     (z.wartend ? `, ${wartenText(z.wartend)}` : "");
-  $("zweifel-titel").textContent = `Zweifel (${stand.zweifel.length})`;
+  $("zweifel-titel").textContent = `Offene Fragen (${stand.zweifel.length})`;
   tasten = stand.zweifel.find((x) => x.wahl) || null; // die oberste
   zeichne("zweifel", stand.zweifel, () => stand.zweifel.length
     ? stand.zweifel.map((x) => x.wahl
       ? auswahlFrage(x, x.kennung === tasten.kennung) : frage(x, aufgeklappt))
-    : [neu("p", {}, "Keine Zweifel offen.")]);
+    : [neu("p", {}, "Keine Frage offen.")]);
   $("hefte-teil").hidden = !stand.hefte.length;
   $("hefte-titel").textContent = `Hefte ohne ISBN (${stand.hefte.length})`;
   zeichne("hefte", stand.hefte, () => stand.hefte.map((x) => heft(x, aufgeklappt)));

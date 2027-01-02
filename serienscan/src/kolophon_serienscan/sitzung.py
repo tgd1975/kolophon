@@ -262,7 +262,7 @@ class Sitzung:
 
     def _ordne_ein(self, isbn: str) -> None:
         if any(z["isbn"] == isbn for z in self._zweifel(self._kasten)):
-            self._melde("schon", "Steht schon bei den Zweifeln", isbn)
+            self._melde("schon", "Steht schon bei den offenen Fragen", isbn)
             return
         buecher = self._buecher(self._kasten)
         z = zuordnen(isbn, [b.buch for b in buecher.values()])
@@ -281,7 +281,7 @@ class Sitzung:
                 self._melde(None, "Schlage den Titel nach …", isbn)
                 self._hintergrund(lambda: self._nachgeschlagen(eintrag["kennung"]))
             else:
-                self._melde("zweifel", "Zweifel – Frage am Schluss", isbn)
+                self._melde("zweifel", "Unklar – Frage am Schluss", isbn)
 
     def _lohnt_nachschlagen(self, isbn: str, buecher) -> bool:
         """Nur, wenn keine ISBN passt und es ein Buch mit Titel zum Vergleichen gibt."""
@@ -317,7 +317,7 @@ class Sitzung:
             else:
                 self._schlange.lege({**eintrag, "grund": "mehrere" if z.kandidaten else "keines"})
                 if hier:
-                    self._melde("zweifel", "Zweifel – Frage am Schluss", isbn, eintrag=eintrag)
+                    self._melde("zweifel", "Unklar – Frage am Schluss", isbn, eintrag=eintrag)
 
     # Hefte ohne ISBN
 
@@ -449,7 +449,7 @@ class Sitzung:
         with self._sperre:
             eintrag = self._offener_zweifel(kennung)
             if eintrag is None or not self._kasten or not abgleich.im_eintrag(eintrag, self._kasten):
-                raise SitzungsFehler("Diesen Zweifel gibt es nicht mehr.")
+                raise SitzungsFehler("Diese Frage gibt es nicht mehr.")
             if wahl == "verwerfen":
                 self._schlange.entferne(kennung)
                 return

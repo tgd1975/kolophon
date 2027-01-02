@@ -304,7 +304,7 @@ def test_die_schlussmeldung_nennt_die_offene_auswahl(welt):
     welt.sitzung.auswahl(AB)
     welt.lies(DRITTE)
     text = " ".join(cli.schlussmeldung(welt.sitzung.rest()))
-    assert "2 Zweifel sind offen" in text and "1 Auswahl zwischen mehreren ISBN" in text
+    assert "2 Fragen sind offen" in text and "1 Auswahl zwischen mehreren ISBN" in text
     zwei = " ".join(cli.schlussmeldung({"wartend": 0, "zweifel": 2, "fremd": 0, "auswahl": 2}))
     assert "2 Auswahlen zwischen mehreren ISBN" in zwei
 
