@@ -30,7 +30,7 @@ nichtssagend = [
 ]
 
 [reihenfolge]
-de = ["dnb", "openlibrary"]
+de = ["dnb", "k10plus", "openlibrary"]
 en = ["openlibrary"]
 fr = ["bnf", "openlibrary"]
 ru = ["fantlab", "openlibrary"]
@@ -54,6 +54,24 @@ abstand_sekunden = 1.0
 # Groß und Klein. Nennt eine Ausgabe Wörter beider Listen, bleibt der Einband leer. Je Katalog, weil
 # „kart.“ deutsch weich und „cart.“ französisch fest ist. Open Library liefert keine solche Angabe.
 [dnb.einband]
+gebunden = [
+  "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
+  "gewebe", "ldr", "leder", "halbleder", "hldr", "hardcover", "hardback", "hbk",
+]
+broschiert = [
+  "broschiert", "brosch", "br", "broschur", "klappenbroschur", "klappenbr", "kart", "kartoniert", "kt",
+  "taschenbuch", "paperback", "pb", "softback", "softcover", "pbk",
+]
+
+# K10plus, der Verbundkatalog von GBV und SWB: SRU ohne Anmeldung (wiki.k10plus.de/display/K10PLUS/SRU),
+# „Die Katalogdaten werden der Öffentlichkeit unter Maßgabe der Creative Commons Lizenz CC0
+# veröffentlicht“ (wiki.k10plus.de/display/K10PLUS/Open+Data), Stand 2027-01-02. Kein Abfragelimit
+# genannt.
+[k10plus]
+abstand_sekunden = 1.0
+
+# Dieselben Wörter wie bei der DNB: Die Sätze sind gleich aufgebaut
+[k10plus.einband]
 gebunden = [
   "gebunden", "geb", "gb", "pp", "pappband", "festeinband", "ln", "leinen", "halbleinen", "ganzleinen", "lw", "hlw",
   "gewebe", "ldr", "leder", "halbleder", "hldr", "hardcover", "hardback", "hbk",

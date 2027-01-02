@@ -30,7 +30,7 @@ class Katalog:
         werte = {n: w[0] for n, w in parse_qs(teile.query).items()}
         self.urls.append(url)
         if teile.netloc != "openlibrary.org":
-            quelle = "dnb"
+            quelle = "k10plus" if "k10plus" in teile.netloc else "dnb"
             titel = werte["query"].split('"')[1]
             autor = werte["query"].split('"')[3] if "per=" in werte["query"] else None
         else:
@@ -38,7 +38,7 @@ class Katalog:
         self.anfragen.append((quelle, titel, autor))
         if self.gestoert(quelle, titel, autor):
             return 503, ""
-        if quelle == "dnb":
+        if quelle != "openlibrary":
             return 200, LEERES_SRU
         if titel != self.titel or (autor is not None and autor != self.autor):
             return 200, '{"docs": []}'
@@ -111,7 +111,7 @@ def test_die_zahl_der_abfragen_steht_in_config(hoechstens, je_katalog):
     abruf = Katalog(titel="nichts")
     ergebnis = _bestimmen(_dienst(abruf, fassungen_hoechstens=hoechstens),
                           f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
-    assert len(abruf.anfragen) == 2 * je_katalog
+    assert len(abruf.anfragen) == 3 * je_katalog
     assert (ergebnis.abfrage, ergebnis.kandidaten) == ("beantwortet", ())
     assert _konfig().kataloge["fassungen_hoechstens"] == 3
 
@@ -120,7 +120,7 @@ def test_vom_genauen_zum_lockeren_jede_durch_alle_kataloge():
     abruf = Katalog(titel="nichts")
     _bestimmen(_dienst(abruf), f"{TITEL} 2. Band", "Aurelia Fantasius", sprache="de")
     stufen = [(f"{TITEL} 2. Band", "Aurelia Fantasius"), (TITEL, AUTOR), (TITEL, None)]
-    assert abruf.anfragen == [(q, t, a) for t, a in stufen for q in ("dnb", "openlibrary")]
+    assert abruf.anfragen == [(q, t, a) for t, a in stufen for q in ("dnb", "k10plus", "openlibrary")]
 
 
 def test_tagesgrenze_gilt_auch_fuer_fassungen():

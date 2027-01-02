@@ -1,7 +1,7 @@
 """Was alle Kataloge gemeinsam haben: die Anfrage und ein Satz in den Spalten von `ausgaben`."""
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from kolophon_core.isbn import isbn13
@@ -22,11 +22,25 @@ NUR_FUER_DIE_WAHL = ("bandzaehlung", "teiltitel", "untertitel")
 NICHT_IN_DER_TABELLE = (*NUR_FUER_DIE_WAHL, "ausstattung")
 
 
+# Was eine Suche nach Titel und Autor einengt. Jeder Katalog nimmt davon, was er kann; kann er nichts
+# davon, ist seine Adresse dieselbe wie ohne. Ein weiteres Merkmal ist ein Feld hier und ein Name mehr.
+_ENGT_EIN = ("jahr", "verlag")
+
+
 @dataclass(frozen=True)
 class Suche:
     titel: str | None = None
     autor: str | None = None
     isbn: str | None = None
+    jahr: int | None = None  # das gelesene Erscheinungsjahr
+    verlag: str | None = None  # nur die Wörter, die ihn benennen (`core`, `verlag_suchworte`)
+
+    @property
+    def eingeengt(self) -> bool:
+        return any(getattr(self, name) for name in _ENGT_EIN)
+
+    def ohne_einengung(self) -> "Suche":
+        return replace(self, **dict.fromkeys(_ENGT_EIN))
 
 
 class Katalog(Protocol):
