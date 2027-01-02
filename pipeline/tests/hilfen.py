@@ -24,6 +24,10 @@ CONFIG = Path(os.environ.get("KOLOPHON_REGELN") or WURZEL / "config")
 SAMMLUNG = "probe"
 
 
+# Scheitert eine dieser Tabellen, geht der Lauf weiter (Entscheidung 0023)
+NUR_MITGESCHRIEBEN = {"ki_eingaben", "ki_prompts", "ki_aufrufe", "spuren", "laeufe"}
+
+
 class Speicher:
     """Wie die Tabellen in Delta: je Schema und Tabelle Zeilen nach Schlüssel."""
 

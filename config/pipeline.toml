@@ -11,6 +11,10 @@ rahmen_ueberstand_hoechstens = 0.05
 thumbnail_klein = 240
 thumbnail_gross = 1000
 
+# So viele Aufrufe sammelt die Mitschrift für den digitalen Zwilling, bevor sie schreibt; am Ende des
+# Laufs schreibt sie immer. Weniger schreibt öfter und bremst, mehr geht bei einem Absturz verloren.
+mitschrift_gebuendelt = 50
+
 # Meldungen im Posteingang
 [meldungen]
 bild_fehlt = "Bild noch nicht vollständig übertragen."

@@ -16,7 +16,8 @@ AUFGABE = "ausgabe_waehlen"
 
 def _frage(exemplar: Exemplar, eingabe: str, text: str, anzahl: int) -> Frage:
     return Frage(AUFGABE, eingabe, exemplar.aufnahme, text=text,
-                 pruefung=lambda d: d["index"] is None or d["index"] < anzahl)
+                 pruefung=lambda d: d["index"] is None or d["index"] < anzahl,
+                 exemplar=exemplar.kennung)
 
 
 @dataclass

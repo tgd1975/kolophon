@@ -50,7 +50,7 @@ def lauf(k: Kontext) -> None:
                 # Nur mit dem Text gefragt, gälte es als geprüft, ohne dass der Rücken zu sehen war
                 protokoll.warning("Exemplar %s: Bild des Rückens fehlt oder ist unlesbar", e.kennung)
                 return None
-        return Frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text)
+        return Frage(AUFGABE, eingabe, e.aufnahme, bild=bild, text=text, exemplar=e.kennung)
 
     for (_, _, e), ergebnis in k.ki.der_reihe_nach(deque(_faellig(k, b)), frage_zu):
         if isinstance(ergebnis, Offen):

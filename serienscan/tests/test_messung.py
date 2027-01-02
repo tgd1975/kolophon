@@ -19,6 +19,7 @@ from kolophon_serienscan.buchwechsel import Buchwechsel
 from kolophon_serienscan.gruende import GRUENDE, gruende
 from kolophon_serienscan.leser import Leser
 from kolophon_serienscan.messung import Auflage, Blick, Messung, bildguete
+from kolophon_serienscan.schaerfe import Unschaerfen
 
 JE_S = 30
 HEFT = Kennzeichen("issn", "12345679")
@@ -96,6 +97,15 @@ def kurz(eintraege):
         "unerkannt_und_verschoben", "strichcode_im_ersten_bild", "gleich_aussehender_band"])
 def test_je_buch_ein_eintrag(konfig, plan, erwartet):
     assert kurz(spiele(konfig, plan)) == erwartet
+
+
+def test_drei_unscharfe_buecher_bringen_den_rat_zum_scharfstellen(konfig):
+    """Mit den Zeilen, die hier wirklich geschrieben werden; das Bild dazu hat keine einzige Kante."""
+    unscharfe = Unschaerfen(konfig)
+    for e in spiele(konfig, [PAUSE, (BUCH, 3, None, 0), PAUSE, (ZWEITES, 3, None, 0), PAUSE, (DRITTES, 3, None, 0), PAUSE]):
+        assert unscharfe.rat == ""
+        unscharfe.buch(e)
+    assert unscharfe.rat
 
 
 def test_ein_buch_so_hell_wie_der_leere_karton_zaehlt(konfig):

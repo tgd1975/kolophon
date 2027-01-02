@@ -140,6 +140,31 @@ def test_beim_scharfstellen_wird_weder_gezaehlt_noch_gelesen(konfig):
     assert gezaehlt == [] and ocr.bilder == []
 
 
+def test_scharfgestellt_wird_an_gleich_gemachten_bildern(konfig):
+    """Rot und grau sind verschieden scharf: Im Wechsel schwankte die Messung von Stufe zu Stufe."""
+    gesehen = []
+
+    class Sucht(Fest):
+        def schritt(self, grau, gelesen, jetzt):
+            gesehen.append(float(grau.mean()))
+
+    rot = np.full((1080, 1920, 3), ROT[::-1], np.uint8)
+    laeuft(konfig, Texterkennung(), [rot] * 8, Strichcodes(), Sucht(sucht=True))
+    assert len(gesehen) == 8 and len(set(gesehen)) == 1
+    assert abs(gesehen[0] - 79) < 2  # das Graubild; im Rotkanal wären es 190
+
+
+def test_der_rat_steht_nur_da_wenn_sonst_nichts_zu_sagen_ist(konfig):
+    _, leser = laeuft(konfig, Texterkennung(), [LEER] * 3, Strichcodes())
+    leser.rat = lambda: "Rat"
+    leser.verarbeite(LEER, 0.4)
+    assert leser.hinweis == "Rat"
+    leser.verarbeite(bilder.kamerabild(grund=10), 100.0)
+    for n in range(40):
+        leser.verarbeite(bilder.kamerabild(grund=10), 100.1 + n * 0.1)
+    assert "dunkel" in leser.hinweis
+
+
 def test_am_ruhigen_bild_folgen_nach_einigen_versuchen_nur_noch_wenige(konfig):
     ocr = Texterkennung()
     laeuft(konfig, ocr, [LEER] * 120, Strichcodes())

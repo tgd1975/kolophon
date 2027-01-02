@@ -82,6 +82,16 @@ Entscheidung 0015. Je Sammlung ein Ordner unter einer Wurzel aus der Konfigurati
 - **Einordnung:** Die `eingabe` von `buch_einordnen` besteht aus zwei halben Prüfsummen (je 32 Zeichen von SHA-256): die erste nennt nur das Exemplar (`exemplar:<kennung>`), die zweite folgt aus dem gefragten Text und der Prüfsumme des Rückenbilds. An dieser Form hängt, dass gespeicherte Antworten wiedergefunden werden.
 - **Scan am Regal** und **Foto am Regal:** Beide sind Sichtungen; zu welchem Exemplar sie gehören, steht unter „Umgestellt oder doppelt“. Die Zuordnung eines Scans steht auch in `korrekturen` (`feld: isbn_gescannt`).
 
+## Digitaler Zwilling
+
+Die Geschichte eines Buchs entsteht aus den Tabellen ([Entscheidung 0023](../docs/entscheidungen/0023-digitaler-zwilling-aus-belegen.md)). Was sonst verloren ginge, schreibt die Pipeline mit:
+
+- **`ki_eingaben`**, **`ki_prompts`**, **`ki_aufrufe`:** was ein Aufruf genau bekam und was das Modell dabei überlegte. Das verschickte Bild liegt unverändert unter seiner Prüfsumme in `bilder/`. Ein Text, der vor diesen Tabellen gefragt wurde, kommt mit `nachgetragen` dazu, solange er sich noch rechnen lässt.
+- **`spuren`:** welcher Beleg zu einem Exemplar gehörte oder gehört. Eine Zeile verschwindet nie, auch nicht, wenn der Beleg an ein anderes Exemplar geht.
+- **`laeufe`:** eine Zeile nur für einen Lauf, der etwas geändert hat. `beginn` ist neben `zeitpunkt` in Bronze die einzige Zeit aus der Uhr.
+- **Nur mitgeschrieben:** Kein Ergebnis hängt von diesen Tabellen ab. Fehlen sie oder lassen sie sich nicht schreiben, rechnet die Pipeline dasselbe und läuft weiter.
+- **Privat:** `gedanken` und `text` können Titel und Namen enthalten. Sie gehören in kein Protokoll und nicht in den Abgleich mit dem Synology.
+
 ## Ereignisse
 
 Jedes hat `kennung`, `geraet`, `zeitpunkt`, `sammlung`, `art`, `daten`.

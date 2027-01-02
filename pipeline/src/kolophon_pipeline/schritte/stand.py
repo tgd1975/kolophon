@@ -3,21 +3,14 @@ import uuid
 
 from .. import zeit
 from ..kontext import Kontext
-
-
-def _nummern(k: Kontext) -> dict:
-    return {
-        feld: max((z["nummer"] for z in k.tabellen.lesen(tabelle)), default=0)
-        for feld, tabelle in (("letzte_aenderung", "aenderungen"),
-                              ("letzte_rueckmeldung", "rueckmeldungen"))
-    }
+from .nummern import letzte
 
 
 def anlegen(k: Kontext) -> None:
     """Beim Anlegen der Sammlung, noch ohne Lauf."""
     if k.ablage.stand_lesen(k.sammlung) is None:
         k.ablage.stand_schreiben(
-            k.sammlung, {"datenbestand": str(uuid.uuid4()), "stand": None, **_nummern(k)})
+            k.sammlung, {"datenbestand": str(uuid.uuid4()), "stand": None, **letzte(k)})
 
 
 def _neue_ereignisse(k: Kontext, stand: str) -> bool:
@@ -28,7 +21,7 @@ def _neue_ereignisse(k: Kontext, stand: str) -> bool:
 
 def lauf(k: Kontext) -> None:
     alt = k.ablage.stand_lesen(k.sammlung)
-    nummern = _nummern(k)
+    nummern = letzte(k)
     passt = alt and all(alt[n] == w for n, w in nummern.items())
     if not passt or alt["stand"] is None or k.tabellen.geaendert or _neue_ereignisse(k, alt["stand"]):
         k.ablage.stand_schreiben(k.sammlung, {
