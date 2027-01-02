@@ -6,8 +6,9 @@ Zweifel steht sofort in der Warteschlange. Senden und Abgleich: `versand` und `a
 Ein Heft ohne ISBN ist kein Scan: Es steht in einer eigenen Liste, bis ein Mensch es abhakt oder
 einem Buch zuordnet. Nur dann gehen Titel, Autor, Reihe und Nummer hinaus.
 
-Gibt es einen Regalplan, wählt man ein Fach; `raum` wird dann weder gesendet noch verglichen. In einer
-Sammlung ohne jedes Foto gibt es nichts zuzuordnen: Dort legt jede neue ISBN ein neues Buch an.
+Gibt es einen Regalplan, wählt man ein Fach; `raum` wird dann weder gesendet noch verglichen. In einem
+Kasten ohne fotografiertes Buch gibt es nichts zuzuordnen: Dort legt jede ISBN, die sonst nirgends in der
+Sammlung steht, ein neues Buch an.
 
 Ein Buch mit mehreren ISBN ist ein Zweifel mit `isbns` statt `isbn`. Er verschwindet nur durch Wahl oder
 „Verwerfen“: Welches Buch vor der Kamera liegt, ist nie sicher genug, um selbst zu entscheiden.

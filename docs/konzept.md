@@ -67,7 +67,7 @@ Ein Standort hat fünf Stufen: **Wohnung → Zimmer → Regal → Kasten → Fac
 3. **Berichtigen:** Kasten oder Fach ergänzen, teilen, verschieben, entfernen. Im Versuch fehlten jedes Mal einige Fächer. Ohne deine Bestätigung gilt kein Plan.
 4. **Anstückeln:** Passt das Regal nicht auf ein Foto, überlappen sich mehrere um etwa einen halben Kasten. Gleiche Bücher und Bretter geben den Anschluss vor; ist er nicht eindeutig, wird gefragt. Annahme, geprüft wird sie an echten Fotos.
 
-Ohne Foto lässt sich ein Regal von Hand anlegen: Zimmer, Name, Zahl der Kästen und Fächer. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
+Ohne Foto lässt sich ein Regal von Hand anlegen: Wohnung, Zimmer, Name, Zahl der Kästen und Fächer; Bekanntes wird vorgeschlagen, Neues eingetippt. Zusammengesetzt wird nur der Plan, gelesen werden die Bücher weiter aus Einzelbildern.
 
 ### Erfassen: Regalfoto
 
@@ -107,7 +107,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 
 Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es ist, und in die ISBN-Liste kommen nur gescannte Bücher. Für einen ganzen Kasten hält man ein Buch nach dem anderen vor eine Webcam am Rechner und tippt dazwischen nichts an ([`serienscan/`](../serienscan/README.md)). Mit dem [Scan-Karton](../gestell/README.md) bleibt dabei der Abstand gleich. Das Handy kann später dazukommen.
 
-- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch in einer leeren Sammlung: Jede ISBN legt dann ein neues Buch an, Regalfotos können später dazukommen.
+- **Standort:** Fach im Regalplan antippen, alle folgenden Bücher gehören dorthin, bis ein anderes dran ist. Das geht auch ohne Fotos: In einem Kasten ohne fotografiertes Buch legt jede ISBN, die sonst nirgends in der Sammlung steht, ein neues Buch an; Regalfotos können später dazukommen.
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Mehrere ISBN:** Steht direkt bei einer, dass sie zu einer anderen Ausgabe gehört (Original, E-Book, Gesamtwerk), zählt die übrige; „Originalausgabe“ oder „Gesamtausgabe“ genügt dafür nicht. Bleiben mehrere, erscheint sofort eine kurze Auswahl mit Titel, Verlag und Jahr je ISBN, eine Taste genügt. Das Scannen hält dafür nicht an, und ohne Wahl gilt keine Nummer als gescannt. Im Zweifel gibt es eine Frage zu viel: Eine Frage verschwindet nur durch Wahl oder Verwerfen; zeigt ein Buch mehrere Nummern, zählt keine gedruckte von selbst, ein einzelner Strichcode schon; eine danach gezählte steht bei der Frage als „schon gescannt“. Das nächste Buch erkennt das Programm nach einer Bewegung an anderen Farben, am leeren Karton oder daran, dass keine der gesehenen Nummern mehr dasteht; zwei gleich aussehende, direkt getauschte Bücher mit einer gemeinsamen Nummer hält es für eines.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
