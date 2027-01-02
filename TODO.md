@@ -1,6 +1,6 @@
 # TODO
 
-Nächste Kennung: TD-70
+Nächste Kennung: TD-71
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
@@ -11,6 +11,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
 - [ ] TD-64 - **Fensterkante am fertigen Scan-Karton nachschneiden:** nach [gestell/README.md](gestell/README.md), „Fensterkante nachschneiden“, nur die lange Kante zu den LEDs, ein paar Minuten – sonst liegt dort weiter ein Schatten, oft auf Strichcode und ISBN. *(Auswertung der Scans)*
+- [ ] TD-70 - **Dauerbetrieb auf den neuen Stand bringen:** zuerst sichern nach [sicherung/README.md](sicherung/README.md), dann `uv run --project betrieb kolophon-betrieb aktualisieren` – erst danach schreibt die Pipeline im echten Bestand für den digitalen Zwilling mit; was davor an Überlegungen und alten Zuordnungen verloren geht, kommt nicht wieder. *(Digitaler Zwilling)*
 
 ## Phase 1 (lokal)
 
@@ -39,12 +40,12 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Digitaler Zwilling
 
-- [ ] TD-67 - **Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand aufheben – [#111](https://github.com/tgd1975/kolophon/issues/111).
 - [ ] TD-68 - **Ansehen:** je Buch eine Seite mit der ganzen Geschichte und allen Bildern – [#112](https://github.com/tgd1975/kolophon/issues/112).
 - [ ] TD-69 - **Trainingsdaten:** Beispiele aus bestätigten Büchern – [#113](https://github.com/tgd1975/kolophon/issues/113).
 
 ## Erledigt
 
+- [x] TD-67 - **Digitaler Zwilling, Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand werden bei jedem Lauf aufgehoben – [#111](https://github.com/tgd1975/kolophon/issues/111). [2027-01-02]
 - [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-62 - **Scan-Karton: Fensterkante schräg in Anleitung und Zeichnung**, damit kein Schatten auf dem Strichcode liegt – [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
