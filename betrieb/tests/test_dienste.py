@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import GIT, git
+from conftest import GIT, erlaubte_umgebung, git
 from kolophon_lokal import dienste, einstellungen
 
 pytestmark = pytest.mark.dienste
@@ -36,16 +36,36 @@ def _freie_ports(anzahl):
     return ports
 
 
-def _lauf(befehl, env=None, pruefe=True, frist=900):
+class Umgebung(dict):
+    """pytest druckt bei einem Fehlschlag die Argumente jeder Funktion mit, nie die Werte einer Umgebung."""
+
+    def __repr__(self):
+        return "<Umgebung>"
+
+
+def _lauf(befehl, env=None, pruefe=True, frist=900, leise=False):
     lauf = subprocess.run([str(t) for t in befehl], env=env, capture_output=True, text=True, timeout=frist)
     ausgabe = lauf.stdout + lauf.stderr
-    print(f"$ {' '.join(str(t) for t in befehl[-6:])}  -> {lauf.returncode}\n{ausgabe}", flush=True)
+    print(f"$ {' '.join(str(t) for t in befehl[-6:])}  -> {lauf.returncode}\n{'' if leise else ausgabe}", flush=True)
     assert not pruefe or lauf.returncode == 0, ausgabe
     return lauf.returncode, ausgabe
 
 
 def _systemctl(*argumente, pruefe=True):
     return _lauf(["systemctl", "--user", *argumente], pruefe=pruefe)[1]
+
+
+def _befehlszeilen(*units):
+    """Nur die Prozesse der eigenen Dienste."""
+    zeilen = []
+    for unit in units:
+        gruppe = _wert(unit, "ControlGroup")
+        for pid in (Path("/sys/fs/cgroup") / gruppe.lstrip("/") / "cgroup.procs").read_text().split():
+            try:
+                zeilen.append(Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace"))
+            except OSError:
+                continue  # inzwischen beendet
+    return "\n".join(zeilen)
 
 
 def _wert(unit, eigenschaft):
@@ -67,11 +87,9 @@ def _warte(was, bedingung, frist=600):
 class Lage:
     def __init__(self):
         spark, uc, pg, self.port = _freie_ports(4)
-        self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("KOLOPHON_", "SPARK_", "PG", "MISTRAL_", "VIRTUAL_ENV"))}
-        self.env |= GIT | {
+        self.env = Umgebung(erlaubte_umgebung() | GIT | {
             "KOLOPHON_CONFIG": str(BASIS / "konfig"), "KOLOPHON_TEST_SPARK_PORT": str(spark),
-            "KOLOPHON_TEST_UC_PORT": str(uc), "KOLOPHON_TEST_PG_PORT": str(pg)}
+            "KOLOPHON_TEST_UC_PORT": str(uc), "KOLOPHON_TEST_PG_PORT": str(pg)})
         self.ursprung, self.haupt, self.ziel = BASIS / "ursprung", BASIS / "haupt", BASIS / "betrieb"
         self.wurzel = self.haupt / "data"
         self.e = einstellungen.lade("test", self.env, wurzel=self.wurzel)
@@ -97,7 +115,7 @@ class Lage:
         programm = self.ziel / "aktuell" / "server" / ".venv" / "bin" / "kolophon-server"
         konfig = self.ziel / "server.toml"
         vorweg = ["--konfig", konfig] if konfig.exists() else []
-        return _lauf([programm, *vorweg, *argumente], self.env | self.e.umgebungsvariablen())[1]
+        return _lauf([programm, *vorweg, *argumente], Umgebung(self.env | self.e.umgebungsvariablen()))[1]
 
     def neuer_stand(self, betreff, dateien):
         for name, inhalt in dateien.items():
@@ -165,12 +183,20 @@ def test_dauerbetrieb(lage):
     assert (lage.wurzel / "test" / "bilder" / "probe" / "stand.json").exists()
     assert (lage.e.logs / "pipeline.log").stat().st_size > 0
 
-    # Keine Zugangsdaten in Dienstdateien, Befehlszeilen, Konfiguration und Journal
-    journal = _lauf(["journalctl", "--user", "-u", UMGEBUNG, "-u", SERVER, "-o", "cat", "--no-pager"])[1]
-    sichtbar = journal + _systemctl("cat", UMGEBUNG, SERVER) + (lage.ziel / "server.toml").read_text()
-    sichtbar += _lauf(["ps", "-u", str(os.getuid()), "-o", "args="])[1] + (lage.ziel / "betrieb.json").read_text()
-    for geheim in (lage.e.spark_tokendatei, lage.e.pg_passwortdatei):
-        assert geheim.read_text() not in sichtbar
+    # Keine Zugangsdaten in Dienstdateien, Befehlszeilen, Konfiguration und Journal. Verglichen wird mit Namen der
+    # Fundorte, damit ein Fehlschlag weder Geheimnis noch Text druckt
+    orte = {
+        "Journal": _lauf(["journalctl", "--user", "-u", UMGEBUNG, "-u", SERVER, "-o", "cat", "--no-pager"],
+                         leise=True)[1],
+        "Dienstdateien": _lauf(["systemctl", "--user", "cat", UMGEBUNG, SERVER], leise=True)[1],
+        "server.toml": (lage.ziel / "server.toml").read_text(),
+        "betrieb.json": (lage.ziel / "betrieb.json").read_text(),
+        "Befehlszeilen": _befehlszeilen(UMGEBUNG, SERVER),
+    }
+    assert "kolophon-server" in orte["Befehlszeilen"] and "java" in orte["Befehlszeilen"]
+    for datei in (lage.e.spark_tokendatei, lage.e.pg_passwortdatei):
+        fundorte = [name for name, text in orte.items() if datei.read_text() in text]
+        assert not fundorte, f"{datei.name} steht in: {fundorte}"
 
     # Ein zweiter Aufruf ändert nichts
     vorher = (int(_wert(SERVER, "MainPID")), lage.spark_pid(), _systemctl("cat", UMGEBUNG, SERVER))

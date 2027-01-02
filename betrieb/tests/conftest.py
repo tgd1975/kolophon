@@ -8,6 +8,22 @@ import pytest
 from kolophon_betrieb import orte
 from kolophon_betrieb.systemd import Systemd
 
+# Nur das kommt aus der Shell in die Tests. Alles andere kann geheim sein, und pytest druckt bei einem Fehlschlag
+# ganze Umgebungen mit
+ERLAUBT = ("PATH", "HOME", "USER", "LANG", "LANGUAGE", "TERM", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+           "JAVA_HOME")
+
+
+def erlaubte_umgebung():
+    return {n: w for n, w in os.environ.items() if n in ERLAUBT or n.startswith(("LC_", "PYTEST_"))}
+
+
+@pytest.fixture(autouse=True)
+def ohne_die_umgebung_der_shell(monkeypatch):
+    bleibt = erlaubte_umgebung()
+    for name in [n for n in os.environ if n not in bleibt]:
+        monkeypatch.delenv(name)
+
 GIT = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
        "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
        "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
