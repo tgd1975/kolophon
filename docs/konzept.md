@@ -90,7 +90,7 @@ Du hältst ein Buch vor die Kamera und drehst es. Das Handy erkennt die Seiten, 
 - **Freie Hände:** Das Handy steht am besten in einem Ständer, dann hältst du das Buch mit beiden Händen.
 - **Vorder- oder Rückseite:** Barcode und viel Text sprechen für die Rückseite. Bei alten Büchern ohne Barcode kann sich das Handy irren; die Pipeline korrigiert das beim Lesen.
 - **Impressum als vierte Aufnahme:** Auflage und Jahr stehen meist nur innen. Bei Büchern ohne ISBN bittet die App darum. Auch Widmungen lassen sich so festhalten.
-- **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App am selben Standort nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen.
+- **Zuordnung:** Ein Scan aus dem Posteingang gehört zum bereits erfassten Buch. Sonst sucht die App zuerst am selben Platz, dann in der ganzen Wohnung nach einem Treffer und fragt bei Zweifeln nach, statt ein zweites Exemplar anzulegen ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 
 ### Scannen am Rechner: Serien-Scan
 
@@ -98,7 +98,7 @@ Bei vielen Ausgaben lässt sich am Buchrücken nicht sicher bestimmen, welche es
 
 - **Lesen:** Strichcode oder gedruckte ISBN, am eigenen Rechner. Eine gedruckte Nummer zählt erst nach zwei gleichen Lesungen. Gespeichert werden die Nummer und eine Zeitmessung samt gelesenen Ziffern, kein Bild.
 - **Messen:** Bei jedem Buch läuft mit, wie lange es vom Auflegen bis zum Erkennen dauert und woran es liegt, wenn es hakt. So lässt sich das Lesen gezielt verbessern.
-- **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel.
+- **Zuordnen:** zum schon erfassten Buch im Kasten, über die geltende ISBN, die möglichen Ausgaben, sonst über Titel und Autor laut Katalog. Von selbst nur, wenn genau ein Buch ohne Scan passt; ein Ton bestätigt, ein anderer meldet Zweifel. Passt im Kasten keines, zählt die ganze Wohnung: Das Buch gilt dann als umgestellt ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 - **Hefte ohne ISBN:** Eine ISSN oder eine Reclam-Bestellnummer gibt den Ton „keine ISBN, weglegen“ und kommt in eine private Liste; als gescannt gilt nichts. Zur ISSN nennt die Zeitschriftendatenbank die Reihe. Zur Reclam-Nummer gibt es einen Vorschlag, wenn ein Katalog die errechnete ISBN als Heft dieser Nummer kennt; ein Mensch ordnet ihn einem erfassten Buch zu und bestätigt damit Titel, Autor, Reihe und Nummer.
 - **Am Schluss:** die Zweifel mit Rückenbild zum Antippen, die Hefte ohne ISBN, dann die Bücher ohne Scan mit Platz im Regal. Bücher ohne lesbare ISBN lassen sich dort durch Wahl der Ausgabe klären; als gescannt gelten sie damit nicht.
 
@@ -120,6 +120,29 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 - **Korrekturen haben Vorrang:** Ein später eintreffendes KI-Ergebnis überschreibt keine bestätigte Angabe.
 - **Falsche Ausgabe:** Wer Titel oder Autor berichtigt, ohne eine Ausgabe zu bestätigen, verwirft damit die gewählte: Was nur aus ihr kam, etwa ISBN, Verlag und Jahr, fällt weg, außer die gescannte ISBN gehört zu ihr.
 
+### Umgestellt oder doppelt
+
+Taucht ein Buch in derselben Wohnung an einem anderen Platz auf, als im Bestand steht, gilt es als **umgestellt**, nicht als zweites Exemplar. Das gilt für Fotos und Scans, in jeder Sammlung.
+
+1. **Wiederfinden:** Gesucht wird in der ganzen Wohnung: gleiche ISBN, sonst gleicher Titel, Autor und Band.
+2. **Rücken vergleichen:** Das neue Rückenfoto wird neben das gespeicherte gelegt: Farben, Schrift, Verhältnis von Höhe und Breite, Gebrauchsspuren.
+3. **Entscheiden:**
+
+| Lage | Ergebnis |
+| --- | --- |
+| Rücken passen zusammen | umgestellt: neuer Standort, der alte bleibt im Verlauf |
+| Vergleich unklar, oder ein Rückenfoto fehlt, etwa beim Scan | umgestellt, mit Hinweis im Posteingang und beiden Bildern, soweit vorhanden |
+| Rücken sind deutlich verschieden, etwa eine andere Ausgabe | eigenes Buch |
+| beide zugleich gesehen: im selben Durchgang an zwei Plätzen, oder der alte Platz zeigt das Buch danach noch | zwei Exemplare |
+| mehrere Bücher im Bestand passen gleich gut | Frage im Posteingang |
+
+- **Dasselbe Buch bleibt dasselbe:** Scan, bestätigte Ausgabe, Korrekturen, Vormerkung und Status gehen mit. Ein vorgemerktes Buch bleibt also gesperrt.
+- **Rückgängig:** „Doch zwei Bücher“ im Posteingang legt das zweite Exemplar an. Danach entscheidet das Programm für dieses Paar nicht mehr selbst.
+- **Noch ohne Fach:** Ein Buch, das ohne Fach erfasst wurde, bekommt so beim ersten Foto oder Scan am Regal seinen Platz.
+- **Grenzen:** Zwischen zwei Wohnungen gilt die Regel nicht, dort können beide eines haben. Mehrere gleiche Rücken auf einem Foto sind immer mehrere Bücher.
+
+Annahme: Der Rückenvergleich trennt Ausgaben zuverlässig genug. Geprüft wird das an Büchern, die schon zweimal fotografiert sind, und an verschiedenen Ausgaben desselben Titels.
+
 ### Technik dahinter
 
 **Ablauf für einen ganzen Kasten**
@@ -127,7 +150,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
 2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Einige Modellaufrufe laufen gleichzeitig (`config/ki.toml`), ausgewertet wird in fester Reihenfolge; Silber rechnet der Treiber. Wie viele Aufrufe sinnvoll sind, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
-4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
+4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke. Ob ein Buch schon an einem anderen Platz im Bestand steht, wird erst danach geprüft ([Umgestellt oder doppelt](#umgestellt-oder-doppelt)).
 
 **Einzelaufnahmen, Rückstau und Fehler**
 
@@ -269,7 +292,7 @@ Drei Funktionen rund um das Scannen:
 - **Einfacher Buch-Scan:** Barcode scannen, Standort wählen, fertig. Dazu je ein Foto von Vorderseite und Buchrücken, ohne Barcode auch vom Impressum. Das Buch steht sofort im Katalog, mit eigenem Coverfoto und dem Titel, den das Handy erkennt. Das Plugin schickt neue Scans gleich an Databricks; Autor, Verlag, Auflage und Klappentext kommen mit einem der nächsten Abgleiche.
 
 * **Habe ich das schon?** Barcode im Geschäft oder am Flohmarkt scannen, die App antwortet sofort aus dem Katalog am Handy.
-* **Inventur:** Einen Kasten mit der Erfassungs-App erneut abfahren. Die Pipeline vergleicht mit dem Bestand und meldet fehlende, neue und falsch eingestellte Bücher.
+* **Inventur:** Einen Kasten mit der Erfassungs-App erneut abfahren. Die Pipeline vergleicht mit dem Bestand und meldet fehlende, neue und umgestellte Bücher; ein umgestelltes zählt weder als fehlend noch als neu.
 
 **Datenhaltung:** Der Katalog liegt als Kopie am Handy, damit Suche und Regalansicht auch ohne Verbindung funktionieren. Änderungen an der Bibliothek gehen an das Synology-Plugin, Verkauf und Erfassung an Databricks.
 
@@ -518,6 +541,8 @@ Ist die Zeit knapp, reichen für die Aufnahme zunächst die normale Kamera und Q
 ### Danach: Bibliothek
 
 Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Bibliothek mit Cover und Klappentext, danach die Bibliotheks-App: zuerst Katalog, Buchseite, Standort und einfacher Buch-Scan, dann Leseliste und Inventur.
+
+Die Regel für umgestellte Bücher kommt früher, sobald es den Regalplan gibt: Sie ist fertig, wenn ein Kasten, der nach dem Umstellen einiger Bücher noch einmal fotografiert wird, kein Buch doppelt anlegt und zwei echte gleiche Exemplare zwei bleiben.
 
 ## Offene Fragen
 
