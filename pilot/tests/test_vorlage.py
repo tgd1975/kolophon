@@ -3,6 +3,7 @@ import base64
 import csv
 import json
 import re
+from dataclasses import replace
 
 import pytest
 
@@ -301,6 +302,8 @@ def test_ein_wartendes_foto_haelt_den_ganzen_kasten_zurueck(welt, testkasten, ca
 
     from kolophon_pipeline import ids
     welt.stoerung = letztes_foto_wartet
+    # Einer nach dem anderen: Sonst fällt das letzte Foto aus, während andere noch gefragt werden, und sie warten mit
+    welt.konfig = replace(welt.konfig, ki=welt.konfig.ki | {"gleichzeitige_aufrufe": 1})
     welt.befehl("einlesen", testkasten[0])
     assert sorted(z["stand"] for z in welt.zeilen("auftraege")) == ["verarbeitet"] * 5 + ["wartet"]
     capsys.readouterr()

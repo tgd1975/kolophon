@@ -26,9 +26,8 @@ def ausgabe_bestimmen(k: Kontext, e: Exemplar, isbn: str | None, hole, waehle) -
     offen: list[str] = []
 
     def nachschlagen(quelle, suche):
-        treffer = hole(quelle, suche)
-        e.nachgeschlagen |= k.kataloge.antworten(quelle, suche)
-        return treffer
+        e.nachgeschlagen.add((quelle, suche))
+        return hole(quelle, suche)
 
     def fragen(eingabe: str, text: str, anzahl: int):
         e.fragen["ausgabe_waehlen", eingabe] = text

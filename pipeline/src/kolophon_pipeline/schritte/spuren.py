@@ -23,10 +23,12 @@ def _fragen(k: Kontext, e: Exemplar) -> dict[tuple[str, str], str]:
     return fragen
 
 
-def _belege(b, e: Exemplar, buchaufnahmen: set[str]) -> Iterator[tuple[str, str]]:
+def _belege(k: Kontext, e: Exemplar, buchaufnahmen: set[str]) -> Iterator[tuple[str, str]]:
     yield from (("fund", fund) for fund in e.funde)
     yield from (("aufnahme", a) for a in e.aufnahmen if a in buchaufnahmen)
-    yield from (("katalogantwort", antwort) for antwort in sorted(e.nachgeschlagen))
+    # Erst jetzt: Scheitert ein Katalog, fragt vielleicht ein späteres Buch dasselbe noch einmal
+    antworten = set().union(*(k.kataloge.antworten(quelle, suche) for quelle, suche in e.nachgeschlagen))
+    yield from (("katalogantwort", antwort) for antwort in sorted(antworten))
     if e.ausgabe:
         yield "ausgabe", e.ausgabe
 
@@ -44,7 +46,7 @@ def lauf(k: Kontext) -> None:
         spuren.append({"exemplar": exemplar, "art": art, "beleg": beleg})
 
     for kennung, e in sorted(b.exemplare.items()):
-        for art, beleg in _belege(b, e, buchaufnahmen):
+        for art, beleg in _belege(k, e, buchaufnahmen):
             spur(kennung, art, beleg)
         for (aufgabe, eingabe), text in _fragen(k, e).items():
             if (aufgabe, eingabe) not in beantwortet:
