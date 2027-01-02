@@ -169,9 +169,35 @@ und der nächste Lauf fragt weiter. Den Grund eines Ausfalls nennt das Protokoll
 
 ## Kataloge
 
-DNB, BnF, FantLab und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
+DNB, K10plus, BnF, FantLab und Open Library (`config/kataloge.toml`), in der Reihenfolge der erkannten Sprache, ohne sie nach der
 Ländergruppe der ISBN. SBN fehlt: Dort ist nur Z39.50 dokumentiert. Scheitert eine
 Abfrage, wird sie höchstens `versuche_je_tag` Mal am Tag wiederholt, bis sie beantwortet ist.
+
+**K10plus** (Verbundkatalog von GBV und SWB, [Schnittstelle](https://wiki.k10plus.de/display/K10PLUS/SRU), Daten unter
+CC0) wird für Deutsch nach der DNB gefragt. Die Sätze sind wie dort MARC21, den Leser teilen sich beide (`marc.py`).
+Gesucht werden nur Druckausgaben, keine elektronischen Fassungen und Mikroformen, keine Zeitschriften und Aufsätze.
+
+**Ohne ISBN** engt das Erscheinungsjahr von den Seiten die Suche nach Titel und Autor ein, ohne Jahr der Verlag (von den
+Seiten oder vom Rücken, ohne Wörter wie „Verlag“). Nicht jeder Katalog kann beides:
+
+| Katalog | Jahr | Verlag |
+| --- | --- | --- |
+| DNB | `jhr=` | `vlg=` je Wort, sonst `woe=` (alle Felder) |
+| K10plus | `pica.jah=` | `pica.vlg=` je Wort, sonst `pica.all=` |
+| Open Library | `q=publish_year:` | `publisher=` |
+| BnF | nein, dafür der Verlag | `bib.anywhere` |
+| FantLab | nein, dafür der Verlag | ein Wort mehr in `q` |
+
+Die Reihenfolge: eingeengt, bei DNB und K10plus dann der Verlag in allen Feldern (dort steht auch eine Marke wie
+„rororo“; ein Kürzel wie „dtv“ geht gleich dorthin), dann ohne Einengung. Open Library kommt in allem erst nach den
+Katalogen der Sprache. Das gilt für die genaue Suche und für jede weitere Fassung. Ohne gelesenes Jahr und Verlag und mit
+ISBN sind die Abfragen die bisherigen.
+
+Unter den Treffern zählen der Verlag, dann Auflage und Seiten (`core`, `ausgabenvergleich`): Schreibweisen wie
+„Rowohlt-Taschenbuch-Verl.“ gelten als gleich, ebenso „dtv“ und „Dt. Taschenbuch-Verl.“ und eine Reihe am Rücken. Was auf
+keinen Treffer passt, schließt keinen aus. Das Modell sieht Gelesenes und Treffer; wählt es gegen den Vergleich, ist nichts
+gewählt. Fand erst die eingeengte Suche etwas, das weder Verlag noch Jahr sichtbar nennt, ersetzt es keine zweite Lesung.
+Seitenzahlen liest noch kein Schritt.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch
 in den Namen der Reihen, und liefert die ersten 25 passenden Ausgaben. Die mit ISBN kommen zuerst, denn Hörbücher haben

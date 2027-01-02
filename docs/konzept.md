@@ -36,7 +36,7 @@ flowchart TB
 
 - **Freistellen:** Mistral Large 4 liefert je Buchrücken einen Rahmen, die Pipeline schneidet ihn aus und dreht ihn waagrecht. Schräg stehende Bücher prüft der Pilot gesondert.
 - **Lesen:** Jeder freigestellte Rücken wird einzeln gelesen. Was unlesbar ist, bleibt leer; das Modell darf nichts ergänzen.
-- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl. Findet die Suche mit dem ganzen gelesenen Titel und Autor nichts, sucht die Pipeline lockerer: ohne Bandangabe, Untertitel und Zusätze wie „(Hg.)“, danach ohne Autor. Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, sucht sie die beiden auch zusammengeschrieben, selbst wenn beide lockereren Suchen schon liefen: Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen. Was so gefunden wird, gilt nur nach der Wahl durch Mistral. Bleibt die Ausgabe offen, zeigt die App je Vorschlag Jahr, Verlag und ISBN und dazu nur, worin sich die Vorschläge unterscheiden, etwa Einband, Seitenzahl, Höhe oder Auflage laut Katalog. Hat der Katalog mehr Treffer, als abgerufen oder gezeigt wurden, sagt sie, dass die eigene Ausgabe fehlen kann.
+- **Bestimmen:** Je nach Sprache liefert ein passender Katalog mögliche Ausgaben, für deutsche Bücher die Deutsche Nationalbibliothek (DNB). Mistral wählt nur aus dieser Liste und begründet die Wahl. Hat ein Buch keine ISBN, sucht die Pipeline zuerst mit dem Erscheinungsjahr von seinen Seiten, ohne Jahr mit dem Verlag, auch dem vom Rücken; findet das nichts, ohne beides, denn beides kann falsch gelesen sein. Unter mehreren Treffern entscheidet der Verlag, auch bei anderer Schreibweise, danach Auflage und Seiten, soweit gelesen: Wählt Mistral dagegen, bleibt die Ausgabe offen, und ein Mensch wird gefragt. Findet die Suche mit dem ganzen gelesenen Titel und Autor nichts, sucht die Pipeline lockerer: ohne Bandangabe, Untertitel und Zusätze wie „(Hg.)“, danach ohne Autor. Besteht der gelesene deutsche Titel aus zwei Wörtern und nennt ihn kein Treffer, sucht sie die beiden auch zusammengeschrieben, selbst wenn beide lockereren Suchen schon liefen: Am Rücken steht ein zusammengesetztes Wort oft auf zwei Zeilen. Was so gefunden wird, gilt nur nach der Wahl durch Mistral. Bleibt die Ausgabe offen, zeigt die App je Vorschlag Jahr, Verlag und ISBN und dazu nur, worin sich die Vorschläge unterscheiden, etwa Einband, Seitenzahl, Höhe oder Auflage laut Katalog. Hat der Katalog mehr Treffer, als abgerufen oder gezeigt wurden, sagt sie, dass die eigene Ausgabe fehlen kann.
 
 ## Zwei Handy-Apps
 
@@ -208,7 +208,7 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 
 | Sprache | Erste Quelle | ISBN beginnt mit |
 | --- | --- | --- |
-| Deutsch | [DNB](https://www.dnb.de/EN/sru) | 978-3 |
+| Deutsch | [DNB](https://www.dnb.de/EN/sru), dann [K10plus](https://wiki.k10plus.de/display/K10PLUS/SRU) | 978-3 |
 | Englisch | [Open Library](https://openlibrary.org/dev/docs/api/covers) | 978-0, 978-1 |
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
@@ -216,7 +216,7 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 | Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858); Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
-- **Stand:** Gebaut sind DNB, BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
+- **Stand:** Gebaut sind DNB, K10plus (Verbundkatalog von GBV und SWB, Daten unter [CC0](https://wiki.k10plus.de/display/K10PLUS/Open+Data)), BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.
