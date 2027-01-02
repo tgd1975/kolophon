@@ -545,7 +545,9 @@ def test_die_frage_zur_einordnung_bleibt_auch_kyrillisch_unter_der_grenze(welt):
     listen = [f"{n} {lang}"[:200] for n in range(100)]
     for minute, (feld, wert) in enumerate([
             ("autoren", listen), ("uebersetzer", listen), ("illustratoren", listen), ("originaltitel", lang),
-            ("reihe", lang), ("verlag", lang), ("auflage", lang)], start=1):
+            ("reihe", lang), ("verlag", lang), ("auflage", lang),
+            # Mit dem berichtigten Autor fällt das Jahr aus dem Katalog weg
+            ("erscheinungsjahr", 1998)], start=1):
         _korrigieren(welt, buecher[titel], feld, wert, minute)
     welt.lauf()
 
