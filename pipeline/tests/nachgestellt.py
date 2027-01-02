@@ -85,6 +85,8 @@ class Kataloge:
     def __call__(self, url: str) -> tuple[int, str]:
         self.abrufe.append(url)
         teile = urlsplit(url)
+        if teile.netloc == "api.fantlab.ru":
+            return 200, '{"matches": [], "total_found": 0}'
         if teile.netloc != "openlibrary.org":
             return 200, ('<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">'
                          "<numberOfRecords>0</numberOfRecords></searchRetrieveResponse>")
