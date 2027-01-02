@@ -31,7 +31,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-58 - **Serien-Scan: Scan über die Reihenfolge im Regal zuordnen** – [#103](https://github.com/tgd1975/kolophon/issues/103).
 - [ ] TD-59 - **Serien-Scan: Texterkennung mit OpenVINO:** schneller und mit Rückfall – [#104](https://github.com/tgd1975/kolophon/issues/104).
 - [ ] TD-60 - **Serien-Scan: Ziffern neben einem unlesbaren Strichcode lesen:** Fehlbilder nur am eigenen Rechner aufheben – [#105](https://github.com/tgd1975/kolophon/issues/105).
-- [ ] TD-61 - **Serien-Scan im Karton: Schärfe einmal einstellen, dann fest lassen** – [#106](https://github.com/tgd1975/kolophon/issues/106).
 
 ## Betrieb ohne Chat
 
@@ -46,6 +45,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Erledigt
 
 - [x] TD-67 - **Digitaler Zwilling, Mitschreiben:** Fragen an die KI, Überlegung, frühere Zuordnungen und Programmstand werden bei jedem Lauf aufgehoben – [#111](https://github.com/tgd1975/kolophon/issues/111). [2027-01-02]
+- [x] TD-61 - **Serien-Scan im Karton stellt die Schärfe einmal ein und lässt sie dann fest:** gemessen wird in beide Richtungen, nach drei unscharfen Büchern rät die Seite zu „Neu scharfstellen“ – [#106](https://github.com/tgd1975/kolophon/issues/106). [2027-01-02]
 - [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-62 - **Scan-Karton: Fensterkante schräg in Anleitung und Zeichnung**, damit kein Schatten auf dem Strichcode liegt – [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-52 - **KI-Aufrufe: acht zugleich, und eine langsame Antwort hält die anderen nicht auf:** bei zu vielen Anfragen warten alle kurz, statt den Lauf zu beenden – [#97](https://github.com/tgd1975/kolophon/issues/97). [2027-01-02]
