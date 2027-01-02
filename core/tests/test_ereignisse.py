@@ -167,12 +167,26 @@ def test_arten_wie_im_vertrag():
     ]
 
 
-@pytest.mark.parametrize("art", ["doch_zwei_buecher", "umstellung_geklaert"])
-@pytest.mark.parametrize("daten", [{}, {"exemplar": "e1"}], ids=["ohne-exemplar", "mit-exemplar"])
-def test_was_noch_niemand_auswertet_ist_abgelehnt(art, daten):
-    """Bis die Pipeline diese Arten auswertet (#76): abgelehnt, auch mit einem Feld zu viel."""
+@pytest.mark.parametrize(("art", "daten"), [
+    ("doch_zwei_buecher", {"umstellung": "u1"}),
+    ("umstellung_geklaert", {"frage": "f1", "gemeint": "e1"}),
+    ("umstellung_geklaert", {"frage": "f1", "gemeint": None}),
+])
+def test_doch_zwei_und_die_antwort_betreffen_keine_angaben(art, daten):
+    """Die Pipeline wertet sie selbst aus (contracts/, „Umgestellt oder doppelt“)."""
     zuordnung = verteile([app("a", art, **daten)])
-    assert zuordnung.abgelehnt == ("a",) and not zuordnung.je_exemplar and not zuordnung.offen
+    assert not zuordnung.abgelehnt and not zuordnung.je_exemplar and not zuordnung.offen
+
+
+@pytest.mark.parametrize(("art", "daten"), [
+    ("doch_zwei_buecher", {}),
+    ("doch_zwei_buecher", {"umstellung": 1}),
+    ("umstellung_geklaert", {"frage": "f1"}),
+    ("umstellung_geklaert", {"gemeint": "e1"}),
+    ("umstellung_geklaert", {"frage": "f1", "gemeint": ""}),
+])
+def test_unvollstaendig_ist_abgelehnt(art, daten):
+    assert verteile([app("a", art, **daten)]).abgelehnt == ("a",)
 
 
 @pytest.mark.parametrize("art", ["regal_beschrieben", "regal_entfernt"])

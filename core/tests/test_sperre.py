@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -9,7 +10,8 @@ from kolophon_core.ereignisse import AppEreignis, je_exemplar
 from kolophon_core.korrekturen import Ereignis, KiAngabe, aktueller_stand
 from kolophon_core.sperre import (
     Entscheidung, Entscheidungsart, Grund, Sperrangaben, ablehnungsgrund, geltende_entscheidung,
-    pruefe_ereignis, sperrangaben, status_mit_sperre, urteil_zum_grund, verkaufsfreigabe,
+    neu_zu_entscheiden, pruefe_ereignis, sperrangaben, status_mit_sperre, urteil_zum_grund,
+    verkaufsfreigabe,
 )
 from kolophon_core.hinweise import gruende_von_hand
 from kolophon_core.status import Status, status_verlauf
@@ -599,3 +601,91 @@ def test_ein_urteil_steht_nur_bei_den_gruenden_die_es_traegt():
     frueh = Grund(Art.SELTEN, T + timedelta(minutes=4), "hand", "v1")
     spaet = Grund(Art.SELTEN, T + timedelta(minutes=5), "hand", "v2")
     assert urteil_zum_grund(frueh, angaben) == doch and urteil_zum_grund(spaet, angaben) is None
+
+
+# --- Eine Vormerkung, die mit einer Sichtung zu einem vorhandenen Buch kommt („Umgestellt“, Regel 9)
+
+ZUGEORDNET = T + timedelta(hours=2)
+VON_HAND = Grund(Art.PERSOENLICH, T + timedelta(hours=1), "hand", "vormerkung-1")
+
+
+def _urteil(getroffen, empfangen):
+    return Ereignis("d1", "geraet", T + timedelta(hours=getroffen), "entscheidung",
+                    ("doch_verkaufen", tuple(ALLE_ARTEN)), T + timedelta(hours=empfangen))
+
+
+@pytest.mark.parametrize(("getroffen", "empfangen", "offen"), [
+    (1.5, 1.6, True),   # vor dem Zuordnen
+    (1.5, 2.5, True),   # ohne Verbindung getroffen, erst danach angekommen
+    (2.5, 2.6, False),  # danach entschieden
+    (2.5, 1.5, True),   # die Uhr des Geräts geht vor
+])
+def test_erst_eine_entscheidung_nach_dem_zuordnen_hebt_die_sperre_auf(getroffen, empfangen, offen):
+    offene = neu_zu_entscheiden([_urteil(getroffen, empfangen)], {"vormerkung-1": ZUGEORDNET})
+    assert offene == ({"vormerkung-1"} if offen else frozenset())
+
+
+def test_ohne_entscheidung_ist_sie_offen():
+    assert neu_zu_entscheiden([], {"vormerkung-1": ZUGEORDNET}) == {"vormerkung-1"}
+
+
+def test_eine_offene_vormerkung_sperrt_trotz_doch_verkaufen():
+    verkaufen = entscheidung(Entscheidungsart.DOCH_VERKAUFEN, minuten=90)
+    angaben = sperre(Status.VERKAUFEN, hinweise=(VON_HAND,), vorgemerkt_um=VON_HAND.zeitpunkt,
+                     entscheidung=verkaufen)
+    assert verkaufsfreigabe(angaben).darf
+    offen = replace(angaben, offene=frozenset({"vormerkung-1"}))
+    assert not verkaufsfreigabe(offen).darf
+    assert status_mit_sperre(offen) == Status.ZURUECKGEHALTEN
+    assert urteil_zum_grund(VON_HAND, offen) is None
+    assert urteil_zum_grund(VON_HAND, angaben) == verkaufen
+
+
+def test_solange_offen_ist_welches_buch_gemeint_ist_ist_jeder_kandidat_zurueckgehalten():
+    verkaufen = entscheidung(Entscheidungsart.DOCH_VERKAUFEN, minuten=90)
+    for angaben in (sperre(Status.VERKAUFEN), sperre(Status.VERKAUFEN, entscheidung=verkaufen)):
+        zurueck = replace(angaben, zurueckgestellt=True)
+        assert not verkaufsfreigabe(zurueck).darf
+        assert status_mit_sperre(zurueck) == Status.ZURUECKGEHALTEN
+
+
+# --- Gesperrt nur laut `verkauf`: Das weiß allein die Pipeline ---
+
+GESPERRT_LAUT_VERKAUF = [
+    ("paket_zugeordnet", {"paket": "P1"}), ("ankauf_gemeldet", {"angenommen": True}),
+    ("status_geaendert", {"status": "verkaufen"}), ("status_geaendert", {"status": "abgegeben"}),
+]
+
+
+def _laut_verkauf(art, daten, ereignisse=(), gruende=(), **mehr):
+    neu = AppEreignis("neu", "g", T + timedelta(days=9), art, {"exemplar": "e1"} | daten)
+    return pruefe_ereignis(neu, gruende, ereignisse, bilder=(), zurueckgehalten=True, **mehr)
+
+
+def _entschieden(art):
+    return AppEreignis("e", "g", T + timedelta(hours=1), "entscheidung_besonders",
+                       {"exemplar": "e1", "entscheidung": art, "arten": ["persoenlich"], "notiz": None})
+
+
+@pytest.mark.parametrize("art, daten", GESPERRT_LAUT_VERKAUF)
+def test_was_verkauf_zurueckhaelt_ohne_dass_ein_grund_es_erklaert_ist_gesperrt(art, daten):
+    assert _laut_verkauf(art, daten) == "vorgemerkt"
+    # Auch wenn eine schon verarbeitete Entscheidung alle Gründe deckt
+    assert _laut_verkauf(art, daten, [_entschieden("doch_verkaufen")], verarbeitet={"e"}) == "vorgemerkt"
+
+
+def test_eine_noch_nicht_verarbeitete_entscheidung_gilt_sofort():
+    assert _laut_verkauf(
+        "paket_zugeordnet", {"paket": "P1"}, [_entschieden("doch_verkaufen")]) is None
+
+
+def test_herausnehmen_und_entnehmen_bleiben_erlaubt():
+    assert _laut_verkauf("paket_zugeordnet", {"paket": None}) is None
+    assert _laut_verkauf("status_geaendert", {"status": "entnommen"}) is None
+
+
+def test_ein_entschiedenes_buch_darf_weiterhin_weg():
+    grund = Grund(Art.PERSOENLICH, T, "hand", "ereignis-1")
+    assert _laut_verkauf(
+        "status_geaendert", {"status": "abgegeben"}, [_entschieden("behalten")], [grund],
+        verarbeitet={"e"}) is None

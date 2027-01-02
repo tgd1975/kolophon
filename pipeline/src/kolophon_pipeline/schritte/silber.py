@@ -2,7 +2,7 @@
 from kolophon_core.isbn import isbn13
 from kolophon_core.korrekturen import einmalig
 
-from .. import bestand, ids
+from .. import bestand, ids, zeilen
 from ..bestand import Bestand
 from ..exemplar import Exemplar, standorte
 from ..kontext import Kontext
@@ -98,6 +98,9 @@ def lauf(k: Kontext) -> None:
     pruefen(b)
     korrigiert = {x.kennung for x in bestand.app_ereignisse(k) if x.art == "angabe_korrigiert"}
     exemplare = [b.exemplare[n] for n in sorted(b.exemplare)]
+    # Zuerst: Sie führt. Bricht der Lauf danach ab, folgen ihr die anderen beim nächsten
+    k.tabellen.abgleichen(
+        "sichtungen", [zeilen.schreibbar(z) for z in b.umstellung.zeilen.values()], loeschen=False)
     # Ausgaben und Exemplare verschwinden nie
     k.tabellen.abgleichen("ausgaben", b.ausgaben.values(), loeschen=False)
     k.tabellen.abgleichen("vorschlaege", [z for e in exemplare for z in _vorschlaege(e)])

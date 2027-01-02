@@ -1,0 +1,15 @@
+{
+  "name": "ki_aufrufe",
+  "schicht": "bronze",
+  "beschreibung": "Zu jedem KI-Aufruf ab Einführung der Tabelle, womit gefragt wurde und was das Modell dabei überlegte.",
+  "schluessel": [
+    "ki_antwort"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "ki_antwort", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_antworten"},
+    {"name": "inhalt", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_eingaben, mit aufgabe und eingabe aus ki_antworten"},
+    {"name": "prompt_sha256", "typ": "STRING", "pflicht": true, "beschreibung": "wie in ki_prompts"},
+    {"name": "gedanken", "typ": "STRING", "pflicht": false, "beschreibung": "Überlegung des Modells, unverändert; leer, wenn es keine nannte. Nie Teil des Ergebnisses"}
+  ]
+}

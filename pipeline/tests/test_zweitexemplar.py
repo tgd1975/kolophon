@@ -1,4 +1,5 @@
-"""Der ganze Weg: Ein Scan mit falschem Standort legt ein vorgemerktes Buch ein zweites Mal an."""
+"""Der ganze Weg: Ein vorgemerktes Buch bekommt ein zweites Exemplar, am Regal ausdrücklich als
+neues Buch gescannt (`eigenes_buch`; ohne das gälte das Buch als umgestellt)."""
 import json
 
 import pytest
@@ -9,7 +10,7 @@ import nachgestellt
 from hilfen import Welt, lege_buch_ab, seite, seitenbild
 from kolophon_pipeline.modell import ModellNichtErreichbar
 from test_gold_verkauf import (
-    Beobachtet, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
+    Beobachtet, abbruch, _besondere, _ereignis, _fuer_app, _gelistet, _gueltig_fuer_den_server,
     _korrigieren, _regal, _tabellen, _verkauf, _verpackt, _zu_teuer,
 )
 
@@ -30,10 +31,9 @@ def _vormerken(welt, exemplar, minute=0):
 
 
 def _scan_am_regal(welt, titel, minute) -> str:
-    """Scannt am falschen Standort und läuft; das neue Exemplar."""
+    """Scannt anderswo ein neues Buch und läuft; das neue Exemplar."""
     vorher = {e["exemplar"] for e in welt.zeilen("exemplare")}
-    _ereignis(welt, "isbn_gescannt",
-              {"isbn": nachgestellt.isbn_zu(titel), "standort": FALSCH}, minute)
+    _scannen_am(welt, titel, minute, eigenes_buch=True)
     welt.lauf()
     (neu,) = {e["exemplar"] for e in welt.zeilen("exemplare")} - vorher
     return neu
@@ -256,9 +256,9 @@ def test_auf_ein_erstes_mit_unbrauchbarer_antwort_wartet_niemand(welt):
 
 # --- Jede Richtung, jeder Weg zur gescannten ISBN ---
 
-def _scannen_am(welt, titel, minute, standort=FALSCH):
+def _scannen_am(welt, titel, minute, standort=FALSCH, **daten):
     _ereignis(welt, "isbn_gescannt",
-              {"isbn": nachgestellt.isbn_zu(titel), "standort": standort}, minute)
+              {"isbn": nachgestellt.isbn_zu(titel), "standort": standort} | daten, minute)
 
 
 def test_vorgemerkt_am_gescannten_eintrag_sperrt_auch_das_buch_vom_regal(welt):
@@ -281,12 +281,24 @@ def test_ein_foto_nach_scan_und_vormerkung_ist_ueber_die_isbn_gesperrt(welt):
     (scan,) = {e["exemplar"] for e in welt.zeilen("exemplare")}
     _vormerken(welt, scan, 1)
     foto = _regal(welt)[titel]
-    assert foto != scan
+    # Ohne Fach gescannt und dann fotografiert: ein Buch, und es bleibt gesperrt
+    assert foto == scan
     _nirgends(welt, foto)
     _unveraendert(welt)
 
 
+def _zwei_wohnungen(welt):
+    """K01 steht in der einen Wohnung, K02 in der anderen: Dort ist es sicher ein zweites Buch."""
+    for nummer, (wohnung, kasten) in enumerate((("Nord", "K01"), ("Süd", "K02")), start=1):
+        welt.ereignis("regal_beschrieben", {
+            "regal": f"00000000-0000-4000-8000-00000000000{nummer}", "wohnung": wohnung,
+            "zimmer": "Lesezimmer", "name": "Regal", "kaesten": [
+                {"kasten": kasten, "buchstabe": "A", "spalte": 1, "ebene": 1, "aufsatz": False,
+                 "faecher": [{"boden": "B1"}]}]}, zeit="2026-11-01T09:00:00Z")
+
+
 def test_eine_einzelaufnahme_mit_barcode_zaehlt_auch_nach_titel_und_autor(welt):
+    _zwei_wohnungen(welt)
     titel = _titel(welt)
     alt = _regal(welt)[titel]
     autoren = _verkauf(welt)[alt]["autoren"]
@@ -294,7 +306,7 @@ def test_eine_einzelaufnahme_mit_barcode_zaehlt_auch_nach_titel_und_autor(welt):
     _vormerken(welt, alt, 1)
     vorher = set(_verkauf(welt))
     lege_buch_ab(welt, [("rueckseite", seitenbild("Rueckseite"), seite(titel=titel, autoren=autoren))],
-                 barcode=nachgestellt.isbn_zu(titel), zeit="2026-11-02T11:00:00Z")
+                 barcode=nachgestellt.isbn_zu(titel), zeit="2026-11-02T11:00:00Z", kasten="K02")
     welt.lauf()
     (neu,) = set(_verkauf(welt)) - vorher
     _nirgends(welt, neu)
@@ -364,8 +376,8 @@ def test_zweimal_falsch_gescannt_wird_jedes_einzeln_entschieden(welt):
     alt = _regal(welt)[titel]
     _vormerken(welt, alt)
     vorher = set(_verkauf(welt))
-    _scannen_am(welt, titel, 1)
-    _scannen_am(welt, titel, 2)
+    _scannen_am(welt, titel, 1, eigenes_buch=True)
+    _scannen_am(welt, titel, 2, eigenes_buch=True)
     welt.lauf()
     eins, zwei = sorted(set(_verkauf(welt)) - vorher)
     _nirgends(welt, eins)
@@ -508,7 +520,7 @@ def test_ohne_katalog_bleibt_das_zweite_draussen_bis_beides_feststeht(welt):
     alt = {e["gelesen_titel"]: e["exemplar"] for e in welt.zeilen("exemplare")}[titel]
     _vormerken(welt, alt)
     vorher = set(_verkauf(welt))
-    _scannen_am(welt, titel, 1)
+    _scannen_am(welt, titel, 1, eigenes_buch=True)
     welt.lauf(abruf=None)
     (neu,) = set(_verkauf(welt)) - vorher
     assert neu not in _gelistet(welt)
@@ -547,7 +559,7 @@ def test_abbruch_bei_jedem_schreiben_laesst_das_zweite_exemplar_nie_allein_frei(
     for bei in range(1, schreibzugriffe + 1):
         welt, _ = _vor_der_vormerkung(tmp_path / str(bei), kleiner_kasten)
         welt.speicher.bei = bei
-        with pytest.raises(RuntimeError):
+        with abbruch(welt):
             welt.lauf()
         welt.speicher.pruefen()
         welt.lauf()

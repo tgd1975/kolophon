@@ -76,6 +76,11 @@ class KatalogDienst:
     def _url(self, quelle: str, suche: Suche) -> str:
         return self.kataloge[quelle].url(suche, self.konfig["treffer_hoechstens"])
 
+    def antworten(self, quelle: str, suche: Suche) -> set[str]:
+        """Die Kennungen aller Antworten auf diese Abfrage, auch der gescheiterten."""
+        zeilen = self._je_abfrage().get((quelle, self._url(quelle, suche)), ())
+        return {z["katalogantwort"] for z in zeilen}
+
     def gespeichert(self, quelle: str, suche: Suche) -> Treffer | None:
         """Ohne Abfrage. None: noch keine brauchbare Antwort."""
         schluessel = (quelle, self._url(quelle, suche))
@@ -101,6 +106,13 @@ class KatalogDienst:
         except Exception as fehler:
             protokoll.warning("%s: mehr Treffer nicht gezählt (%s)", quelle, type(fehler).__name__)
             return False
+
+    def aufgegeben(self, quelle: str, suche: Suche) -> bool:
+        """So oft gescheitert, dass niemand mehr auf diese Abfrage wartet. Gefragt wird weiter."""
+        if self.gespeichert(quelle, suche) is not None:
+            return False
+        bisher = self._je_abfrage().get((quelle, self._url(quelle, suche)), [])
+        return len(bisher) >= self.konfig["versuche_bis_aufgegeben"]
 
     def gespeicherte_saetze(self) -> Iterator[dict]:
         """Alle Sätze aller gespeicherten Antworten, ohne Abfrage."""

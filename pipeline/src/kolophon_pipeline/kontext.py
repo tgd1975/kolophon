@@ -28,6 +28,7 @@ class Kontext:
     abschluesse: list[dict] | None = None  # je Lauf einmal gelesen
     bestand: Any = None  # `bestand.Bestand`, je Lauf einmal
     beginn: datetime | None = None  # des Laufs, gemessen bevor er Ereignisse liest
+    programm: str | None = None  # Commit, mit dem der Lauf begann
 
     def lies(self, datei: str) -> bytes | None:
         return self.ablage.lesen(self.sammlung, datei)

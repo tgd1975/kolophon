@@ -22,6 +22,7 @@ class Antwort:
     eingabe_token: int | None = None
     ausgabe_token: int | None = None  # samt Nachdenken
     abgeschnitten: bool = False  # an ausgabe_token_hoechstens
+    gedanken: str | None = None  # was das Modell vor der Antwort überlegte; nie Teil des Ergebnisses
 
 
 class ModellNichtErreichbar(Exception):

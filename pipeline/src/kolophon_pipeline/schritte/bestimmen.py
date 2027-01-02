@@ -10,13 +10,15 @@ from ..auswerten import ausgabe_bestimmen
 from ..exemplar import Exemplar
 from ..ki import Frage, Offen
 from ..kontext import Kontext
+from ..rueckenvergleich import Vergleiche
 
 AUFGABE = "ausgabe_waehlen"
 
 
 def _frage(exemplar: Exemplar, eingabe: str, text: str, anzahl: int) -> Frage:
     return Frage(AUFGABE, eingabe, exemplar.aufnahme, text=text,
-                 pruefung=lambda d: d["index"] is None or d["index"] < anzahl)
+                 pruefung=lambda d: d["index"] is None or d["index"] < anzahl,
+                 exemplar=exemplar.kennung)
 
 
 @dataclass
@@ -71,7 +73,8 @@ def lauf(k: Kontext) -> None:
 
     try:
         k.bestand = bestand.zusammensetzen(
-            k, hole=k.kataloge.frage, waehle=waehle, alle_bestimmen=_alle_bestimmen)
+            k, hole=k.kataloge.frage, waehle=waehle, alle_bestimmen=_alle_bestimmen,
+            vergleiche=Vergleiche(k, fragen=True))
     finally:
         k.kataloge.spuelen()
         k.ki.spuelen()

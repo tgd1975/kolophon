@@ -20,6 +20,7 @@ import kolophon_contracts as vertrag
 
 from . import ids
 from .konfiguration import Konfiguration
+from .mitschrift import Mitschrift
 from .modell import Anfrage, Bildmodell, ModellLehntAb, ModellNichtErreichbar
 from .tabellen import Tabellen
 
@@ -60,6 +61,7 @@ class Frage:
     bild: bytes | None = None
     text: str | None = None
     pruefung: Callable[[dict], bool] | None = None
+    exemplar: str | None = None  # nur zum Mitschreiben
 
     @property
     def schluessel(self) -> tuple[str, str]:
@@ -73,6 +75,7 @@ class _Aufruf:
     frage: Frage
     zeile: dict  # für ki_antworten, noch ohne die Antwort
     antwort: Future
+    mitgeschrieben: dict | None = None  # für ki_aufrufe, noch ohne die Gedanken
 
     @property
     def ausgefallen(self) -> bool:
@@ -136,8 +139,9 @@ def auslesen(aufgabe: str, inhalt: str | None, pruefung: Callable[[dict], bool] 
 
 class KiDienst:
     def __init__(self, tabellen: Tabellen, modell: Bildmodell | None, konfig: Konfiguration,
-                 uhr: Callable, *, neu: bool = False):
+                 uhr: Callable, *, neu: bool = False, mitschrift: Mitschrift | None = None):
         self.tabellen, self.modell, self.konfig, self.uhr, self.neu = tabellen, modell, konfig, uhr, neu
+        self._mitschrift = mitschrift
         self._puffer: list[dict] = []
         self._zeilen: dict[tuple[str, str], list[dict]] | None = None
         self._ausgefallen = False
@@ -382,6 +386,7 @@ class KiDienst:
             "aufgabe": aufgabe, "eingabe": f.eingabe, "aufnahme": f.aufnahme, "modell": modell,
             "prompt_version": prompt.version, "versuch": versuch,
         }
+        mitgeschrieben = self._mitschrift.gefragt(zeile, anfrage, f.exemplar) if self._mitschrift else None
         antwort: Future = Future()
 
         def aufrufen():
@@ -393,7 +398,7 @@ class KiDienst:
         # daemon: Nach Strg+C wartet das Programm nicht auf offene Aufrufe
         threading.Thread(target=aufrufen, name=f"ki-{aufgabe}", daemon=True).start()
         # Erst jetzt: Auf einen Thread, der nicht startet, wartete der Lauf sonst für immer
-        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort)
+        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort, mitgeschrieben)
 
     def _abholen(self, schluessel: tuple[str, str]) -> Ergebnis | Offen | None:
         """Wartet auf den Aufruf und hält ihn fest. None: unbrauchbar, vielleicht noch einmal fragen."""
@@ -408,23 +413,24 @@ class KiDienst:
                 # Status oder Art des Fehlers, nie Inhalte: 401 und 402 beheben sich nicht von selbst
                 protokoll.warning("KI nicht erreichbar, der Rest wartet: %s", fehler)
             self._ausgefallen = True
-            self._festhalten(aufruf.zeile, None, False, kosten=kosten)
+            self._festhalten(aufruf, None, False, kosten=kosten)
             return Offen(NICHT_ERREICHBAR)
         except ModellLehntAb:
             if not self._je_brauchbar(f.aufgabe):
                 # Vielleicht passt die Form der Anfrage nicht: kein Foto deswegen aufgeben
                 self._abgelehnt.setdefault(f.aufgabe, set()).add(f.eingabe)
-                self._festhalten(aufruf.zeile, None, False, kosten=0.0)
+                self._festhalten(aufruf, None, False, kosten=0.0)
                 return Offen(NICHT_ERREICHBAR)
-            self._festhalten(aufruf.zeile, "", False, kosten=0.0)
+            self._festhalten(aufruf, "", False, kosten=0.0)
             return None
         if antwort.abgeschnitten:
             protokoll.warning("%s: Antwort an der Grenze von %s Ausgabe-Token abgeschnitten", f.aufgabe,
                               self.konfig.ki["aufgaben"][f.aufgabe]["ausgabe_token_hoechstens"])
         gueltig = auslesen(f.aufgabe, antwort.inhalt, f.pruefung) is not None
         zeile = self._festhalten(
-            aufruf.zeile, (antwort.inhalt or "").encode("utf-8", "replace").decode(), gueltig,
+            aufruf, (antwort.inhalt or "").encode("utf-8", "replace").decode(), gueltig,
             kosten=kosten, eingabe_token=antwort.eingabe_token, ausgabe_token=antwort.ausgabe_token,
+            gedanken=antwort.gedanken,
         )
         return Ergebnis(self._lies(f.aufgabe, antwort.inhalt), zeile) if gueltig else None
 
@@ -443,20 +449,29 @@ class KiDienst:
                     protokoll.warning("Aufruf %s ohne Ergebnis: %s", aufruf.frage.aufgabe,
                                       type(fehler).__name__)
         finally:
-            self.spuelen()
+            self.spuelen(alles=True)
 
-    def _festhalten(self, zeile: dict, inhalt: str | None, gueltig: bool, *, kosten: float,
-                    eingabe_token: int | None = None, ausgabe_token: int | None = None) -> dict:
-        zeile = dict(zeile, zeitpunkt=self.uhr(), rohantwort=inhalt, gueltig=gueltig,
+    def _festhalten(self, aufruf: _Aufruf, inhalt: str | None, gueltig: bool, *, kosten: float,
+                    eingabe_token: int | None = None, ausgabe_token: int | None = None,
+                    gedanken: str | None = None) -> dict:
+        zeile = dict(aufruf.zeile, zeitpunkt=self.uhr(), rohantwort=inhalt, gueltig=gueltig,
                      kosten_usd=kosten, eingabe_token=eingabe_token, ausgabe_token=ausgabe_token)
         self._je_eingabe().setdefault((zeile["aufgabe"], zeile["eingabe"]), []).append(zeile)
         self._puffer.append(zeile)
+        if aufruf.mitgeschrieben:
+            self._mitschrift.beendet(aufruf.mitgeschrieben, gedanken)
         if len(self._puffer) >= SPUELEN_AB:
             self.spuelen()
         return zeile
 
-    def spuelen(self) -> None:
-        """Schreibt die neuen Antworten. Die Schritte rufen das auch nach einem Fehler auf."""
+    def spuelen(self, *, alles: bool = False) -> None:
+        """Schreibt die neuen Antworten, die Mitschrift erst gebündelt oder mit `alles`.
+
+        Die Schritte rufen das auch nach einem Fehler auf.
+        """
         if self._puffer:
             self.tabellen.anhaengen("ki_antworten", self._puffer)
             self._puffer = []
+        # Erst danach: Eine bezahlte Antwort geht vor
+        if self._mitschrift:
+            self._mitschrift.spuelen(alles=alles)

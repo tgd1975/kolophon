@@ -16,8 +16,9 @@ from conftest import PASSWORT
 GESICHERT = [
     "aenderungen", "aufnahmen", "auftraege", "ausgaben", "besondere", "buchruecken", "buchseiten",
     "ereignisse", "exemplare", "fotos", "isbn_listen", "katalogantworten", "kennzahlen",
-    "ki_antworten", "korrekturen", "pakete", "rueckmeldungen", "sichtungen", "standorte",
-    "statusverlauf", "verarbeitet", "verkauf", "vorschlaege", "werke",
+    "ki_antworten", "ki_aufrufe", "ki_eingaben", "ki_prompts", "korrekturen", "laeufe", "pakete",
+    "rueckmeldungen", "sichtungen", "spuren", "standorte", "statusverlauf", "verarbeitet", "verkauf", "vorschlaege",
+    "werke",
 ]
 
 

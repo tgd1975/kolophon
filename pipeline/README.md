@@ -62,11 +62,12 @@ In dieser Reihenfolge, jeder wiederholbar:
 | --- | --- |
 | `eingang`, `ereignisse` | `aufnahmen`, `fotos`, `buchseiten`, `ereignisse` |
 | `finden`, `lesen`, `seiten` | `ki_antworten`, `buchruecken` und die Ausschnitte |
-| `bestimmen` | `katalogantworten`; das Modell wählt nur aus den Treffern. Hier entsteht der Bestand des Laufs |
+| `bestimmen` | `katalogantworten`; das Modell wählt nur aus den Treffern. Hier entsteht der Bestand des Laufs, samt Rückenvergleich (`ruecken_vergleichen`) beim Umstellen |
 | `einordnen` | je Buch eine Antwort von `buch_einordnen` in `ki_antworten`; nicht in der Bibliothek |
-| `silber` | `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
+| `silber` | zuerst `sichtungen`, dann `exemplare`, `ausgaben`, `vorschlaege`, `korrekturen`, `standorte`, `statusverlauf` |
+| `spuren` | `spuren`: welcher Beleg zu welchem Exemplar gehörte; dazu Textfragen von früher in `ki_eingaben` |
 | `gold_verkauf` | `besondere`, `verkauf`, `isbn_listen`, `pakete`, `kennzahlen`, danach `verarbeitet`; nicht in der Bibliothek |
-| `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, `stand.json` zuletzt |
+| `auftraege`, `rueckmeldungen`, `aenderungen`, `thumbnails`, `laeufe`, `stand` | Stand je Foto, nummerierte Einträge, kleine Bilder, eine Zeile je Lauf mit Änderungen, `stand.json` zuletzt |
 
 `stand.json` nennt den Beginn des letzten Laufs, der etwas übernommen oder geändert hat.
 
@@ -81,9 +82,41 @@ nicht ISBN, Verlag und Jahr (`core`, `ki_angaben.wahl_widerlegt`). Was am Rücke
 oder von Hand eingegeben wurde, bleibt; der Rest bleibt leer. Nennt die Ausgabe die gescannte ISBN, bleibt sie. Eine
 Korrektur anderer Felder ändert nur diese.
 
-Ein Scan am Regal nennt nur ISBN und Standort; `core` ordnet ihn zu. Die Zuordnung steht als Zeile `isbn_gescannt` in
-`korrekturen` und gilt in späteren Läufen weiter. Solange am Standort eine Aufnahme oder eine Katalogabfrage aussteht,
-bleibt ein Scan offen, der zu keinem Buch dort passt.
+## Umgestellt oder doppelt
+
+Ob ein Rücken, ein einzeln aufgenommenes Buch oder ein Scan am Regal ein vorhandenes Exemplar ist, entscheidet `core`
+(`umstellen`; contracts/, „Umgestellt oder doppelt“). `umstellung.py` sammelt dafür, was in diesem Lauf noch offen ist,
+`sichten.py` beschreibt es. Jede Entscheidung steht in `sichtungen` und wird nicht noch einmal getroffen.
+`exemplare.buchruecken` und `korrekturen` folgen der Tabelle; sie wird deshalb vor ihnen geschrieben.
+
+- **Was vorher zugeordnet war,** übernimmt der erste Lauf ohne Suche als `platz` (`zeilen.uebernommen`).
+- **Rückenvergleich:** nur, wenn ISBN oder Titel, Autor und Band schon passen; der Reihe nach im Fach nie. Gefragt
+  wird im Schritt `bestimmen`, die anderen Schritte nehmen die gespeicherte Antwort. Fehlt die Antwort des Modells,
+  bleibt die Sichtung offen.
+- **Zuordnungszeit:** `zugeordnet_um` ist die Startzeit des Laufs (`Kontext.beginn`), neben `laeufe.beginn` die einzige Zeit aus der Uhr.
+- **Warten:** Worauf eine Entscheidung warten müsste, eine Katalogabfrage oder die Wahl der Ausgabe, fragt `bestimmen`
+  vor dem Entscheiden. Aufgegeben ist eine Abfrage nach `versuche_bis_aufgegeben` in `config/kataloge.toml`, ein
+  Aufruf nach dem gleichnamigen Wert in `config/ki.toml`.
+- **Schwellen:** Pause zwischen zwei Durchgängen, die Sicherheit des Vergleichs (für „gleich“ und „verschieden“
+  getrennt) und die Ähnlichkeit zweier gelesener Titel stehen in `config/schwellen.toml`.
+- **Einträge für die Apps:** der Hinweis `umgestellt` am Buch und die Frage `umstellfrage`.
+
+## Mitschreiben für den digitalen Zwilling
+
+Damit sich später je Buch alles nachlesen lässt ([Entscheidung 0023](../docs/entscheidungen/0023-digitaler-zwilling-aus-belegen.md)),
+hebt jeder Lauf zusätzlich auf:
+
+- **Die Frage:** `mitschrift.py` speichert vor jedem Aufruf Text und Bild genau so, wie das Modell sie bekommt
+  (`ki_eingaben`, `bilder/<sha256>.jpg`), und den Prompt samt Schema (`ki_prompts`).
+- **Die Überlegung** des Modells, auch zu einer unbrauchbaren Antwort (`ki_aufrufe`). Sie ist nie Grundlage eines Ergebnisses.
+- **Die Zuordnung:** `spuren` wird nur ergänzt. Gehört ein Beleg nach einer Korrektur nicht mehr zum Buch, bleibt seine
+  Zeile.
+- **Den Lauf:** `laeufe` nennt Commit, Prüfsumme von `config/` und `prompts/`, Modell und die Nummern, die der Lauf
+  vergeben hat.
+
+Alle fünf Tabellen sind neu und entstehen beim nächsten Lauf von selbst. Was vorher gefragt wurde, lässt sich nur zum
+Teil nachtragen: Textfragen werden neu zusammengesetzt und zählen nur, wenn ihre Prüfsumme zur gespeicherten Antwort
+passt (`nachgetragen`). Gesendete Bilder brauchen Platz; gleiche werden nur einmal abgelegt.
 
 ## Besondere Bücher und Verkauf
 
@@ -122,7 +155,7 @@ Alle Regeln stehen in `core/`: Gründe und Prüfstand (`hinweise.alle_gruende`),
   Buch ohne Vormerkung und ohne Entscheidung ist danach frei.
 - **Zweites Exemplar:** Steht ein gesperrtes Buch noch einmal im Bestand (gleiche ISBN, auch die einer
   verworfenen Ausgabe; mit eigener gescannter ISBN
-  auch Titel und Autor), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
+  auch Titel und Autor; oder beim Umstellen nur wegen Durchgang oder Rücken ausgeschieden), bekommt das andere einen Grund (`core`, `zweitexemplar`; contracts/, „Zweites Exemplar“).
   `bewerten` prüft das, nachdem alle Sperren feststehen. Solange beim einen die Prüfung aussteht, gilt auch das andere
   als ungeprüft, ohne Zeile in `besondere`.
 - **Reihenfolge beim Schreiben:** Zuerst geht aus `isbn_listen` und `pakete`, was nicht mehr hineingehört, und in

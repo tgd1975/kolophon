@@ -30,6 +30,8 @@ from kolophon_pipeline.vorbereiten import fuer_modell
 
 pytestmark = pytest.mark.dienste
 
+VERSUCHE = 8  # so oft fragt ein Lesen, bis der Server die Tabellen erreicht
+
 _DATENBANK = """
 import sys, psycopg
 with psycopg.connect(autocommit=True) as db:
@@ -86,12 +88,18 @@ def _server(tmp_path, welt):
                 f"http://127.0.0.1:{port}{weg}",
                 data=bild if daten is None else json.dumps(daten).encode(),
                 method="PUT" if bild is not None else None, headers=kopf)
-            try:
-                with urllib.request.urlopen(anfrage, timeout=60) as antwort:
-                    return json.loads(antwort.read())
-            except urllib.error.HTTPError as fehler:
-                raise AssertionError(f"{weg}: {fehler.code} {fehler.read()!r} "
-                                     f"{protokoll.read_text()}") from None
+            for versuch in range(1, VERSUCHE + 1):
+                try:
+                    with urllib.request.urlopen(anfrage, timeout=60) as antwort:
+                        return json.loads(antwort.read())
+                except urllib.error.HTTPError as fehler:
+                    # „Später noch einmal“: Auf einem ausgelasteten Rechner braucht Spark länger als die
+                    # Frist des Servers. Nur beim Lesen, ein Schreiben wiederholt der Test nie.
+                    if fehler.code == 503 and daten is None and bild is None and versuch < VERSUCHE:
+                        time.sleep(5)
+                        continue
+                    raise AssertionError(f"{weg}: {fehler.code} {fehler.read()!r} "
+                                         f"{protokoll.read_text()}") from None
 
         for _ in range(600):
             assert prozess.poll() is None, protokoll.read_text()

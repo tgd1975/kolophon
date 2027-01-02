@@ -1,0 +1,16 @@
+{
+  "name": "spuren",
+  "schicht": "silber",
+  "beschreibung": "Welcher Beleg je zu welchem Exemplar gehörte. Wird nur ergänzt: Geht ein Beleg an ein anderes Exemplar, steht er bei beiden. Was jetzt gilt, sagen die übrigen Tabellen.",
+  "schluessel": [
+    "exemplar",
+    "art",
+    "beleg"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Exemplar"},
+    {"name": "art", "typ": "STRING", "pflicht": true, "beschreibung": "fund, aufnahme, ereignis, katalogantwort, ausgabe, ki_eingabe"},
+    {"name": "beleg", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung in der Tabelle dazu; bei ki_eingabe Aufgabe und Eingabe, mit / getrennt"}
+  ]
+}

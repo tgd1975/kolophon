@@ -33,6 +33,7 @@ entstand ein zweites Exemplar. Wer Bücher umstellt und noch einmal fotografiert
   Rücken zusammen, meldet das niemand; es zeigt sich beim nächsten Foto des alten Platzes, oder du trennst sie beim Buch.
 - Treffen Fotos verspätet ein, kann die Reihenfolge das Ergebnis ändern.
 - Jeder Vergleich ist ein zusätzlicher Aufruf des Modells.
+- Ein schlecht ausgeschnittener Rücken kann als verschieden gelten; dann entsteht ein eigenes Buch.
 - Bei mehreren Wohnungen braucht die Regel den Regalplan ([0018](0018-regalplan-neben-dem-standort.md)).
 - Anders als bei Korrekturen ([0005](0005-aenderungen-als-ereignisse.md)) zählt auf eine Frage die erste wirksame Antwort, denn
   danach gibt es die Frage nicht mehr. Berichtigt wird mit „Doch zwei Bücher“ oder einem neuen Standort.

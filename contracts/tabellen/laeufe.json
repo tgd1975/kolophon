@@ -1,0 +1,20 @@
+{
+  "name": "laeufe",
+  "schicht": "technik",
+  "beschreibung": "Jeder Lauf der Pipeline, der etwas geändert hat. Eine Nummer in rueckmeldungen oder aenderungen stammt vom Lauf, bei dem sie größer als vorige_ und höchstens letzte_ ist; ohne so einen ist der Lauf unbekannt, etwa weil er vor der Tabelle war.",
+  "schluessel": [
+    "lauf"
+  ],
+  "anhaengen": true,
+  "spalten": [
+    {"name": "lauf", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung, folgt aus dem Beginn"},
+    {"name": "beginn", "typ": "TIMESTAMP", "pflicht": true, "beschreibung": "Beginn des Laufs, aus der Uhr"},
+    {"name": "programm", "typ": "STRING", "pflicht": false, "beschreibung": "Commit des Programms, mit -dirty bei nicht eingecheckten Änderungen; leer, wenn unbekannt"},
+    {"name": "konfig_sha256", "typ": "STRING", "pflicht": true, "beschreibung": "Prüfsumme aller Dateien aus config/ und prompts/, die der Lauf gelesen hat"},
+    {"name": "modell", "typ": "STRING", "pflicht": true, "beschreibung": "Modell laut config/ki.toml"},
+    {"name": "vorige_aenderung", "typ": "BIGINT", "pflicht": true, "beschreibung": "Nummer aus stand.json vor dem Lauf; was ein abgebrochener Lauf davor noch vergab, zählt zu diesem"},
+    {"name": "vorige_rueckmeldung", "typ": "BIGINT", "pflicht": true, "beschreibung": "ebenso für rueckmeldungen"},
+    {"name": "letzte_aenderung", "typ": "BIGINT", "pflicht": true, "beschreibung": "höchste Nummer in aenderungen nach dem Lauf"},
+    {"name": "letzte_rueckmeldung", "typ": "BIGINT", "pflicht": true, "beschreibung": "höchste Nummer in rueckmeldungen nach dem Lauf"}
+  ]
+}
