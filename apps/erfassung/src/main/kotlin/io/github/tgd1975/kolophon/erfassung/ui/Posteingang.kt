@@ -41,6 +41,7 @@ fun BuchKarte(modell: AppModell, buch: Buch) {
                 Text(buch.titel ?: "Titel unlesbar", style = MaterialTheme.typography.titleMedium)
                 buch.autor?.let { Text(it) }
                 Hinweis(ortText(buch.standort))
+                buch.umgestellt?.let { Hinweis("Umgestellt von ${ortText(it.von)}") }
                 val marken = listOfNotNull(
                     "unsicher".takeIf { !buch.bestaetigt && buch.erkennung == "unsicher" },
                     "unlesbar".takeIf { !buch.bestaetigt && buch.erkennung == "unlesbar" },
@@ -119,8 +120,10 @@ fun Posteingang(modell: AppModell, stand: Stand) {
                 }
             }
         }
-        val offeneFragen = p.vormerkungen.isNotEmpty() || p.unsicher.isNotEmpty() || hindernisse.isNotEmpty()
+        val offeneFragen = p.vormerkungen.isNotEmpty() || p.unsicher.isNotEmpty() || hindernisse.isNotEmpty() ||
+            p.fragen.isNotEmpty()
         if (offeneFragen || stand.vorschlaegeGekuerzt) item { Ueberschrift("Offene Fragen") }
+        items(p.fragen, key = { "umstellfrage-${it.kennung}" }) { UmstellfrageKarte(modell, it) }
         items(p.vormerkungen) { v ->
             val bild = stand.bilder.firstOrNull { it.id == v.bild }
             Karte {
@@ -141,6 +144,15 @@ fun Posteingang(modell: AppModell, stand: Stand) {
             }
         }
         items(p.unsicher, key = { it.exemplar }) { BuchKarte(modell, it) }
+        if (p.umgestellt.isNotEmpty()) item { Ueberschrift("Umgestellt") }
+        // Eigener Schlüssel: Dasselbe Buch kann auch unter den unsicheren stehen.
+        items(p.umgestellt, key = { "umgestellt-${it.exemplar}" }) { buch ->
+            Karte(beiKlick = { modell.oeffne(Seite.Buch(buch.exemplar)) }) {
+                Text(buch.titel ?: "Titel unlesbar", style = MaterialTheme.typography.titleMedium)
+                buch.autor?.let { Text(it) }
+                buch.umgestellt?.let { UmstellungInhalt(modell, it) }
+            }
+        }
         if (p.boeden.isNotEmpty() || p.kaesten.isNotEmpty()) item { Ueberschrift("Gelesen") }
         items(p.kaesten) { kasten ->
             Karte(beiKlick = { modell.oeffne(Seite.Boden(kasten.kasten, null, kasten.aufnahme)) }) {
@@ -298,6 +310,16 @@ fun BuchSeite(modell: AppModell, stand: Stand, exemplar: String) {
             )
             if (buch.ausstehend) Hinweis("Eigene Eingaben warten noch auf den Versand.")
             nachfoto()
+
+            if (buch.getrennt) {
+                Hinweis("Als zwei Bücher gemeldet. Das zweite erscheint nach dem nächsten Lauf am Server.")
+            }
+            buch.umgestellt?.let {
+                Karte {
+                    Text("Umgestellt", style = MaterialTheme.typography.titleMedium)
+                    UmstellungInhalt(modell, it)
+                }
+            }
 
             if (hindernis != null) {
                 Karte {

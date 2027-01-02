@@ -97,6 +97,8 @@ fun eingabeText(art: String) = mapOf(
     "standort_geaendert" to "Standort geändert",
     "ankauf_gemeldet" to "Ankaufsergebnis",
     "paket_zugeordnet" to "Paket",
+    "doch_zwei_buecher" to "Doch zwei Bücher",
+    "umstellung_geklaert" to "Welches Buch: beantwortet",
 )[art] ?: art
 
 /** Warum etwas noch nicht angekommen oder abgelehnt ist. */
