@@ -34,17 +34,29 @@ class Regalbuch:
     vom_scan: bool = False
 
 
-def zweitexemplar_gruende(buecher: Mapping[str, Regalbuch]) -> dict[str, tuple[Grund, ...]]:
-    """Die neuen Gründe je Exemplar. `buecher`: eine Sammlung."""
+def zweitexemplar_gruende(
+    buecher: Mapping[str, Regalbuch], gleich: Collection[tuple[str, str]] = (),
+    getrennt: Collection[tuple[str, str]] = (),
+) -> dict[str, tuple[Grund, ...]]:
+    """Die neuen Gründe je Exemplar. `buecher`: eine Sammlung. `gleich`: Paare, die beim
+    Umstellen für die Sperre als das gleiche Buch zählen. `getrennt`: `(neue, alte Hälfte)`
+    getrennter Paare. Die Gründe der alten gehen an die neue, wie immer über sie entschieden ist:
+    Als entschieden wurde, waren beide ein Buch."""
     # Ohne die Gründe von hier: Sonst sperrten sich zwei gleiche Bücher gegenseitig
     gesperrte = [
-        n for n, b in buecher.items() if gesperrt(replace(b.angaben, gruende=_eigene(b)))]
+        n for n, b in buecher.items()
+        if gesperrt(replace(b.angaben, gruende=_eigene(b), zurueckgestellt=False))]
     ergebnis: dict[str, list[Grund]] = defaultdict(list)
-    for kennung, anderes, beleg in _gleiche(buecher, gesperrte):
+    for kennung, anderes, beleg in _mit_paaren(buecher, gesperrte, gleich):
         neu, alt = buecher[kennung], buecher[anderes]
         if not _nur_von(alt, kennung):
             ergebnis[kennung] += _gruende_zu(neu, anderes, alt, beleg)
-    return {n: tuple(gruende) for n, gruende in ergebnis.items()}
+    for kennung, anderes in sorted(getrennt):
+        if kennung in buecher and anderes in buecher and _eigene(buecher[anderes]):
+            ergebnis[kennung] += _gruende_zu(
+                buecher[kennung], anderes, buecher[anderes], "Vorher als ein Buch geführt")
+    return {
+        n: tuple({g.ausloeser: g for g in gruende}.values()) for n, gruende in ergebnis.items()}
 
 
 def nur_von_menschen(bisher: Mapping[str, Collection[Grund]]) -> dict[str, tuple[Grund, ...]]:
@@ -65,13 +77,15 @@ def nur_von_menschen(bisher: Mapping[str, Collection[Grund]]) -> dict[str, tuple
     return {n: tuple(filter(bleibt, gruende)) for n, gruende in bisher.items()}
 
 
-def wartende_zweitexemplare(buecher: Mapping[str, Regalbuch]) -> set[str]:
+def wartende_zweitexemplare(
+    buecher: Mapping[str, Regalbuch], gleich: Collection[tuple[str, str]] = ()
+) -> set[str]:
     """Die noch nicht als geprüft gelten, weil zu einem gleichen Buch die Prüfung aussteht.
 
     Gefragt ist nur der eigene Prüfstand des anderen, nie, ob es selbst wartet.
     """
     offene = [n for n, b in buecher.items() if b.pruefung_offen]
-    return {kennung for kennung, _, _ in _gleiche(buecher, offene)}
+    return {kennung for kennung, _, _ in _mit_paaren(buecher, offene, gleich)}
 
 
 def dasselbe_werk(a: Buch, b: Buch) -> bool:
@@ -132,6 +146,23 @@ def _formen(buch: Buch, sprachen: Collection[str | None]) -> _Formen:
             wort for autor in buch.autoren for form in suchformen(autor)
             for wort in form.split() if len(wort) > 1),
     )
+
+
+def _mit_paaren(
+    buecher: Mapping[str, Regalbuch], andere: Collection[str],
+    gleich: Collection[tuple[str, str]],
+) -> Iterator[tuple[str, str, str]]:
+    """`_gleiche`, dazu die ausdrücklich genannten Paare, jedes nur einmal."""
+    gefunden = set()
+    for kennung, anderes, beleg in _gleiche(buecher, andere):
+        gefunden.add((kennung, anderes))
+        yield kennung, anderes, beleg
+    andere = set(andere)
+    for paar in sorted({tuple(sorted(p)) for p in gleich}):
+        for kennung, anderes in (paar, paar[::-1]):
+            if (kennung != anderes and kennung in buecher and anderes in andere
+                    and (kennung, anderes) not in gefunden):
+                yield kennung, anderes, "Vielleicht dasselbe Buch"
 
 
 def _gleiche(

@@ -32,6 +32,12 @@ class Exemplar:
     zeit: datetime | None = None
     wahl: ausgaben.Wahl = field(default_factory=ausgaben.Wahl)
     wahl_offen: bool = False  # das Modell hat noch nicht gewählt
+    # Zu oft gescheitert: Darauf wartet niemand mehr
+    abfrage_aufgegeben: bool = False
+    wahl_aufgegeben: bool = False
+    # Vormerkungen, die mit einer Sichtung kamen, und offene Fragen (`core.sperre`)
+    offene: frozenset[str] = frozenset()
+    zurueckgestellt: bool = False
     # Für den digitalen Zwilling (`schritte/spuren.py`): Aufgabe und Eingabe -> Text der Frage
     fragen: dict[tuple[str, str], str] = field(default_factory=dict)
     nachgeschlagen: set[tuple] = field(default_factory=set)  # Katalog und Suche, auch ohne Antwort

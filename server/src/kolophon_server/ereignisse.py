@@ -33,6 +33,7 @@ class _Lage:
     verarbeitet: set[str] = field(default_factory=set)
     gruende: dict[str, list[dict]] = field(default_factory=dict)  # je Exemplar
     bilder: dict[str, list[str]] = field(default_factory=dict)  # je Exemplar
+    zurueckgehalten: set[str] = field(default_factory=set)  # Exemplare laut `verkauf`
 
 
 def nimm_an(dienste: Dienste, wer: Zugang, stapel: list) -> list[dict]:
@@ -139,8 +140,10 @@ def _lies_lage(dienste: Dienste, sammlung: str) -> _Lage:
     gruende: dict[str, list[dict]] = {}
     for zeile in lesen.besondere(dienste.tabellen, sammlung):
         gruende.setdefault(zeile["exemplar"], []).append(zeile)
-    bilder = {z["exemplar"]: z["bilder"] for z in lesen.verkauf(dienste.tabellen, sammlung)}
-    return _Lage(verarbeitet, gruende, bilder)
+    verkauf = lesen.verkauf(dienste.tabellen, sammlung)
+    return _Lage(
+        verarbeitet, gruende, {z["exemplar"]: z["bilder"] for z in verkauf},
+        {z["exemplar"] for z in verkauf if z["zurueckgehalten"]})
 
 
 def _sperre(dienste: Dienste, wer: Zugang, ereignis: dict, lage: _Lage) -> str | None:
@@ -151,4 +154,5 @@ def _sperre(dienste: Dienste, wer: Zugang, ereignis: dict, lage: _Lage) -> str |
         wer.sammlung.kennung, ("vorgemerkt", "entscheidung_besonders"))]
     return fachlogik.ablehnungsgrund(
         ereignis, gruende=lage.gruende.get(exemplar, []), angenommene=angenommene,
-        bilder=lage.bilder.get(exemplar, []), verarbeitet=lage.verarbeitet)
+        bilder=lage.bilder.get(exemplar, []), verarbeitet=lage.verarbeitet,
+        zurueckgehalten=exemplar in lage.zurueckgehalten)

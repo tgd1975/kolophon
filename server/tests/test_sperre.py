@@ -71,6 +71,8 @@ def test_verarbeitete_entscheidung_zaehlt_weiter(welt, gesperrt):
     """`besondere` allein genügt nicht: Die Entscheidung kommt aus den angenommenen Ereignissen."""
     urteil = entscheidung("doch_verkaufen", arten=["selten"])
     assert sende(gesperrt, urteil) == [JA]
+    # Verarbeitet heißt: `verkauf` berücksichtigt es schon
+    welt.tabellen.ersetze("probe-a", "verkauf", verkauf(zurueckgehalten=False, bilder=[B]))
     welt.tabellen.schreibe("probe-a", "verarbeitet", {"ereignis": urteil["kennung"]})
     assert sende(gesperrt, paket()) == [JA]
 
@@ -158,3 +160,12 @@ def test_aelteres_doch_verkaufen_deckt_die_juengere_vormerkung_nicht(frei):
     assert sende(frei, entscheidung("doch_verkaufen", SPAETER, arten=["selten"])) == [JA]
     assert sende(frei, vorgemerkt(NOCH_SPAETER)) == [JA]
     assert sende(frei, paket()) == [NEIN]
+
+
+def test_was_verkauf_ohne_grund_zurueckhaelt_wird_abgelehnt(welt):
+    """Gesperrt nur laut Pipeline („Umgestellt oder doppelt“, Regeln 8 und 9)."""
+    welt.tabellen.schreibe("probe-a", "verkauf", verkauf(zurueckgehalten=True, bilder=[B]))
+    api = welt.api()
+    for ereignis in VERKAUF + WEGGABE:
+        assert sende(api, ereignis) == [NEIN], ereignis["art"]
+    assert sende(api, status("entnommen")) == [JA]

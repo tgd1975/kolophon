@@ -63,10 +63,11 @@ def test_isbn_vom_barcode_geht_vor():
 
 @pytest.fixture
 def bewerte(verkaufsregeln, schwellen):
-    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None):
+    def bewerte(ki_angaben=(), ereignisse=(), gruende=(), geprueft=True, hindernis=None, aufgenommen=None,
+                **sperre):
         buch = buch_aus_angaben("e1", ki_angaben, ereignisse)
         return bewerte_exemplar(buch, ki_angaben, ereignisse, Pruefung(tuple(gruende), geprueft, hindernis),
-                                verkaufsregeln, schwellen, aufgenommen=aufgenommen)
+                                verkaufsregeln, schwellen, aufgenommen=aufgenommen, **sperre)
 
     return bewerte
 
@@ -367,3 +368,11 @@ def test_ereignisse_duerfen_ein_generator_sein():
 
 def test_freigegeben_ohne_ausgabe_hebt_nichts_auf(bewerte):
     assert _frei(bewerte, _doch(2), von_hand("freigegeben", True, 3))
+
+
+@pytest.mark.parametrize("sperre", [{"zurueckgestellt": True}, {"offene": frozenset({"vormerkung-1"})}])
+def test_eine_offene_sperre_beim_umstellen_wirkt_auf_status_und_freigabe(bewerte, sperre):
+    assert bewerte().freigabe.darf
+    offen = bewerte(**sperre)
+    assert not offen.freigabe.darf and offen.weg is None
+    assert offen.status == Status.ZURUECKGEHALTEN

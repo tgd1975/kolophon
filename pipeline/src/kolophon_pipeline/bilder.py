@@ -63,6 +63,20 @@ def ausschnitt(bild: Image.Image, x: float, y: float, breite: float, hoehe: floa
     return teil.transpose(Image.Transpose.ROTATE_270) if steht else teil
 
 
+def untereinander(oben: bytes, unten: bytes, pixel_hoechstens: int, kante: int) -> bytes:
+    """Zwei Rücken in einem Bild, gleich breit, dazwischen ein grauer Streifen. Wirft `BildUnlesbar`."""
+    teile = [oeffnen(oben, pixel_hoechstens), oeffnen(unten, pixel_hoechstens)]
+    # Die Länge eines Rückens ist die Höhe des Buchs: Gleich lang nimmt den Abstand der Kamera heraus
+    breite = min(kante, max(t.width for t in teile))
+    teile = [t.resize((breite, max(1, round(t.height * breite / t.width))), Image.Resampling.LANCZOS)
+             for t in teile]
+    streifen = max(4, breite // 80)
+    bild = Image.new("RGB", (breite, sum(t.height for t in teile) + streifen), (128, 128, 128))
+    bild.paste(teile[0], (0, 0))
+    bild.paste(teile[1], (0, teile[0].height + streifen))
+    return jpeg(verkleinert(bild, kante))
+
+
 def gewendet(daten: bytes, pixel_hoechstens: int) -> bytes:
     """Der Ausschnitt um 180 Grad, für die andere Leserichtung."""
     return jpeg(oeffnen(daten, pixel_hoechstens).transpose(Image.Transpose.ROTATE_180))

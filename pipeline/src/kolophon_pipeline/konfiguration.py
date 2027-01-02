@@ -9,7 +9,7 @@ from kolophon_core.schwellen import Grenzen, Schwellen, grenzen_lesen, schwellen
 from kolophon_core.verkaufsregeln import Verkaufsregeln, verkaufsregeln_lesen
 
 AUFGABEN = ("buchruecken_finden", "ruecken_lesen", "seite_lesen", "ausgabe_waehlen",
-            "buch_einordnen")
+            "buch_einordnen", "ruecken_vergleichen")
 # Je Aufruf ein Thread und ein Bild im Speicher
 GLEICHZEITIG_HOECHSTENS = 32
 GEDULD_HOECHSTENS = 900
