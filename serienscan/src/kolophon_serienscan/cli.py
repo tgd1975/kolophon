@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import cv2
 import uvicorn
 
-from . import alles, ausgabe, einstellungen, kamera
+from . import alles, ausgabe, einstellungen, kamera, rechenwege
 from .betrieb import Kamerabetrieb
 from .auswertung import Messprotokoll, bericht
 from .katalog import Nachschlagen
@@ -204,6 +204,7 @@ def _befehl(args) -> int:
         return 1
     try:
         konfig = einstellungen.konfiguration()
+        rechenwege.pruefe(konfig["lesen"].get("ocr_wege", ["onnxruntime"]))
         dateien = einstellungen.schluesseldateien(args.schluesseldatei, os.environ)
         sende = transport(konfig["server"]["zeitlimit_sekunden"])
         server = [Server(args.server, einstellungen.schluessel(d, os.environ), sende) for d in dateien]

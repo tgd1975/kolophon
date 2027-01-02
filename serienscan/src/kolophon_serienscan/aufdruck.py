@@ -11,12 +11,14 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import NamedTuple
 
 import numpy as np
 from kolophon_core.hefte import Kennzeichen, kennzeichen_im_text
 from kolophon_core.isbn import isbn13
 
+from . import rechenwege
 from .beschriftung import isbns_dieser_ausgabe
 
 _TRENNER = r"[-‐-―·.: ]{0,3}"
@@ -141,18 +143,30 @@ def nur_nummern(texte: Sequence[str]) -> str:
 
 
 def rapidocr(konfig) -> Callable[[np.ndarray], list]:
-    """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`."""
-    from rapidocr_onnxruntime import RapidOCR
-    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+    """`ocr(graubild)` liefert je Zeile `(Ecken, Text)`. Gerechnet wird auf dem ersten Weg aus `ocr_wege`,
+    der geht (rechenwege.py); ohne Angabe auf dem Prozessor mit onnxruntime."""
 
-    leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1)
-    # Die Zeilen im kleineren Bild suchen, gelesen wird im großen. Die Einstellung `det_limit_side_len`
-    # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
-    suche = leser.text_det
-    suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
+    def baue(geraet: str | None):
+        from rapidocr_onnxruntime import RapidOCR
+        from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+        leser = RapidOCR(intra_op_num_threads=konfig["faeden_ocr"], inter_op_num_threads=1)
+        # Die Zeilen im kleineren Bild suchen, gelesen wird im großen. Die Einstellung `det_limit_side_len`
+        # übergeht die Bibliothek bei „max“ und nimmt für unsere Bilder immer 2000
+        suche = leser.text_det
+        suche.get_preprocess = lambda _: DetPreProcess(konfig["ocr_seite"], "max", suche.mean, suche.std)
+        if geraet:
+            from .ocr_openvino import ersetze
+
+            ersetze(leser, geraet, konfig["faeden_ocr"], konfig["ocr_seite"])
+        return leser
+
+    wege = rechenwege.pruefe(konfig.get("ocr_wege", ["onnxruntime"]))
+    rechne = rechenwege.Rueckfall(
+        [(name, partial(baue, geraet)) for name, geraet in map(rechenwege.WEGE.get, wege)])
 
     def lies(grau: np.ndarray) -> list:
-        ergebnis = leser(np.dstack([grau] * 3))[0] or ()
+        ergebnis = rechne(np.dstack([grau] * 3))[0] or ()
         return [(ecken, text) for ecken, text, *_ in ergebnis]
 
     return lies
