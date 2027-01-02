@@ -28,12 +28,15 @@ _NUMMERN = ("zwei_isbn", "issn", "reclam", "nummer_ungueltig")
 def gruende(auflage, lesungen, wartezeit: float, konfig) -> list[str]:
     """Schlüssel aus `GRUENDE`, der wichtigste zuerst; leer, wenn es flott ging."""
     k, lesen = konfig["messung"], konfig["lesen"]
+    # Wo gefragt werden musste, steht das immer da, auch wenn es flott ging
     if auflage.fertig and wartezeit < k["langsam_sekunden"]:
-        return []
+        return ["zwei_isbn"] if auflage.auswahl else []
     befunde = Counter(z.befund for z in lesungen)
     # Steht am Ende doch eine ISBN da, war die Nummer des Hefts nicht das Hindernis
     gefunden = [n for n in _NUMMERN if befunde[n] and not (auflage.isbn and n in ("issn", "reclam"))]
-    if befunde["gelesen"] and not auflage.isbn:
+    if (auflage.mehrere or auflage.auswahl) and "zwei_isbn" not in gefunden:
+        gefunden.insert(0, "zwei_isbn")  # Strichcodes: Davon weiß keine Lesung des Aufdrucks
+    if befunde["gelesen"] and not auflage.isbn and not auflage.auswahl:
         gefunden.append("einmal_gelesen")
     gefunden += _strichcode(auflage, k, lesen)
     if auflage.sucht > k["scharfstellen_sekunden"]:

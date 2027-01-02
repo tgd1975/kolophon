@@ -1,12 +1,11 @@
 # TODO
 
-Nächste Kennung: TD-44
+Nächste Kennung: TD-46
 
 Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum.` Kennungen werden hochgezählt und nie wiederverwendet. Erledigtes bekommt ein Häkchen und das Datum und kommt unter „Erledigt“, Neuestes zuerst. Die Datei ist öffentlich: keine privaten Angaben.
 
 ## Für dich
 
-- [ ] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** nach [pilot/README.md](pilot/README.md), „Kasten im Bulk-Modus vergleichen“ – erst damit lassen sich die beiden Aufnahmearten vergleichen. Die normalen Fotos sind vollständig, auch für Englisch, Französisch und Russisch; andere Sprachen werden vorerst nicht getestet.
 - [ ] TD-3 - **Funktionstest am echten Regal:** mit deinem Handy nach [docs/funktionstest.md](docs/funktionstest.md) – Phase 2 beginnt erst danach.
 - [ ] TD-23 - **Titel des Pilots prüfen:** in der Gesamtübersicht (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, und die Kreuze speichern – erst damit steht fest, wie gut Titel erkannt werden. Ohne Übersicht gehen auch die Prüfblätter nach [pilot/README.md](pilot/README.md), „2. Prüfen“.
 - [ ] TD-31 - **Titel der drei Sprachböden prüfen:** in der Übersicht der Sprachböden (nur am eigenen Rechner) je Buch ankreuzen, ob der Titel stimmt, die Kreuze speichern und im Chat Bescheid geben – erst damit gibt es ein Urteil für Französisch und Russisch.
@@ -14,6 +13,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Phase 1 (lokal)
 
+- [ ] TD-42 - **Rücken, auf denen nur ein Name steht, bleiben ohne Titel** – [#84](https://github.com/tgd1975/kolophon/issues/84)
 - [ ] TD-35 - **Serien-Scan: Fach im Regalplan wählen und in eine leere Sammlung scannen** – [#69](https://github.com/tgd1975/kolophon/issues/69).
 - [ ] TD-36 - **Regalplan aus Fotos vorschlagen und berichtigen** – [#70](https://github.com/tgd1975/kolophon/issues/70).
 - [ ] TD-37 - **Bücher ohne ISBN über Titel, Autor und Jahr bestimmen** – [#71](https://github.com/tgd1975/kolophon/issues/71).
@@ -23,12 +23,15 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Betrieb ohne Chat
 
-- [ ] TD-42 - **Foto-Ordner:** Fotos ablegen genügt, der Rest läuft von selbst – [#81](https://github.com/tgd1975/kolophon/issues/81).
-- [ ] TD-43 - **Statusseite:** was läuft, was wartet, was hängt – [#82](https://github.com/tgd1975/kolophon/issues/82).
+- [ ] TD-44 - **Foto-Ordner:** Fotos ablegen genügt, der Rest läuft von selbst – [#81](https://github.com/tgd1975/kolophon/issues/81).
+- [ ] TD-45 - **Statusseite:** was läuft, was wartet, was hängt – [#82](https://github.com/tgd1975/kolophon/issues/82).
 
 ## Erledigt
 
-- [x] TD-41 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
+- [x] TD-43 - **Dauerbetrieb:** Umgebung und Server starten mit dem Rechner, aus einer eigenen Programmkopie – [#80](https://github.com/tgd1975/kolophon/issues/80). [2027-01-02]
+- [x] TD-41 - **Abgeschnittene Bücher am Bildrand zählen nicht mehr doppelt:** sie gehen in dem Buch auf, das ein anderes Foto derselben Aufnahme ganz zeigt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
+- [x] TD-2 - **Kasten mit überlappenden Bildern fotografieren:** ein Boden in beiden Aufnahmearten fotografiert und verglichen; die Titel werden besser, abgeschnittene Bücher zählten doppelt – [#83](https://github.com/tgd1975/kolophon/issues/83). [2027-01-02]
+- [x] TD-33 - **Serien-Scan fragt bei mehreren ISBN:** eine ausdrücklich andere Ausgabe fällt weg, sonst eine kurze Auswahl mit einer Taste; offene Fragen stehen sichtbar auf der Seite – [#67](https://github.com/tgd1975/kolophon/issues/67). [2027-01-02]
 - [x] TD-34 - **Regalplan: Wohnung, Zimmer, Regal, Kasten und Fach:** der Vertrag kennt ganze Regale, der Server zeigt den Plan unter `GET /v1/shelves` sofort, Bücher bleiben unverändert – [#68](https://github.com/tgd1975/kolophon/issues/68). [2027-01-02]
 - [x] TD-39 - **Katalog für Russisch:** FantLab ist angebunden und wird vor Open Library gefragt – [#73](https://github.com/tgd1975/kolophon/issues/73). [2027-01-02]
 - [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]
