@@ -1,0 +1,30 @@
+{
+  "name": "werke",
+  "schicht": "silber",
+  "beschreibung": "Worin die möglichen Ausgaben eines Exemplars übereinstimmen. Eine Zeile nur, solange das Werk feststeht und keine Ausgabe bestimmt ist (README, „Werk und Ausgabe“).",
+  "schluessel": [
+    "exemplar"
+  ],
+  "anhaengen": false,
+  "spalten": [
+    {"name": "exemplar", "typ": "STRING", "pflicht": true, "beschreibung": "Kennung"},
+    {"name": "ausgaben", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "die verglichenen Ausgaben"},
+    {"name": "autoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Autoren, auch leer"},
+    {"name": "uebersetzer", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Übersetzer"},
+    {"name": "illustratoren", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Illustratoren"},
+    {"name": "titel", "typ": "STRING", "pflicht": false, "beschreibung": "Titel"},
+    {"name": "originaltitel", "typ": "STRING", "pflicht": false, "beschreibung": "Originaltitel"},
+    {"name": "originalsprache", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 639"},
+    {"name": "reihe", "typ": "STRING", "pflicht": false, "beschreibung": "Reihe"},
+    {"name": "band", "typ": "STRING", "pflicht": false, "beschreibung": "Bandnummer"},
+    {"name": "verlag", "typ": "STRING", "pflicht": false, "beschreibung": "Verlag"},
+    {"name": "auflage", "typ": "STRING", "pflicht": false, "beschreibung": "Auflage"},
+    {"name": "erscheinungsjahr", "typ": "INT", "pflicht": false, "beschreibung": "Jahr"},
+    {"name": "sprache", "typ": "STRING", "pflicht": false, "beschreibung": "ISO 639"},
+    {"name": "originalschreibweise", "typ": "STRING", "pflicht": false, "beschreibung": "Titel in Originalschrift"},
+    {"name": "umschrift", "typ": "STRING", "pflicht": false, "beschreibung": "lateinische Umschrift"},
+    {"name": "themen", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Schlagwörter aus dem Katalog"},
+    {"name": "orte", "typ": "ARRAY<STRING>", "pflicht": true, "beschreibung": "Orte aus dem Katalog"},
+    {"name": "reihe_baende", "typ": "INT", "pflicht": false, "beschreibung": "Bände der Reihe insgesamt, laut Katalog"}
+  ]
+}

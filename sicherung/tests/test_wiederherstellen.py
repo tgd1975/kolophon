@@ -9,6 +9,7 @@ import tarfile
 import kolophon_contracts as vertrag
 import pytest
 
+import erfunden
 from conftest import PASSWORT, fuelle, schreibe
 from kolophon_pipeline.ablage import UNVOLLSTAENDIG, OrdnerAblage, Unvollstaendig
 from kolophon_server.fachlogik import REGAL_ARTEN, regalplan
@@ -40,6 +41,16 @@ def test_hin_und_zurueck_stimmen_dateien_tabellen_und_datenbank(quelle, neu):
     assert not list(neu.orte.bilder.rglob(UNVOLLSTAENDIG))
     with OrdnerAblage(neu.orte.bilder).lauf_sperre("probe-a"):
         pass
+
+
+def test_eine_aeltere_sicherung_ohne_werke_laesst_sich_einspielen(quelle, neu):
+    """Gesichert, bevor es die Tabelle gab: Sie entsteht leer, alles andere ist wie gesichert."""
+    damals = {n: erfunden.zeilen(n) for n in vertrag.tabellen() if n != "werke"}
+    quelle.tabellen.schemas["probe_a"] = damals
+    datei = quelle.sichere()
+    assert pruefe(datei, PASSWORT).verzeichnis["fehlende_tabellen"] == ["werke"]
+    assert zurueck(neu, datei) == ["probe-a"]
+    assert neu.tabellen.schemas["probe_a"] == damals | {"werke": []}
 
 
 def test_zwei_sammlungen_in_einem_aufruf(quelle, neu):

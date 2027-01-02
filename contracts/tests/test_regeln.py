@@ -32,7 +32,7 @@ TABELLEN = {
         "aufnahmen", "fotos", "buchseiten", "buchruecken", "ki_antworten", "katalogantworten", "ereignisse",
     },
     "silber": {"ausgaben", "exemplare", "vorschlaege", "standorte", "korrekturen", "statusverlauf",
-               "sichtungen"},
+               "sichtungen", "werke"},
     "gold_verkauf": {"verkauf", "besondere", "isbn_listen", "pakete", "kennzahlen"},
     "technik": {"auftraege", "rueckmeldungen", "aenderungen", "verarbeitet"},
 }
