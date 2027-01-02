@@ -139,7 +139,16 @@ Stand. Das Dashboard kann dieselben Abfragen nehmen.
 
 `config/ki.toml` nennt Modell und Preise. Es gilt das Ausgabenlimit, das beim Anbieter eingestellt ist. Zusätzlich lässt
 sich dort ein eigenes Tageslimit je Sammlung setzen: Dann wird vor jedem Aufruf der teuerste Fall dazugerechnet, und
-passt er nicht mehr, wartet der Rest bis zum nächsten Tag (UTC).
+passt er nicht mehr, wartet der Rest bis zum nächsten Tag (UTC). Aufrufe, die noch laufen, zählen mit ihrer Reserve.
+
+**Gleichzeitig:** Bis zu `gleichzeitige_aufrufe` (`config/ki.toml`) laufen zugleich, 1 heißt einer nach dem anderen.
+Nebenher läuft nur der Aufruf selbst; ausgewertet und gespeichert wird in fester Reihenfolge, das Ergebnis ist dasselbe
+wie nacheinander. Mit einem Tageslimit kann sich nur verschieben, welche Frage noch am selben Tag drankommt, und nach
+einem Ausfall kann eine gedrehte Lesung erst im nächsten Lauf folgen: Sie kommt nach denen dran, die schon laufen. Der
+erste Aufruf einer Aufgabe mit neuem Modell oder Prompt geht allein hinaus, bis es eine brauchbare Antwort gibt. Einzeln
+gefragt wird weiter bei Scans am Regal. Nach einem Ausfall, auch HTTP 402 und 429, beginnt kein Aufruf mehr; was noch
+läuft, wird abgewartet und gespeichert. Nur Strg+C wartet nicht: Dann gehen die Antworten verloren, die noch ausstehen,
+höchstens so viele, wie gleichzeitig laufen, und der nächste Lauf fragt und bezahlt sie noch einmal. Kommt HTTP 429 öfter, weniger gleichzeitig einstellen.
 
 Mistral Large 4 denkt vor jeder Antwort nach, abschalten lässt sich das nicht. Wie lange (`nachdenken`: `low`, `medium`
 oder `high`), steht mit der Version beim Prompt in `prompts/`. Das Nachdenken zählt als Ausgabe und braucht mehr Token

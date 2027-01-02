@@ -60,6 +60,13 @@ def anlegen(k: Kontext) -> None:
     stand.anlegen(k)
 
 
+def _spuelen(k: Kontext, *, warten: bool) -> None:
+    try:
+        k.ki.beenden(warten=warten)
+    finally:
+        k.kataloge.spuelen()
+
+
 def lauf(k: Kontext, nach_schritt: Callable[[str], None] | None = None) -> None:
     with k.ablage.lauf_sperre(k.sammlung):
         anlegen(k)
@@ -70,7 +77,9 @@ def lauf(k: Kontext, nach_schritt: Callable[[str], None] | None = None) -> None:
                 schritt(k)
                 if nach_schritt:
                     nach_schritt(name)
-        finally:
-            # Bezahlte Antworten gehen auch bei einem Fehler mitten im Schritt nicht verloren
-            k.ki.spuelen()
-            k.kataloge.spuelen()
+        except BaseException as fehler:
+            # Bezahlte Antworten gehen auch bei einem Fehler mitten im Schritt nicht verloren. Nach
+            # Strg+C ist für die, die noch ausstehen, keine Zeit
+            _spuelen(k, warten=isinstance(fehler, Exception))
+            raise
+        _spuelen(k, warten=True)

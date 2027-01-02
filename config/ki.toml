@@ -14,6 +14,12 @@ preis_ausgabe_usd_je_million = 2.10
 # Ausgabenlimit, das beim Anbieter eingestellt ist. Eine Zahl schaltet es ein, 0 hält alles an.
 tageslimit_usd = inf
 
+# So viele Aufrufe laufen höchstens gleichzeitig, von 1 (einer nach dem anderen) bis 32; 0 ist nicht
+# erlaubt. Ein Aufruf dauert im Mittel rund 15 Sekunden. Mehr Aufrufe je Minute können das
+# Anfragelimit beim Anbieter treffen: Steht im Protokoll „HTTP 429“, hier weniger einstellen.
+# Gemessen am 2.1.2027: Auch 8 gleichzeitig, rund 65 je Minute, nahm Mistral eine Minute lang an.
+gleichzeitige_aufrufe = 4
+
 # Passt eine Antwort nicht zum Schema, wird sie verworfen und einmal wiederholt.
 ungueltige_antworten_hoechstens = 2
 

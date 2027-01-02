@@ -15,10 +15,10 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 ## Phase 1 (lokal)
 
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
-- [ ] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander** – [#31](https://github.com/tgd1975/kolophon/issues/31), nicht nötig für den Funktionstest, sinnvoll vor dem ersten großen Bestand
 
 ## Erledigt
 
+- [x] TD-19 - **KI-Aufrufe gleichzeitig statt nacheinander:** in `pipeline/`, vier zugleich, einstellbar in `config/ki.toml` – [#31](https://github.com/tgd1975/kolophon/issues/31). [2027-01-02]
 - [x] TD-32 - **Keine falsche ISBN nach einer Korrektur von Hand:** wer Titel oder Autor berichtigt, verwirft damit die unbestätigten Angaben der falsch gewählten Ausgabe – [#57](https://github.com/tgd1975/kolophon/issues/57). [2027-01-02]
 - [x] TD-30 - **Serien-Scan erkennt Hefte ohne ISBN:** ISSN und Reclam-Nummer bekommen einen eigenen Ton und eine Liste am Schluss – [#55](https://github.com/tgd1975/kolophon/issues/55). [2027-01-02]
 - [x] TD-24 - **Scan-Karton bauen:** gebaut nach [gestell/README.md](gestell/README.md). [2027-01-01]

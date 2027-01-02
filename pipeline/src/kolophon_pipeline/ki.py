@@ -2,11 +2,16 @@
 
 Jede Antwort steht in `ki_antworten`, auch eine ungültige. Nur eine gültige gilt. Vor jedem
 Aufruf wird der teuerste Fall gegen ein eigenes Tageslimit gerechnet, falls eines gesetzt ist.
+
+Einige Aufrufe laufen gleichzeitig, jeder in einem eigenen Thread. Nur das Warten auf das Modell
+geschieht dort; geprüft, gezählt und gespeichert wird im Thread des Laufs, in fester Reihenfolge.
 """
 import json
 import logging
-from collections import Counter
-from collections.abc import Callable, Mapping
+import threading
+from collections import Counter, deque
+from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import FIRST_COMPLETED, Future, wait
 from dataclasses import dataclass
 
 import kolophon_contracts as vertrag
@@ -39,6 +44,33 @@ class Ergebnis:
 class Offen:
     grund: str
     endgueltig: bool = False  # kein weiterer Versuch mehr
+
+
+@dataclass(frozen=True)
+class Frage:
+    aufgabe: str
+    eingabe: str
+    aufnahme: str | None
+    bild: bytes | None = None
+    text: str | None = None
+    pruefung: Callable[[dict], bool] | None = None
+
+    @property
+    def schluessel(self) -> tuple[str, str]:
+        return self.aufgabe, self.eingabe
+
+
+@dataclass(frozen=True)
+class _Aufruf:
+    """Ein Aufruf, der hinausgegangen und noch nicht festgehalten ist."""
+
+    frage: Frage
+    zeile: dict  # für ki_antworten, noch ohne die Antwort
+    antwort: Future
+
+    @property
+    def ausgefallen(self) -> bool:
+        return self.antwort.done() and isinstance(self.antwort.exception(), ModellNichtErreichbar)
 
 
 def _ohne_leere(wert):
@@ -103,6 +135,7 @@ class KiDienst:
         self._puffer: list[dict] = []
         self._zeilen: dict[tuple[str, str], list[dict]] | None = None
         self._ausgefallen = False
+        self._laufend: dict[tuple[str, str], _Aufruf] = {}
         # Je Aufgabe: Eingaben, die abgelehnt wurden, bevor es eine brauchbare Antwort gab
         self._abgelehnt: dict[str, set[str]] = {}
         # Die Schemaprüfung ist teuer und jede Antwort wird in einem Lauf oft gebraucht
@@ -211,62 +244,168 @@ class KiDienst:
 
     def frage(self, aufgabe: str, eingabe: str, aufnahme: str | None, *, bild: bytes | None = None,
               text: str | None = None, pruefung=None) -> Ergebnis | Offen:
+        """Eine einzelne Frage; viele auf einmal stellt `der_reihe_nach`."""
+        return self._beantworte(Frage(aufgabe, eingabe, aufnahme, bild, text, pruefung))
+
+    def der_reihe_nach(self, reihe: deque, frage_zu: Callable) -> Iterator[tuple]:
+        """Zu jedem Ding aus `reihe` `(ding, antwort)`, in dieser Reihenfolge.
+
+        `frage_zu(ding)` nennt die `Frage` oder None, dann ist auch die Antwort None. Während die
+        vorderste Antwort aussteht, laufen die nächsten Aufrufe schon. Ausgewertet und festgehalten
+        wird trotzdem eine nach der anderen. Wer die Antworten abholt, darf vorne in `reihe`
+        etwas nachlegen.
+        """
+        wartend: deque = deque()
+        while True:
+            while True:
+                if wartend and not self._vorab(wartend[-1][1]):
+                    break
+                if not reihe or len(self._laufend) >= self.konfig.ki["gleichzeitige_aufrufe"]:
+                    break
+                ding = reihe.popleft()
+                wartend.append((ding, frage_zu(ding)))
+            if not wartend:
+                return
+            ding, frage = wartend.popleft()
+            yield ding, None if frage is None else self._beantworte(frage)
+
+    def erledigt(self, aufgabe: str, eingabe: str) -> Ergebnis | None:
+        """Die gespeicherte Antwort, wenn sie genügt und niemand mehr gefragt werden muss."""
         da = self.gespeichert(aufgabe, eingabe)
         # Ein neuer Prompt oder ein neues Modell kostet erst, wenn es mit `neu` verlangt wird
-        if da is not None and (not self.neu or self._ist_aktuell(da.zeile)):
-            return da
-        modell, version = self.konfig.ki["modell"], self.konfig.prompts[aufgabe].version
+        return da if da is not None and (not self.neu or self._ist_aktuell(da.zeile)) else None
+
+    def _beantworte(self, f: Frage) -> Ergebnis | Offen:
         while True:
-            bisher = [z for z in self._je_eingabe().get((aufgabe, eingabe), ()) if self._ist_aktuell(z)]
-            if self.aufgegeben(aufgabe, eingabe):
-                return Offen(UNGUELTIG, endgueltig=True)
-            if self.modell is None or self._ausgefallen or self._angehalten(aufgabe, eingabe):
+            if f.schluessel not in self._laufend:
+                if (da := self.erledigt(f.aufgabe, f.eingabe)) is not None:
+                    return da
+                if (hindernis := self._hindernis(f, warten=True)) is not None:
+                    return hindernis
+                self._beginne(f)
+            if (ergebnis := self._abholen(f.schluessel)) is not None:
+                return ergebnis
+
+    def _vorab(self, f: Frage | None) -> bool:
+        """Beginnt den Aufruf, bevor er an der Reihe ist. False: Das geht gerade nicht."""
+        if f is None or f.schluessel in self._laufend:
+            return True
+        if (len(self._laufend) >= self.konfig.ki["gleichzeitige_aufrufe"]
+                # Passt die Form der Anfrage nicht, soll das ein Aufruf zeigen, nicht mehrere
+                or not self._je_brauchbar(f.aufgabe)
+                or self.erledigt(f.aufgabe, f.eingabe) is not None
+                or self._hindernis(f, warten=False) is not None):
+            return False
+        self._beginne(f)
+        return True
+
+    def _hindernis(self, f: Frage, *, warten: bool) -> Offen | None:
+        """Warum diese Frage jetzt nicht hinausgeht. `warten`: bis klar ist, was die laufenden kosten."""
+        if self.aufgegeben(f.aufgabe, f.eingabe):
+            return Offen(UNGUELTIG, endgueltig=True)
+        while True:
+            if (self.modell is None or self._ausgefallen or self._angehalten(f.aufgabe, f.eingabe)
+                    or any(a.ausgefallen for a in self._laufend.values())):
                 return Offen(NICHT_ERREICHBAR)
-            reserve = self.teuerster_aufruf(aufgabe)
-            if self.ausgegeben_heute() + reserve > self.konfig.ki["tageslimit_usd"]:
+            laufende = sum(self._kosten_von(a) for a in self._laufend.values())
+            if (self.ausgegeben_heute() + laufende + self.teuerster_aufruf(f.aufgabe)
+                    <= self.konfig.ki["tageslimit_usd"]):
+                return None
+            # Meist kosten die laufenden weniger als ihre Reserve
+            ausstehend = [a.antwort for a in self._laufend.values() if not a.antwort.done()]
+            if not (warten and ausstehend):
                 return Offen(KOSTENLIMIT)
-            versuch = max((z["versuch"] for z in bisher), default=0) + 1
-            anfrage = Anfrage(
-                aufgabe=aufgabe, modell=modell, prompt=self.konfig.prompts[aufgabe].text,
-                schema=vertrag.schema(f"ki/{aufgabe}"),
-                ausgabe_token_hoechstens=self.konfig.ki["aufgaben"][aufgabe]["ausgabe_token_hoechstens"],
-                bild=bild, text=text, nachdenken=self.konfig.prompts[aufgabe].nachdenken,
-            )
-            zeile = {
-                "ki_antwort": ids.kennung("ki", aufgabe, eingabe, modell, version, versuch),
-                "aufgabe": aufgabe, "eingabe": eingabe, "aufnahme": aufnahme, "modell": modell,
-                "prompt_version": version, "versuch": versuch,
-            }
+            wait(ausstehend, return_when=FIRST_COMPLETED)
+
+    def _kosten_von(self, aufruf: _Aufruf) -> float:
+        """Was ein Aufruf gekostet hat; die Reserve, solange er läuft oder es niemand weiß."""
+        reserve = self.teuerster_aufruf(aufruf.frage.aufgabe)
+        if not aufruf.antwort.done():
+            return reserve
+        if (fehler := aufruf.antwort.exception()) is not None:
+            return reserve if getattr(fehler, "abgerechnet", False) else 0.0
+        antwort = aufruf.antwort.result()
+        if antwort.eingabe_token is None or antwort.ausgabe_token is None:
+            return reserve
+        return self._kosten(antwort.eingabe_token, antwort.ausgabe_token)
+
+    def _beginne(self, f: Frage) -> None:
+        """Nur der Aufruf selbst läuft nebenher, alles andere bleibt in diesem Thread."""
+        aufgabe, modell, prompt = f.aufgabe, self.konfig.ki["modell"], self.konfig.prompts[f.aufgabe]
+        bisher = [z for z in self._je_eingabe().get(f.schluessel, ()) if self._ist_aktuell(z)]
+        versuch = max((z["versuch"] for z in bisher), default=0) + 1
+        anfrage = Anfrage(
+            aufgabe=aufgabe, modell=modell, prompt=prompt.text, schema=vertrag.schema(f"ki/{aufgabe}"),
+            ausgabe_token_hoechstens=self.konfig.ki["aufgaben"][aufgabe]["ausgabe_token_hoechstens"],
+            bild=f.bild, text=f.text, nachdenken=prompt.nachdenken,
+        )
+        zeile = {
+            "ki_antwort": ids.kennung("ki", aufgabe, f.eingabe, modell, prompt.version, versuch),
+            "aufgabe": aufgabe, "eingabe": f.eingabe, "aufnahme": f.aufnahme, "modell": modell,
+            "prompt_version": prompt.version, "versuch": versuch,
+        }
+        antwort: Future = Future()
+
+        def aufrufen():
             try:
-                antwort = self.modell.frage(anfrage)
-            except ModellNichtErreichbar as fehler:
-                self._ausgefallen = True
+                antwort.set_result(self.modell.frage(anfrage))
+            except BaseException as fehler:  # `_abholen` wirft ihn im Thread des Laufs
+                antwort.set_exception(fehler)
+
+        # daemon: Nach Strg+C wartet das Programm nicht auf offene Aufrufe
+        threading.Thread(target=aufrufen, name=f"ki-{aufgabe}", daemon=True).start()
+        # Erst jetzt: Auf einen Thread, der nicht startet, wartete der Lauf sonst für immer
+        self._laufend[f.schluessel] = _Aufruf(f, zeile, antwort)
+
+    def _abholen(self, schluessel: tuple[str, str]) -> Ergebnis | Offen | None:
+        """Wartet auf den Aufruf und hält ihn fest. None: unbrauchbar, vielleicht noch einmal fragen."""
+        aufruf = self._laufend[schluessel]
+        wait([aufruf.antwort])
+        del self._laufend[schluessel]
+        f, kosten = aufruf.frage, self._kosten_von(aufruf)
+        try:
+            antwort = aufruf.antwort.result()
+        except ModellNichtErreichbar as fehler:
+            if not self._ausgefallen:
                 # Status oder Art des Fehlers, nie Inhalte: 401 und 402 beheben sich nicht von selbst
                 protokoll.warning("KI nicht erreichbar, der Rest wartet: %s", fehler)
-                self._festhalten(zeile, None, False, kosten=reserve if fehler.abgerechnet else 0.0)
+            self._ausgefallen = True
+            self._festhalten(aufruf.zeile, None, False, kosten=kosten)
+            return Offen(NICHT_ERREICHBAR)
+        except ModellLehntAb:
+            if not self._je_brauchbar(f.aufgabe):
+                # Vielleicht passt die Form der Anfrage nicht: kein Foto deswegen aufgeben
+                self._abgelehnt.setdefault(f.aufgabe, set()).add(f.eingabe)
+                self._festhalten(aufruf.zeile, None, False, kosten=0.0)
                 return Offen(NICHT_ERREICHBAR)
-            except ModellLehntAb:
-                if not self._je_brauchbar(aufgabe):
-                    # Vielleicht passt die Form der Anfrage nicht: kein Foto deswegen aufgeben
-                    self._abgelehnt.setdefault(aufgabe, set()).add(eingabe)
-                    self._festhalten(zeile, None, False, kosten=0.0)
-                    return Offen(NICHT_ERREICHBAR)
-                self._festhalten(zeile, "", False, kosten=0.0)
-                continue
-            if antwort.abgeschnitten:
-                protokoll.warning("%s: Antwort an der Grenze von %s Ausgabe-Token abgeschnitten",
-                                  aufgabe, anfrage.ausgabe_token_hoechstens)
-            gueltig = auslesen(aufgabe, antwort.inhalt, pruefung) is not None
-            if antwort.eingabe_token is None or antwort.ausgabe_token is None:
-                kosten = reserve
-            else:
-                kosten = self._kosten(antwort.eingabe_token, antwort.ausgabe_token)
-            zeile = self._festhalten(
-                zeile, (antwort.inhalt or "").encode("utf-8", "replace").decode(), gueltig, kosten=kosten,
-                eingabe_token=antwort.eingabe_token, ausgabe_token=antwort.ausgabe_token,
-            )
-            if gueltig:
-                return Ergebnis(self._lies(aufgabe, antwort.inhalt), zeile)
+            self._festhalten(aufruf.zeile, "", False, kosten=0.0)
+            return None
+        if antwort.abgeschnitten:
+            protokoll.warning("%s: Antwort an der Grenze von %s Ausgabe-Token abgeschnitten", f.aufgabe,
+                              self.konfig.ki["aufgaben"][f.aufgabe]["ausgabe_token_hoechstens"])
+        gueltig = auslesen(f.aufgabe, antwort.inhalt, f.pruefung) is not None
+        zeile = self._festhalten(
+            aufruf.zeile, (antwort.inhalt or "").encode("utf-8", "replace").decode(), gueltig,
+            kosten=kosten, eingabe_token=antwort.eingabe_token, ausgabe_token=antwort.ausgabe_token,
+        )
+        return Ergebnis(self._lies(f.aufgabe, antwort.inhalt), zeile) if gueltig else None
+
+    def beenden(self, *, warten: bool) -> None:
+        """Hält nach einem Abbruch fest, was schon unterwegs war: Es ist bezahlt.
+
+        Ohne `warten` nur, was schon da ist.
+        """
+        try:
+            for schluessel, aufruf in list(self._laufend.items()):
+                if not (warten or aufruf.antwort.done()):
+                    continue
+                try:
+                    self._abholen(schluessel)
+                except Exception as fehler:  # Der Lauf endet schon mit einem Fehler
+                    protokoll.warning("Aufruf %s ohne Ergebnis: %s", aufruf.frage.aufgabe,
+                                      type(fehler).__name__)
+        finally:
+            self.spuelen()
 
     def _festhalten(self, zeile: dict, inhalt: str | None, gueltig: bool, *, kosten: float,
                     eingabe_token: int | None = None, ausgabe_token: int | None = None) -> dict:

@@ -125,7 +125,7 @@ Ergebnisse kommen in einen Posteingang, sobald sie fertig sind, auch in anderer 
 **Ablauf für einen ganzen Kasten**
 
 1. Die App lädt alle Bilder hoch und zuletzt eine Abschlussdatei mit Reihenfolge und Anzahl. Erst sie startet den Job, ein halber Kasten wird also nie verarbeitet.
-2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Gebaut ist bisher ein Modellaufruf nach dem anderen, Silber rechnet der Treiber. Wie schnell parallele Aufrufe wären, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
+2. Databricks verarbeitet die Bilder: Buchrücken finden, freistellen, lesen. Einige Modellaufrufe laufen gleichzeitig (`config/ki.toml`), ausgewertet wird in fester Reihenfolge; Silber rechnet der Treiber. Wie viele Aufrufe sinnvoll sind, begrenzt vor allem das Anfragelimit von Mistral, nicht die Rechenleistung.
 3. Danach führt ein gemeinsamer Schritt die Bilder zusammen. Durch die Überlappung ist jeder Buchrücken zwei- bis dreimal gelesen; stimmen die Lesungen überein, steigt die Sicherheit.
 4. Doppelte Funde werden nach ihrer Position im Regal zusammengeführt, nicht nach dem Titel. Sonst verschwinden echte Doppelexemplare und mehrbändige Werke.
 
