@@ -20,7 +20,6 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 - [ ] TD-40 - **Kastenaufnahme: Fächer nach dem Regalplan nummerieren** – [#74](https://github.com/tgd1975/kolophon/issues/74).
 - [ ] TD-45 - **Pipeline: umgestellte Bücher erkennen, Rücken vergleichen** – [#76](https://github.com/tgd1975/kolophon/issues/76).
 - [ ] TD-46 - **Serien-Scan: in der ganzen Wohnung suchen** – [#77](https://github.com/tgd1975/kolophon/issues/77).
-- [ ] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern** – [#78](https://github.com/tgd1975/kolophon/issues/78).
 - [ ] TD-17 - **Unlesbar abgelegtes Nachfoto hält sein Buch zurück** – [#26](https://github.com/tgd1975/kolophon/issues/26), sehr selten, nicht nötig für den Gesamtlauf
 - [ ] TD-53 - **Angeschnittene Nachbarböden am Fotorand nicht als Bücher anlegen** – [#98](https://github.com/tgd1975/kolophon/issues/98).
 - [ ] TD-54 - **Schräg stehende Bücher:** das Foto vor der Frage gerade drehen, ein erfundenes Raster erkennen – [#99](https://github.com/tgd1975/kolophon/issues/99).
@@ -38,6 +37,7 @@ Aufbau: eine Zeile je Punkt, `- [ ] TD-<n> - **Was:** Befehl oder Link – warum
 
 ## Erledigt
 
+- [x] TD-47 - **Erfassungs-App: Hinweis bei umgestellten Büchern:** alter und neuer Platz mit beiden Rückenbildern, Fragen zur Wahl und „Doch zwei Bücher“, auch ohne Verbindung – [#78](https://github.com/tgd1975/kolophon/issues/78). [2027-01-02]
 - [x] TD-61 - **Serien-Scan im Karton stellt die Schärfe einmal ein und lässt sie dann fest:** gemessen wird in beide Richtungen, nach drei unscharfen Büchern rät die Seite zu „Neu scharfstellen“ – [#106](https://github.com/tgd1975/kolophon/issues/106). [2027-01-02]
 - [x] TD-29 - **Serien-Scan ausprobieren:** am echten Gerät gemacht, viele Bücher sind gescannt; was dabei auffiel, steht in [#103](https://github.com/tgd1975/kolophon/issues/103) bis [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
 - [x] TD-62 - **Scan-Karton: Fensterkante schräg in Anleitung und Zeichnung**, damit kein Schatten auf dem Strichcode liegt – [#107](https://github.com/tgd1975/kolophon/issues/107). [2027-01-02]
