@@ -448,13 +448,13 @@ def test_mit_isbn_waehlt_das_modell_wie_bisher():
     assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
 
 
-def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None):
+def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None, seiten=None):
     # Ein Rücken auf zwei Fotos: Zwei gleiche Lesungen machen ihn auch ohne eindeutigen Treffer sicher
     doppelt = [x for x in welt.modell.ruecken.values() if x["titel"] == "Paper Harbours"]
     assert len(doppelt) == 2
     for lesung in doppelt:
         lesung["sprache"] = "de"  # Die gestellte DNB antwortet hier für das Buch
-    zwei = [_marc(n, "Beispiel", jahr, titel=lesung["titel"], isbn=isbn)
+    zwei = [_marc(n, "Beispiel", jahr, seiten=seiten, titel=lesung["titel"], isbn=isbn)
             for n, jahr in enumerate(["1958", "1972"])]
     anderes, antworte = welt.kataloge, welt.modell.antworte
 
@@ -538,10 +538,11 @@ def test_im_lauf_zaehlen_jahr_und_verlag_von_den_seiten(welt):
 
 
 def test_im_lauf_steht_der_zusammengelegte_eintrag_in_den_tabellen(welt):
-    abruf, eigene = _sicheres_buch_mit_zwei_auflagen(welt, 0, isbn="9783000000010")
+    abruf, eigene = _sicheres_buch_mit_zwei_auflagen(welt, 0, isbn="9783000000010", seiten=200)
     (meldung,) = eigene()
     ausgabe = meldung["ausgabe"]
     assert (ausgabe["isbn"], ausgabe["erscheinungsjahr"], ausgabe["auflage"]) == ("9783000000010", None, None)
+    assert ausgabe["seiten"] == 200  # Leer bleibt nur, worin sich die Sätze widersprechen
     assert [z["erscheinungsjahr"] for z in welt.zeilen("ausgaben") if z["ausgabe"] == ausgabe["ausgabe"]] == [None]
     abzug = welt.abzug()
     welt.lauf(abruf=abruf)

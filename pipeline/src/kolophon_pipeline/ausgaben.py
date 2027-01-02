@@ -66,6 +66,19 @@ def ausstattungen(saetze: Iterable[dict], kataloge: Mapping) -> dict[str, dict]:
     return ergebnis
 
 
+def mit_zusammengelegten(je: Mapping[str, dict]) -> dict[str, dict]:
+    """`ausstattungen` auch für zusammengelegte Einträge: Sie sehen aus wie der Satz, aus dem sie sind."""
+    ergebnis = dict(je)
+    for ausgabe, werte in je.items():
+        for leer in (("auflage",), ("erscheinungsjahr",), ("auflage", "erscheinungsjahr")):
+            ergebnis[_kennung_mit_leeren(ausgabe, leer)] = werte
+    return ergebnis
+
+
+def _kennung_mit_leeren(ausgabe: str, leer: tuple[str, ...]) -> str:
+    return ids.kennung("ausgabe", ausgabe, *leer)
+
+
 def von_hand(exemplar: str, werte: dict) -> dict:
     """Die eigene Ausgabe eines korrigierten Exemplars."""
     felder = {n: v for n, v in werte.items() if n not in ("isbn", "originalschreibweise", "umschrift")}
@@ -141,7 +154,7 @@ def _je_einmal(gelesen: Mapping, reihe: list) -> list:
     for platz, leer in zusammengelegt(gelesen, [z | zusatz for z, zusatz, _ in reihe]):
         z, zusatz, antwort = reihe[platz]
         if leer:
-            z = z | dict.fromkeys(leer) | {"ausgabe": ids.kennung("ausgabe", z["ausgabe"], *leer)}
+            z = z | dict.fromkeys(leer) | {"ausgabe": _kennung_mit_leeren(z["ausgabe"], leer)}
         ergebnis.append((z, zusatz, antwort))
     return ergebnis
 
