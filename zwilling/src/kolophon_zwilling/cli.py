@@ -42,7 +42,8 @@ def _los(args, anschluss) -> None:
     inhalt = f"{args.befehl} {args.sammlung}\n"
     ziel = pruefe(ziel, lager.wurzel, inhalt)
     for rest in reste(ziel):
-        print(f"Von einem abgebrochenen Aufruf, wenn gerade keiner läuft: {rest} – kann weg.")
+        rat = "kann weg" if ziel.exists() else "vielleicht der letzte fertige Stand, zuerst ansehen"
+        print(f"Von einem abgebrochenen Aufruf, wenn gerade keiner läuft: {rest} – {rat}.")
     print("Tabellen lesen …", flush=True)
     gebraucht = {"ansehen": GEBRAUCHT, "trainingsdaten": trainingsdaten.GEBRAUCHT}[args.befehl]
     zeilen = zugang.zeilen(anschluss.speicher(), args.sammlung, gebraucht)

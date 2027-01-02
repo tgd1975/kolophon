@@ -2,6 +2,7 @@
 import json
 import stat
 from datetime import timedelta
+from types import SimpleNamespace
 
 import jsonschema
 import pytest
@@ -158,10 +159,12 @@ def test_die_aufteilung_des_pilots_kommt_an_und_ihr_fehlen_wird_gesagt(erlebt, a
 
 
 def test_ein_fremder_pfad_wird_nie_geoeffnet(erlebt, tmp_path):
-    zeilen = {t: erlebt.zeilen(t) for t in GEBRAUCHT} | {"ki_eingaben": []}
+    frage = {"aufgabe": "ruecken_lesen", "eingabe": "x", "bild_sha256": f"../../../../{tmp_path}/geheim"}
+    zeilen = {t: erlebt.zeilen(t) for t in GEBRAUCHT} | {"ki_eingaben": [frage]}
     geheim = tmp_path / "geheim.jpg"
     geheim.write_bytes(b"geheim")
-    bilder = trainingsdaten._Bilder(Sammlung(zeilen), erlebt.ablage, erlebt.sammlung, None, tmp_path)
+    lager = SimpleNamespace(lesen=lambda sammlung, datei: geheim.read_bytes())
+    bilder = trainingsdaten._Bilder(Sammlung(zeilen), lager, erlebt.sammlung, None, tmp_path)
     assert bilder.hole("ruecken_lesen", "x", str(geheim)) is None
 
 

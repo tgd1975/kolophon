@@ -31,11 +31,14 @@ class _Bilder:
         self.s, self.lager, self.sammlung, self.konfig, self.ziel = s, lager, sammlung, konfig, ziel
         self._da: dict[tuple[str, str], str | None] = {}
 
+    def _lies(self, datei: str) -> bytes | None:
+        return self.lager.lesen(self.sammlung, datei) if ist_bild(datei) else None
+
     def _bytes(self, aufgabe: str, eingabe: str, datei: str, gewendet: bool) -> bytes | None:
         for z in self.s.fragen.get((aufgabe, eingabe), ()):
-            if z["bild_sha256"] and (roh := self.lager.lesen(self.sammlung, ausschnitt(z["bild_sha256"]))):
+            if z["bild_sha256"] and (roh := self._lies(ausschnitt(z["bild_sha256"]))):
                 return roh
-        roh = self.lager.lesen(self.sammlung, datei) if ist_bild(datei) else None
+        roh = self._lies(datei)
         try:
             if roh is None:
                 return None

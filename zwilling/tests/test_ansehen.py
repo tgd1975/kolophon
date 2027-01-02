@@ -213,9 +213,17 @@ def test_ein_befehl_ersetzt_nicht_die_ausgabe_des_anderen(erlebt, anschluss, tmp
 
 
 def test_reste_eines_abgebrochenen_aufrufs_werden_genannt(erlebt, anschluss, tmp_path, capsys):
-    (tmp_path / ".aus.abc").mkdir()
-    assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")], anschluss=anschluss) == 0
-    assert str(tmp_path / ".aus.abc") in capsys.readouterr().out and (tmp_path / ".aus.abc").is_dir()
+    rest = tmp_path / ".aus.alt.abc"
+    rest.mkdir()
+    (rest / MARKE).touch()
+    (tmp_path / ".aus.fremd").mkdir()
+    (tmp_path / ".aus.toml").touch()
+    for rat in ("zuerst ansehen", "kann weg"):  # Beim zweiten Mal gibt es wieder einen fertigen Stand
+        assert cli.main(["ansehen", "--sammlung", erlebt.sammlung, "--ziel", str(tmp_path / "aus")],
+                        anschluss=anschluss) == 0
+        aus = capsys.readouterr().out
+        assert f"{rest} – " in aus and rat in aus and ".aus.fremd" not in aus and ".aus.toml" not in aus
+    assert rest.is_dir()
 
 
 @pytest.mark.parametrize("roh", [

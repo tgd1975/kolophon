@@ -39,7 +39,8 @@ def pruefe(ziel: Path, bilder: Path, inhalt: str) -> Path:
 
 def reste(ziel: Path) -> list[Path]:
     """Was ein hart abgebrochener Aufruf liegen ließ, oder woran gerade ein anderer schreibt."""
-    return sorted(ziel.parent.glob(f".{glob.escape(ziel.name)}.*")) if ziel.parent.is_dir() else []
+    aehnlich = ziel.parent.glob(f".{glob.escape(ziel.name)}.*") if ziel.parent.is_dir() else ()
+    return sorted(p for p in aehnlich if p.is_dir() and not p.is_symlink() and (p / MARKE).is_file())
 
 
 def schreibe(datei: Path, inhalt: str | bytes) -> None:
