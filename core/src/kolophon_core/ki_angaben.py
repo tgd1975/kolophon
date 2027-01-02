@@ -4,9 +4,9 @@ from datetime import datetime
 
 from .ereignisse import _AUSGABE_FELDER
 from .isbn import isbn13
-from .korrekturen import KiAngabe
+from .korrekturen import Ereignis, KiAngabe
 from .vergleich import lesbar, sprachkuerzel
-from .vertragsfelder import _JAHRE
+from .vertragsfelder import _JAHRE, gescannte_isbn
 
 SEITEN = ("impressum", "vorderseite", "rueckseite", "ruecken")  # Vorrang beim Zusammenführen
 # Die Felder einer Ausgabe, die auch für das Exemplar gelten
@@ -37,6 +37,20 @@ def seiten_zusammen(gelesen: Iterable[tuple[str, Mapping]]) -> tuple[dict, str |
     return ergebnis, impressum_isbn
 
 
+def wahl_widerlegt(ausgabe: Mapping, ereignisse: Iterable[Ereignis]) -> bool:
+    """Titel oder Autor von Hand berichtigt: Die gewählte Ausgabe ist die eines anderen Buchs.
+
+    Nennt sie die gescannte ISBN, passt sie trotzdem. Hat ein Mensch eine Ausgabe bestätigt, gilt
+    ohnehin diese: Was sie setzt, ist keine Berichtigung, und spätere ändern daran nichts.
+    """
+    ereignisse = list(ereignisse)
+    felder = {e.feld for e in ereignisse}
+    if "ausgabe" in felder or felder.isdisjoint(("titel", "autoren")):
+        return False
+    scan = gescannte_isbn(ereignisse)
+    return scan is None or ausgabe.get("isbn") != scan
+
+
 def ki_angaben(
     exemplar: str,
     zeitpunkt: datetime,
@@ -49,8 +63,8 @@ def ki_angaben(
     """Später Genanntes gilt: Rücken, gewählte Ausgabe, Seiten, Einordnung.
 
     `ruecken`: die Lesung vom Rücken (titel, autor, verlag, sprache, schrift). `ausgabe`: die
-    gewählte, None auch dann, wenn ein Mensch die Ausgabe bestätigt hat. `seiten`: aus
-    `seiten_zusammen`. `einordnung`: die geltende Antwort von `buch_einordnen`.
+    gewählte, None auch dann, wenn ein Mensch die Ausgabe bestätigt hat oder `wahl_widerlegt`.
+    `seiten`: aus `seiten_zusammen`. `einordnung`: die geltende Antwort von `buch_einordnen`.
     """
     werte: dict = {}
     if ruecken.get("titel"):
