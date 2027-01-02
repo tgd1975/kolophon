@@ -99,7 +99,8 @@ def bewerten(k: Kontext, b) -> None:
         aufgenommen = [aufnahmen[a] for a in e.aufnahmen] + [b.abgelegt_um.get(n)]
         e.bewertung = bewerte_exemplar(
             e.buch, angaben[n], e.ereignisse, pruefungen[n], k.konfig.verkauf, k.konfig.schwellen,
-            aufgenommen=max(filter(None, aufgenommen), default=None))
+            aufgenommen=max(filter(None, aufgenommen), default=None),
+            offene=e.offene, zurueckgestellt=e.zurueckgestellt)
         e.stand = aktueller_stand(angaben[n], e.ereignisse)
         e.angaben, e.verlauf = e.bewertung.angaben, e.bewertung.verlauf
 
@@ -107,11 +108,12 @@ def bewerten(k: Kontext, b) -> None:
         bewerte(n)
     # Erst jetzt steht fest, welche Bücher gesperrt sind
     buecher = _regalbuecher(b, pruefungen)
-    for n, gruende in zweitexemplar_gruende(buecher).items():
+    gleich = b.umstellung.gleich()
+    for n, gruende in zweitexemplar_gruende(buecher, gleich).items():
         pruefungen[n] = replace(pruefungen[n], gruende=vereinigt(pruefungen[n].gruende, gruende))
         bewerte(n)
         buecher[n] = replace(buecher[n], angaben=b.exemplare[n].angaben)
-    for n in wartende_zweitexemplare(buecher):
+    for n in wartende_zweitexemplare(buecher, gleich):
         pruefungen[n] = replace(pruefungen[n], geprueft=False, hindernis=None)
         bewerte(n)
 

@@ -33,6 +33,8 @@ class Modell:
         self.ruecken: dict[str, dict] = {}
         self.seiten: dict[str, dict] = {}
         self.einordnungen: dict[str, dict] = {}  # je Titel; sonst nichts Besonderes
+        self.urteil = "gleich"  # jedes Rückenvergleichs
+        self.sicherheit = 0.9  # seine Selbsteinschätzung dabei
         for b in kasten:
             original = bilder.oeffnen(b["inhalt"], konfig.grenzen.bild_pixel)
             funde = []
@@ -58,6 +60,8 @@ class Modell:
             self.finden[ids.sha256(fuer_modell(b["inhalt"], konfig))] = {"buchruecken": funde}
 
     def antworte(self, anfrage: Anfrage) -> dict:
+        if anfrage.aufgabe == "ruecken_vergleichen":
+            return {"urteil": self.urteil, "selbsteinschaetzung": self.sicherheit}
         if anfrage.aufgabe == "ausgabe_waehlen":
             daten = json.loads(anfrage.text)
             titel = daten["buch"]["titel"]

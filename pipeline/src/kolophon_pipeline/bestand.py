@@ -1,26 +1,36 @@
 """Aus Bronze: welche Exemplare es gibt und was über sie gilt.
 
-Alles wird aus den Rohdaten neu gerechnet; aus Silber zählt nur, was bleiben muss: welcher Fund
-und welcher Scan schon zu welchem Exemplar gehört. Nach außen geht hier nichts, außer die
+Alles wird aus den Rohdaten neu gerechnet; aus Silber zählt nur, was bleiben muss: welche Sichtung
+schon zu welchem Exemplar gehört (Tabelle `sichtungen`, `umstellung`). Nach außen geht hier nichts, außer die
 Aufrufer geben mit `hole` und `waehle` Funktionen mit, die Katalog und Modell fragen. So steht
 an einer Stelle, was gefragt wird.
 """
+import copy
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from kolophon_core.ereignisse import AppEreignis, je_exemplar
+from kolophon_core.sichtungen import Wie
+from kolophon_core.sperre import neu_zu_entscheiden
 from kolophon_core.status import Status
 from kolophon_core.vertragsfelder import gescannte_isbn
 
-from . import bewerten, ids, regale, scanzuordnung
+from . import bewerten, regale, scanzuordnung, umstellung
+from . import zeilen as umstell_zeilen
 from .auswerten import ausgabe_bestimmen, auswerten
 from .bildstand import bildstand
 from .exemplar import Exemplar
 from .herkunft import buch_exemplare, regal_exemplare
 from .kontext import Kontext
+from .rueckenvergleich import Vergleiche
 from .schritte.dateien import abgelegte_nachfotos, abschluesse
+from .sichten import offene_abfrage
+from .umstellung import Umstellung, ist_platzhalter
 from .vorbereiten import fund_kennung
+
+# Eine Sichtung, die zu einem vorhandenen Buch kam (Regel 9)
+_ZUGEORDNET = (Wie.PLATZ, Wie.FACH, Wie.UMGESTELLT, Wie.GENANNT, Wie.ANTWORT)
 
 
 @dataclass
@@ -43,6 +53,8 @@ class Bestand:
     fotos_gescheitert: set[str] = field(default_factory=set)  # Exemplare, ein Foto ganz unlesbar
     nachfotos_verarbeitet: set[str] = field(default_factory=set)  # Aufnahmen, über die Gold Bescheid weiß
     abgelegt_um: dict[str, datetime] = field(default_factory=dict)  # je Exemplar das jüngste abgelegte
+    bisher: dict[str, str] = field(default_factory=dict)  # je Fund, wem er vor diesem Lauf gehörte
+    umstellung: Umstellung | None = None
 
     def katalog_offen(self) -> set[str]:
         """Exemplare, deren Abfrage noch aussteht: Sie sind noch nicht geprüft."""
@@ -80,9 +92,11 @@ def _standorte(aufnahmen: list[dict]) -> dict[str, dict]:
     }
 
 
-def _grundlage(k: Kontext) -> tuple[Bestand, list[dict]]:
-    """Der Bestand ohne Exemplare und die fertigen Aufnahmen."""
-    aufnahmen = sorted(k.tabellen.lesen("aufnahmen"), key=lambda a: (a["abgeschlossen"], a["aufnahme"]))
+def _grundlage(
+    k: Kontext, aufnahmen: list[dict], bisher: dict[str, str], nur_sichtung: frozenset[str],
+) -> tuple[Bestand, list[dict]]:
+    """Der Bestand ohne Exemplare und die fertigen Aufnahmen. `bisher`: je Fund, wem er gehört
+    (`zeilen.funde_bisher`)."""
     fotos = {f["bild"]: f for f in k.tabellen.lesen("fotos")}
     zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
 
@@ -103,9 +117,9 @@ def _grundlage(k: Kontext) -> tuple[Bestand, list[dict]]:
     standorte = _standorte(aufnahmen)
     regal = [a for a in fertige if a["art"] != "buch"]
     b = Bestand(
-        {}, regale.zuordnen(k, regal, fotos, standorte, geltend),
+        {}, regale.zuordnen(k, regal, fotos, standorte, geltend, bisher, nur_sichtung),
         {z["ausgabe"]: z for z in k.tabellen.lesen("ausgaben")}, {}, fertig, gescheitert, aufnahmen,
-        standorte, [], buecher,
+        standorte, [], buecher, bisher=bisher,
     )
     return b, fertige
 
@@ -117,7 +131,7 @@ def _fotos(k: Kontext, b: Bestand) -> None:
     for a in b.aufnahmen:
         if a["art"] != "buch":
             continue
-        kennung = a["exemplar"] or ids.kennung("exemplar", "aufnahme", a["aufnahme"])
+        kennung = a["exemplar"] or b.umstellung.buecher.get(a["aufnahme"])
         e = b.exemplare.get(kennung)
         # Nur was eingerechnet ist: Es ist ganz gelesen oder endgültig gescheitert
         if e is None or a["aufnahme"] not in e.aufnahmen:
@@ -140,13 +154,48 @@ def _fotos(k: Kontext, b: Bestand) -> None:
             b.abgelegt_um[exemplar] = max(wann, b.abgelegt_um.get(exemplar, wann))
 
 
-def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> Bestand:
-    """`alle_bestimmen(k, [(exemplar, isbn)])` bestimmt die Ausgaben auf einmal statt mit `hole` und
-    `waehle` nacheinander; Scans am Regal nehmen immer die beiden."""
-    hole = hole or k.kataloge.gespeichert
-    waehle = waehle or (lambda e, eingabe, text, anzahl: k.ki.gespeichert("ausgabe_waehlen", eingabe))
-    b, fertige = _grundlage(k)
-    ereignisse = b.ereignisse = app_ereignisse(k)
+def _vorgemerkt(k: Kontext, b: Bestand) -> None:
+    """Was Vormerkungen beim Umstellen sperren (Regeln 8 und 9), und die Bilder offener Sichtungen."""
+    u = b.umstellung
+    vormerkungen = [x for x in b.ereignisse if x.art == "vorgemerkt" and isinstance(x.daten.get("bild"), str)]
+    aufnahme_je_fund = {z["buchruecken"]: (z["aufnahme"], z["bild"]) for z in k.tabellen.lesen("buchruecken")}
+    funde: dict[tuple, set[str]] = {}
+    for fund, wem in b.regale.zuordnung.items():
+        aufnahme, bild = aufnahme_je_fund[fund]
+        funde.setdefault((aufnahme, wem), set()).add(bild)
+    einzeln = {a["aufnahme"]: a["bilder"] for a in b.aufnahmen if a["art"] == "buch"}
+
+    # Regel 9: Die Vormerkung kam mit einer Sichtung zu einem vorhandenen Buch
+    seit: dict[str, dict] = {}
+    for z in u.zeilen.values():
+        if z.exemplar not in b.exemplare or not z.zugeordnet_um or z.entscheidung not in _ZUGEORDNET:
+            continue
+        aufnahme = aufnahme_je_fund.get(z.sichtung, (None, None))[0]
+        bilder = funde.get((aufnahme, z.exemplar), set()) if aufnahme else set(einzeln.get(z.sichtung, ()))
+        for x in vormerkungen:
+            if x.daten["bild"] in bilder and z.exemplar in b.ziele.get(x.kennung, ()):
+                eigene = seit.setdefault(z.exemplar, {})
+                eigene[x.kennung] = max(z.zugeordnet_um, eigene.get(x.kennung, z.zugeordnet_um))
+    for kennung, um in seit.items():
+        e = b.exemplare[kennung]
+        e.offene = neu_zu_entscheiden(e.ereignisse, um)
+
+    # Regel 8: Welches Buch gemeint ist, ist offen, also alle zurückhalten
+    for x in vormerkungen:
+        for platzhalter in filter(ist_platzhalter, b.ziele.get(x.kennung, ())):
+            for kennung in u.kandidaten(platzhalter):
+                if kennung in b.exemplare:
+                    b.exemplare[kennung].zurueckgestellt = True
+    # Ihre Bilder stehen bei jedem Kandidaten, damit auch der Server ihn zurückhalten kann
+    for bild, wer in b.bild_exemplare.items():
+        offen = set(filter(ist_platzhalter, wer))
+        b.bild_exemplare[bild] = (wer - offen) | {
+            n for p in offen for n in u.kandidaten(p) if n in b.exemplare}
+
+
+def _bauen(k: Kontext, b: Bestand, fertige: list[dict], hole, waehle, alle_bestimmen) -> None:
+    """Die Exemplare zu `b.regale.zuordnung` und `b.umstellung`, mit allem, was über sie gilt."""
+    ereignisse = b.ereignisse
     regal_exemplare(k, b, [a for a in fertige if a["art"] != "buch"])
     buch_exemplare(k, b, [a for a in fertige if a["art"] == "buch"], ereignisse)
 
@@ -166,7 +215,7 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> B
     korrekturen = {x.kennung for x in ereignisse if x.art == "angabe_korrigiert"}
     # Die Bibliothek verkauft nichts: Ihre Bücher sind von Anfang an vorhanden
     start = Status.VORHANDEN if k.zweck == "bibliothek" else Status.OFFEN
-    ereignisse = scanzuordnung.zuordnen(k, b, ereignisse, korrekturen, start, hole, waehle)
+    ereignisse = scanzuordnung.zuordnen(k, b, ereignisse, hole, waehle)
     _fotos(k, b)
 
     zuordnung = je_exemplar(ereignisse, b.regale.rahmen, b.ausgaben)
@@ -177,7 +226,54 @@ def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None) -> B
             b.ziele.setdefault(x.kennung, set()).add(kennung)
     for kennung, e in b.exemplare.items():
         e.ereignisse = list(zuordnung.je_exemplar.get(kennung, ())) + e.barcodes
+    _vorgemerkt(k, b)
+    for e in b.exemplare.values():
         auswerten(b, e, korrekturen, k.konfig.schwellen, start)
+
+
+def zusammensetzen(k: Kontext, hole=None, waehle=None, alle_bestimmen=None, vergleiche=None) -> Bestand:
+    """`alle_bestimmen(k, [(exemplar, isbn)])` bestimmt die Ausgaben auf einmal statt mit `hole` und
+    `waehle` nacheinander; Scans am Regal nehmen immer die beiden. `vergleiche` wie in
+    `core.sichtungen.Umfeld`, ohne sie zählen nur gespeicherte Antworten."""
+    def gewaehlt(e, eingabe, text, anzahl):
+        return k.ki.gespeichert("ausgabe_waehlen", eingabe)
+
+    hole = hole or k.kataloge.gespeichert
+    waehle = waehle or gewaehlt
+    ereignisse = app_ereignisse(k)
+    aufnahmen = sorted(k.tabellen.lesen("aufnahmen"), key=lambda a: (a["abgeschlossen"], a["aufnahme"]))
+    # Was schon ein Exemplar hat, ist entschieden, auch aus der Zeit vor der Tabelle
+    funde = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
+    zeilen = umstell_zeilen.lesen(k)
+    zeilen |= umstell_zeilen.uebernommen(
+        k, zeilen, aufnahmen, funde, {x.kennung: x for x in ereignisse if scanzuordnung.ist_ortsscan(x)})
+    bisher, nur_sichtung = umstell_zeilen.funde_bisher(
+        k, zeilen, {f: z["aufnahme"] for f, z in funde.items()})
+    b, fertige = _grundlage(k, aufnahmen, bisher, nur_sichtung)
+    b.ereignisse = ereignisse
+
+    def vorher(zuordnung: dict, buecher: dict, scans: dict) -> Bestand:
+        """Der Bestand aus dem, was schon entschieden ist, ohne etwas zu fragen."""
+        kopie = replace(
+            b, exemplare={}, ausgaben=dict(b.ausgaben), bild_exemplare={}, regale=copy.copy(b.regale),
+            ortsscans={}, ziele={}, nachfotos_verarbeitet=set(), abgelegt_um={}, fotos_gescheitert=set(),
+            umstellung=Umstellung(zeilen, buecher=buecher, scans=scans))
+        kopie.regale.umsetzen(zuordnung)
+        _bauen(k, kopie, fertige, k.kataloge.gespeichert, gewaehlt, nachholen)
+        return kopie
+
+    def nachholen(k: Kontext, exemplare: list) -> None:
+        """Worauf eine Entscheidung warten müsste, wird vorher gefragt: Sonst fiele sie erst im
+        nächsten Lauf, der dann etwas änderte."""
+        for e, isbn in exemplare:
+            ausgabe_bestimmen(k, e, isbn, k.kataloge.gespeichert, gewaehlt)
+            if offene_abfrage(e):
+                ausgabe_bestimmen(k, e, isbn, hole, waehle)
+
+    b.umstellung = umstellung.entscheiden(
+        k, b, zeilen, fertige, vorher=vorher, besondere=bewerten.von_menschen(k),
+        vergleiche=vergleiche or Vergleiche(k, fragen=False), hole=hole, waehle=waehle)
+    _bauen(k, b, fertige, hole, waehle, alle_bestimmen)
     bewerten.bewerten(k, b)
     return b
 

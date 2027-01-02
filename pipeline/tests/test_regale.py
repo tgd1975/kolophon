@@ -279,6 +279,8 @@ def test_der_platz_gehoert_dem_ganz_gesehenen_buch(tmp_path, fremd):
     assert (len(am_rand), len(ganz)) == (2, 1)
     welt.speicher.aendern("probe", "exemplare", [
         buch | {"buchruecken": ganz}, buch | {"exemplar": fremd, "buchruecken": am_rand}])
+    # Damals gab es auch `sichtungen` noch nicht, die sonst führt
+    welt.speicher.daten.pop(("probe", "sichtungen"))
     welt.lauf()
     plaetze = _plaetze(welt)
     assert (plaetze[buch["exemplar"]], plaetze[fremd]) == (9, None)

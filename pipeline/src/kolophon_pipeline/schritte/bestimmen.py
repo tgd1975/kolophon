@@ -10,6 +10,7 @@ from ..auswerten import ausgabe_bestimmen
 from ..exemplar import Exemplar
 from ..ki import Frage, Offen
 from ..kontext import Kontext
+from ..rueckenvergleich import Vergleiche
 
 AUFGABE = "ausgabe_waehlen"
 
@@ -71,7 +72,8 @@ def lauf(k: Kontext) -> None:
 
     try:
         k.bestand = bestand.zusammensetzen(
-            k, hole=k.kataloge.frage, waehle=waehle, alle_bestimmen=_alle_bestimmen)
+            k, hole=k.kataloge.frage, waehle=waehle, alle_bestimmen=_alle_bestimmen,
+            vergleiche=Vergleiche(k, fragen=True))
     finally:
         k.kataloge.spuelen()
         k.ki.spuelen()

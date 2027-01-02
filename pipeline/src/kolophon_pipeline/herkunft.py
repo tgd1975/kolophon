@@ -8,17 +8,20 @@ from kolophon_core.zusammenfuehren import zusammenfuehren
 from . import ids, regale
 from .exemplar import Exemplar, ort
 from .kontext import Kontext
-from .scanzuordnung import ist_ortsscan, neue_kennung
+from .scanzuordnung import ist_ortsscan
+from .umstellung import ist_platzhalter
 from .vorbereiten import lesung
 
 
 def regal_exemplare(k: Kontext, b, fertige: list[dict]) -> None:
     zeilen = {z["buchruecken"]: z for z in k.tabellen.lesen("buchruecken")}
     aufnahmen = {a["aufnahme"]: a for a in fertige}
-    bisher = {e["exemplar"]: e["buchruecken"] for e in k.tabellen.lesen("exemplare")}
-    funde: dict[str, set[str]] = {}
-    for fund, exemplar in b.regale.zuordnung.items():
-        funde.setdefault(exemplar, set(bisher.get(exemplar, ()))).add(fund)
+    # Was früher zum Exemplar gehörte und jetzt anderswo steht, geht nicht mehr dorthin zurück
+    gesamt = b.bisher | b.regale.zuordnung
+    funde: dict[str, set[str]] = {n: set() for n in b.regale.zuordnung.values() if not ist_platzhalter(n)}
+    for fund, exemplar in gesamt.items():
+        if exemplar in funde:
+            funde[exemplar].add(fund)
     for bild, rahmen in b.regale.rahmen.items():
         b.bild_exemplare[bild] = {r.exemplar for r in rahmen}
 
@@ -50,7 +53,7 @@ def regal_exemplare(k: Kontext, b, fertige: list[dict]) -> None:
                 if any(zeilen[f]["aufnahme"] == aufnahme for f in eigene & boden.funde):
                     e.orte.append((a["abgeschlossen"], aufnahme, ort(
                         boden.raum, boden.kasten, boden.boden, boden.reihe,
-                        b.regale.positionen.get(kennung))))
+                        b.regale.positionen.get((schluessel, kennung)))))
 
 
 def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreignis]) -> None:
@@ -61,7 +64,15 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
     bisher = {e["exemplar"] for e in k.tabellen.lesen("exemplare")}
     for aufnahme in fertige:
         nachscan = aufnahme["exemplar"]
-        kennung = nachscan or ids.kennung("exemplar", "aufnahme", aufnahme["aufnahme"])
+        kennung = nachscan or b.umstellung.buecher.get(aufnahme["aufnahme"])
+        if kennung is None:
+            continue
+        if ist_platzhalter(kennung):
+            # Noch offen: kein Exemplar, aber eine Vormerkung zu diesen Bildern gilt ihm
+            for seite in seiten.get(aufnahme["aufnahme"], ()):
+                b.bild_exemplare.setdefault(seite["bild"], set()).add(kennung)
+                b.regale.rahmen.setdefault(seite["bild"], []).append(Rahmen(kennung, 0.0, 0.0, 1.0, 1.0))
+            continue
         if kennung not in b.exemplare:
             # Ein Nachscan legt kein zweites Exemplar an; ein unbekanntes Ziel wartet
             if nachscan and nachscan not in bisher:
@@ -72,7 +83,7 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
         e.zeit = max(filter(None, (e.zeit, aufnahme["abgeschlossen"])))
         standort = dict(b.standorte[aufnahme["aufnahme"]])
         if nachscan:
-            standort = _ergaenzt(standort, e, ereignisse, aufnahme["abgeschlossen"])
+            standort = _ergaenzt(standort, e, ereignisse, aufnahme["abgeschlossen"], b.umstellung.scans)
         e.orte.append((aufnahme["abgeschlossen"], aufnahme["aufnahme"], standort))
         antworten = []
         for seite in sorted(seiten.get(aufnahme["aufnahme"], ()), key=lambda s: s["bild"]):
@@ -91,14 +102,14 @@ def buch_exemplare(k: Kontext, b, fertige: list[dict], ereignisse: list[AppEreig
         e.seiten.update(gelesen)
 
 
-def _ergaenzt(genannt: dict, e: Exemplar, ereignisse: list[AppEreignis], bis) -> dict:
+def _ergaenzt(genannt: dict, e: Exemplar, ereignisse: list[AppEreignis], bis, scans) -> dict:
     """Ein Nachscan nennt oft nur den Kasten: Im selben bleiben Boden, Reihe und Platz."""
     orte = [(zeit, ursache, wo) for zeit, ursache, wo in e.orte if zeit <= bis] + [
         (x.zeitpunkt, x.kennung, x.daten["standort"]) for x in ereignisse
         if x.zeitpunkt <= bis and (
             x.art == "standort_geaendert" and x.daten.get("exemplar") == e.kennung
-            # Der Scan am Regal, der das Buch angelegt hat
-            or ist_ortsscan(x) and neue_kennung(x.kennung) == e.kennung)
+            # Der Scan am Regal, der das Buch angelegt oder hierher gestellt hat
+            or ist_ortsscan(x) and scans.get(x.kennung) == e.kennung)
     ]
     if not orte:
         return genannt

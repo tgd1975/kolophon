@@ -32,6 +32,12 @@ class Exemplar:
     zeit: datetime | None = None
     wahl: ausgaben.Wahl = field(default_factory=ausgaben.Wahl)
     wahl_offen: bool = False  # das Modell hat noch nicht gewählt
+    # Zu oft gescheitert: Darauf wartet niemand mehr
+    abfrage_aufgegeben: bool = False
+    wahl_aufgegeben: bool = False
+    # Vormerkungen, die mit einer Sichtung kamen, und offene Fragen (`core.sperre`)
+    offene: frozenset[str] = frozenset()
+    zurueckgestellt: bool = False
     # nach den Ereignissen
     ereignisse: list[Ereignis] = field(default_factory=list)
     stand: dict[str, Angabe] = field(default_factory=dict)
