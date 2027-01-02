@@ -46,7 +46,8 @@ die Umgebung. Läuft am Port aus `--server` schon ein Server oder führt ihn ein
 er nur benützt; ebenso eine laufende Umgebung. `--umgebung test` nimmt die Testumgebung, ohne Angabe ist es der echte
 Bestand. Ist `--umgebung` genannt, wird ein laufender Server nur benützt, wenn sein Prozess nachweislich dieselben
 Angaben zum Bestand hat wie `kolophon-lokal status --env`; sonst, auch solange der Dienst noch nicht antwortet,
-bricht das Programm ab und startet nichts. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der
+bricht das Programm ab und startet nichts. Auch der selbst gestartete Server wird so geprüft, falls inzwischen ein
+anderer am Port ist; dann wird das Gestartete wieder beendet. Die Ausgabe des Servers steht in `server.log` im Datenordner. Der Server erbt die Umgebung der
 Befehlszeile, etwa `MISTRAL_API_KEY`; selbst lädt `--alles` keinen Schlüssel für die KI. Sammlung und Geräteschlüssel
 müssen schon angelegt sein.
 
@@ -161,7 +162,11 @@ sich dort ausblenden. Während des Scannens ändert sich der Plan nicht. Kennt d
 3. **Fertig** gibt die Kamera frei. Jetzt stehen da, zuoberst die offenen Fragen:
    - die **offenen Fragen**: das richtige Rückenbild antippen, „Neues Buch“ oder „Verwerfen“. „Neues Buch“ fehlt, wenn ein
      Buch ohne Scan diese ISBN hat: Der Server ordnet den Scan ihm zu. Bei mehreren ISBN steht dieselbe Auswahl wie
-     beim Scannen da, dazu „Verwerfen“; die Zifferntasten gelten für die oberste,
+     beim Scannen da, dazu „Verwerfen“; die Zifferntasten gelten für die oberste. Steht die ISBN schon in einem anderen
+     Kasten, nennt die Frage den Ort und fragt, ob es ein zweites Exemplar ist: „Neues Buch“ oder „Verwerfen“, die
+     übrigen Bücher ohne Scan sind zugeklappt. Wurde das Buch nur umgestellt, ist vorerst „Verwerfen“ richtig; das
+     Umstellen kommt später (#77). „Neues Buch“ ist eine ausdrückliche Wahl: Der Server legt dann ein eigenes Buch an,
+     ohne ein umgestelltes zu suchen ([Vertrag](../contracts/README.md), „Umgestellt oder doppelt“),
    - die **Hefte ohne ISBN**: je Nummer ein Eintrag, bei einer ISSN mit dem Namen der Reihe, falls die
      Zeitschriftendatenbank sie kennt. Kennt ein Katalog die Reclam-Nummer, steht ein Vorschlag mit Titel und Autor
      dabei: Das Rückenbild antippen bestätigt Titel, Autor, Reihe und Nummer beim Buch, sonst nichts. Eine Nummer war
