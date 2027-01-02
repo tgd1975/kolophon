@@ -1,14 +1,11 @@
 """Bücher ohne ISBN: Jahr oder Verlag engen die Suche ein, der Verlag entscheidet (Issue 71). Alles ist erfunden."""
 import json
-from dataclasses import replace
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from hilfen import CONFIG, WURZEL, Speicher, Uhr, lege_buch_ab, seite, seitenbild
-from kolophon_pipeline import auswerten, ausgaben, konfiguration
-from kolophon_pipeline.exemplar import Exemplar
+from kolophon_pipeline import ausgaben, konfiguration
 from kolophon_pipeline.kataloge import KatalogDienst, vorhandene
 from kolophon_pipeline.kataloge.basis import Suche
 from kolophon_pipeline.tabellen import Tabellen
@@ -343,57 +340,6 @@ def test_zur_isbn_mit_lauter_auflagen_braucht_es_kein_modell():
     assert ergebnis.kandidaten[0]["erscheinungsjahr"] is None
 
 
-def test_wie_frueher_wird_nichts_zusammengelegt():
-    """Sonst gälte die gespeicherte Antwort nicht mehr."""
-    wahl = Wahl(0)
-    _bestimmen(Kataloge({("dnb", "weit"): AUFLAGEN}), wahl, wie_frueher=True)
-    assert len(wahl.texte[0]["ausgaben"]) == 5
-
-
-# --- was ein Mensch berichtigt hat ---
-
-def test_bei_einem_berichtigten_buch_verwirft_kein_vergleich_die_wahl():
-    abruf = Kataloge({("dnb", "weit"): [_marc(1, "Beispiel", "1958"), _marc(2, "Beispiel", "1972")]})
-    ergebnis = _bestimmen(abruf, Wahl(1), verlag="Beispiel", berichtigt=True)
-    assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
-
-
-def _berichtigtes(abruf, gespeichert, waehlt):
-    """Die Ausgabe eines berichtigten Buchs, von dessen Seiten das Jahr 1958 gelesen ist."""
-    dienst = _dienst(abruf)
-    ki = SimpleNamespace(gespeichert=gespeichert, einmal_aufgegeben=lambda *a: False)
-    e = Exemplar("x", seiten={"erscheinungsjahr": 1958},
-                 gelesen={"titel": TITEL, "autor": AUTOR, "sprache": "de"})
-    e.berichtigt = True
-    auswerten.ausgabe_bestimmen(
-        SimpleNamespace(kataloge=dienst, konfig=_konfig(), ki=ki), e, None, dienst.frage, waehlt)
-    return e
-
-
-def _antwort(index):
-    return SimpleNamespace(daten={"index": index, "begruendung": "erfunden"})
-
-
-BEIDE = {("dnb", "jahr"): [_marc(1, "Beispiel", "1958")],
-         ("dnb", "weit"): [_marc(2, "Anderer", "1985"), _marc(1, "Beispiel", "1958")]}
-
-
-def test_ein_berichtigtes_buch_behaelt_die_fruehere_wahl():
-    """Die Antwort von damals passt zur Suche ohne Jahr: Es wird nicht neu gefragt."""
-    def nie(*a):
-        raise AssertionError("kein neuer Aufruf")
-
-    e = _berichtigtes(Kataloge(BEIDE), lambda aufgabe, eingabe: _antwort(0), nie)
-    assert [k["erscheinungsjahr"] for k in e.wahl.kandidaten] == [1985, 1958]
-    assert (e.wahl.gewaehlt, e.wahl_offen) == (0, False)
-
-
-def test_ein_berichtigtes_buch_ohne_fruehere_wahl_wird_wie_jedes_bestimmt():
-    e = _berichtigtes(Kataloge(BEIDE), lambda aufgabe, eingabe: None, lambda *a: _antwort(0))
-    assert [k["erscheinungsjahr"] for k in e.wahl.kandidaten] == [1958]
-    assert e.wahl.gewaehlt == 0
-
-
 # --- der Verlag entscheidet ---
 
 DREI = [_marc(1, "Anderer Verlag", "1958"), _marc(2, "Beispiel-Taschenbuch-Verl.", "1958", "2. Aufl.", 200),
@@ -448,28 +394,43 @@ def test_mit_isbn_waehlt_das_modell_wie_bisher():
     assert (ergebnis.gewaehlt, ergebnis.zu_fragen) == (1, False)
 
 
-def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None, seiten=None):
-    # Ein Rücken auf zwei Fotos: Zwei gleiche Lesungen machen ihn auch ohne eindeutigen Treffer sicher
-    doppelt = [x for x in welt.modell.ruecken.values() if x["titel"] == "Paper Harbours"]
+PAPIER = "Paper Harbours"  # ein Rücken aus dem kleinen Kasten, auf zwei Fotos
+ISBN_A, ISBN_B = "9783000000010", "9783000000027"
+
+
+def _satz(nummer, jahr, auflage=None, isbn=None, seiten=None):
+    return _marc(nummer, "Beispiel", jahr, auflage, seiten, titel=PAPIER, isbn=isbn)
+
+
+def _buch_im_lauf(welt, saetze, *, index=0, nach_isbn=(), mit_jahr=()):
+    """Das Buch „Paper Harbours“ nach einem Lauf. Die gestellte DNB antwortet mit `saetze`, auf die
+    Suche nach ISBN mit `nach_isbn` und auf die mit Jahr mit `mit_jahr`."""
+    # Zwei gleiche Lesungen machen das Buch auch ohne eindeutigen Treffer sicher
+    doppelt = [x for x in welt.modell.ruecken.values() if x["titel"] == PAPIER]
     assert len(doppelt) == 2
     for lesung in doppelt:
         lesung["sprache"] = "de"  # Die gestellte DNB antwortet hier für das Buch
-    zwei = [_marc(n, "Beispiel", jahr, seiten=seiten, titel=lesung["titel"], isbn=isbn)
-            for n, jahr in enumerate(["1958", "1972"])]
     anderes, antworte = welt.kataloge, welt.modell.antworte
 
     def abruf(url):
-        if "services.dnb.de" in url and _werte(url)["query"].split('"')[1] == lesung["titel"]:
+        if "services.dnb.de" in url:
+            abfrage = _werte(url)["query"]
+            if abfrage.startswith("num="):
+                da = nach_isbn
+            elif abfrage.split('"')[1] == PAPIER:
+                da = mit_jahr if "jhr=" in abfrage else saetze
+            else:
+                return anderes(url)
             anderes.abrufe.append(url)
-            return 200, _sru(zwei)
+            return 200, _sru(da)
         return anderes(url)
 
-    def waehlt_den_ersten(anfrage):
-        if anfrage.aufgabe == "ausgabe_waehlen" and lesung["titel"] in anfrage.text:
-            return {"index": index, "begruendung": "die neueste"}
+    def waehlt(anfrage):
+        if anfrage.aufgabe == "ausgabe_waehlen" and PAPIER in anfrage.text:
+            return {"index": index, "begruendung": "erfunden"}
         return antworte(anfrage)
 
-    welt.modell.antworte = waehlt_den_ersten
+    welt.modell.antworte = waehlt
     welt.lege_ab()
     welt.lauf(abruf=abruf)
 
@@ -477,7 +438,7 @@ def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None, seiten=None):
         """Je Exemplar die jüngste Meldung zu diesem Titel."""
         je = {z["kennung"]: json.loads(z["daten"])
               for z in sorted(welt.zeilen("rueckmeldungen"), key=lambda z: z["nummer"]) if z["art"] == "buch"}
-        return [m for m in je.values() if m["titel"] == lesung["titel"]]
+        return [m for m in je.values() if m["titel"] == PAPIER]
 
     return abruf, eigene
 
@@ -485,19 +446,32 @@ def _sicheres_buch_mit_zwei_auflagen(welt, index, isbn=None, seiten=None):
 @pytest.mark.parametrize("index", [0, None], ids=["gleichwertig", "modell-sagt-keine"])
 def test_auch_ein_sicher_gelesenes_buch_bekommt_dann_die_vorschlaege(welt, index):
     """Sonst stünde keine Ausgabe da und auch keine zur Wahl."""
-    _, eigene = _sicheres_buch_mit_zwei_auflagen(welt, index)
+    _, eigene = _buch_im_lauf(welt, [_satz(0, "1958"), _satz(1, "1972")], index=index)
     assert [(m["erkennung"], m["ausgabe"], len(m["vorschlaege"])) for m in eigene()] == [("sicher", None, 2)]
 
 
-def test_eine_berichtigung_ohne_bestaetigte_ausgabe_laesst_die_wahl(welt):
-    """Sonst verlöre das Buch seine Katalogangaben, und gefragt würde auch nicht."""
-    abruf, eigene = _sicheres_buch_mit_zwei_auflagen(welt, 0)
+def _berichtige_das_jahr(welt, abruf, eigene):
     (vorher,) = eigene()
-    welt.ereignis("angabe_korrigiert", {"exemplar": vorher["exemplar"], "feld": "verlag", "wert": "Berichtigt"})
+    welt.ereignis("angabe_korrigiert", {"exemplar": vorher["exemplar"], "feld": "erscheinungsjahr", "wert": 1972})
     welt.lauf(abruf=abruf)
     (nachher,) = eigene()
     assert nachher["bestaetigt"] and nachher["vorschlaege"] == []
-    assert (nachher["ausgabe"]["verlag"], nachher["ausgabe"]["erscheinungsjahr"]) == ("Berichtigt", 1958)
+    return vorher["ausgabe"], nachher["ausgabe"]
+
+
+def test_eine_berichtigung_macht_eine_offene_wahl_nicht_gueltig(welt):
+    """Sonst stünden ISBN und Auflage einer Ausgabe, die niemand gewählt hat, als bestätigt da."""
+    saetze = [_satz(0, "1958", "1. Aufl.", ISBN_A), _satz(1, "1972", "5. Aufl.", ISBN_B)]
+    vorher, nachher = _berichtige_das_jahr(welt, *_buch_im_lauf(welt, saetze))
+    assert vorher is None and nachher["quelle"] == "hand"
+    assert (nachher["erscheinungsjahr"], nachher["isbn"], nachher["auflage"]) == (1972, None, None)
+
+
+def test_eine_geltende_wahl_uebersteht_eine_berichtigung(welt):
+    vorher, nachher = _berichtige_das_jahr(
+        welt, *_buch_im_lauf(welt, [_satz(0, "1958", "1. Aufl.", ISBN_A)]))
+    assert vorher["isbn"] == ISBN_A
+    assert (nachher["erscheinungsjahr"], nachher["isbn"], nachher["auflage"]) == (1972, ISBN_A, "1. Aufl.")
 
 
 def test_das_modell_sieht_was_gelesen_ist():
@@ -538,7 +512,8 @@ def test_im_lauf_zaehlen_jahr_und_verlag_von_den_seiten(welt):
 
 
 def test_im_lauf_steht_der_zusammengelegte_eintrag_in_den_tabellen(welt):
-    abruf, eigene = _sicheres_buch_mit_zwei_auflagen(welt, 0, isbn="9783000000010", seiten=200)
+    abruf, eigene = _buch_im_lauf(
+        welt, [_satz(0, "1958", isbn=ISBN_A, seiten=200), _satz(1, "1972", isbn=ISBN_A, seiten=200)])
     (meldung,) = eigene()
     ausgabe = meldung["ausgabe"]
     assert (ausgabe["isbn"], ausgabe["erscheinungsjahr"], ausgabe["auflage"]) == ("9783000000010", None, None)

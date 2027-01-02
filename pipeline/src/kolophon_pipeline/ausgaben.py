@@ -176,7 +176,7 @@ def _ohne_jahr(kataloge, hole: Callable, sprache: str | None, suchen: list[Suche
 def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, autor: str | None,
               verlag: str | None, sprache: str | None, isbn: str | None,
               grenzen: Mapping, isbn_herkunft: str = "gescannten ISBN", jahr: int | None = None,
-              auflage: str | None = None, berichtigt: bool = False, wie_frueher: bool = False) -> Wahl:
+              auflage: str | None = None) -> Wahl:
     """Mit ISBN zuerst nach ihr, sonst nach Titel und Autor; das Modell wählt nur aus der Liste.
 
     Ohne ISBN engt das gelesene Jahr die Suche nach dem Titel ein, ohne Jahr der Verlag; findet das
@@ -186,9 +186,6 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     mehrere Ausgaben übrig, ist nichts gewählt.
 
     Mehrere Sätze mit derselben ISBN, etwa Auflagen eines Taschenbuchs, stehen nur einmal zur Wahl.
-
-    `berichtigt`: Ein Mensch hat am Buch etwas berichtigt, dann verwirft kein Vergleich die Wahl.
-    `wie_frueher`: Jahr und Verlag engen die Suche nicht ein, und nichts wird zusammengelegt.
 
     Findet die genaue Suche nach Titel und Autor nichts, folgen lockerere Fassungen. Nennt dann
     noch kein Treffer den gelesenen Titel aus zwei deutschen Wörtern, werden sie auch als eines
@@ -204,7 +201,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(abfrage="keine_quelle")
     treffer, vollstaendig, nach_isbn, fassung, zweite = None, True, False, None, None
     # Mit ISBN bleibt alles, wie es ohne Jahr, Verlag und Auflage ist
-    eng = {} if isbn or wie_frueher else {"jahr": jahr, "verlag": verlag_suchworte(verlag)}
+    eng = {} if isbn else {"jahr": jahr, "verlag": verlag_suchworte(verlag)}
     if isbn:
         treffer, vollstaendig = kataloge.suchen(Suche(isbn=isbn), ordnung, hole)
         nach_isbn = bool(treffer and treffer.saetze)
@@ -267,8 +264,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(abfrage=abfrage)
     gelesen = {"titel": titel, "autor": autor, "sprache": sprache, "verlag": verlag,
                "auflage": auflage, "jahr": jahr}
-    if not wie_frueher:
-        reihe = _je_einmal(gelesen, reihe)
+    reihe = _je_einmal(gelesen, reihe)
     if anderswo:
         weitere = weitere or len(reihe) > hoechstens
         reihe = reihe[:hoechstens]
@@ -284,9 +280,9 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
         return Wahl(**wahl)
     if nach_isbn and len(kandidaten) == 1 and kandidaten[0]["isbn"] == isbn:
         return Wahl(**wahl, gewaehlt=0, begruendung=f"Einziger Treffer zur {isbn_herkunft}")
-    if anderswo and not berichtigt:
+    if anderswo:
         return Wahl(**wahl, zu_fragen=True)
-    if steht_aus and not berichtigt:
+    if steht_aus:
         return Wahl(**wahl)  # Erst wenn auch die Suche ohne Jahr beantwortet ist
     buch = {"titel": titel, "autor": autor, "verlag": verlag, "sprache": sprache, "isbn": isbn}
     # Nur was gelesen ist: Sonst bleibt der Text Zeichen für Zeichen gleich
@@ -299,7 +295,7 @@ def bestimmen(kataloge, hole: Callable, waehle: Callable, *, titel: str | None, 
     index, begruendung = antwort.daten["index"], antwort.daten["begruendung"]
     if fassung and index is not None and anderer_band(titel, kandidaten[index] | zusaetze[index]):
         index = begruendung = None  # Ein anderer Band als gelesen gilt nie als bestimmt
-    if not (isbn or berichtigt) and index is not None:
+    if not isbn and index is not None:
         ganz = [k | zusatz for k, zusatz in zip(kandidaten, zusaetze)]
         # Nie gegen das Gelesene und nie zwischen Ausgaben, die es nicht unterscheidet
         if index not in passende(gelesen, ganz) or gleichwertige(gelesen, ganz, index):

@@ -211,12 +211,13 @@ Mehrere Sätze mit derselben ISBN, etwa fünf Auflagen eines Taschenbuchs, werde
 sofern Titel und Band gleich sind, mit und ohne gescannte ISBN. Sätze ohne ISBN bleiben einzeln. Es gilt der Satz, der am besten zum
 Gelesenen passt; nennen die passenden verschiedene Jahre oder Auflagen, bleibt das Feld leer.
 
-Hat ein Mensch an den Angaben der Ausgabe etwas berichtigt, ohne eine zu bestätigen, verwirft kein Vergleich die Wahl.
-Gibt es eine frühere Antwort des Modells zur Suche ohne Jahr und Verlag, bleibt es bei ihr.
+Eine Berichtigung ändert die Suche nicht und damit auch die Wahl nicht. Ist keine Ausgabe gewählt, steht nach der
+Berichtigung nur das Berichtigte und das Gelesene da: keine ISBN, kein Jahr und keine Auflage aus einer Ausgabe, die
+niemand gewählt hat.
 
 Höchstzahl der Katalogabfragen für ein deutsches Buch ohne ISBN, wenn nichts Passendes kommt und alle weiteren
-Fassungen laufen: ohne Jahr und Verlag 12, nur mit Jahr 24, nur mit Verlag 32, mit beidem 34. Bei einem berichtigten
-Buch kommt die Suche ohne Einengung dazu, soweit noch nicht gefragt. Gespeicherte Antworten werden nie neu gefragt.
+Fassungen laufen: ohne Jahr und Verlag 12, nur mit Jahr 24, nur mit Verlag 32, mit beidem 34. Gespeicherte Antworten
+werden nie neu gefragt.
 
 **FantLab** (Russisch, [Schnittstelle](https://github.com/FantLab/FantLab-API)) sucht Titel und Autor in einem Feld, auch
 in den Namen der Reihen, und liefert die ersten 25 passenden Ausgaben. Die mit ISBN kommen zuerst, denn Hörbücher haben
