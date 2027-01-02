@@ -1,0 +1,507 @@
+"""Umgestellt oder doppelt (contracts/README.md), je Regel mindestens ein Test."""
+from dataclasses import replace
+from datetime import datetime
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from kolophon_core.plaetze import Wohnungen
+
+from umstellwelt import Welt, buch, zeit
+
+ATLAS, GEZEITEN, NEBEL, UHR = (
+    "Atlas der leisen Inseln", "Gezeiten der Papierstadt", "Register der Nebel",
+    "Die Uhrmacherin von Quell")
+ISBN = "9783000000010"
+
+
+def kasten_mit(*titel, **angaben) -> Welt:
+    w = Welt()
+    w.lauf(w.foto("a", 0, list(titel), **angaben))
+    return w
+
+
+def hinweise(w: Welt) -> list:
+    return [z for z in w.zeilen.values() if z.umstellung and z.exemplar == z.umgestelltes_exemplar]
+
+
+# --- Regel 1 und 2: am Platz ---
+
+def test_regel_2_ein_fund_nach_der_lage_bleibt_ohne_suche_und_ohne_vergleich():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.foto("b", 1, [{"titel": ATLAS, "gruppe": "E-a.1"}]))
+    assert w.wo("b.1") == "E-a.1" and w.zeilen["b.1"].entscheidung == "platz"
+    assert not w.verglichen
+
+
+def test_regel_2_widersprechende_titel_zweier_durchgaenge_sind_nicht_dasselbe_buch():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.foto("b", 2, [{"titel": NEBEL, "gruppe": "E-a.1"}]))
+    assert w.wo("b.1") != "E-a.1" and w.zeilen["b.1"].entscheidung == "neu"
+
+
+def test_regel_2_widersprechende_baende_am_platz_sind_zwei_buecher():
+    w = kasten_mit({"titel": "Chronik 1"})
+    w.lauf(w.foto("b", 2, [{"titel": "Chronik 2", "gruppe": "E-a.1"}]))
+    assert w.wo("b.1") != "E-a.1"
+
+
+def test_regel_2_ein_scan_nimmt_am_platz_das_buch_ohne_scan():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [{"titel": ATLAS, "isbns": frozenset([ISBN])}]))
+    w.buecher["E-a.1"].isbn = ISBN
+    w.lauf(w.scan("s1", 1, ISBN, titel=ATLAS))
+    assert w.wo("s1") == "E-a.1" and w.zeilen["s1"].entscheidung == "platz"
+    w.lauf(w.scan("s2", 2, ISBN, titel=ATLAS))
+    # Nur Bücher mit Scan haben sie dort: ein weiteres Exemplar daneben
+    assert w.wo("s2") == "E-s2" and w.zeilen["s2"].entscheidung == "neu"
+
+
+# --- Der Reihe nach (Regel 2) ---
+
+def test_ein_unveraendertes_fach_noch_einmal_fotografiert_bringt_kein_neues_buch():
+    titel = [ATLAS, None, None, GEZEITEN, None, None]
+    w = kasten_mit(*titel)
+    w.lauf(w.foto("b", 2, titel))
+    assert set(w.buecher) == {f"E-a.{i}" for i in range(1, 7)}
+    assert [w.wo(f"b.{i}") for i in range(1, 7)] == [f"E-a.{i}" for i in range(1, 7)]
+
+
+def test_zwei_gleiche_buecher_nebeneinander_bleiben_der_reihe_nach():
+    w = kasten_mit(ATLAS, ATLAS)
+    w.lauf(w.foto("b", 2, [ATLAS, ATLAS]))
+    assert (w.wo("b.1"), w.wo("b.2")) == ("E-a.1", "E-a.2") and not w.fragen
+
+
+def test_dreissig_buecher_und_ein_zweites_foto_mit_siebzehn_ruecken():
+    """Der Ablauf aus der Praxis: 30 Bücher im Fach, 14 ohne Titel; das zweite Foto zeigt nur 17
+    Rücken, davon 4 unlesbar, einige Titel etwas anders gelesen."""
+    namen = ["Birkenzimmer", "Kupferwind", "Salzkontor", "Nachtfähre", "Lindenprobe",
+             "Steinkalender", "Federwaage", "Glasgarten", "Mühlenbrief", "Torfmond",
+             "Leuchtwerk", "Distelsaat", "Hafenchor", "Rabenmaß", "Winterlinse", "Quittenjahr"]
+    erstes = []
+    for platz in range(30):
+        erstes.append(None if platz % 2 and platz < 28 else namen.pop())
+    assert erstes.count(None) == 14
+    w = kasten_mit(*erstes)
+    assert len(w.buecher) == 30
+
+    zweites = [erstes[i] for i in (0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 29)]
+    for i in (3, 9):  # zwei gelesene werden unlesbar, zwei unlesbare bleiben es
+        zweites[i] = None
+    zweites[0] = zweites[0][:-1]  # ein Zeichen fehlt
+    zweites[2] = "Die " + zweites[2]
+    zweites[5] = zweites[5] or None
+    assert len(zweites) == 17 and zweites.count(None) >= 4
+    w.lauf(w.foto("b", 2, zweites))
+    assert len(w.buecher) == 30
+    assert all(w.zeilen[f"b.{i}"].entscheidung in ("platz", "fach") for i in range(1, 18))
+
+
+def test_mehr_ruecken_als_buecher_im_fach_bringt_die_ueberzaehligen_neu():
+    w = kasten_mit(None, None)
+    w.lauf(w.foto("b", 2, [None, None, None]))
+    assert len(w.buecher) == 3
+
+
+def test_ein_neues_gelesenes_buch_nimmt_keinem_unlesbaren_den_platz_wenn_zwei_uebrig_sind():
+    w = kasten_mit(None, None)
+    w.lauf(w.foto("b", 2, [None, NEBEL, None]))
+    assert (w.wo("b.1"), w.wo("b.3")) == ("E-a.1", "E-a.2") and w.wo("b.2") == "E-b.2"
+
+
+def test_widerspruch_zur_geltenden_angabe_verhindert_die_zuordnung_der_reihe_nach():
+    w = kasten_mit(None)
+    w.buecher["E-a.1"].buch = buch(ATLAS)  # aus einer bestätigten Ausgabe
+    w.lauf(w.foto("b", 2, [NEBEL]))
+    assert w.wo("b.1") == "E-b.1"
+
+
+def test_bei_ungleicher_zahl_kommt_ein_buch_mit_eingaben_nur_mit_passendem_ruecken_dran():
+    w = kasten_mit(None, None, None)
+    w.buecher["E-a.1"].eingaben = True
+    w.urteil = "unklar"
+    w.lauf(w.foto("b", 2, [None, None]))
+    assert {w.wo("b.1"), w.wo("b.2")} == {"E-a.2", "E-a.3"}
+    assert w.verglichen, "das Buch mit Eingaben wurde verglichen"
+
+
+def test_bei_ungleicher_zahl_und_passendem_ruecken_kommt_es_dran():
+    w = kasten_mit(None, None)
+    w.buecher["E-a.1"].eingaben = True
+    w.lauf(w.foto("b", 2, [None]))
+    assert w.wo("b.1") == "E-a.1"
+
+
+def test_bei_gleicher_zahl_zaehlt_auch_fuer_eingaben_die_reihenfolge():
+    w = kasten_mit(None, None)
+    w.buecher["E-a.1"].eingaben = True
+    w.lauf(w.foto("b", 2, [None, None]))
+    assert (w.wo("b.1"), w.wo("b.2")) == ("E-a.1", "E-a.2") and not w.verglichen
+
+
+def test_ein_gesperrtes_buch_das_zur_wahl_stand_zaehlt_fuer_die_sperre():
+    w = kasten_mit(None)
+    w.buecher["E-a.1"].eingaben = w.buecher["E-a.1"].gesperrt = True
+    w.urteil = "verschieden"
+    w.lauf(w.foto("b", 2, [None, None]))
+    assert {w.wo("b.1"), w.wo("b.2")} == {"E-b.1", "E-b.2"}
+    assert "E-a.1" in w.zeilen["b.1"].gleich_fuer_sperre
+
+
+def test_der_reihe_nach_gilt_zwischen_denselben_nachbarn():
+    w = kasten_mit(None, ATLAS, None, None)
+    w.lauf(w.foto("b", 2, [ATLAS, None]))
+    # Rechts vom Nachbarn bleibt nur rechts: nie das Buch links davon
+    assert w.wo("b.2") in ("E-a.3", "E-a.4")
+
+
+# --- Regel 3: im selben Kasten ---
+
+def test_regel_3_im_selben_fach_ohne_vergleich_und_ohne_hinweis():
+    w = kasten_mit(ATLAS, GEZEITEN)
+    w.urteil = "verschieden"  # dürfte nicht gefragt werden
+    w.lauf(w.foto("b", 2, [GEZEITEN, ATLAS]))
+    assert (w.wo("b.1"), w.wo("b.2")) == ("E-a.2", "E-a.1")
+    assert not w.verglichen and not hinweise(w) and len(w.buecher) == 2
+
+
+def test_regel_3_ein_foto_des_ganzen_kastens_findet_auch_im_anderen_fach():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.foto("b", 2, [{"titel": ATLAS, "boden": "B2"}], ganzer=True))
+    assert w.wo("b.B2.1") == "E-a.1" and w.zeilen["b.B2.1"].entscheidung == "fach"
+    assert w.platz("E-a.1") == ("K01", "B2") and not hinweise(w)
+
+
+def test_regel_3_ein_foto_eines_fachs_meldet_den_wechsel_dorthin():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.foto("b", 2, [ATLAS], boden="B2"))
+    assert w.zeilen["b.1"].entscheidung == "umgestellt" and hinweise(w)
+
+
+def test_regel_3_ein_buch_ohne_fach_bekommt_beim_ersten_foto_seinen_platz():
+    w = Welt()
+    w.lauf(w.scan("s", 0, ISBN, titel=ATLAS))
+    assert w.platz("E-s") == ("K01", None)
+    w.lauf(w.foto("b", 2, [ATLAS]))
+    assert w.wo("b.1") == "E-s" and w.platz("E-s") == ("K01", "B1") and not hinweise(w)
+
+
+# --- Regel 4: in der Wohnung ---
+
+def test_regel_4_ein_kasten_nach_dem_umstellen_bringt_nichts_doppelt():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS, GEZEITEN], kasten="K01", ganzer=True))
+    w.lauf(w.foto("b", 0.1, [NEBEL], kasten="K02", ganzer=True))
+    w.lauf(w.foto("c", 2, [ATLAS, NEBEL], kasten="K02", ganzer=True))
+    assert w.wo("c.1") == "E-a.1" and w.zeilen["c.1"].entscheidung == "umgestellt"
+    assert len(w.buecher) == 3 and w.platz("E-a.1") == ("K02", "B1")
+    (z,) = hinweise(w)
+    assert (z.von.kasten, z.nach.kasten, z.vergleich) == ("K01", "K02", "passt")
+    assert (z.ruecken_vorher, z.ruecken_nachher) == ("bild-a.1", "bild-c.1")
+
+
+def test_regel_4_ein_abgegebenes_buch_kommt_nicht_in_frage():
+    w = kasten_mit(ATLAS)
+    w.buecher["E-a.1"].abgegeben = True
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-b.1"
+
+
+def test_regel_4_ueber_den_titel_nie_mit_anderer_gescannter_isbn():
+    w = kasten_mit(ATLAS)
+    w.buecher["E-a.1"].fest = "9783000000027"
+    w.lauf(w.scan("s", 2, ISBN, titel=ATLAS, kasten="K02"))
+    assert w.wo("s") == "E-s"
+
+
+def test_regel_4_zwei_ruecken_einer_aufnahme_gehen_nie_an_dasselbe_exemplar():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.foto("b", 2, [ATLAS, ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-a.1" and w.wo("b.2") == "E-b.2"
+
+
+def test_regel_4_im_selben_durchgang_an_zwei_plaetzen_sind_es_zwei():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 0.2, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-b.1" and w.zeilen["b.1"].gleich_fuer_sperre == ("E-a.1",)
+
+
+def test_regel_4_nach_der_pause_ist_es_umgestellt():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 1, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-a.1"
+
+
+def test_regel_4_je_platz_zaehlt_nur_die_juengste_aufnahme_des_durchgangs():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 0.2, [GEZEITEN], kasten="K01"))
+    w.lauf(w.foto("c", 0.4, [ATLAS], kasten="K02"))
+    assert w.wo("c.1") == "E-a.1"
+
+
+def test_regel_4_zwischen_zwei_wohnungen_wird_nichts_zusammengelegt():
+    w = Welt(Wohnungen({"K01": "W1", "K02": "W2"}, 2))
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-b.1" and not w.fragen
+
+
+def test_regel_4_ohne_sichere_wohnung_wird_gefragt():
+    w = Welt(Wohnungen({"K01": "W1", "K03": "W2"}, 2))
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    (frage,) = w.fragen.values()
+    assert frage.grund == "wohnung_unbekannt" and frage.kandidaten == ("E-a.1",)
+    assert w.zeilen["b.1"].exemplar is None and len(w.buecher) == 1
+
+
+def test_regel_4_eine_aeltere_sichtung_stellt_nichts_um():
+    w = Welt()
+    w.lauf(w.foto("neu", 5, [ATLAS], kasten="K02"))
+    w.lauf(w.foto("alt", 0, [ATLAS], kasten="K01"))
+    assert w.wo("alt.1") == "E-neu.1" and w.platz("E-neu.1") == ("K02", "B1") and not hinweise(w)
+
+
+# --- Regel 5: Rückenvergleich ---
+
+def test_regel_5_deutlich_verschieden_ist_ein_eigenes_buch_und_fuer_die_sperre_dasselbe():
+    w = Welt()
+    w.urteil = "verschieden"
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-b.1" and w.zeilen["b.1"].gleich_fuer_sperre == ("E-a.1",)
+    assert w.verglichen == [("bild-a.1", "bild-b.1")], "der ältere zuerst"
+
+
+def test_regel_5_ohne_ruecken_ist_es_unklar_und_ohne_aufruf():
+    w = Welt()
+    w.lauf(w.scan("s", 0, ISBN, titel=ATLAS))
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    (z,) = hinweise(w)
+    assert z.vergleich == "unklar" and z.ruecken_vorher is None and not w.verglichen
+
+
+def test_regel_5_solange_die_antwort_fehlt_bleibt_die_sichtung_offen():
+    w = Welt()
+    w.urteil = None
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    ergebnis = w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    assert "b.1" not in w.zeilen and len(w.buecher) == 1
+    assert ergebnis.wartend == {"offen:b.1": ("E-a.1",)}
+    w.urteil = "passt"
+    w.lauf([w.sichtungen["b.1"]])
+    assert w.wo("b.1") == "E-a.1"
+
+
+# --- Regel 6 und 7: zurück am alten Platz, trennen ---
+
+def umgestellt() -> Welt:
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    assert w.wo("b.1") == "E-a.1"
+    return w
+
+
+def test_regel_6_zeigt_der_alte_platz_das_buch_noch_werden_es_zwei():
+    w = umgestellt()
+    w.lauf(w.foto("c", 4, [ATLAS], kasten="K01"))
+    neu = "T-U-b.1"
+    assert w.wo("c.1") == "E-a.1" and w.wo("b.1") == neu
+    assert w.platz("E-a.1") == ("K01", "B1") and w.platz(neu) == ("K02", "B1")
+    assert w.zeilen["b.1"].umgestelltes_exemplar == "E-a.1" and not hinweise(w)
+
+
+def test_regel_6_war_der_alte_platz_leer_ist_es_zurueckgestellt():
+    w = umgestellt()
+    w.lauf(w.foto("leer", 3, [GEZEITEN], kasten="K01"))
+    w.lauf(w.foto("c", 4, [ATLAS], kasten="K01"))
+    assert w.wo("c.1") == "E-a.1" and len(w.buecher) == 2
+
+
+def test_regel_6_unlesbares_auf_der_aufnahme_belegt_nichts():
+    w = umgestellt()
+    w.lauf(w.foto("leer", 3, [GEZEITEN], kasten="K01"))
+    w.ohne_beleg.add(("leer", "B1"))
+    w.lauf(w.foto("c", 4, [ATLAS], kasten="K01"))
+    assert len({w.wo("b.1"), w.wo("c.1")}) == 2
+
+
+def test_regel_6_erst_der_alte_dann_der_neue_kasten_zaehlt():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("leer", 2, [GEZEITEN], kasten="K01"))
+    w.lauf(w.foto("b", 2.1, [ATLAS], kasten="K02"))
+    w.lauf(w.foto("c", 4, [ATLAS], kasten="K01"))
+    assert w.wo("c.1") == "E-a.1" and w.wo("b.1") == "E-a.1"
+
+
+def test_regel_7_doch_zwei_buecher_trennt_und_bleibt_getrennt():
+    w = umgestellt()
+    umstellung = w.zeilen["b.1"].umstellung
+    w.buecher["E-a.1"].eingaben = True
+    w.lauf(trennungen=[umstellung])
+    neu = f"T-{umstellung}"
+    assert w.wo("a.1") == "E-a.1" and w.wo("b.1") == neu
+    assert w.platz("E-a.1") == ("K01", "B1") and w.platz(neu) == ("K02", "B1")
+    stand = dict(w.zeilen)
+    w.lauf(trennungen=[umstellung])
+    assert w.zeilen == stand and len(w.buecher) == 2
+    # Beide kommen in Frage: Das Programm legt sie nie zusammen, es fragt
+    w.lauf(w.foto("d", 6, [ATLAS], kasten="K03"))
+    (frage,) = w.fragen.values()
+    assert frage.kandidaten == ("E-a.1", neu) and frage.grund == "mehrere_passen"
+
+
+def test_regel_7_spaetere_sichtungen_am_neuen_platz_gehen_mit():
+    w = umgestellt()
+    umstellung = w.zeilen["b.1"].umstellung
+    w.lauf(w.foto("b2", 5, [{"titel": ATLAS, "gruppe": "E-a.1"}], kasten="K02"))
+    w.lauf(w.scan("s", 6, ISBN, kasten="K02", genannt="E-a.1"))
+    w.lauf(trennungen=[umstellung])
+    assert {w.wo("b.1"), w.wo("b2.1"), w.wo("s")} == {f"T-{umstellung}"}
+
+
+# --- Regel 8: Frage ---
+
+def zwei_kandidaten() -> Welt:
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("b", 0.1, [ATLAS], kasten="K02"))
+    w.lauf(w.foto("c", 3, [ATLAS], kasten="K03"))
+    (frage,) = w.fragen.values()
+    assert frage.grund == "mehrere_passen" and frage.kandidaten == ("E-a.1", "E-b.1")
+    assert w.zeilen["c.1"].entscheidung == "frage" and len(w.buecher) == 2
+    return w
+
+
+def test_regel_8_die_frage_bleibt_bis_zur_antwort():
+    w = zwei_kandidaten()
+    stand = dict(w.zeilen)
+    w.lauf()
+    assert w.zeilen == stand and list(w.fragen) == ["F-c.1"]
+
+
+def test_regel_8_die_erste_wirksame_antwort_gilt():
+    w = zwei_kandidaten()
+    w.lauf(antworten={"F-c.1": ["E-fremd", "E-b.1", "E-a.1"]})
+    z = w.zeilen["c.1"]
+    assert (z.exemplar, z.entscheidung, z.frage) == ("E-b.1", "antwort", "F-c.1")
+    assert z.umstellung and not w.fragen and w.platz("E-b.1") == ("K03", "B1")
+
+
+def test_regel_8_keines_davon_ist_ein_eigenes_buch():
+    w = zwei_kandidaten()
+    w.lauf(antworten={"F-c.1": [None]})
+    assert w.wo("c.1") == "E-c.1" and w.zeilen["c.1"].entscheidung == "antwort"
+
+
+def test_regel_8_bleibt_nur_ein_kandidat_entscheidet_regel_4():
+    w = zwei_kandidaten()
+    w.buecher["E-b.1"].abgegeben = True
+    w.lauf()
+    assert w.wo("c.1") == "E-a.1" and w.zeilen["c.1"].entscheidung == "umgestellt"
+
+
+def test_regel_8_ein_neuer_fund_nach_der_lage_gehoert_zur_offenen_sichtung():
+    w = zwei_kandidaten()
+    w.lauf(w.foto("c2", 4, [{"titel": ATLAS, "gruppe": "frage:F-c.1"}], kasten="K03"))
+    assert w.zeilen["c2.1"].frage == "F-c.1" and w.zeilen["c2.1"].exemplar is None
+    w.lauf(antworten={"F-c.1": ["E-a.1"]})
+    assert w.wo("c.1") == w.wo("c2.1") == "E-a.1"
+
+
+# --- Regeln 10 bis 12: Scan und Warten ---
+
+def test_regel_10_ein_scan_mit_exemplar_und_standort_stellt_um():
+    w = kasten_mit(ATLAS)
+    w.lauf(w.scan("s", 2, ISBN, kasten="K02", genannt="E-a.1"))
+    z = w.zeilen["s"]
+    assert (z.entscheidung, z.exemplar, z.vergleich) == ("genannt", "E-a.1", "unklar")
+    assert w.platz("E-a.1") == ("K02", None) and z.ruecken_vorher == "bild-a.1"
+
+
+def test_regel_10_in_einer_anderen_wohnung_zaehlt_der_scan_der_platz_bleibt():
+    w = Welt(Wohnungen({"K01": "W1", "K02": "W2"}, 2))
+    w.lauf(w.foto("a", 0, [ATLAS]))
+    w.lauf(w.scan("s", 2, ISBN, kasten="K02", genannt="E-a.1"))
+    assert w.wo("s") == "E-a.1" and w.platz("E-a.1") == ("K01", "B1") and not hinweise(w)
+
+
+def test_regel_11_ein_eigenes_buch_wird_nicht_gesucht():
+    w = Welt()
+    w.lauf(w.scan("s", 0, ISBN, titel=ATLAS))
+    w.lauf(w.scan("s2", 1, ISBN, titel=ATLAS, eigenes_buch=True))
+    assert w.wo("s2") == "E-s2" and w.zeilen["s2"].entscheidung == "neu"
+
+
+def test_regel_12_eine_wartende_sichtung_bekommt_keine_zeile():
+    w = Welt()
+    w.wartet = {"s", "b.1"}
+    w.lauf(w.scan("s", 0, ISBN, titel=ATLAS))
+    w.lauf(w.foto("b", 1, [ATLAS]))
+    assert not w.zeilen and not w.buecher
+    w.wartet = set()
+    w.lauf([w.sichtungen["s"], w.sichtungen["b.1"]])
+    assert w.wo("s") == w.wo("b.1") == "E-s"
+
+
+# --- Testfälle aus der Prüfung des Vertrags ---
+
+def test_das_aeltere_foto_des_zweiten_exemplars_kommt_spaet():
+    w = Welt()
+    w.lauf(w.foto("b", 2, [ATLAS], kasten="K02"))
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    assert w.wo("a.1") == "E-b.1"
+    w.lauf(w.foto("c", 4, [ATLAS], kasten="K01"))
+    assert len(w.buecher) == 2 and w.wo("c.1") == w.wo("a.1") != w.wo("b.1")
+
+
+def test_im_durchgang_verdeckt_und_doch_zwei():
+    w = Welt()
+    w.lauf(w.foto("a", 0, [ATLAS], kasten="K01"))
+    w.lauf(w.foto("a2", 0.1, [GEZEITEN], kasten="K01"))  # Atlas verdeckt
+    w.ohne_beleg.add(("a2", "B1"))
+    w.lauf(w.foto("b", 0.2, [ATLAS], kasten="K02"))
+    w.lauf(w.foto("c", 3, [ATLAS], kasten="K01"))
+    assert w.wo("c.1") == "E-a.1" and w.wo("b.1") != "E-a.1"
+
+
+# --- Ein zweiter Lauf ändert nichts ---
+
+TITEL = st.sampled_from([ATLAS, GEZEITEN, NEBEL, UHR, None])
+SCHRITT = st.tuples(st.sampled_from(["K01", "K02"]), st.sampled_from(["B1", "B2"]),
+                    st.booleans(), st.lists(TITEL, max_size=4), st.sampled_from([0.1, 2]),
+                    st.sampled_from(["passt", "unklar", "verschieden"]))
+
+
+@given(st.lists(SCHRITT, min_size=1, max_size=5))
+def test_ein_zweiter_lauf_mit_demselben_bestand_aendert_nichts(schritte):
+    w = Welt()
+    stunde = 0.0
+    for nummer, (kasten, boden, ganzer, titel, weiter, urteil) in enumerate(schritte):
+        stunde += weiter
+        w.urteil = urteil
+        w.lauf(w.foto(f"a{nummer}", stunde, titel, kasten=kasten, boden=boden, ganzer=ganzer))
+    zeilen, buecher, fragen = dict(w.zeilen), repr(sorted(w.buecher.items())), list(w.fragen)
+    w.verglichen.clear()
+    w.lauf()
+    assert w.zeilen == zeilen and repr(sorted(w.buecher.items())) == buecher
+    assert list(w.fragen) == fragen
+    # Nur offene Fragen werden noch einmal geprüft; Entschiedenes nie
+    assert bool(w.verglichen) <= bool(fragen)
+
+
+@given(st.lists(TITEL, min_size=1, max_size=8), st.data())
+def test_ein_unveraendertes_fach_bringt_nie_ein_neues_buch(titel, daten):
+    """Auch wenn Rücken beim zweiten Mal unlesbar sind oder fehlen."""
+    w = kasten_mit(*titel)
+    zweites = [t for t in titel if daten.draw(st.booleans())]
+    zweites = [t if daten.draw(st.booleans()) else None for t in zweites]
+    vorher = set(w.buecher)
+    w.lauf(w.foto("b", 2, zweites))
+    assert set(w.buecher) == vorher

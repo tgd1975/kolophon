@@ -171,6 +171,16 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
    anderswo wird nicht gesucht. Widersprechen sich am Platz Titel oder Band zweier Durchgänge, ist es nicht dasselbe
    Buch. Alle Sichtungen eines Laufs werden zuerst am Platz gesucht, dann die übrigen in der Wohnung, je nach Zeit (des
    Geräts: `abgeschlossen` oder `zeitpunkt`), dann Kennung.
+
+   **Der Reihe nach:** Was in einem Fach, das der Bestand schon kennt, nach Lage und Regel 3 kein Exemplar findet, gilt
+   der Reihenfolge nach als eines der dort von dieser Aufnahme nicht gesehenen: jeweils zwischen denselben schon
+   zugeordneten Nachbarn (Anfang und Ende des Fachs zählen mit), nie gegen widersprechenden Titel oder Band der
+   geltenden Angabe, also auch der aus gescannter oder bestätigter Ausgabe und aus Korrekturen. Ist die Zahl zwischen
+   zwei Nachbarn gleich, gilt eins zu eins. Ist sie ungleich, kommt ein Exemplar mit Eingaben eines Menschen (Scan,
+   Korrektur, Bestätigung, Vormerkung, Status) nur dran, wenn der Rückenvergleich `passt` sagt; sonst bleibt es als
+   nicht gesehen stehen. Ein gelesener Rücken, dessen Buch laut Bestand anderswo in der Wohnung steht, nimmt keines
+   ohne Titel. Bleibt ein Rücken übrig und stand ein gesperrtes Exemplar zur Wahl, zählt dieses für die Sperre als das
+   gleiche Buch („Zweites Exemplar“).
 3. **Im selben Kasten,** ohne Rückenvergleich: erst unter den Kandidaten (Regel 4) im Fach der Sichtung oder ohne Fach,
    passt dort keiner, unter den übrigen im Kasten – unter diesen nur bei einem Fund auf einer Aufnahme des ganzen Kastens
    (`art: kasten`) oder bei einem Scan, wenn der Kandidat noch keinen gültigen Scan hat. Ist es genau einer, bekommt er
@@ -220,7 +230,8 @@ versprochen. Verlangt ist: Ein zweiter Lauf mit demselben Bestand ändert nichts
    bei einer Vormerkung schon vor dem nächsten Lauf zurückhält; ist eines vorgemerkt, sind alle zurückgehalten.
 9. **Sperre:** Kommt mit einer Sichtung eine Vormerkung (`vorgemerkt` mit `bild`) zu einem vorhandenen Buch, sperrt sie
    es, bis ein Mensch nach dem Zuordnen entscheidet, auch wenn es früher `doch_verkaufen` trug. „Nach dem Zuordnen“
-   (auch in Regel 13) heißt: `empfangen` jünger als `zugeordnet_um` der Sichtung.
+   (auch in Regel 13) heißt: `empfangen` jünger als `zugeordnet_um` der Sichtung. Für die Sperre muss auch der
+   `zeitpunkt` jünger sein: Was ohne Verbindung davor entschieden wurde, hebt sie nicht auf.
 
 ### Scan und Warten
 
