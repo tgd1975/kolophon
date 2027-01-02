@@ -33,13 +33,15 @@ nichtssagend = [
 de = ["dnb", "openlibrary"]
 en = ["openlibrary"]
 fr = ["bnf", "openlibrary"]
+ru = ["fantlab", "openlibrary"]
 standard = ["openlibrary"]
 
 # Ist keine Sprache erkannt, ordnet die Ländergruppe am Anfang der ISBN die Kataloge: 978-3 ist der
-# deutsche, 978-2 der französische Sprachraum.
+# deutsche, 978-2 der französische und 978-5 der russische Sprachraum.
 [sprache_je_isbn_gruppe]
 "9783" = "de"
 "9782" = "fr"
+"9785" = "ru"
 
 # Mindestabstand zweier Abfragen in Sekunden.
 # DNB: SRU ohne Anmeldung, Metadaten unter CC0 (dnb.de/EN/sru). Am selben Rechner liegt die
@@ -68,6 +70,15 @@ abstand_sekunden = 1.0
 [bnf.einband]
 gebunden = ["rel", "relié", "cart", "cartonné"]
 broschiert = ["br", "broché"]
+
+# FantLab: öffentliche Schnittstelle ohne Anmeldung (github.com/FantLab/FantLab-API), kein Limit genannt.
+[fantlab]
+abstand_sekunden = 1.0
+
+# Steht hinter dem Namen der Reihe
+[fantlab.einband]
+gebunden = ["в переплёте", "в переплете"]
+broschiert = ["в обложке"]
 
 # Open Library: ohne Kennung mit Kontaktadresse höchstens 1 Abfrage je Sekunde, Zwischenspeichern
 # erwünscht, keine Massenabfragen (openlibrary.org/developers/api).

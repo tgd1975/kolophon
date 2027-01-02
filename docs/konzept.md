@@ -201,10 +201,10 @@ Der Bestand enthält vor allem Deutsch, Englisch, Französisch und Russisch. Ita
 | Französisch | [Nationalbibliothek BnF](https://www.bnf.fr/fr/service-sru-catalogue-general-de-la-bnf) | 978-2 |
 | Italienisch | [Verbundkatalog SBN](https://alphabetica.it/en-US/web/opacsbn/accesso-z39.50-a-opac-sbn) | 978-88 |
 | Spanisch | noch offen | 978-84 für Spanien |
-| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858), Abdeckung im Pilot messen; Rest von Hand über Ozon | 978-5 |
+| Russisch | [FantLab](https://api.fantlab.ru/search-editions?q=9785170800858); Rest von Hand über Ozon | 978-5 |
 
 - **Reihenfolge:** Die KI erkennt die Sprache am Buchrücken, danach fragt die Pipeline den passenden Katalog ab. Bei keinem Treffer folgen Open Library und Google Books.
-- **Stand:** Gebaut sind DNB, BnF und Open Library; SBN, FantLab und Google Books folgen später.
+- **Stand:** Gebaut sind DNB, BnF, FantLab und Open Library; SBN und Google Books folgen später. In einer ersten Messung fand FantLab 26 von 30 russischen Titeln, Open Library 8: Dort stehen viele nur in einer Umschrift, und die ist nicht eindeutig. Gesucht wird deshalb kyrillisch.
 - **Leserichtung:** Englische Rücken laufen meist von oben nach unten, französische oder italienische oft umgekehrt. Das Freistellen prüft beide Richtungen.
 - **Kyrillisch:** Gespeichert wird die Originalschreibweise und zusätzlich eine lateinische Umschrift. Sonst findet die Suche „Достоевский“ und „Dostojewski“ nicht zusammen.
 - **Originalsprache behalten:** Titel und Klappentext bleiben im Original. Eine deutsche Kurzfassung ist ein eigenes, als KI markiertes Feld.
@@ -522,7 +522,7 @@ Synology-Plugin mit Abgleich, Import und Export für BOOKcook, Gold-Layer Biblio
 ## Offene Fragen
 
 1. Erreicht die kostenlose Databricks-Version Mistral und die Buchkataloge?
-2. Welche Kataloge eignen sich für Russisch und Spanisch?
+2. Welcher Katalog eignet sich für Spanisch?
 3. Soll eine Sammlung als Ganzes digital erhalten bleiben, auch wenn die Bücher abgegeben sind?
 4. Welche Bücher müssen vor dem Verkauf aufgeschlagen werden, etwa wegen Widmungen oder eingelegter Briefe?
 5. Welcher Fehler wiegt schwerer: ein wertvolles Buch verschenkt oder hundert wertlose einzeln geprüft?

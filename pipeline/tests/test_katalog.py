@@ -11,7 +11,8 @@ from kolophon_pipeline.kataloge.basis import Suche
 from kolophon_pipeline.tabellen import Tabellen
 
 LEERES_SRU = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"/>'
-HOSTS = {"dnb": "services.dnb.de", "bnf": "catalogue.bnf.fr", "openlibrary": "openlibrary.org"}
+HOSTS = {"dnb": "services.dnb.de", "bnf": "catalogue.bnf.fr", "fantlab": "api.fantlab.ru",
+         "openlibrary": "openlibrary.org"}
 ISBN = "9783000000010"
 
 
@@ -21,7 +22,7 @@ def _treffer(titel="T", isbn=ISBN) -> str:
 
 
 def _leer(quelle: str) -> str:
-    return '{"docs": []}' if quelle == "openlibrary" else LEERES_SRU
+    return {"openlibrary": '{"docs": []}', "fantlab": '{"matches": []}'}.get(quelle, LEERES_SRU)
 
 
 class Abruf:
@@ -50,7 +51,7 @@ def _dienst(abruf):
 
 @pytest.mark.parametrize("sprache, reihenfolge", [
     ("de", ["dnb", "openlibrary"]), ("fr", ["bnf", "openlibrary"]), ("en", ["openlibrary"]),
-    ("ru", ["openlibrary"]), (None, ["openlibrary"]),
+    ("ru", ["fantlab", "openlibrary"]), (None, ["openlibrary"]),
 ])
 def test_reihenfolge_je_sprache(sprache, reihenfolge):
     abruf = Abruf()
@@ -142,6 +143,7 @@ def test_abruf_nur_ueber_https_und_mit_neutraler_kennung(monkeypatch):
 @pytest.mark.parametrize("sprache, isbn, erster", [
     (None, "9783000000010", "dnb"),
     (None, "9782000000013", "bnf"),
+    (None, "9785000000014", "fantlab"),
     (None, "9780000000019", "openlibrary"),
     (None, None, "openlibrary"),
     ("en", "9783000000010", "openlibrary"),  # die erkannte Sprache geht vor

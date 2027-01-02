@@ -50,6 +50,15 @@ OPEN_LIBRARY = json.dumps({"docs": [{"title": "Werk", "author_name": ["Erna Erfu
               "language": ["eng"]}]}}]})
 
 
+FANTLAB = json.dumps({"total": 2, "total_found": 2, "matches": [
+    {"edition_id": 7, "name": "Школа туманов", "autors": "Эрна Выдуманная", "publisher": "Звукозапись",
+     "year": 2010, "isbn": "", "series": ""},
+    {"edition_id": "8", "name": "[work=3]Школа туманов[/work]", "year": 1998,
+     "autors": "[autor=1]Эрна Выдуманная[/autor], Антон Придуманный", "publisher": "[pub=2]Ложь[/pub]",
+     "isbn": " 3-00-000001-1, 978-3-00-000002-7 ", "series": "Новые туманы (в переплёте)"},
+]}, ensure_ascii=False)
+
+
 def test_dnb_liest_marc():
     (satz,) = vorhandene()["dnb"].lies(DNB)
     assert satz["titel"] == "Die Schule der Nebel"
@@ -75,9 +84,38 @@ def test_open_library_liest_die_passende_ausgabe():
         1998, "9783000000010", "en", "OL1M")
 
 
-@pytest.mark.parametrize("name", ["dnb", "bnf", "openlibrary"])
+def test_fantlab_liest_kyrillisch_ohne_tags_und_reiht_ohne_isbn_nach_hinten():
+    satz, hoerbuch = vorhandene()["fantlab"].lies(FANTLAB)
+    assert (satz["titel"], satz["autoren"]) == ("Школа туманов", ["Эрна Выдуманная", "Антон Придуманный"])
+    assert (satz["verlag"], satz["erscheinungsjahr"], satz["reihe"]) == ("Ложь", 1998, "Новые туманы")
+    assert (satz["isbn"], satz["katalognummer"]) == ("9783000000010", "8")
+    assert satz["originalschreibweise"] == "Школа туманов" and satz["umschrift"]
+    assert satz["ausstattung"] == {"einband": ["(в переплёте)"]}
+    assert satz["sprache"] is None  # FantLab nennt sie in der Suche nicht
+    assert (hoerbuch["isbn"], hoerbuch["katalognummer"]) == (None, "7") and "ausstattung" not in hoerbuch
+
+
+def test_fantlab_nimmt_nicht_angegeben_nicht_als_angabe():
+    (satz,) = vorhandene()["fantlab"].lies(json.dumps({"matches": [
+        {"edition_id": 1, "name": "Туман", "autors": "не указан", "year": 0, "isbn": None,
+         "publisher": "[pub=9][Издательство в книге не указано][/pub]"}]}))
+    assert (satz["titel"], satz["autoren"], satz["verlag"], satz["erscheinungsjahr"], satz["isbn"]) == (
+        "Туман", [], None, None, None)
+
+
+@pytest.mark.parametrize("suche, frage", [
+    (Suche(titel="«Туман-Туман» | !(да) @x", autor="Э. Выдуманная"), "Туман Туман да x Э Выдуманная"),
+    (Suche(titel="Туман"), "Туман"),
+    (Suche(isbn="9785000000014"), "9785000000014"),
+])
+def test_fantlab_fragt_nur_mit_woertern(suche, frage):
+    assert parse_qs(urlsplit(vorhandene()["fantlab"].url(suche, 5)).query) == {"q": [frage]}
+
+
+@pytest.mark.parametrize("name", ["dnb", "bnf", "fantlab", "openlibrary"])
 @pytest.mark.parametrize("antwort", [
     "", "<html>Fehlerseite</html>", '<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>', '{"docs": 1}', "[" * 9999,
+    '{"matches": 1}', '{"matches": [1]}',
 ])
 def test_unbrauchbare_katalogantwort(name, antwort):
     with pytest.raises(ValueError):
@@ -92,18 +130,18 @@ def test_dokumenttyp_macht_auch_eine_sonst_gueltige_antwort_unbrauchbar(name, gu
         vorhandene()[name].lies(f'{kopf}?><!DOCTYPE x [<!ENTITY a "b">]>{rest}')
 
 
-@pytest.mark.parametrize("name", ["dnb", "bnf", "openlibrary"])
+@pytest.mark.parametrize("name", ["dnb", "bnf", "fantlab", "openlibrary"])
 def test_abfrage_bleibt_ein_wert(name):
     """Gelesenes kann die Abfrage nicht umbauen: Anführungszeichen und Steuerzeichen fallen weg."""
     boese = 'x" or mat=alle &recordSchema=x\n'
     url = vorhandene()[name].url(Suche(titel=boese, autor=boese), 5)
     teile = urlsplit(url)
     assert url.startswith("https://") and teile.netloc in (
-        "services.dnb.de", "catalogue.bnf.fr", "openlibrary.org")
+        "services.dnb.de", "catalogue.bnf.fr", "api.fantlab.ru", "openlibrary.org")
     werte = parse_qs(teile.query)
     for abfrage in werte.get("query", []):
         assert abfrage.count('"') == 4 and "\n" not in abfrage
-    assert werte.get("recordSchema", ["x"])[0] != "x" or name == "openlibrary"
+    assert werte.get("recordSchema", ["x"])[0] != "x" or name in ("fantlab", "openlibrary")
 
 
 def _dienst(abruf, speicher):

@@ -45,7 +45,7 @@ flowchart TB
 | Anschluss | Erste Umsetzung | Später möglich |
 | --- | --- | --- |
 | Bildmodell | Mistral Large 4 | lokales Modell am Heimserver |
-| Buchkatalog | DNB, BnF, Open Library | SBN, FantLab, Google Books, Quellen für Spanisch |
+| Buchkatalog | DNB, BnF, FantLab, Open Library | SBN, Google Books, Quellen für Spanisch |
 | Bildspeicher | Ordner am Rechner (Phase 1), Databricks-Volume (Phase 2) | NAS-Ordner |
 | Ankäufer | Liste für Sell4More | direkte Schnittstelle, falls es eine gibt |
 
