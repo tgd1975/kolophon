@@ -317,6 +317,26 @@ class OberflaecheTest {
         zeige("Bestätigen")
     }
 
+    /** Issue 71: Sicher gelesen, aber keine Ausgabe bestimmt. Das sagen Buchseite und Liste. */
+    @Test
+    fun beiOffenerAusgabeStehtDasStattSicherErkannt() {
+        val modell = modell {
+            eintrag(
+                "buch", 1,
+                """{"exemplar":"${id(1)}","aufnahme":null,"standort":{"kasten":"K03"},"erkennung":"sicher",
+                "bestaetigt":false,"autor":null,"titel":"Erfundenes Buch 1","verlag":null,"sprache":null,
+                "schrift":null,"ausgabe":null,"vorschlaege":[${ausgabe(1, 2009, "")},${ausgabe(2, 2011, "")}],
+                "vorgemerkt":false,"ruecken_bild":null}""",
+            )
+        }
+        regel.runOnUiThread { modell.oeffne(Seite.Buch(id(1))) }
+        zeige("Ausgabe offen")
+        regel.onNodeWithText("Sicher erkannt").assertDoesNotExist()
+        regel.runOnUiThread { modell.oeffne(Seite.Posteingang) }
+        zeige("Offene Fragen")
+        zeige("Ausgabe offen")
+    }
+
     private fun besonders(n: Int) = runBlocking {
         db.schreibeLang(
             Ablage.BESONDERE,
